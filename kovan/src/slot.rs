@@ -844,13 +844,18 @@ impl ASMRState {
             tests::claim::word_loaded(self, w);
             *saw |= seen != 0;
             while seen != 0 {
-                let bit = seen.isolate_lowest_one();
+                // The bit as a shift of one: a clear and test of such a bit
+                // is one instruction where the target has it (`lock btr` on
+                // x86-64), which no other thread's write to the word makes
+                // repeat.
+                let n = seen.trailing_zeros();
+                let bit = 1u64 << n;
                 seen ^= bit;
                 // Acquire: pairs with the release in `release_tid`, so the
                 // exited owner's last writes to the ID's slots happen before
                 // this thread's first.
                 if word.fetch_and(!bit, Ordering::Acquire) & bit != 0 {
-                    return Some(w * 64 + bit.trailing_zeros() as usize);
+                    return Some(w * 64 + n as usize);
                 }
             }
         }

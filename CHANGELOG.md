@@ -91,6 +91,11 @@ Every crate goes to 0.2.7.
   kovan allocates. CI holds the first use to an instruction budget
   (`.github/workflows/first-use.sh`). Tests: `kovan/src/slot/tests.rs`; model:
   `proofs/tla/firstuse`.
+- kovan: a thread that takes over the ID of a thread that exited claims it with one instruction
+  on x86-64 (a `lock btr`), where the claim was a compare-exchange loop that another thread's
+  write to the same word of IDs made repeat. Eight threads started one after the other run 31
+  instructions fewer from their first `pin()` to their exit than before the fixes above (6,795,
+  from 6,826). Tests: `kovan/src/slot/tests/claim.rs`.
 
 ## 0.2.6
 
