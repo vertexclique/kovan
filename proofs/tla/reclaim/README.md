@@ -1097,13 +1097,14 @@ abbreviate `RetireFreq`, `EpochFreq`, `MaxCache` and `MaxEpoch`; recycle is `Rec
 A configuration has the 58 minutes of one CI job at most (`../run_tlc.sh`, `TLC_LIMIT`), and a
 model that outgrows that is cut down, not given more time. The same configuration takes up to
 twice as long on one CI runner as on another (`RC_wf_exit`, whole: 26 minutes in one run, 52 in
-the next), and a share is dealt about 25 minutes of configurations, so a scenario stays whole
-only where it took a quarter of an hour at most. The ones below took longer with every
-interleaving of their threads allowed. Each is checked in parts instead: programs that put an
-order on where its threads start (`After`, MC_Reclaim.tla), each part a configuration of its
-own that must pass on its own. A part has its own copy of the scenario's mutations and
-witnesses wherever it can show them, so no part passes by not reaching its case; where a part
-cannot show one, this section says so.
+the next), and a share is dealt about half an hour of configurations, each counted at the
+longest it took in the runs `../ci-seconds.txt` is written from. So a scenario stays whole only
+where it took a quarter of an hour at most when the parts were chosen. The ones below took
+longer with every interleaving of their threads allowed. Each is checked in parts instead:
+programs that put an order on where its threads start (`After`, MC_Reclaim.tla), each part a
+configuration of its own that must pass on its own. A part has its own copy of the scenario's
+mutations and witnesses wherever it can show them, so no part passes by not reaching its case;
+where a part cannot show one, this section says so.
 
 The parts of a scenario do not add up to the whole: what each paragraph lists as left out is not
 checked. The times are those of CI runs of the uncut configurations, on a four-core runner; the
@@ -1198,8 +1199,9 @@ out: thread 1's pin after thread 2's first pin, or overlapping it.
 
 ### What stays whole
 
-The longest reclaim configuration that is not in parts is `RC_late_pin` (13 to 15 minutes), and
-the next, `RC_exit_tid`, takes 8 to 11.
+The longest reclaim configuration that is not in parts is `RC_late_pin` (13 to 15 minutes when
+the parts were chosen, 19 on the slowest runner since), and the next, `RC_exit_tid`, takes 7 to
+11.
 
 ## Findings
 

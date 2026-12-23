@@ -48,10 +48,11 @@ same checks: `.github/workflows/tla.yml` runs `.github/workflows/tla.sh` on ever
 request against `master`, which fetches tla2tools.jar v1.7.4, checks its SHA-256 and hands it to
 `proofs/tla/run_tlc.sh shard <k> 16` through `TLA2TOOLS`, in 16 jobs at once. `shard` deals every
 configuration of every family out to the 16 shares, longest first by the seconds it took on a CI
-runner as `ci-seconds.txt` records them (`tools/tla-ci-seconds.sh` writes it from a CI run; for a
-configuration it does not list, the seconds its family's `tlc-run.txt` recorded, or 60), so each
-share takes about a sixteenth of the whole; `bash proofs/tla/run_tlc.sh plan 16` prints the
-shares. Every proof check stays within an hour, in CI and locally. In CI a share is stopped and
+runner as `ci-seconds.txt` records them (`tools/tla-ci-seconds.sh` writes it from CI runs, the
+longest time of each configuration when it is given several, since runners differ in speed by up
+to a factor of two; for a configuration it does not list, the seconds its family's `tlc-run.txt`
+recorded, or 60), so each share takes about a sixteenth of the whole; `bash
+proofs/tla/run_tlc.sh plan 16` prints the shares. Every proof check stays within an hour, in CI and locally. In CI a share is stopped and
 fails at 58 minutes (`TLC_DEADLINE`, the rest of its job's 60 being setup). Locally, `bash
 proofs/tla/run_tlc.sh local` (`just tla-all`) runs the same 16 shares at once, one worker each at
 the lowest priority, dealt by the one-worker seconds the last local run wrote to each family's

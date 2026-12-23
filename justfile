@@ -212,7 +212,7 @@ bench-ab *args:
 tla family *configs:
     bash proofs/tla/run_tlc.sh {{ family }} {{ configs }}
 
-# Refresh proofs/tla/ci-seconds.txt, the seconds each configuration took on a CI runner, from a TLA+ run (the latest on master by default); CI's shares are dealt by them
+# Refresh proofs/tla/ci-seconds.txt, the seconds each configuration took on a CI runner, from TLA+ runs (the latest on master by default; the longest time of each configuration when several are given); CI's shares are dealt by them
 [group("proofs")]
 tla-ci-seconds *run:
     bash tools/tla-ci-seconds.sh {{ run }}
