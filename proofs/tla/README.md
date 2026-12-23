@@ -1,7 +1,7 @@
 # TLA+ models of kovan
 
-Nine models, each at the grain of its code's atomic steps, checked by TLC: kovan's memory
-reclamation (the `kovan` crate), its `Atom`, and its magazine cache and slab layer (the `recycle`
+Ten models, each at the grain of its code's atomic steps, checked by TLC: kovan's memory
+reclamation (the `kovan` crate), the first use of its table and pages, its `Atom`, and its magazine cache and slab layer (the `recycle`
 feature), the two concurrent maps of `kovan-map`, the segment queue of `kovan-queue`, the
 software transactional memory of `kovan-stm`, the Percolator transactions of `kovan-mvcc` and the channels of
 `kovan-channel`. Each carries the defects fixed so far as mutations, one at a time (the maps' 0.1.20
@@ -18,6 +18,7 @@ mutations.
 | where | what | run |
 |-------|------|-----|
 | [`reclaim/`](reclaim/README.md) | `kovan`'s memory reclamation as the reference tracker's helped slow path with the leave at the outermost drop and the era tag: the global epoch, each thread's reservation and helper slots (a list word and an era word, each with a sequence number, the era word with a left tag), the pin's activation (the tag cleared, one exchange, the era published only when the epoch moved, the transition and the slow path with its helping), the protected load (the raise, the escalation), the guard's drop (the tag, the exchange to INVPTR, the cache drained), retire (batches, their placement in the eligible slots, the insert's re-read of the era word and its undo, the count, the merge of a batch that cannot be placed), the traversal and the free-list cache, destructors that pin, load and retire from inside a free, flush and a thread's exit (the partial batch padded with fillers), the tid's hand-over, and the recycling of retired nodes through a pool | `just tla reclaim` (the run is made by CI; not measured yet for the era-tag changes) |
+| [`firstuse/`](firstuse/README.md) | the first use of `kovan`: the table a process makes once and the pages of slot groups made on demand, each built in an allocation of its own and published by a compare-and-swap whose loser frees what it built; the IDs handed out over the pages, a thread's read of its slots and a retire's scan; one table, pages whole and live when the table holds them, no ID counted before its page, nothing lost | `just tla firstuse` (under a minute) |
 | [`chained/`](chained/README.md) | `kovan_map::HashMap`, the chained map: link words with a deleted mark, a frozen flag and a held flag, one CAS per write, the unlink-then-retire rule, the walk that steps past a deleted node only through a live link, the conditional writes that hold the key's link while their closure runs, the freezing migration (which waits for a hold) and clear, the bucket-snapshot walk | `just tla chained` (about 23 minutes) |
 | [`hopscotch/`](hopscotch/README.md) | `kovan_map::HopscotchMap`: home buckets with hop bits, writer guard and move stamp, the guarded insert (existence scan, the bit published before the link, displacement toward the home), the guarded remove, the conditional writes (closure under the home guard, a compute of an absent key reserving its slot first), the lookup that rescans on a moved stamp, the resize that holds every writer guard, the clear, the walk across a table swap, the shrink a remove asks for and its threshold (the table's shrink word) | `just tla hopscotch` (about 3 minutes in the recorded run) |
 | [`segqueue/`](segqueue/README.md) | `kovan_queue::SegQueue`: the two claim words and segment pointers, the push's fetch-add claim and the cell's compare-and-swap, the link of a successor holding the linking push's value, the tail word's and pointer's advance, the pop's view of the two words, its fetch-add claim and swap (a cell still being written taken out of play), the `try_pop` claim by compare-and-swap and its `Busy` answer, the drained head segment's successor found, the head's walk that moves the tail pointer off a segment before retiring it, and kovan freeing a retired segment after its holders | `just tla segqueue` (about 25 minutes in the recorded run, on 4 workers) |
@@ -45,14 +46,15 @@ runs one worker, so the breadth-first trace is the shortest, and the trace is ke
 configuration must report, and a full run of a family rewrites its `tlc-run.txt`. CI runs the
 same checks: `.github/workflows/tla.yml` runs `.github/workflows/tla.sh` on every push to and pull
 request against `master`, which fetches tla2tools.jar v1.7.4, checks its SHA-256 and hands it to
-`proofs/tla/run_tlc.sh shard <k> 16` through `TLA2TOOLS`, in 16 jobs at once. `shard` deals every
-configuration of every family out to the 16 shares, longest first by the seconds it took on a CI
-runner as `ci-seconds.txt` records them (`tools/tla-ci-seconds.sh` writes it from a CI run; for a
-configuration it does not list, the seconds its family's `tlc-run.txt` recorded, or 60), so each
-share takes about a sixteenth of the whole; `bash proofs/tla/run_tlc.sh plan 16` prints the
-shares. Every proof check stays within an hour, in CI and locally. In CI a share is stopped and
+`proofs/tla/run_tlc.sh shard <k> 24` through `TLA2TOOLS`, in 24 jobs at once. `shard` deals every
+configuration of every family out to the 24 shares, longest first by the seconds it took on a CI
+runner as `ci-seconds.txt` records them (`tools/tla-ci-seconds.sh` writes it from CI runs, the
+longest time of each configuration when it is given several, since runners differ in speed by up
+to a factor of two; for a configuration it does not list, the seconds its family's `tlc-run.txt`
+recorded, or 60), so each share takes about a twenty-fourth of the whole, or one configuration longer than that; `bash
+proofs/tla/run_tlc.sh plan 24` prints the shares. Every proof check stays within an hour, in CI and locally. In CI a share is stopped and
 fails at 58 minutes (`TLC_DEADLINE`, the rest of its job's 60 being setup). Locally, `bash
-proofs/tla/run_tlc.sh local` (`just tla-all`) runs the same 16 shares at once, one worker each at
+proofs/tla/run_tlc.sh local` (`just tla-all`) runs 16 shares at once, one worker each at
 the lowest priority, dealt by the one-worker seconds the last local run wrote to each family's
 `tlc-run.txt`; a share still running at an hour is stopped and fails, and the run rewrites every
 `tlc-run.txt`. A model that outgrows the budget is cut down rather than given more time. A new

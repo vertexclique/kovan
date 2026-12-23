@@ -4,6 +4,38 @@ Every change to what a public item does is listed here, under the release that m
 test that pins the new behaviour. "Changed behaviour" names the changes that keep their signature:
 `cargo semver-checks` cannot see those, so a user learns of them here or not at all.
 
+## 0.2.7
+
+Every crate goes to 0.2.7.
+
+### Fixed
+
+- kovan: the first use of kovan no longer needs a large stack. The table a process makes once
+  (12 KB) and each page of slot groups (32 KB, one for every 128 thread IDs) were built as values
+  and moved into their boxes, so the thread that made one, at its first `pin()`, held it on its
+  stack first: a first use went 203 KB deep in a debug build and 33 KB in a release build, and a
+  thread with less stack than that ran off it and the process aborted. Both are built in their
+  allocations now: a first use goes 5 KB deep in a debug build and under 1 KB in a release
+  build (x86-64 Linux, where it ran on a thread of 16 KB and needed one of 208 KB and of 38 KB
+  before). Tests:
+  `kovan/src/slot/tests.rs` (`a_page_is_built_on_a_stack_no_larger_than_a_page`,
+  `a_table_is_built_on_a_stack_no_larger_than_a_table`) and `kovan/tests/first_use.rs`.
+
+### Changed
+
+- kovan: the first `pin()` of a process runs 17,641 instructions where it ran 58,685, and takes
+  15 microseconds where it took 26 (the median of 2,001 runs of each); it takes 7 page faults
+  fewer, and eight threads started one after the other 35 fewer. Every byte of a page of slot
+  groups is written before the page is published, the bytes between its words too (zero), where
+  those held whatever the stack of the thread that built the page held. A thread's first `pin()`
+  no longer touches the stack a page would take, which it did whether or not it built one: 300
+  threads holding a guard at once take 5.6 MB of resident memory where they took 14.4 MB (about
+  29 KB less for each thread). What a `pin()` does and costs after the first is unchanged (54
+  instructions for an outermost `pin()` and its drop, before and after), and so is the memory
+  kovan allocates. CI holds the first use to an instruction budget
+  (`.github/workflows/first-use.sh`). Tests: `kovan/src/slot/tests.rs`; model:
+  `proofs/tla/firstuse`.
+
 ## 0.2.6
 
 Every crate goes to 0.2.6.

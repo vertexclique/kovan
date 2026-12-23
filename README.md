@@ -277,6 +277,15 @@ automatically, so adding a suite needs no CI change. That script also fails the
 build if any test binary registers **zero** tests, since a binary that runs
 nothing still exits 0 and would otherwise read as a pass.
 
+## Property tests
+
+[`pbt/ephyra`](pbt/ephyra) checks every crate on generated inputs with
+[ephyra](https://crates.io/crates/ephyra): each structure against a plain model of it, one
+operation after another and from several threads at once. Every value handed to a structure is
+counted (dropped once, never read after its drop), and every allocation arrives filled with a
+pattern, so nothing passes on memory that happens to read as zero. CI runs them, and `just pbt`
+runs them locally. [`pbt/ephyra/README.md`](pbt/ephyra/README.md) lists the properties.
+
 ## Proofs
 
 The memory reclamation protocol, both maps, the segment queue, and the `recycle` feature's

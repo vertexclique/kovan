@@ -1,0 +1,399 @@
+Error: Invariant NoReuse is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ cur = <<0, 0>>
+/\ badread = FALSE
+/\ g = <<0, 0>>
+/\ tbl = <<0, 0>>
+/\ written = << (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0),
+   (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0) >>
+/\ pc = <<"G1", "G1">>
+/\ full = FALSE
+/\ released = {}
+/\ next = 0
+/\ pst = << (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none"),
+   (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none") >>
+/\ first = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ tst = <<"none", "none">>
+/\ page = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ reused = FALSE
+/\ tid = <<-1, -1>>
+/\ round = <<0, 0>>
+/\ global = 0
+/\ owner = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {})
+
+State 2: <G1 line 235, col 13 to line 243, col 39 of module FirstUse>
+/\ cur = <<0, 0>>
+/\ badread = FALSE
+/\ g = <<0, 0>>
+/\ tbl = <<0, 0>>
+/\ written = << (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0),
+   (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0) >>
+/\ pc = <<"G2", "G1">>
+/\ full = FALSE
+/\ released = {}
+/\ next = 0
+/\ pst = << (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none"),
+   (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none") >>
+/\ first = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ tst = <<"none", "none">>
+/\ page = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ reused = FALSE
+/\ tid = <<-1, -1>>
+/\ round = <<0, 0>>
+/\ global = 0
+/\ owner = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {})
+
+State 3: <G2 line 245, col 13 to line 250, col 36 of module FirstUse>
+/\ cur = <<0, 0>>
+/\ badread = FALSE
+/\ g = <<0, 0>>
+/\ tbl = <<0, 0>>
+/\ written = << (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0),
+   (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0) >>
+/\ pc = <<"G3", "G1">>
+/\ full = FALSE
+/\ released = {}
+/\ next = 0
+/\ pst = << (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none"),
+   (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none") >>
+/\ first = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ tst = <<"private", "none">>
+/\ page = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ reused = FALSE
+/\ tid = <<-1, -1>>
+/\ round = <<0, 0>>
+/\ global = 0
+/\ owner = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {})
+
+State 4: <G3 line 252, col 13 to line 265, col 72 of module FirstUse>
+/\ cur = <<0, 0>>
+/\ badread = FALSE
+/\ g = <<0, 0>>
+/\ tbl = <<1, 0>>
+/\ written = << (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0),
+   (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0) >>
+/\ pc = <<"A1", "G1">>
+/\ full = FALSE
+/\ released = {}
+/\ next = 0
+/\ pst = << (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none"),
+   (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none") >>
+/\ first = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ tst = <<"published", "none">>
+/\ page = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ reused = FALSE
+/\ tid = <<-1, -1>>
+/\ round = <<0, 0>>
+/\ global = 1
+/\ owner = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {})
+
+State 5: <A1 line 267, col 13 to line 277, col 71 of module FirstUse>
+/\ cur = <<0, 0>>
+/\ badread = FALSE
+/\ g = <<0, 0>>
+/\ tbl = <<1, 0>>
+/\ written = << (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0),
+   (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0) >>
+/\ pc = <<"F1", "G1">>
+/\ full = FALSE
+/\ released = {}
+/\ next = 0
+/\ pst = << (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none"),
+   (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none") >>
+/\ first = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ tst = <<"published", "none">>
+/\ page = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ reused = FALSE
+/\ tid = <<-1, -1>>
+/\ round = <<0, 0>>
+/\ global = 1
+/\ owner = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {})
+
+State 6: <F1 line 279, col 13 to line 288, col 36 of module FirstUse>
+/\ cur = <<0, 0>>
+/\ badread = FALSE
+/\ g = <<0, 0>>
+/\ tbl = <<1, 0>>
+/\ written = << (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0),
+   (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0) >>
+/\ pc = <<"F2", "G1">>
+/\ full = FALSE
+/\ released = {}
+/\ next = 0
+/\ pst = << (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none"),
+   (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none") >>
+/\ first = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ tst = <<"published", "none">>
+/\ page = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ reused = FALSE
+/\ tid = <<-1, -1>>
+/\ round = <<0, 0>>
+/\ global = 1
+/\ owner = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {})
+
+State 7: <F2 line 290, col 13 to line 301, col 79 of module FirstUse>
+/\ cur = <<0, 0>>
+/\ badread = FALSE
+/\ g = <<0, 0>>
+/\ tbl = <<1, 0>>
+/\ written = << (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0),
+   (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0) >>
+/\ pc = <<"E1", "G1">>
+/\ full = FALSE
+/\ released = {}
+/\ next = 0
+/\ pst = << (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none"),
+   (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none") >>
+/\ first = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ tst = <<"published", "none">>
+/\ page = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ reused = FALSE
+/\ tid = <<-1, -1>>
+/\ round = <<0, 0>>
+/\ global = 1
+/\ owner = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {})
+
+State 8: <E1 line 303, col 13 to line 309, col 44 of module FirstUse>
+/\ cur = <<0, 0>>
+/\ badread = FALSE
+/\ g = <<0, 0>>
+/\ tbl = <<1, 0>>
+/\ written = << (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0),
+   (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0) >>
+/\ pc = <<"B0", "G1">>
+/\ full = FALSE
+/\ released = {}
+/\ next = 0
+/\ pst = << (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none"),
+   (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none") >>
+/\ first = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ tst = <<"published", "none">>
+/\ page = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ reused = FALSE
+/\ tid = <<-1, -1>>
+/\ round = <<0, 0>>
+/\ global = 1
+/\ owner = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {})
+
+State 9: <B0 line 311, col 13 to line 318, col 81 of module FirstUse>
+/\ cur = <<0, 0>>
+/\ badread = FALSE
+/\ g = <<0, 0>>
+/\ tbl = <<1, 0>>
+/\ written = << (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0),
+   (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0) >>
+/\ pc = <<"B1", "G1">>
+/\ full = FALSE
+/\ released = {}
+/\ next = 0
+/\ pst = << (0 :> "private" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none"),
+   (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none") >>
+/\ first = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ tst = <<"published", "none">>
+/\ page = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ reused = FALSE
+/\ tid = <<-1, -1>>
+/\ round = <<0, 0>>
+/\ global = 1
+/\ owner = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {})
+
+State 10: <B1 line 320, col 13 to line 330, col 81 of module FirstUse>
+/\ cur = <<0, 0>>
+/\ badread = FALSE
+/\ g = <<1, 0>>
+/\ tbl = <<1, 0>>
+/\ written = << (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0),
+   (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0) >>
+/\ pc = <<"B1", "G1">>
+/\ full = FALSE
+/\ released = {}
+/\ next = 0
+/\ pst = << (0 :> "private" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none"),
+   (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none") >>
+/\ first = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ tst = <<"published", "none">>
+/\ page = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ reused = FALSE
+/\ tid = <<-1, -1>>
+/\ round = <<0, 0>>
+/\ global = 1
+/\ owner = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {})
+
+State 11: <B1 line 320, col 13 to line 330, col 81 of module FirstUse>
+/\ cur = <<0, 0>>
+/\ badread = FALSE
+/\ g = <<1, 0>>
+/\ tbl = <<1, 0>>
+/\ written = << (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0),
+   (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0) >>
+/\ pc = <<"P1", "G1">>
+/\ full = FALSE
+/\ released = {}
+/\ next = 0
+/\ pst = << (0 :> "private" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none"),
+   (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none") >>
+/\ first = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ tst = <<"published", "none">>
+/\ page = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ reused = FALSE
+/\ tid = <<-1, -1>>
+/\ round = <<0, 0>>
+/\ global = 1
+/\ owner = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {})
+
+State 12: <P1 line 332, col 13 to line 352, col 77 of module FirstUse>
+/\ cur = <<0, 0>>
+/\ badread = FALSE
+/\ g = <<1, 0>>
+/\ tbl = <<1, 0>>
+/\ written = << (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0),
+   (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0) >>
+/\ pc = <<"C1", "G1">>
+/\ full = FALSE
+/\ released = {}
+/\ next = 0
+/\ pst = << (0 :> "published" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none"),
+   (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none") >>
+/\ first = (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ tst = <<"published", "none">>
+/\ page = (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ reused = FALSE
+/\ tid = <<-1, -1>>
+/\ round = <<0, 0>>
+/\ global = 1
+/\ owner = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {})
+
+State 13: <C1 line 354, col 13 to line 366, col 79 of module FirstUse>
+/\ cur = <<0, 0>>
+/\ badread = FALSE
+/\ g = <<1, 0>>
+/\ tbl = <<1, 0>>
+/\ written = << (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0),
+   (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0) >>
+/\ pc = <<"U1", "G1">>
+/\ full = FALSE
+/\ released = {}
+/\ next = 1
+/\ pst = << (0 :> "published" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none"),
+   (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none") >>
+/\ first = (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ tst = <<"published", "none">>
+/\ page = (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ reused = FALSE
+/\ tid = <<0, -1>>
+/\ round = <<0, 0>>
+/\ global = 1
+/\ owner = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {})
+
+State 14: <U1 line 368, col 13 to line 378, col 78 of module FirstUse>
+/\ cur = <<0, 0>>
+/\ badread = FALSE
+/\ g = <<1, 0>>
+/\ tbl = <<1, 0>>
+/\ written = << (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0),
+   (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0) >>
+/\ pc = <<"S1", "G1">>
+/\ full = FALSE
+/\ released = {}
+/\ next = 1
+/\ pst = << (0 :> "published" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none"),
+   (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none") >>
+/\ first = (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ tst = <<"published", "none">>
+/\ page = (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ reused = FALSE
+/\ tid = <<0, -1>>
+/\ round = <<0, 0>>
+/\ global = 1
+/\ owner = (0 :> {1} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {})
+
+State 15: <S1 line 380, col 13 to line 385, col 39 of module FirstUse>
+/\ cur = <<1, 0>>
+/\ badread = FALSE
+/\ g = <<1, 0>>
+/\ tbl = <<1, 0>>
+/\ written = << (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0),
+   (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0) >>
+/\ pc = <<"S2", "G1">>
+/\ full = FALSE
+/\ released = {}
+/\ next = 1
+/\ pst = << (0 :> "published" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none"),
+   (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none") >>
+/\ first = (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ tst = <<"published", "none">>
+/\ page = (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ reused = FALSE
+/\ tid = <<0, -1>>
+/\ round = <<0, 0>>
+/\ global = 1
+/\ owner = (0 :> {1} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {})
+
+State 16: <S2 line 387, col 13 to line 401, col 36 of module FirstUse>
+/\ cur = <<1, 0>>
+/\ badread = FALSE
+/\ g = <<1, 0>>
+/\ tbl = <<1, 0>>
+/\ written = << (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0),
+   (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0) >>
+/\ pc = <<"R1", "G1">>
+/\ full = FALSE
+/\ released = {}
+/\ next = 1
+/\ pst = << (0 :> "published" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none"),
+   (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none") >>
+/\ first = (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ tst = <<"published", "none">>
+/\ page = (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ reused = FALSE
+/\ tid = <<0, -1>>
+/\ round = <<0, 0>>
+/\ global = 1
+/\ owner = (0 :> {1} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {})
+
+State 17: <R1 line 403, col 13 to line 412, col 65 of module FirstUse>
+/\ cur = <<1, 0>>
+/\ badread = FALSE
+/\ g = <<1, 0>>
+/\ tbl = <<1, 0>>
+/\ written = << (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0),
+   (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0) >>
+/\ pc = <<"A1", "G1">>
+/\ full = FALSE
+/\ released = {0}
+/\ next = 1
+/\ pst = << (0 :> "published" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none"),
+   (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none") >>
+/\ first = (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ tst = <<"published", "none">>
+/\ page = (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ reused = FALSE
+/\ tid = <<-1, -1>>
+/\ round = <<1, 0>>
+/\ global = 1
+/\ owner = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {})
+
+State 18: <A1 line 267, col 13 to line 277, col 71 of module FirstUse>
+/\ cur = <<1, 0>>
+/\ badread = FALSE
+/\ g = <<1, 0>>
+/\ tbl = <<1, 0>>
+/\ written = << (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0),
+   (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0) >>
+/\ pc = <<"U1", "G1">>
+/\ full = FALSE
+/\ released = {}
+/\ next = 1
+/\ pst = << (0 :> "published" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none"),
+   (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none") >>
+/\ first = (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ tst = <<"published", "none">>
+/\ page = (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+/\ reused = TRUE
+/\ tid = <<0, -1>>
+/\ round = <<1, 0>>
+/\ global = 1
+/\ owner = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {})
+
+704 states generated, 418 distinct states found, 65 states left on queue.

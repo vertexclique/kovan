@@ -116,6 +116,94 @@ jobs:
       - name: Run tests (AddressSanitizer, nightly handle)
         run: cargo test --workspace --lib --tests --features nightly --target x86_64-unknown-linux-gnu
 
+  first-use:
+    name: First use (instruction budget)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install valgrind
+        run: sudo apt-get update && sudo apt-get install -y valgrind
+
+      # The instructions and allocations a process's and a thread's first use of kovan take,
+      # counted by callgrind, against first-use-budget.txt.
+      - name: Count the first use
+        run: .github/workflows/first-use.sh
+
+  # Every crate's properties on generated inputs (pbt/ephyra), a crate outside the
+  # workspace. A failure prints the smallest input found and the EPHYRA_REPLAY line that
+  # runs it again.
+  pbt:
+    name: Property tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: pbt/ephyra
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: pbt/ephyra
+
+      - name: Check formatting
+        if: matrix.os == 'ubuntu-latest'
+        run: cargo fmt -- --check
+
+      - name: Clippy
+        if: matrix.os == 'ubuntu-latest'
+        run: cargo clippy --all-targets --features recycle -- -D warnings
+
+      - name: Run the properties
+        run: cargo test --release
+
+      - name: Run the properties over the magazine cache
+        run: cargo test --release --features recycle
+
+      # A case that ended the process left no report: its run's seed generates it again.
+      - name: Show the seeds of a failed run
+        if: failure()
+        shell: bash
+        run: grep -r . .ephyra/seeds || true
+
+  # The same properties under AddressSanitizer, which names the allocation behind a read or
+  # a write outside a live block, and reports what was never freed.
+  pbt-asan:
+    name: Property tests (AddressSanitizer)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RUSTFLAGS: "-C target-feature=+cmpxchg16b -Zsanitizer=address"
+    defaults:
+      run:
+        working-directory: pbt/ephyra
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: pbt/ephyra
+
+      - name: Run the properties (AddressSanitizer)
+        run: cargo test --release --target x86_64-unknown-linux-gnu
+
+      - name: Run the properties (AddressSanitizer, recycle)
+        run: cargo test --release --features recycle --target x86_64-unknown-linux-gnu
+
+      - name: Show the seeds of a failed run
+        if: failure()
+        run: grep -r . .ephyra/seeds || true
+
   clippy:
     name: Clippy
     runs-on: ubuntu-latest
