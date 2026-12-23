@@ -156,8 +156,8 @@ fn a_new_table_is_zero_in_every_byte() {
 
 /// A page is built in its allocation: a thread whose whole stack is the size of a page
 /// builds one. Built as a value first, the page does not fit that stack. (Where the platform
-/// gives a thread more than it asks for, as Windows does below 64 KB, the stack holds a page
-/// and this test cannot fail.)
+/// gives a thread more than it asks for, as Windows does below 64 KB and Linux on aarch64
+/// below 128 KB, the stack holds a page in a release build and this test cannot fail there.)
 #[test]
 fn a_page_is_built_on_a_stack_no_larger_than_a_page() {
     on_a_stack_of(size_of::<SlotPage>(), || {
@@ -180,39 +180,60 @@ fn a_table_is_built_on_a_stack_no_larger_than_a_table() {
 }
 
 /// Threads that race `ensure_page` for the same pages publish one page each: every racer
-/// finds the page whole right after its call, the table holds those pages and no other, and
-/// a slot group is where its ID says.
+/// finds the page whole right after its call, and the page it found is the one the table
+/// keeps (a page published over another would be a second one, and the first racer's lost);
+/// the table holds those pages and no other, and a slot group is where its ID says. Raced
+/// on several tables, one after the other: two racers have to build a page at once for a
+/// second page to show.
 #[test]
 fn racing_threads_publish_one_whole_page_each() {
+    const ROUNDS: usize = if cfg!(miri) { 1 } else { 8 };
     const RACERS: usize = if cfg!(miri) { 4 } else { 16 };
     const PAGES: usize = 3;
-    let table = ASMRState::boxed();
-    let start = Barrier::new(RACERS);
-    thread::scope(|scope| {
-        for _ in 0..RACERS {
-            scope.spawn(|| {
-                start.wait();
-                for index in 0..PAGES {
-                    table.ensure_page(index);
-                    for tid in [index << PAGE_SHIFT, ((index + 1) << PAGE_SHIFT) - 1] {
-                        assert_inactive(table.thread_slots(tid));
-                    }
-                }
-            });
+    for _ in 0..ROUNDS {
+        let table = ASMRState::boxed();
+        let start = Barrier::new(RACERS);
+        // The address of each page as each racer found it right after its `ensure_page`.
+        let found: Vec<[usize; PAGES]> = thread::scope(|scope| {
+            let racers: Vec<_> = (0..RACERS)
+                .map(|_| {
+                    scope.spawn(|| {
+                        start.wait();
+                        core::array::from_fn(|index| {
+                            table.ensure_page(index);
+                            let page = page_of(&table, index);
+                            for tid in [index << PAGE_SHIFT, ((index + 1) << PAGE_SHIFT) - 1] {
+                                assert_inactive(table.thread_slots(tid));
+                            }
+                            page as usize
+                        })
+                    })
+                })
+                .collect();
+            racers
+                .into_iter()
+                .map(|racer| racer.join().expect("a racer ran to its end"))
+                .collect()
+        });
+        assert_pages(&table, PAGES);
+        for index in 0..PAGES {
+            let page = page_of(&table, index);
+            for (racer, pages) in found.iter().enumerate() {
+                assert_eq!(
+                    pages[index], page as usize,
+                    "racer {racer} found a page {index} the table did not keep"
+                );
+            }
+            assert_inactive_page(page);
+            for slot in 0..SLOTS_PER_PAGE {
+                let tid = (index << PAGE_SHIFT) + slot;
+                // SAFETY: the page is live: the table holds it until `free_pages`.
+                let group = unsafe { &(*page).0[slot] };
+                assert!(core::ptr::eq(table.thread_slots(tid), group), "ID {tid}");
+            }
         }
-    });
-    assert_pages(&table, PAGES);
-    for index in 0..PAGES {
-        let page = page_of(&table, index);
-        assert_inactive_page(page);
-        for slot in 0..SLOTS_PER_PAGE {
-            let tid = (index << PAGE_SHIFT) + slot;
-            // SAFETY: the page is live: the table holds it until `free_pages`.
-            let group = unsafe { &(*page).0[slot] };
-            assert!(core::ptr::eq(table.thread_slots(tid), group), "ID {tid}");
-        }
+        free_pages(&table);
     }
-    free_pages(&table);
 }
 
 /// IDs are handed out in order with their page there before the count covers them: at every
