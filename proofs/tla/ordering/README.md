@@ -214,32 +214,32 @@ shows edge 1.
 
 ## Code map
 
-Lines as of kovan 0.2.5.
+Lines as of kovan 0.2.7.
 
 | label | function | code | step |
 |---|---|---|---|
-| `PE` | `Guard::enter`, `ThreadSlots::activate` | `guard.rs:662`, `slot.rs:607-617` | the era word's load (the reader's own last store) and its store without the tag, Relaxed in 0.2.4, Release in 0.2.5 (`UntagOrder`) |
+| `PE` | `Guard::enter`, `ThreadSlots::activate` | `guard.rs:767`, `slot.rs:607-617` | the era word's load (the reader's own last store) and its store without the tag, Relaxed in 0.2.4, Release in 0.2.5 (`UntagOrder`) |
 | `PX` | `ThreadSlots::activate` | `slot.rs:618` | `exchange_lo(0)`, SeqCst (`Activation = "Store"`: a plain store) |
-| `PF` | `publish_fence` | `guard.rs:663`, `guard.rs:1985-1988` | `fence(SeqCst)`; compiled out on x86-64, in 0.2.4 and 0.2.5 (0.2.5 makes `PL` SeqCst instead) |
-| `PT` | `Guard::enter_cold`, `traverse_onto_cache`, `reclaim::traverse` | `guard.rs:675-680`, `guard.rs:1698-1706`, `reclaim.rs:291-297` | the captured node's batch count, `fetch_sub(1)` AcqRel; zero puts it on the cache |
-| `PL` | `Atomic::load`, `protect_load` | `atomic.rs:115-118`, `guard.rs:344-372` | `data.load(order)` in 0.2.4 (`ProtectLoad = "Acquire"`), `data.load(Ordering::SeqCst)` in 0.2.5 (`"SeqCst"`); the epoch unchanged, the fast path returns it |
+| `PF` | `publish_fence` | `guard.rs:768`, `guard.rs:2172-2175` | `fence(SeqCst)`; compiled out on x86-64, in 0.2.4 and 0.2.5 (0.2.5 makes `PL` SeqCst instead) |
+| `PT` | `Guard::enter_cold`, `traverse_onto_cache`, `reclaim::traverse` | `guard.rs:780-785`, `guard.rs:1813-1821`, `reclaim.rs:291-297` | the captured node's batch count, `fetch_sub(1)` AcqRel; zero puts it on the cache |
+| `PL` | `Atomic::load`, `protect_load` | `atomic.rs:115-118`, `guard.rs:414-442` | `data.load(order)` in 0.2.4 (`ProtectLoad = "Acquire"`), `data.load(Ordering::SeqCst)` in 0.2.5 (`"SeqCst"`); the epoch unchanged, the fast path returns it |
 | `RD`, `Satisfy` | the caller | | the read of the node through the guard; `Satisfy` completes it late (ARMLB) |
-| `LE` | `Guard::leave`, `leave_slot`, `ThreadSlots::leave` | `guard.rs:482-488`, `guard.rs:520-521`, `slot.rs:629-638` | `store_lo(kept \| ERA_INACTIVE)`, Relaxed in 0.2.4, Release in 0.2.5 |
+| `LE` | `Guard::leave`, `leave_slot`, `ThreadSlots::leave` | `guard.rs:552-556`, `guard.rs:625-626`, `slot.rs:629-638` | `store_lo(kept \| ERA_INACTIVE)`, Relaxed in 0.2.4, Release in 0.2.5 |
 | `LX` | `ThreadSlots::leave` | `slot.rs:639` | `exchange_lo(INVPTR)`, AcqRel |
-| `LT` | `leave_cold`, `traverse_onto_cache`, `reclaim::traverse` | `guard.rs:506-509`, `reclaim.rs:291-297` | the captured node's count, `fetch_sub(1)` |
-| `LD` | `leave_cold`, `drain_free_list` | `guard.rs:510-512`, `guard.rs:1714` | the cache drained: A freed when its count reached zero |
+| `LT` | `leave_cold`, `traverse_onto_cache`, `reclaim::traverse` | `guard.rs:611-614`, `reclaim.rs:291-297` | the captured node's count, `fetch_sub(1)` |
+| `LD` | `leave_cold`, `drain_free_list` | `guard.rs:615-617`, `guard.rs:1829` | the cache drained: A freed when its count reached zero |
 | `WS` | `Atomic::swap` | `atomic.rs:262-263` | `swap(B)`, AcqRel (the caller's order); A retired |
-| `WF` | `try_retire` | `guard.rs:1435` | `fence(SeqCst)` |
-| `WL` | `try_retire` | `guard.rs:1450-1453` | `first[j].load_lo()`, Acquire: INVPTR skips |
-| `WE` | `try_retire` | `guard.rs:1458-1461` | `epoch[j].load_lo()`, Acquire: a tagged era skips (`era_covers`) |
-| `WIL` | `try_retire` | `guard.rs:1537` | the list word re-checked |
-| `WIE` | `try_retire` | `guard.rs:1543` | the era re-checked |
-| `WIX` | `try_retire` | `guard.rs:1551` | `exchange_lo(A)`, AcqRel |
-| `WIR` | `try_retire` | `guard.rs:1563-1574` | [InsertRollback] `compare_exchange_lo(A, INVPTR)`; failed, A counts |
-| `WIC` | `try_retire` | `guard.rs:1610` | [InsertCheck] the era word, Acquire: tagged, undo |
-| `WIU` | `try_retire` | `guard.rs:1611-1621` | [InsertUndo] `compare_exchange_lo(A, INVPTR)`; failed, A counts |
-| `WA` | `try_retire` | `guard.rs:1625-1630` | `refs_or_next.fetch_add(adjs)`, AcqRel; zero puts the batch on the cache |
-| `WD` | `enqueue_due`, `drain_free_list` | `guard.rs:1258-1260` | the writer's cache drained: A freed |
+| `WF` | `try_retire` | `guard.rs:1550` | `fence(SeqCst)` |
+| `WL` | `try_retire` | `guard.rs:1565-1568` | `first[j].load_lo()`, Acquire: INVPTR skips |
+| `WE` | `try_retire` | `guard.rs:1573-1576` | `epoch[j].load_lo()`, Acquire: a tagged era skips (`era_covers`) |
+| `WIL` | `try_retire` | `guard.rs:1652` | the list word re-checked |
+| `WIE` | `try_retire` | `guard.rs:1658` | the era re-checked |
+| `WIX` | `try_retire` | `guard.rs:1666` | `exchange_lo(A)`, AcqRel |
+| `WIR` | `try_retire` | `guard.rs:1678-1689` | [InsertRollback] `compare_exchange_lo(A, INVPTR)`; failed, A counts |
+| `WIC` | `try_retire` | `guard.rs:1725` | [InsertCheck] the era word, Acquire: tagged, undo |
+| `WIU` | `try_retire` | `guard.rs:1726-1736` | [InsertUndo] `compare_exchange_lo(A, INVPTR)`; failed, A counts |
+| `WA` | `try_retire` | `guard.rs:1740-1745` | `refs_or_next.fetch_add(adjs)`, AcqRel; zero puts the batch on the cache |
+| `WD` | `enqueue_due`, `drain_free_list` | `guard.rs:1372-1374` | the writer's cache drained: A freed |
 | `Drain` | (TSO) | | the oldest buffered store of the reader reaches memory |
 
 ## TLC results

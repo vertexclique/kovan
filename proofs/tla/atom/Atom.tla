@@ -250,7 +250,7 @@ OP: \* the first step of the thread's next operation
         seen[self] := {Abs};
         goto LD2;
     elsif Op(self) = "drop" then
-        \* the AtomGuard's drop: Guard::drop, unpin (guard.rs:73, 376-387); nothing when the load
+        \* the AtomGuard's drop: Guard::drop, unpin (guard.rs:113, 507-515); nothing when the load
         \* answered None
         if ag[self] # NOP then
             node := UnpinN(node, self);
@@ -425,7 +425,7 @@ OP: \* the first step of the thread's next operation
 
 \* ---------------------------------------------------------------- load
 LD2: \* self.inner.load(Acquire, &guard): protect_load, its raise of the published epoch folded
-     \* in (guard.rs:288-345)
+     \* in (guard.rs:414-485)
     if cell = NULL then
         \* AtomOption::load answers None and drops its guard
         errs := errs \cup (IF NONE \in seen[self] THEN {} ELSE {"lin"});
