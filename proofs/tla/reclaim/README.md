@@ -380,7 +380,7 @@ the leave at the outermost drop and the padded placement (commit 2d77e32) and th
 
 | configuration | expected | what it checks |
 |---|---|---|
-| `RC_tag_race` | pass | thread 1 pins and drops twice while threads 2 and 3 each flush a padded one-node batch: the inserts race the leave |
+| `RC_tag_race` | pass | thread 1 pins and drops twice while threads 2 and 3 each flush a padded one-node batch: the inserts race the leave. The three pins come in order, and thread 1 pins again once thread 2 is done ("Scenarios checked in parts") |
 | `RC_tag_late` | pass | thread 1 drops, pins again and holds the guard while thread 2 flushes: the tag store, an insert, the tag clear and the exchange in every order |
 | `RC_pin_react` | pass | pins whose epoch did not move, with writers that flush and exit |
 | `RC_mut_no_insert_recheck` | `violated:NoBatchOnLeftSlot` | the insert does not read the era word after its exchange: a list stays in the left slot |
@@ -941,15 +941,18 @@ abbreviate `RetireFreq`, `EpochFreq`, `MaxCache` and `MaxEpoch`; recycle is `Rec
 | `RC_exit_chain` | An exit whose drops retire in a chain. | threads 1, tids 1, nodes 5, EF 4 | pass |
 | `RC_exit_pad` | A thread exits with a batch of one node while a reader's slot is eligible: the exit pads and places it; the reader's drop traverses and frees it. | nodes 5 | pass |
 | `RC_flush_pad` | A flush short of nodes: one fresh node retired while another thread holds a reservation; one filler for that slot; the reader then drops its guard and parks. | nodes 5 | pass |
-| `RC_exit_pad2` | Two readers hold reservations while a thread retires one node and exits: two fillers, one per eligible slot. | threads 3, tids 3, nodes 7 | pass |
+| `RC_exit_pad2` | Two readers hold reservations while a thread retires one node and exits: two fillers, one per eligible slot. The second reader pins once the first has ("Scenarios checked in parts"). | threads 3, tids 3, nodes 7 | pass |
 | `RC_flush_chain` | One thread: the batch a flush places is freed at once and its value's drop retires two nodes and pins, so the flush places again and returns holding nothing. | threads 1, tids 1, nodes 6 | pass |
 | `RC_exit_chain_leave` | The same at the exit, with a batch of two so the exit is what places. | threads 1, tids 1, nodes 6, RF 2 | pass |
 | `RC_flush_dtor_load` | A destructor run by a flush reads a cell while another thread replaces and retires its value twice: the destructor's pin enters the slot for its own section. | cells 2, nodes 12 | pass |
+| `RC_flush_dtor_load_2first` | `RC_flush_dtor_load`, the part in which thread 2 makes its first operation before thread 1 starts ("Scenarios checked in parts"). | as `RC_flush_dtor_load` | pass |
 | `RC_park` | A reader pins, loads, drops its guard and parks for good; a writer replaces and retires the value twice, flushing after each, and exits. | nodes 8 | pass |
 | `RC_park_two` | The same with a batch of two nodes at the flush, one of them in the parked reader's slot. | nodes 6 | pass |
 | `RC_nested` | Nested guards: the inner drop leaves the slot active and the outer section's value protected while a writer replaces and retires it. | nodes 8 | pass |
 | `RC_leave_race` | The leave against an insert: a thread pins and drops three times, then exits, while another retires into its slot and flushes between. | nodes 10 | pass |
-| `RC_leave_race3` | The same with a third thread pinning and dropping, so the eligible slots change under every scan. | threads 3, tids 3, nodes 10 | pass |
+| `RC_leave_race3` | The same with a third thread pinning and dropping, so the eligible slots change under every scan. In three parts ("Scenarios checked in parts"); here the third thread pins and drops once, its pin made once the retiring thread has made its first retire. | threads 3, tids 3, nodes 10 | pass |
+| `RC_leave_race3_first` | `RC_leave_race3`, the part in which the third thread pins and drops under the first retire ("Scenarios checked in parts"). | as `RC_leave_race3` | pass |
+| `RC_leave_race3_pinned` | `RC_leave_race3`, the part in which the third thread has pinned before the retiring thread starts; one retire ("Scenarios checked in parts"). | as `RC_leave_race3` | pass |
 | `RC_swap_readers` | A writer swaps cell 1's value, retires the old one and flushes it padded while two readers on the fast path (their second sections, pinned before the writer starts) load and drop (`P_swap_readers`; see "A writer and two readers"). | threads 3, tids 3, nodes 4, RF 2 | pass |
 | `RC_swap_readers_turn` | The same writer while one reader drops its guard and pins again during the flush, the other holding the old value on the fast path until it ended (`P_swap_readers_turn`). | threads 3, tids 3, nodes 4, RF 2 | pass |
 | `RC_unpinned_claims` | Two threads that never pin retire one value each; one flushes and exits, the other just exits, each submission claiming a tid. | threads 2, tids 2, nodes 7, RF 2 | pass |
@@ -958,11 +961,13 @@ abbreviate `RetireFreq`, `EpochFreq`, `MaxCache` and `MaxEpoch`; recycle is `Rec
 | `RC_help_dtor` | A retire on a batch and epoch boundary helps a slow path; the help's drain runs a drop that retires. | nodes 6, EF 1, cache 0, pin attempts 1 | pass |
 | `RC_reenter` | A cached drop that retires, freed by a drop while another thread's pin, its epoch moved by retires, takes the slow path. | nodes 9, EF 1, cache 0 | pass |
 | `RC_reenter_rt` | The same, the cache freed by a retire's help of the slow path. | nodes 9, EF 1, cache 0 | pass |
-| `RC_reenter_help` | A drop run by the full-cache free of a help re-enters the help (`P_reenter_help`): three threads, two pending slow paths. | threads 3, tids 3, nodes 9, RF 3, EF 1, cache 0, pin attempts 1, epochs 12 | pass |
+| `RC_reenter_help` | A drop run by the full-cache free of a help re-enters the help (`P_reenter_help`): three threads, two pending slow paths, one after the other, in two parts ("Scenarios checked in parts"); here the second reader pins once the first has dropped its guard. | threads 3, tids 3, nodes 9, RF 3, EF 1, cache 0, pin attempts 1, epochs 12 | pass |
+| `RC_reenter_help_held` | `RC_reenter_help`, the part in which the first reader keeps its guard and the second pins once the first reader's pin has ended ("Scenarios checked in parts"). | as `RC_reenter_help` | pass |
 | `RC_reentrant` | A retire outside any guard frees its batch at once; the drop it runs pins, enters, loads and drops its guard. | threads 1, tids 1, nodes 3 | pass |
 | `RC_slow_dtor` | A slow path detaching its list while a helper hands it over; a cached drop reads a cell, replaces it and retires what it read. | cells 2, nodes 8, RF 2, cache 0, pin attempts 1 | pass |
 | `RC_slow_frees` | A pending slow path with two batches placed in its slot, the first holding node 1, whose drop reads and replaces cell 2 (`P_slow_frees`). | cells 2, nodes 9, RF 2, EF 2, cache 0, pin attempts 1 | pass |
-| `RC_hand_over` | A slow-path hand-over racing a retire into the pending thread's slot. Steps not counted. | threads 3, tids 3, nodes 12, pin attempts 1 | pass |
+| `RC_hand_over` | A slow-path hand-over racing a retire into the pending thread's slot. Steps not counted. In two parts ("Scenarios checked in parts"); here the third retire starts once the first flush is done, and the pending thread keeps its guard. | threads 3, tids 3, nodes 12, pin attempts 1 | pass |
+| `RC_hand_over_drop` | `RC_hand_over`, the part in which the pending thread drops its guard at any moment after its pin, the third retire starting once the second is made ("Scenarios checked in parts"). | as `RC_hand_over` | pass |
 | `RC_help_follows` | A pinner whose every transition takes the slow path, advancing the epoch between its pins, helped from its second request on by another thread's flush. | nodes 8, RF 6, EF 1, pin attempts 1, epochs 8, steps counted yes | pass |
 | `RC_live` | Weak fairness for every thread: every program ends. | nodes 7 | pass |
 | `RC_live_drain` | One thread that keeps pinning after its retires advanced the epoch and a load raised its reservation: every retired node is eventually released. | threads 1, tids 1, nodes 3 | pass |
@@ -979,10 +984,12 @@ abbreviate `RetireFreq`, `EpochFreq`, `MaxCache` and `MaxEpoch`; recycle is `Rec
 | `RC_first_advance` | Weak fairness; a reader pinned at epoch 1 for good; a thread retires one fresh node and lives on, then another retires one and exits: the first retire advanced the epoch, so the last node skips the reader's slot and is released. | threads 3, tids 3, nodes 7, EF 3 | pass |
 | `RC_exit_advance` | Weak fairness; a reader that pins and unpins for good and never retires or flushes; a thread retires two fresh nodes and exits, its exit placing the batch in the reader's slot: the reader's next drop traverses the batch. | nodes 5, EF 3 | pass |
 | `RC_retire_advance` | The same, the batch placed by the thread's third retire. | nodes 6, EF 3 | pass |
-| `RC_wf_pin` | Step counts: pins with one fast attempt against a thread that helps and advances the epoch at every flush. | nodes 9, pin attempts 1, epochs 8, steps counted yes | pass |
+| `RC_wf_pin` | Step counts: pins with one fast attempt against a thread that helps and advances the epoch at every flush. The retiring thread makes its first operation before the pinner starts ("Scenarios checked in parts"). | nodes 9, pin attempts 1, epochs 8, steps counted yes | pass |
+| `RC_wf_pin_1first` | `RC_wf_pin`, the part in which the pinner makes its first pin before the retiring thread starts ("Scenarios checked in parts"). | as `RC_wf_pin` | pass |
 | `RC_wf_load` | Step counts: loads against a writer that advances the epoch at every retire. | nodes 4, EF 1, load attempts 3, epochs 8, steps counted yes | pass |
 | `RC_wf_mix` | Step counts of every operation in the slow-path scenario. | nodes 9, EF 1, pin attempts 1, steps counted yes | pass |
-| `RC_wf_exit` | Step counts of exits and flushes running drops. | cells 2, nodes 9, steps counted yes | pass |
+| `RC_wf_exit` | Step counts of exits and flushes running drops: the two threads of `RC_exit_dtor`, thread 2 starting once thread 1 has pinned (`P_wf_exit`; "Scenarios checked in parts"). | cells 2, nodes 9, steps counted yes | pass |
+| `RC_wf_exit_2first` | `RC_wf_exit`, the part in which thread 2 makes its first operation before thread 1 starts ("Scenarios checked in parts"). | as `RC_wf_exit` | pass |
 | `RC_wf_unpinned_exit` | Step counts: a thread retires one value, exits, retires one more after its exit and exits again, while another pins and unpins: the second exit claims a tid and submits. | nodes 9, RF 2, steps counted yes | pass |
 | `RC_wf_unpinned_flush` | Step counts: a thread that never pinned retires one value (claiming a tid), flushes and exits while another pins and unpins. | nodes 6, RF 2, steps counted yes | pass |
 | `RC_find_help_torn_request` | A helper that read a pinner's first request, (INVPTR, 0), while the pinner goes through later cycles: its check of the request can read a later request's INVPTR with the 0 of that request's self-completion; the era's seqno ends its loop. | nodes 7, RF 5, EF 1, pin attempts 1, epochs 8, steps counted yes | pass |
@@ -997,17 +1004,20 @@ abbreviate `RetireFreq`, `EpochFreq`, `MaxCache` and `MaxEpoch`; recycle is `Rec
 | `RC_mut_filler_freed_early` | filler_freed_early: a placement frees its fillers as soon as it placed the batch, while a slot still holds one; the slot's traversal touches a freed node. | as `RC_exit_pad` | `NoUseAfterFree` broken |
 | `RC_mut_drain_before_leave` | drain_before_leave: the outermost drop takes its list with the slot still active, drains, and only then stores INVPTR, so a node inserted during the drain is lost. | as `RC_leave_race` | `NoLoss` broken |
 | `RC_mut_nested_destructors` | nested_destructors (kovan 0.2.3): flush raises the pin count around the destructors it runs, so a destructor's pin enters no slot while the thread's own slot is inactive, and its load is unprotected. | as `RC_flush_dtor_load` | `NoUseAfterFree` broken |
+| `RC_mut_nested_destructors_2first` | `RC_mut_nested_destructors`, the part in which thread 2 makes its first operation before thread 1 starts ("Scenarios checked in parts"). | as `RC_mut_nested_destructors` | `NoUseAfterFree` broken |
 | `RC_mut_pin_skips_readers` | pin_skips_activation, the programs of `RC_swap_readers`: the fast-path pins activate nothing, so the flush's scan finds no reader slot active and the flush frees the old value while a reader holds it. | as `RC_swap_readers`, nodes 2 | `NoUseAfterFree` broken |
 | `RC_mut_early_free_readers` | early_free, the programs of `RC_swap_readers`: one reader's drop frees the batch placed in both readers' slots while the other reader holds the old value. | as `RC_swap_readers` | `NoUseAfterFree` broken |
 | `RC_mut_tag_clear_late_readers` | tag_clear_late, the programs of `RC_swap_readers_turn`: the reader's second pin clears the tag after its exchange, so the flush's insert takes its filler back out of the active slot. | as `RC_swap_readers_turn` | `PinnedIsActive` broken |
 | `RC_mut_no_era_check_birth` | no_era_check, the programs of `RC_era`, checked against the era rule alone: a load that does not compare the epoch leaves a node born after the reservation unprotected. | as `RC_era` | `EraCoversBirth` broken |
 | `RC_mut_tid_released_early` | tid_released_early: an exit releases its tid after leaving its slot, before the drops it runs enter the slot the next owner took. | as `RC_exit_tid_steal`, the release before the drops | `NoUseAfterFree` broken |
 | `RC_mut_cache_copied` | cache_copied: a full cache is freed from a copy while its cell still holds it, so a traversal re-entered from a drop frees it again. | nodes 9, EF 1, cache 0 | `NoDoubleFree` broken |
+| `RC_mut_cache_copied_held` | `RC_mut_cache_copied` on the programs of `RC_reenter_help_held`. | as `RC_mut_cache_copied` | `NoDoubleFree` broken |
 | `RC_mut_help_before_submit` | help_before_submit: a retire helps and advances the epoch before its batch step, which then finalizes the batch its cells hold after nested retires emptied them, with no check. | nodes 9, EF 1, cache 0 | `NoNullDeref` broken |
 | `RC_mut_ttas_locks` | ttas_locks: tids change hands under a spin lock; a thread stopped holding it stops every first pin. | nodes 8 | `Thread2Ends` broken |
 | `RC_mut_exit_handle_unreachable` | exit_handle_unreachable: a drop an exit runs finds no handle: its pin pins nothing and its load checks no epoch. | cells 2, nodes 13 | `NoUseAfterFree` broken |
 | `RC_mut_slow_path_frees` | slow_path_frees: a slow path frees the full cache at its traversals, the detached list's before the republication, running drops while its slot is closed to new batches: a batch a drop retires skips the slot. | cells 2, nodes 8, RF 2, cache 0, pin attempts 1 | `NoUseAfterFree` broken |
 | `RC_mut_detach_unclosed` | detach_unclosed: a detach retries its compare-exchange of the list without closing the era first, so new retires keep failing it. | threads 3, tids 3, nodes 12, pin attempts 1 | `DetachNotStarved` broken |
+| `RC_mut_detach_unclosed_drop` | `RC_mut_detach_unclosed` on the programs of `RC_hand_over_drop`. | as `RC_mut_detach_unclosed` | `DetachNotStarved` broken |
 | `RC_mut_help_follows_next_request` | help_follows_next_request: a helper's loop goes on while the pending thread has any request open, its compare-exchange expecting the request read last, so it runs through the epoch advances of the pending thread's later requests. | nodes 8, RF 6, EF 1, pin attempts 1, epochs 8, steps counted yes | `LoopBounds` broken |
 | `RC_mut_help_no_seqno_check` | help_no_seqno_check: a helper goes on while its check reads the request it started with, without the era's seqno, so a torn read of a later request keeps it passing through the pinner's later cycles. | nodes 7, RF 5, EF 1, pin attempts 1, epochs 8, steps counted yes | `LoopBounds` broken |
 | `RC_mut_stale_birth` | stale_birth: a thread that advances the epoch keeps stamping its allocations with the epoch it cached before. | threads 1, tids 1, nodes 3, EF 1 | `BirthFresh` broken |
@@ -1035,34 +1045,161 @@ abbreviate `RetireFreq`, `EpochFreq`, `MaxCache` and `MaxEpoch`; recycle is `Rec
 | `RC_wit_cache_free` | a traversal frees the full cache first. | threads 1, tids 1, nodes 8, EF 1, cache 0, load attempts 1 | `NoCacheFreeW` broken |
 | `RC_wit_second_round` | an exit's second round places what its first round's drops retired. | threads 1, tids 1, nodes 5, RF 2, EF 4 | `NoSecondRoundW` broken |
 | `RC_wit_closed_skip` | a scan skips a slot whose era a detach closed. | threads 3, tids 3, nodes 12, pin attempts 1 | `NoClosedSkipW` broken |
+| `RC_wit_closed_skip_drop` | `RC_wit_closed_skip` on the programs of `RC_hand_over_drop`. | as `RC_wit_closed_skip` | `NoClosedSkipW` broken |
 | `RC_wit_helper_detach` | a helper detaches the pending thread's list. | threads 3, tids 3, nodes 12, pin attempts 1 | `NoHelperDetachW` broken |
+| `RC_wit_helper_detach_drop` | `RC_wit_helper_detach` on the programs of `RC_hand_over_drop`. | as `RC_wit_helper_detach` | `NoHelperDetachW` broken |
 | `RC_wit_undo` | an insert finds its slot left and takes its node back. | cells 2, nodes 9 | `NoUndoW` broken |
+| `RC_wit_wf_undo` | an insert finds its slot left and takes its node back, on the programs of `RC_wf_exit`: that part reaches the case whose steps it counts. | as `RC_wit_undo` | `NoUndoW` broken |
+| `RC_wit_wf_undo_2first` | an insert finds its slot left and takes its node back, on the programs of `RC_wf_exit_2first`: that part reaches the case whose steps it counts. | as `RC_wit_undo` | `NoUndoW` broken |
 | `RC_wit_broken_link` | a traversal takes a node before its inserter links it, and the inserter traverses what it displaced. | nodes 9, cache 0 | `NoBrokenLinkW` broken |
 | `RC_wit_reentrant_transition` | a drop pins outermost and enters inside a retire. | threads 1, tids 1, nodes 3 | `NoReentrantTransitionW` broken |
 | `RC_recycle` | A reader holding what it loaded while a writer replaces and retires it and flushes between its writes, so later writes take freed nodes back from the pool while the reader loads again. | nodes 12, recycle | pass |
+| `RC_recycle_2first` | `RC_recycle`, the part in which thread 2 makes its first operation before thread 1 starts ("Scenarios checked in parts"). | as `RC_recycle` | pass |
 | `RC_recycle_dtor_write` | Node 1 retired with a fresh node in one batch, the fresh node freed first; node 1's drop, in the same walk, reads cell 2 and replaces it with the node just freed, taken back from the pool, while thread 2 replaces cell 2. | cells 2, nodes 14, recycle | pass |
+| `RC_recycle_dtor_write_2first` | `RC_recycle_dtor_write`, the part in which thread 2 makes its first operation before thread 1 starts ("Scenarios checked in parts"). | as `RC_recycle_dtor_write` | pass |
 | `RC_recycle_dtor_read` | The same, while thread 2 holds cell 2's value under a guard. | cells 2, nodes 12, recycle | pass |
 | `RC_recycle_stale` | `RC_recycle` with stale_reuse: the recycler skips `RetiredNode::new`, so a node goes out again with the header and birth epoch kovan left on it. Every invariant but `BirthFresh`. | nodes 12, recycle | pass |
+| `RC_recycle_stale_2first` | `RC_recycle_stale`, the part in which thread 2 makes its first operation before thread 1 starts ("Scenarios checked in parts"). | as `RC_recycle_stale` | pass |
 | `RC_recycle_dtor_stale_write` | `RC_recycle_dtor_write` with stale_reuse. Every invariant but `BirthFresh`. | cells 2, nodes 14, recycle | pass |
+| `RC_recycle_dtor_stale_write_2first` | `RC_recycle_dtor_stale_write`, the part in which thread 2 makes its first operation before thread 1 starts ("Scenarios checked in parts"). | as `RC_recycle_dtor_stale_write` | pass |
 | `RC_recycle_dtor_stale_read` | `RC_recycle_dtor_read` with stale_reuse. Every invariant but `BirthFresh`. | cells 2, nodes 12, recycle | pass |
 | `RC_recycle_stale_link_next` | `RC_recycle` with stale_reuse_link_next: no `RetiredNode::new`, and the pool links its nodes through the header's first word (`next`), which the reuse keeps. Every invariant but `BirthFresh`. | nodes 12, recycle | pass |
-| `RC_recycle_stale_lag` | stale_reuse on a lagging thread: thread 1 pins at the first epoch and waits while thread 2's flushes advance the epoch and free a node it stamped later into the pool; thread 1 takes that node back with a write and flushes while thread 2 loads the cell. Every invariant but `BirthFresh`. | nodes 13, recycle | pass |
+| `RC_recycle_stale_link_next_2first` | `RC_recycle_stale_link_next`, the part in which thread 2 makes its first operation before thread 1 starts ("Scenarios checked in parts"). | as `RC_recycle_stale_link_next` | pass |
+| `RC_recycle_stale_lag` | stale_reuse on a lagging thread: thread 1 pins at the first epoch and waits while thread 2's flushes advance the epoch and free a node it stamped later into the pool; thread 1 takes that node back with a write and flushes while thread 2 loads the cell. Thread 2 starts once thread 1 has pinned ("Scenarios checked in parts"). Every invariant but `BirthFresh`. | nodes 13, recycle | pass |
 | `RC_mut_reuse_retired` | reuse_retired: the recycler takes a node still in a retirement batch, its destructor not yet run. | nodes 12, recycle | `NoUseAfterFree` broken |
+| `RC_mut_reuse_retired_2first` | `RC_mut_reuse_retired`, the part in which thread 2 makes its first operation before thread 1 starts ("Scenarios checked in parts"). | as `RC_mut_reuse_retired` | `NoUseAfterFree` broken |
 | `RC_mut_read_after_dealloc` | read_after_dealloc: the reclamation walk reads a node's batch_next after its destructor handed the node to the pool. | nodes 10, EF 1, recycle (P_recycle_walk) | `NoUseAfterFree` broken |
 | `RC_mut_stale_link_birth` | stale_reuse_link_birth: no `RetiredNode::new`, and the pool links its nodes through the word of `birth_epoch`, so a reused node goes out with a pointer for its birth epoch. | nodes 12, recycle | `NoUseAfterFree` broken |
+| `RC_mut_stale_link_birth_2first` | `RC_mut_stale_link_birth`, the part in which thread 2 makes its first operation before thread 1 starts ("Scenarios checked in parts"). | as `RC_mut_stale_link_birth` | `NoUseAfterFree` broken |
 | `RC_mut_pool_lock_held` | pool_lock_held: a recycler holds its pool's lock from a write's take until the retire of the old value returns; that retire frees the value's batch at once, and the destructor, on the same thread, waits for the lock. | threads 1, tids 1, nodes 3, recycle | deadlock |
 | `RC_mut_cache_ahead` | cache_ahead, the programs of `RC_two_loads`: the reader's raise caches the epoch it read and leaves its slot's word as it was. | as `RC_two_loads` | `CacheBelowPublished` broken |
 | `RC_mut_early_free` | early_free, the programs of `RC_exit_tid`: three pinned threads, so a batch goes into two slot lists, freed one traversal early. | as `RC_exit_tid` | `ListsHoldNoFreed` broken |
 | `RC_mut_help_hands_pointer` | help_hands_pointer, the programs of `RC_find_help_torn_request`: the helper's result carries a pointer. | as `RC_find_help_torn_request` | `WellFormed` broken |
 | `RC_wit_reuse` | a section holds a node in a later incarnation than its first. | nodes 12, recycle | `NoHeldReusedW` broken |
+| `RC_wit_reuse_2first` | `RC_wit_reuse`, the part in which thread 2 makes its first operation before thread 1 starts ("Scenarios checked in parts"). | as `RC_wit_reuse` | `NoHeldReusedW` broken |
 | `RC_wit_dtor_reuse_write` | a drop, run inside a reclamation walk, takes a node from the pool (`RC_recycle_dtor_write`'s programs). | cells 2, nodes 14, recycle | `NoDtorReuseW` broken |
+| `RC_wit_dtor_reuse_write_2first` | `RC_wit_dtor_reuse_write`, the part in which thread 2 makes its first operation before thread 1 starts ("Scenarios checked in parts"). | as `RC_wit_dtor_reuse_write` | `NoDtorReuseW` broken |
 | `RC_wit_dtor_reuse_read` | the same on `RC_recycle_dtor_read`'s programs. | cells 2, nodes 12, recycle | `NoDtorReuseW` broken |
 | `RC_wit_stale_reuse` | a recycled node is about to go out with a birth epoch older than the one `RetiredNode::new` would stamp. | nodes 12, recycle | `NoStaleReuseW` broken |
+| `RC_wit_stale_reuse_2first` | `RC_wit_stale_reuse`, the part in which thread 2 makes its first operation before thread 1 starts ("Scenarios checked in parts"). | as `RC_wit_stale_reuse` | `NoStaleReuseW` broken |
 | `RC_wit_stale_later` | a recycled node is about to go out with a birth epoch later than the one `RetiredNode::new` would stamp on the recycling thread. | nodes 13, recycle | `NoStaleLaterW` broken |
 | `RC_wf_recycle` | Step counts with recycling: a reader in two guards while a writer replaces cell 1 three times and flushes between, taking back freed nodes. | nodes 8, recycle, steps counted yes | pass |
+| `RC_wf_recycle_2first` | `RC_wf_recycle`, the part in which thread 2 makes its first operation before thread 1 starts ("Scenarios checked in parts"). | as `RC_wf_recycle` | pass |
 | `RC_wf_recycle_dtor` | Step counts with reuse inside a walk: node 1's drop takes back the node the same walk freed a step before. | cells 2, nodes 8, recycle, steps counted yes | pass |
+| `RC_wf_recycle_dtor_2first` | `RC_wf_recycle_dtor`, the part in which thread 2 makes its first operation before thread 1 starts ("Scenarios checked in parts"). | as `RC_wf_recycle_dtor` | pass |
 | `RC_wit_wf_reuse` | in `RC_wf_recycle`'s setting, a section holds a node in a later incarnation. | nodes 8, recycle, steps counted yes | `NoHeldReusedW` broken |
+| `RC_wit_wf_reuse_2first` | `RC_wit_wf_reuse`, the part in which thread 2 makes its first operation before thread 1 starts ("Scenarios checked in parts"). | as `RC_wit_wf_reuse` | `NoHeldReusedW` broken |
 | `RC_wit_wf_dtor_reuse` | in `RC_wf_recycle_dtor`'s setting, a drop inside a walk takes a node from the pool. | cells 2, nodes 8, recycle, steps counted yes | `NoDtorReuseW` broken |
+| `RC_wit_wf_dtor_reuse_2first` | `RC_wit_wf_dtor_reuse`, the part in which thread 2 makes its first operation before thread 1 starts ("Scenarios checked in parts"). | as `RC_wit_wf_dtor_reuse` | `NoDtorReuseW` broken |
+
+## Scenarios checked in parts
+
+A configuration has the 58 minutes of one CI job at most (`../run_tlc.sh`, `TLC_LIMIT`), and a
+model that outgrows that is cut down, not given more time. The same configuration takes up to
+twice as long on one CI runner as on another (`RC_wf_exit`, whole: 26 minutes in one run, 52 in
+the next), and a share is dealt about 25 minutes of configurations, so a scenario stays whole
+only where it took a quarter of an hour at most. The ones below took longer with every
+interleaving of their threads allowed. Each is checked in parts instead: programs that put an
+order on where its threads start (`After`, MC_Reclaim.tla), each part a configuration of its
+own that must pass on its own. A part has its own copy of the scenario's mutations and
+witnesses wherever it can show them, so no part passes by not reaching its case; where a part
+cannot show one, this section says so.
+
+The parts of a scenario do not add up to the whole: what each paragraph lists as left out is not
+checked. The times are those of CI runs of the uncut configurations, on a four-core runner; the
+seconds of the parts are in `../ci-seconds.txt`.
+
+### Two threads, two parts
+
+The configuration named for the scenario has thread 2 start once thread 1 has made its first
+operation, and its `_2first` configuration has thread 1 start once thread 2 has made its first.
+A thread's first operation is its pin in every one of these programs, so the two parts hold every
+run in which one thread's first pin is complete before the other's begins. Left out: the runs in
+which the two first pins overlap. Two first pins that overlap are checked by every two-thread
+configuration that is whole, under those configurations' programs.
+
+| programs | whole | configurations, each with a `_2first` part |
+|---|---|---|
+| `P_recycle` | 35 to 40 min | `RC_recycle`, `RC_recycle_stale`, `RC_recycle_stale_link_next`, `RC_mut_reuse_retired`, `RC_mut_stale_link_birth`, `RC_wit_reuse`, `RC_wit_stale_reuse` |
+| `P_recycle_dtor_write` | 20 to 37 min | `RC_recycle_dtor_write`, `RC_recycle_dtor_stale_write`, `RC_wit_dtor_reuse_write` |
+| `P_wf_recycle` | 19 min | `RC_wf_recycle`, `RC_wit_wf_reuse` |
+| `P_wf_recycle_dtor` | no verdict in 55 min | `RC_wf_recycle_dtor`, `RC_wit_wf_dtor_reuse` |
+| `P_flush_dtor_load` | no verdict in 55 min | `RC_flush_dtor_load`, `RC_mut_nested_destructors` |
+| `P_wf_exit` | 26 to 52 min | `RC_wf_exit`, with `RC_wit_wf_undo` |
+
+`RC_wf_exit` ran `P_exit_dtor`, which `RC_exit_dtor` and `RC_wit_undo` still run whole. The
+step-counted check has programs of its own now (`P_wf_exit`, `P_wf_exit_2first`), and
+`RC_wit_wf_undo` and `RC_wit_wf_undo_2first` are `RC_wit_undo` on them.
+
+`P_wf_pin` (whole: 34 minutes) is named the other way round. `RC_wf_pin` is the part in which the
+retiring thread makes its first operation before the pinner starts, and `RC_wf_pin_1first` the
+part in which the pinner's first pin comes first. `no_help` breaks `LoopBounds` in the first and
+TLC finds no violation of it in the second: `RC_mut_no_help` stays on `P_wf_pin`, and
+`RC_wf_pin_1first` has no mutation of its own.
+
+`P_recycle_lag` (`RC_recycle_stale_lag`, `RC_wit_stale_later`; whole: 23 minutes) has one part
+only: thread 2 starts once thread 1 has pinned, which is the scenario as it is told (thread 1
+pins at the first epoch, before any flush). `RC_wit_stale_later` breaks its witness on it. Left
+out: thread 1's pin after thread 2's first pin, or overlapping it.
+
+### Three threads
+
+- **`P_exit_pad2`** (`RC_exit_pad2`; whole: 21 to 29 minutes). The second reader pins once the
+  first has. The two readers run the same program, so the other order is this check with their
+  names exchanged. Left out: the runs in which the two readers' pins overlap.
+- **`P_tag_race`** (`RC_tag_race`, `RC_mut_no_insert_recheck`; whole: no verdict in 58 minutes).
+  The pins come in order, thread 1's, then thread 2's, then thread 3's, and thread 1 pins again
+  once thread 2 is done. `no_insert_recheck` is caught on this program. Left out: a retiring
+  thread's pin before thread 1's or overlapping it; the two retiring threads' pins overlapping
+  each other; and thread 1's second pin and drop while thread 2 still runs (they meet thread 3's
+  retire and flush only).
+- **`P_leave_race3`** (`RC_leave_race3`; whole: no verdict in 58 minutes), in three parts by
+  where thread 3's section falls against thread 2's two retires:
+  - `RC_leave_race3`: thread 3 pins once thread 2 has made its first retire, and drops.
+  - `RC_leave_race3_first`: thread 3 pins once thread 2 has pinned, and thread 2's second retire
+    waits for thread 3's drop.
+  - `RC_leave_race3_pinned`: thread 3 pins before thread 2 starts and drops at any moment;
+    thread 2 retires once.
+
+  Thread 3 has one section in every part, where the whole has two. Left out: thread 3's pin
+  overlapping thread 2's; a section of thread 3 that begins under the first retire and ends
+  under the second; thread 3 pinned from before thread 2's start with two retires (with one
+  retire and no order at all: no verdict in 55 minutes); and a second section of thread 3 (with
+  it free the first part took 42 minutes, and 20 with it held back until thread 2 has exited,
+  when nothing retires any more).
+- **`P_hand_over`** (`RC_hand_over`, `RC_mut_detach_unclosed`, `RC_wit_closed_skip`,
+  `RC_wit_helper_detach`; whole: no verdict in ten minutes, and none in 25 for the orders between
+  the whole and these parts), in two parts, each with the mutation and both witnesses:
+  - `RC_hand_over`: thread 3's two fillers come first, then thread 1's pin and thread 2's first
+    retire and flush in any order; thread 3's third retire starts once that flush is done,
+    against thread 2's second retire and flush. Thread 1 keeps its guard.
+  - `RC_hand_over_drop` (and the `_drop` copies): the same with thread 1 dropping its guard at
+    any moment after its pin, thread 3's third retire starting once thread 2's second retire is
+    made: against the second flush, the one that completes the hand-over.
+
+  Left out: fillers allocated while thread 1 pins or thread 2's first retire and flush run; the
+  third retire before the first flush is done; and thread 1's drop together with a third retire
+  that meets thread 2's second retire.
+- **`P_reenter_help`** (`RC_reenter_help`, `RC_mut_cache_copied`; whole: no verdict in 58
+  minutes), in two parts with the two requests one after the other. Each has `cache_copied`
+  and catches it by the path the scenario is for: the help of thread 1's last retire answers
+  thread 2's request and frees the full cache, the drop that free runs retires, and that
+  retire's help reaches thread 3's request, pending by then.
+  - `RC_reenter_help`: thread 2 pins once thread 1 has made its first two operations, and thread
+    3 once thread 2 has dropped its guard.
+  - `RC_reenter_help_held` (and `RC_mut_cache_copied_held`): thread 2 keeps its guard, so its
+    slot stays active to the end, and thread 3 pins once thread 2's pin has ended. Neither
+    reader drops.
+
+  Left out: both requests pending at once, and so the first batch placed in both slots; thread
+  2's pin before thread 1's third operation; and thread 2's drop while thread 3's request is
+  pending. The orders between these parts and the whole reached no verdict in 55 minutes, or
+  passed without catching `cache_copied`.
+
+### What stays whole
+
+The longest reclaim configuration that is not in parts is `RC_late_pin` (13 to 15 minutes), and
+the next, `RC_exit_tid`, takes 8 to 11.
 
 ## Findings
 
