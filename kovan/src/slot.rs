@@ -363,6 +363,46 @@ const _: () = assert!(
 /// A page of thread slots, allocated on demand.
 struct SlotPage([ThreadSlots; SLOTS_PER_PAGE]);
 
+// A page is its groups and no byte more, so every group written is every byte of it written.
+const _: () = assert!(
+    core::mem::size_of::<SlotPage>() == SLOTS_PER_PAGE * core::mem::size_of::<ThreadSlots>()
+);
+
+impl SlotPage {
+    /// Writes a page of inactive slot groups at `at`, each group where it stays, every byte
+    /// of the page (`ThreadSlots::write_inactive`).
+    ///
+    /// # Safety
+    ///
+    /// `at` is valid for the write of a `SlotPage` and aligned for one. What it held is not
+    /// dropped.
+    unsafe fn write_inactive(at: *mut Self) {
+        // SAFETY: the place of the page's array is inside the page; nothing is read through
+        // the pointer.
+        let groups = unsafe { &raw mut (*at).0 }.cast::<ThreadSlots>();
+        for i in 0..SLOTS_PER_PAGE {
+            // SAFETY: `i` is inside the array, which the caller's contract makes valid for
+            // the write of each of its groups.
+            unsafe { ThreadSlots::write_inactive(groups.add(i)) };
+        }
+    }
+
+    /// A page of inactive slot groups, built in its allocation. Built as a value and moved
+    /// into its box, a page passes over the stack of the thread that makes it, all of its
+    /// `SLOTS_PER_PAGE` groups, and is copied from there, with whatever that stack held in
+    /// the bytes between the words: a thread whose stack is smaller than a page ran off it
+    /// at its first `pin()`.
+    fn boxed() -> Box<Self> {
+        let mut page = Box::<Self>::new_uninit();
+        // SAFETY: the box's memory is a page's and this call alone reaches it;
+        // `write_inactive` writes every byte of it, so what the box holds then is a page.
+        unsafe {
+            Self::write_inactive(page.as_mut_ptr());
+            page.assume_init()
+        }
+    }
+}
+
 /// Batch retirement frequency (try_retire every `freq` retires)
 pub(crate) const RETIRE_FREQ: usize = 64;
 
@@ -435,6 +475,32 @@ impl HelpState {
             parent: AtomicU64::new(0),
         }
     }
+
+    /// Moves the state's words to `at`, each to its own place. The bytes between them are
+    /// left as they are: a move of the whole state would leave those undefined.
+    ///
+    /// # Safety
+    ///
+    /// `at` is valid for the write of a `HelpState` and aligned for one. What it held is
+    /// not dropped.
+    unsafe fn write_words(self, at: *mut Self) {
+        // Every field is named: one added to the state does not compile until it is moved
+        // here too.
+        let Self {
+            result,
+            epoch,
+            pointer,
+            parent,
+        } = self;
+        // SAFETY: the caller's contract: each place is inside the state at `at`, and nothing
+        // is read through it.
+        unsafe {
+            (&raw mut (*at).result).write(result);
+            (&raw mut (*at).epoch).write(epoch);
+            (&raw mut (*at).pointer).write(pointer);
+            (&raw mut (*at).parent).write(parent);
+        }
+    }
 }
 
 /// Per-thread slot group: first (list+seqno), epoch (epoch+seqno) and state
@@ -448,6 +514,9 @@ pub(crate) struct ThreadSlots {
     pub(crate) state: [HelpState; SLOTS_PER_THREAD],
 }
 
+// A pair is its two words and no byte more, so a pair written is every byte of it written.
+const _: () = assert!(core::mem::size_of::<WordPair>() == 2 * core::mem::size_of::<u64>());
+
 impl ThreadSlots {
     fn new() -> Self {
         // Initialize: first.lo = INVPTR (inactive), first.hi = 0 (seqno)
@@ -457,6 +526,36 @@ impl ThreadSlots {
             first: core::array::from_fn(|_| WordPair::new(INVPTR as u64, 0)),
             epoch: core::array::from_fn(|_| WordPair::new(ERA_INACTIVE, 0)),
             state: core::array::from_fn(|_| HelpState::new()),
+        }
+    }
+
+    /// Writes an inactive slot group at `at`, in place: every byte of the group zero first,
+    /// the bytes between its words too, so that nothing the memory held before stays in
+    /// it; then every word of [`new`](Self::new) moved to its place.
+    ///
+    /// # Safety
+    ///
+    /// `at` is valid for the write of a `ThreadSlots` and aligned for one. What it held is
+    /// not dropped.
+    unsafe fn write_inactive(at: *mut Self) {
+        // Every field is named: one added to the group does not compile until it is moved
+        // here too.
+        let Self {
+            first,
+            epoch,
+            state,
+        } = Self::new();
+        // SAFETY: the caller's contract: the group at `at` may be written whole, each place
+        // below is inside it, and nothing is read through it. The pairs are written as
+        // arrays, which have no byte outside their pairs; a help state has bytes between
+        // its words, so its words are moved one by one and those bytes stay zero.
+        unsafe {
+            at.write_bytes(0, 1);
+            (&raw mut (*at).first).write(first);
+            (&raw mut (*at).epoch).write(epoch);
+            for (i, help) in state.into_iter().enumerate() {
+                help.write_words(&raw mut (*at).state[i]);
+            }
         }
     }
 
@@ -548,12 +647,12 @@ pub(crate) fn advance_epoch() -> u64 {
     EPOCH.fetch_add(1, Ordering::AcqRel) + 1
 }
 
-/// Null-initialized page table constant for use in array initialization.
-#[allow(clippy::declare_interior_mutable_const)]
-const NULL_PAGE: AtomicPtr<SlotPage> = AtomicPtr::new(core::ptr::null_mut());
-
 impl ASMRState {
-    fn new() -> Self {
+    /// The state a process starts with, built in its allocation: no page, no thread in the
+    /// slow path, no ID handed out and none released. Built as a value and moved into its box
+    /// it would pass over the stack of the thread that first uses kovan, and be copied from
+    /// there.
+    fn boxed() -> Box<Self> {
         // The DCAS protocol mixes sub-word AtomicU64 operations with
         // AtomicU128 compare-exchange on the same 16 bytes. That is only
         // coherent when the 128-bit atomics are genuine hardware atomics.
@@ -567,20 +666,25 @@ impl ASMRState {
             "kovan requires lock-free 128-bit atomics \
              [x86_64: cmpxchg16b; aarch64: ldxp/stxp OR LSE; s390x: cdsg]"
         );
-        Self {
-            pages: [NULL_PAGE; MAX_PAGES],
-            slow_counter: AtomicU64::new(0),
-            next_tid: AtomicUsize::new(0),
-            released: [const { AtomicU64::new(0) }; MAX_THREADS / 64],
-        }
+        // SAFETY: all-zero bytes are that state. `AtomicPtr`, `AtomicU64` and `AtomicUsize` have
+        // the bit validity of the pointer and the integers they hold: a zeroed pointer is null,
+        // a zeroed integer zero, and the state is made of nothing else.
+        let state = unsafe { Box::<Self>::new_zeroed().assume_init() };
+        // Every field is named: one added to the state does not compile until it is named
+        // here too, where zero bytes have to be the value it starts with.
+        let Self {
+            pages: _,
+            slow_counter: _,
+            next_tid: _,
+            released: _,
+        } = &*state;
+        state
     }
 
     /// Ensure the page at `page_idx` is allocated. Uses CAS to handle races.
     fn ensure_page(&self, page_idx: usize) {
         if self.pages[page_idx].load(Ordering::Acquire).is_null() {
-            let page = Box::into_raw(Box::new(SlotPage(core::array::from_fn(|_| {
-                ThreadSlots::new()
-            }))));
+            let page = Box::into_raw(SlotPage::boxed());
             if self.pages[page_idx]
                 .compare_exchange(
                     core::ptr::null_mut(),
@@ -721,5 +825,8 @@ static GLOBAL: OnceBox<ASMRState> = OnceBox::new();
 /// Get reference to global ASMR state
 #[inline]
 pub(crate) fn global() -> &'static ASMRState {
-    GLOBAL.get_or_init(|| Box::new(ASMRState::new()))
+    GLOBAL.get_or_init(ASMRState::boxed)
 }
+
+#[cfg(test)]
+mod tests;

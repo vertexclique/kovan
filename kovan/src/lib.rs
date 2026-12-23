@@ -160,7 +160,7 @@
 // - x86_64 / aarch64 / s390x use the `native` WordPair, which mixes sub-word
 //   AtomicU64 accesses with a 128-bit compare-exchange over the same 16
 //   bytes. That is only coherent with genuine hardware DCAS, which
-//   `ASMRState::new` asserts via `AtomicU128::is_lock_free()`.
+//   `ASMRState::boxed` asserts via `AtomicU128::is_lock_free()`.
 // - Every other target (wasm32, i686, ...) uses the `fallback` WordPair,
 //   which routes *all* access through a single AtomicU128 and so stays
 //   coherent even when `portable-atomic` emulates that atomic with a lock.

@@ -84,6 +84,11 @@ Lean: install elan once (`proofs/lean/README.md` says how). The recipes run
   against two readers on the pin's fast path), 149 configurations: 79 that must pass and 70
   mutations and witnesses that must fail (the era tag and the pin's activation add 3 and 4, the
   writer and two readers 3 and 3; the count of the last CI run is the one that counts).
+- `tla/firstuse/`: the first use of `kovan` (the table a process makes once, the pages of slot
+  groups made on demand, each built in its own allocation and published by a compare-and-swap
+  whose loser frees what it built, the IDs handed out over the pages, a thread's read of its
+  slots and a retire's scan), 17 configurations: 5 that must pass and 12 mutations and witnesses
+  that must fail.
 - `tla/chained/`: `kovan_map::HashMap`, the chained map (the link words, the writes, the walks,
   the conditional writes, the freezing migration and clear), 47 configurations: 26 that must
   pass and 21 that must fail.
