@@ -25,6 +25,7 @@ use std::any::Any;
 use std::collections::BTreeSet;
 use std::fmt;
 use std::hash::{Hash, Hasher};
+use std::io::Write;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once};
 use std::thread::{self, Thread};
@@ -200,7 +201,11 @@ fn watch(limit: Duration) -> ! {
             Some((age, on)) => match limit.checked_sub(age) {
                 Some(left) => left,
                 None => {
-                    eprintln!(
+                    // Written to the process's own stderr: what this thread prints the
+                    // usual way goes where the test that started it has its output kept,
+                    // and that is never shown once the process is ended.
+                    let _ = writeln!(
+                        std::io::stderr(),
                         "a case of the property on thread `{}` did not end in {limit:?}: \
                          the process ends here. The run's seed is in .ephyra/seeds/.",
                         on.name().unwrap_or("?")

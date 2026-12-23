@@ -145,17 +145,13 @@ fn together_raises_at_its_callers_line() {
 const LIMIT_MS: u64 = 300;
 
 /// Runs the ignored test `name` of this file in a process of its own, a case limited to
-/// [`LIMIT_MS`], and answers how the process ended and what it wrote. The test runs on a
-/// thread of its name (two test threads: with one, the tests run on the main thread).
+/// [`LIMIT_MS`], and answers how the process ended and what it wrote. The process runs as
+/// the tests of a property do, what its tests print kept by the test harness until one
+/// fails: what it says when it is ended has to reach its stderr all the same. The test runs
+/// on a thread of its name (two test threads: with one, the tests run on the main thread).
 fn alone(name: &str) -> (bool, String) {
     let mut child = Command::new(std::env::current_exe().expect("the path of this test"))
-        .args([
-            "--ignored",
-            "--exact",
-            name,
-            "--nocapture",
-            "--test-threads=2",
-        ])
+        .args(["--ignored", "--exact", name, "--test-threads=2"])
         .env("KOVAN_PBT_CASE_LIMIT_MS", LIMIT_MS.to_string())
         .stdin(Stdio::null())
         .stdout(Stdio::null())
