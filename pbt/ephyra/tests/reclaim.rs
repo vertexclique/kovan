@@ -16,8 +16,11 @@
 //!   first use of kovan runs on a small stack).
 
 use ephyra::prelude::*;
-use kovan::{Atomic, Guard, RetiredNode, Shared, flush, pin, retire};
-use kovan_pbt_ephyra::{DEADLINE, Gate, Ledger, Tracked, said, serial, together};
+use kovan::{Atomic, Guard, flush, pin};
+use kovan_pbt_ephyra::nodes::{
+    Node, Retire, Seen, exchange, kept, look, node, read, retire_node, shared,
+};
+use kovan_pbt_ephyra::{DEADLINE, Gate, Ledger, said, serial, together};
 use std::ptr;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -25,94 +28,8 @@ use std::thread;
 
 const CELLS: usize = 4;
 
-/// A node as `retire` wants it: boxed, its `RetiredNode` first.
-#[repr(C)]
-struct Node {
-    _retired: RetiredNode,
-    value: Tracked,
-}
-
-fn node(value: Tracked) -> *mut Node {
-    Box::into_raw(Box::new(Node {
-        _retired: RetiredNode::new(),
-        value,
-    }))
-}
-
-fn shared<'g>(node: *mut Node) -> Shared<'g, Node> {
-    // SAFETY: null, or a node of this test that no one has retired yet.
-    unsafe { Shared::from_raw(node) }
-}
-
-fn retire_node(node: *mut Node) {
-    if !node.is_null() {
-        // SAFETY: a boxed `Node`, whose first field is its `RetiredNode`, unlinked from the
-        // one cell that named it by the caller, which retires it here and nowhere else.
-        unsafe { retire(node) };
-    }
-}
-
-/// Where the node an exchange replaced is retired.
-#[derive(Debug, Clone, Copy, Arbitrary)]
-enum Retire {
-    AfterTheGuard,
-    UnderTheGuard,
-}
-
-/// Puts `new` in `cell` and retires the node it replaced.
-fn exchange(cell: &Atomic<Node>, new: *mut Node, place: Retire) {
-    let guard = pin();
-    let old = cell.swap(shared(new), Ordering::AcqRel, &guard).as_raw();
-    match place {
-        Retire::AfterTheGuard => {
-            drop(guard);
-            retire_node(old);
-        }
-        Retire::UnderTheGuard => {
-            retire_node(old);
-            drop(guard);
-        }
-    }
-}
-
-/// A value read under a guard: what it was then, and where.
-struct Seen {
-    id: u64,
-    tag: u64,
-    node: *const Node,
-}
-
-/// Loads `cell` under `guard` and reads the value it names, if any.
-fn look(cell: &Atomic<Node>, guard: &Guard) -> Option<Seen> {
-    let loaded = cell.load(Ordering::Acquire, guard);
-    // SAFETY: loaded under `guard`, which outlives the reference.
-    let node = unsafe { loaded.as_ref() }?;
-    Some(Seen {
-        id: node.value.id(),
-        tag: node.value.tag(),
-        node,
-    })
-}
-
-/// [`look`], failing when the value it found was freed already.
-fn read(cell: &Atomic<Node>, guard: &Guard, ledger: &Ledger) -> Option<Seen> {
-    let seen = look(cell, guard)?;
-    assert!(
-        ledger.is_alive(seen.id),
-        "a cell named a value already freed"
-    );
-    Some(seen)
-}
-
-/// Whether the value `seen` was read from is still the one it was.
-///
-/// # Safety
-///
-/// The guard `seen` was read under is alive.
-unsafe fn kept(seen: &Seen, ledger: &Ledger) -> bool {
-    // SAFETY: the caller's contract: the node is protected by a live guard.
-    ledger.is_alive(seen.id) && unsafe { (*seen.node).value.tag() } == seen.tag
-}
+// SAFETY, for the calls of `nodes` below: a cell holds null or a node of `node`, and a node is
+// retired only by the `exchange` that unlinked it, or by the step that did.
 
 #[derive(Debug, Clone, Copy, Arbitrary)]
 struct Cell(#[ephyra(gen = gens::int(0usize..=CELLS - 1))] usize);
@@ -152,16 +69,19 @@ fn a_guard_keeps_what_it_loaded_and_a_flush_with_no_guard_frees_the_rest(
                 if let Some((guard, seen)) = held.last_mut() {
                     let loaded = cells[cell].load(Ordering::Acquire, guard).as_raw();
                     assert_eq!(loaded, model[cell], "step {at}: a load found another node");
-                    seen.extend(read(&cells[cell], guard, &ledger));
+                    // SAFETY: see `CELLS`.
+                    seen.extend(unsafe { read(&cells[cell], guard, &ledger) });
                 }
             }
             Step::Replace(Cell(cell), place) => {
                 let new = fresh();
-                exchange(&cells[cell], new, place);
+                // SAFETY: see `CELLS`; `new` is fresh.
+                unsafe { exchange(&cells[cell], new, place) };
                 model[cell] = new;
             }
             Step::Empty(Cell(cell), place) => {
-                exchange(&cells[cell], ptr::null_mut(), place);
+                // SAFETY: see `CELLS`.
+                unsafe { exchange(&cells[cell], ptr::null_mut(), place) };
                 model[cell] = ptr::null_mut();
             }
             Step::CompareExchange(Cell(cell), with_present) => {
@@ -176,10 +96,12 @@ fn a_guard_keeps_what_it_loaded_and_a_flush_with_no_guard_frees_the_rest(
                 };
                 let expected = if with_present { present } else { other };
                 let guard = pin();
+                // SAFETY: see `CELLS`; neither pointer is followed past a retire.
+                let (expected_node, new_node) = unsafe { (shared(expected), shared(new)) };
                 let outcome = cells[cell]
                     .compare_exchange(
-                        shared(expected),
-                        shared(new),
+                        expected_node,
+                        new_node,
                         Ordering::AcqRel,
                         Ordering::Acquire,
                         &guard,
@@ -193,7 +115,8 @@ fn a_guard_keeps_what_it_loaded_and_a_flush_with_no_guard_frees_the_rest(
                         Ok(present),
                         "step {at}: an exchange against the present pointer lost"
                     );
-                    retire_node(present);
+                    // SAFETY: the exchange unlinked it.
+                    unsafe { retire_node(present) };
                     model[cell] = new;
                 } else {
                     assert_eq!(
@@ -235,7 +158,8 @@ fn a_guard_keeps_what_it_loaded_and_a_flush_with_no_guard_frees_the_rest(
 
     drop(held);
     for cell in &cells {
-        exchange(cell, ptr::null_mut(), Retire::AfterTheGuard);
+        // SAFETY: see `CELLS`.
+        unsafe { exchange(cell, ptr::null_mut(), Retire::AfterTheGuard) };
     }
     ledger.settle(0, "after the last guard dropped");
 }
@@ -267,15 +191,19 @@ fn readers_keep_what_they_loaded_while_other_threads_retire(
             match act {
                 Act::Read(Cell(cell)) => {
                     let guard = pin();
-                    read(&cells[cell], &guard, &ledger);
+                    // SAFETY: see `CELLS`.
+                    unsafe { read(&cells[cell], &guard, &ledger) };
                 }
                 Act::ReadAndHold(Cell(cell)) => {
                     let guard = pin();
-                    held = read(&cells[cell], &guard, &ledger).map(|seen| (guard, seen));
+                    // SAFETY: see `CELLS`.
+                    let seen = unsafe { read(&cells[cell], &guard, &ledger) };
+                    held = seen.map(|seen| (guard, seen));
                 }
                 Act::Write(Cell(cell), place) => {
                     let tag = ((thread as u64 + 1) << 32) | at as u64;
-                    exchange(&cells[cell], node(ledger.make(tag)), place);
+                    // SAFETY: see `CELLS`; the node is fresh.
+                    unsafe { exchange(&cells[cell], node(ledger.make(tag)), place) };
                 }
                 Act::Flush => flush(),
             }
@@ -291,7 +219,8 @@ fn readers_keep_what_they_loaded_while_other_threads_retire(
     });
 
     for cell in &cells {
-        exchange(cell, ptr::null_mut(), Retire::AfterTheGuard);
+        // SAFETY: see `CELLS`.
+        unsafe { exchange(cell, ptr::null_mut(), Retire::AfterTheGuard) };
     }
     ledger.settle(0, "after every thread ended");
 }
@@ -339,7 +268,8 @@ fn readers_on_any_number_of_threads_and_any_stack_keep_what_they_loaded(crowd: C
                 // The thread's first pin: it claims an ID and, for the first thread of a
                 // page, builds the page.
                 let guard = pin();
-                let seen = look(&cell, &guard);
+                // SAFETY: see `CELLS`.
+                let seen = unsafe { look(&cell, &guard) };
                 // Carried out, not asserted here: a reader that failed on its way to the
                 // gate is one the others would wait for.
                 let alive_when_loaded = seen.as_ref().map(|seen| ledger.is_alive(seen.id));
@@ -362,7 +292,8 @@ fn readers_on_any_number_of_threads_and_any_stack_keep_what_they_loaded(crowd: C
     let mut alive_under_the_readers = false;
     if all_loaded {
         for tag in 1..=crowd.retired as u64 {
-            exchange(&cell, node(ledger.make(tag)), Retire::AfterTheGuard);
+            // SAFETY: see `CELLS`; the node is fresh.
+            unsafe { exchange(&cell, node(ledger.make(tag)), Retire::AfterTheGuard) };
         }
         flush();
         alive_under_the_readers = ledger.is_alive(first_id);
@@ -403,6 +334,7 @@ fn readers_on_any_number_of_threads_and_any_stack_keep_what_they_loaded(crowd: C
             crowd.readers
         );
     }
-    exchange(&cell, ptr::null_mut(), Retire::AfterTheGuard);
+    // SAFETY: see `CELLS`.
+    unsafe { exchange(&cell, ptr::null_mut(), Retire::AfterTheGuard) };
     ledger.settle(0, "after the readers left");
 }

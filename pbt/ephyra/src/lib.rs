@@ -20,6 +20,8 @@
 //! does not end (a wake-up that never comes inside a structure) ends the process with the
 //! property's name after [`CASE_LIMIT`].
 
+pub mod nodes;
+
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::any::Any;
 use std::collections::BTreeSet;

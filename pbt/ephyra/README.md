@@ -76,12 +76,16 @@ test file.
 | `tests/reclaim.rs` | which values a live guard has loaded | A guard keeps what it loaded, in any order of pins, retires, flushes and drops; a flush with no guard held frees everything retired; `compare_exchange` wins exactly against the present pointer; readers keep their value while other threads retire; the same with 1 to 300 readers at once, past one page of the thread table, on stacks from 32 KiB |
 | `tests/atom.rs` | a plain value, a plain `Option` | Every `Atom` and `AtomOption` operation; guards and removed values keep what they hold; no increment made through `rcu` is lost |
 | `tests/map.rs` | `std::collections::BTreeMap` | Every operation of `HashMap` and `HopscotchMap`, the conditional writes and their closure counts, `len`, iteration, clones, capacity; threads on keys of their own; increments of shared keys through `compute`; one winner per absent key |
-| `tests/queue.rs` | `VecDeque` | `ArrayQueue` as a bounded queue of the next power of two; `SegQueue` as an unbounded one; every value pushed by several threads comes out once, in its producer's order; every disruptor handler is handed every event in order |
-| `tests/channel.rs` | `VecDeque` | Both channel flavors through any number of handles: order, `is_full`, `is_empty`, disconnection of either end, `recv_deadline`; `select!` with a `default` arm; every message sent by several threads is received once, in its sender's order, a rendezvous channel included |
-| `tests/stm.rs` | a plain array | Reads, stores, commits, user errors and retries of transactions run one after another, with their commit and rollback hooks; transfers on several threads with a reader of every account |
-| `tests/mvcc.rs` | a model of snapshot isolation | Interleaved transactions at the three isolation levels: reads, atomic commits, write conflicts, serialization failures, commit timestamps, garbage collection below the watermark; transfers on several threads tried again until they commit |
+| `tests/queue.rs` | `VecDeque` | `ArrayQueue` as a bounded queue of the next power of two; `SegQueue` as an unbounded one; every value pushed by several threads comes out once, in its producer's order |
+| `tests/disruptor.rs` | the events published | Every disruptor handler is handed every event in order |
+| `tests/channel.rs` | `VecDeque` | Both channel flavors through any number of handles: order, `is_full`, `is_empty`, disconnection of either end, `recv_deadline`; every message sent by several threads is received once, in its sender's order, a rendezvous channel included |
+| `tests/select.rs` | a `VecDeque` per channel | `select!` with a `default` arm takes the head of a channel that has one |
+| `tests/stm.rs` | a plain array | Reads, stores, commits, user errors and retries of transactions run one after another, with their commit and rollback hooks |
+| `tests/stm_threads.rs` | a plain array | Transfers on several threads with a reader of every account |
+| `tests/mvcc.rs` | a model of snapshot isolation | Interleaved transactions at the three isolation levels: reads, atomic commits, write conflicts, serialization failures, commit timestamps, garbage collection below the watermark |
+| `tests/mvcc_threads.rs` | the balances the transfers leave | Transfers on several threads tried again until they commit, at every isolation level |
 
-Every file but the last also counts its values: each one handed to a
+Every file but `disruptor.rs` and the two of mvcc also counts its values: each one handed to a
 structure is dropped exactly once and never read after its drop
 (`src/lib.rs`). The books are kept outside the values, so a value read from
 freed or unwritten memory is counted, not followed. `tests/map.rs` checks its

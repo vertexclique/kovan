@@ -13,15 +13,13 @@
 //!   deadline.
 //! - A bounded channel holds its capacity and no more (`is_full`); `is_empty` says whether a
 //!   receive would find nothing.
-//! - `select!` with a `default` arm takes the head of a channel that has one and runs
-//!   `default` only when none has.
 //! - Every message sent is dropped exactly once, received or not.
 //! - On several threads, through a bounded channel of any capacity (`bounded(0)`, the
 //!   rendezvous channel, too) or an unbounded one, every message sent is received exactly
 //!   once and each receiver gets a sender's messages in the order they were sent.
 
 use ephyra::prelude::*;
-use kovan_channel::{RecvDeadline, bounded, select, unbounded};
+use kovan_channel::{RecvDeadline, bounded, unbounded};
 use kovan_pbt_ephyra::{Ledger, Tracked, serial, together};
 use std::collections::VecDeque;
 use std::time::Instant;
@@ -277,66 +275,6 @@ fn a_channel_is_a_fifo_that_tells_when_an_end_is_gone(
     drop(senders);
     drop(receivers);
     ledger.settle(0, "after both ends dropped");
-}
-
-#[derive(Debug, Clone, Arbitrary)]
-enum Offer {
-    SendFirst,
-    SendSecond,
-    Select,
-}
-
-#[ephyra::test(config = kovan_pbt_ephyra::config(), tests = 10_000)]
-fn a_select_with_a_default_takes_the_head_of_a_channel_that_has_one(
-    #[ephyra(gen = gens::vec(any::<Offer>()).len(0..=48))] offers: Vec<Offer>,
-) {
-    let _serial = serial();
-    let ledger = Ledger::new();
-    let (first_tx, first) = unbounded::<Tracked>();
-    let (second_tx, second) = bounded::<Tracked>(4);
-    let mut first_queue: VecDeque<Value> = VecDeque::new();
-    let mut second_queue: VecDeque<Value> = VecDeque::new();
-    let mut tags = 0u64;
-
-    for (at, offer) in offers.iter().enumerate() {
-        tags += 1;
-        match offer {
-            Offer::SendFirst => {
-                let message = ledger.make(tags);
-                first_queue.push_back(value(&message));
-                first_tx.send(message);
-            }
-            Offer::SendSecond => {
-                if second_queue.len() < 4 {
-                    let message = ledger.make(tags);
-                    second_queue.push_back(value(&message));
-                    second_tx.send(message);
-                }
-            }
-            Offer::Select => {
-                let nothing_ready = first_queue.is_empty() && second_queue.is_empty();
-                let taken = select! {
-                    message = first => Some((value(&message), first_queue.pop_front())),
-                    message = second => Some((value(&message), second_queue.pop_front()));
-                    default => None,
-                };
-                match taken {
-                    Some((got, head)) => assert_eq!(
-                        Some(got),
-                        head,
-                        "step {at}: select took a message that is not its channel's head"
-                    ),
-                    None => assert!(
-                        nothing_ready,
-                        "step {at}: select ran default with a message ready"
-                    ),
-                }
-            }
-        }
-    }
-
-    drop((first_tx, first, second_tx, second));
-    ledger.settle(0, "after both channels dropped");
 }
 
 #[derive(Debug, Clone, Arbitrary)]
