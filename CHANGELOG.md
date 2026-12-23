@@ -58,6 +58,13 @@ Every crate goes to 0.2.7.
   as before, and the ID is given back when the call is done. Tests:
   `kovan/src/guard/tests/held.rs` (`a_last_guard_dropped_inside_a_flush_leaves_the_exit_to_its_end`,
   `a_last_guard_dropped_inside_a_retire_leaves_the_exit_to_its_end`).
+- kovan: a thread no longer finds "no thread ID left" while one is free. Once all 65,536 IDs
+  had been handed out a claim made one pass over the released ones; when another thread took
+  the ID the pass had seen, and a third thread gave its own back into a part the pass was
+  already past, the claim found nothing and `pin()` panicked with an ID free. The pass is now
+  repeated while other threads take what it saw, and the claim gives up only after a pass that
+  found no released ID at all. While an ID never handed out is left, nothing changes. Found by
+  the model checker of the same check (D-6). Tests: `kovan/src/slot/tests/claim.rs`.
 
 ### Changed behaviour
 

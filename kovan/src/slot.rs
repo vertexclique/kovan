@@ -788,31 +788,18 @@ impl ASMRState {
     /// what does its work without an ID then (a retire, a flush, a thread's
     /// exit).
     ///
-    /// Wait-free, and no step waits for another thread. Step `TidClaim` is
-    /// one pass over the release words of the IDs handed out so far, with at
-    /// most one `fetch_and` per released bit the pass loaded: the bits it
-    /// tries come from its own load of the word, never from a reload, so a
-    /// word costs at most 64 claims whatever other threads release
-    /// meanwhile, and the pass at most `MAX_THREADS` in all. An ID another
-    /// thread claims first is passed over. Step `TidFresh` then takes
-    /// `next_tid` with a compare-exchange that fails only when another thread
-    /// took that ID first, which can happen at most `MAX_THREADS` times in
-    /// the process.
+    /// Wait-free while an ID never handed out is left, and no step waits for
+    /// another thread. Step `TidClaim` is one pass over the release words of
+    /// the IDs handed out so far (`claim_released`), at most `MAX_THREADS`
+    /// claims in all. Step `TidFresh` then takes `next_tid` with a
+    /// compare-exchange that fails only when another thread took that ID
+    /// first, which can happen at most `MAX_THREADS` times in the process.
+    /// With no such ID left the claim goes on to `claim_reused`.
     #[inline]
     pub(crate) fn try_alloc_tid(&self) -> Option<usize> {
         let handed_out = self.next_tid.load(Ordering::Acquire);
-        for (w, word) in self.released[..handed_out.div_ceil(64)].iter().enumerate() {
-            let mut seen = word.load(Ordering::Relaxed);
-            while seen != 0 {
-                let bit = seen.isolate_lowest_one();
-                seen ^= bit;
-                // Acquire: pairs with the release in `release_tid`, so the
-                // exited owner's last writes to the ID's slots happen before
-                // this thread's first.
-                if word.fetch_and(!bit, Ordering::Acquire) & bit != 0 {
-                    return Some(w * 64 + bit.trailing_zeros() as usize);
-                }
-            }
+        if let Some(tid) = self.claim_released(handed_out, &mut false) {
+            return Some(tid);
         }
         // CAS loop: only increment on success so the counter stays valid
         // when no ID is left.
@@ -820,7 +807,8 @@ impl ASMRState {
             let current = self.next_tid.load(Ordering::Relaxed);
             let page_idx = current >> PAGE_SHIFT;
             if page_idx >= MAX_PAGES {
-                return None;
+                let tid = self.claim_reused();
+                return (tid < MAX_THREADS).then_some(tid);
             }
             // Ensure the page is allocated BEFORE publishing the tid via next_tid.
             // This guarantees concurrent scanners (via max_threads()) never see a
@@ -837,6 +825,67 @@ impl ASMRState {
                 .is_ok()
             {
                 return Some(current);
+            }
+        }
+    }
+
+    /// Step `TidClaim`: one pass over the release words of the first
+    /// `handed_out` IDs, with at most one `fetch_and` per released bit the
+    /// pass loaded. The bits it tries come from its own load of the word,
+    /// never from a reload, so a word costs at most 64 claims whatever other
+    /// threads release meanwhile. An ID another thread claims first is
+    /// passed over. `saw` is set when the pass loaded a released ID, which
+    /// with `None` means that another thread claimed each of them first.
+    #[inline(always)]
+    fn claim_released(&self, handed_out: usize, saw: &mut bool) -> Option<usize> {
+        for (w, word) in self.released[..handed_out.div_ceil(64)].iter().enumerate() {
+            let mut seen = word.load(Ordering::Relaxed);
+            #[cfg(test)]
+            tests::claim::word_loaded(self, w);
+            *saw |= seen != 0;
+            while seen != 0 {
+                let bit = seen.isolate_lowest_one();
+                seen ^= bit;
+                // Acquire: pairs with the release in `release_tid`, so the
+                // exited owner's last writes to the ID's slots happen before
+                // this thread's first.
+                if word.fetch_and(!bit, Ordering::Acquire) & bit != 0 {
+                    return Some(w * 64 + bit.trailing_zeros() as usize);
+                }
+            }
+        }
+        None
+    }
+
+    /// Step `TidRescan`: the claim once every ID was handed out (`next_tid`
+    /// is at its maximum and stays there), so that only a released one is
+    /// left to take. The pass is made over every ID, repeated while it
+    /// loaded a released ID and lost each to another thread, and the claim
+    /// gives up after a pass that loaded every word empty. Lock-free: a pass
+    /// that claims nothing is paid for by another thread's claim.
+    ///
+    /// The one pass of `TidClaim` was not enough: an ID released into a word
+    /// that pass was already past, while another thread took the one it was
+    /// heading for, left the claim with nothing and an ID free.
+    ///
+    /// Finding none is exact when the released IDs in play share a word: the
+    /// load of that word saw none. Across words a pass is not a snapshot, so
+    /// finding none with an ID free still takes, within that one pass, a
+    /// release behind it and as many claims by other threads ahead of it as
+    /// IDs were free when it began.
+    ///
+    /// Returns the ID, or `MAX_THREADS` for none: as one word, since an
+    /// `Option` from this call would reach the caller merged with the two
+    /// `Some` of `try_alloc_tid` as one aggregate, which the compiler then
+    /// tests again on the paths that are known to hold an ID.
+    #[cold]
+    fn claim_reused(&self) -> usize {
+        loop {
+            let mut saw = false;
+            match self.claim_released(MAX_THREADS, &mut saw) {
+                Some(tid) => return tid,
+                None if !saw => return MAX_THREADS,
+                None => {}
             }
         }
     }

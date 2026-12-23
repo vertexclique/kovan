@@ -315,3 +315,5 @@ fn racing_threads_get_distinct_ids_with_their_pages() {
     assert_pages(&table, (RACERS * EACH).div_ceil(SLOTS_PER_PAGE));
     free_pages(&table);
 }
+
+pub(super) mod claim;
