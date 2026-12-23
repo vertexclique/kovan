@@ -23,8 +23,8 @@
 #           `rep movsb`) and a few for every 32 or 64 bytes on the next (wide stores)
 #   allocs  the calls the program makes to the allocator: the same on every machine
 #   lib     the rest: the C library's allocator, its thread start and exit, the loader. One
-#           build counts several percent apart on two versions of the C library, so this
-#           part is printed and not judged
+#           build counted 3,324 and 3,840 for `threads` on two versions of the C library,
+#           with the same own count on both, so this part is printed and not judged
 #
 # Each row of first-use-budget.txt is `workload own tolerance% mem allocs`. A workload fails
 # when its own count is above own * (1 + tolerance / 100), its mem count above mem (the count
