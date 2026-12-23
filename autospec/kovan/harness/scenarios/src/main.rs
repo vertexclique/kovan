@@ -1,4 +1,4 @@
-//! Scenarios for the trace validation of kovan's first use (`autospec/`).
+//! Scenarios for the trace validation of kovan's first use (`autospec/kovan/`).
 //!
 //! `kovan-autospec-harness <scenario> <directory>` runs one scenario against the
 //! instrumented copy of kovan and writes each thread's events to

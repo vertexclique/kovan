@@ -5,7 +5,7 @@
 # ../traces/defects: negative controls, which the validation has to refuse.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-repo=$here/../..
+repo=$here/../../..
 work=${WORK:-$here/.work}
 runs=${1:-3}
 rm -rf "$work" && mkdir -p "$work"

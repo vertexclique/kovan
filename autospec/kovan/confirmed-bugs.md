@@ -11,7 +11,7 @@ use: the table and the pages of `kovan/src/slot.rs`) have no confirmed defect; w
 checked there is in `summary.md`.
 
 Setup of every reproduction: Linux 7.3.8 x86_64, rustc 1.100.0 (0ef1bc386 2026-11-09),
-`--release`, the crate `autospec/repro` (its tests depend on `kovan` by path and use only
+`--release`, the crate `autospec/kovan/repro` (its tests depend on `kovan` by path and use only
 its public API). A test here asserts what kovan documents and fails on the defect. Tallies
 of all runs: `repro/results/tally.txt`. Model-checking results: `spec/RESULTS.txt`; the
 counterexamples, one line a step: `spec/counterexamples/`.
@@ -78,10 +78,10 @@ of 1 belongs to no guard. The contract broken is the `Guard` documentation, `gua
 
 ### Reproduction
 
-`autospec/repro/tests/test_bug1_guard_after_caught_id_panic.rs`, no source modification:
+`autospec/kovan/repro/tests/test_bug1_guard_after_caught_id_panic.rs`, no source modification:
 
 ```
-cd autospec/repro && cargo test --release --no-fail-fast --test test_bug1_guard_after_caught_id_panic
+cd autospec/kovan/repro && cargo test --release --no-fail-fast --test test_bug1_guard_after_caught_id_panic
 ```
 
 | Method | Reproduced |
@@ -190,10 +190,10 @@ drop of the guard does not leave or release anything (`437-445`).
 
 ### Reproduction
 
-`autospec/repro/tests/test_bug2_guard_used_after_exit.rs`, no source modification:
+`autospec/kovan/repro/tests/test_bug2_guard_used_after_exit.rs`, no source modification:
 
 ```
-cd autospec/repro && cargo test --release --no-fail-fast --test test_bug2_guard_used_after_exit
+cd autospec/kovan/repro && cargo test --release --no-fail-fast --test test_bug2_guard_used_after_exit
 ```
 
 | Method | Reproduced |
@@ -275,11 +275,11 @@ and the ID released while guard B exists.
 
 ### Reproduction
 
-`autospec/repro/tests/test_bug3_old_guard_drop_ends_late_section.rs`, no source
+`autospec/kovan/repro/tests/test_bug3_old_guard_drop_ends_late_section.rs`, no source
 modification:
 
 ```
-cd autospec/repro && cargo test --release --no-fail-fast --test test_bug3_old_guard_drop_ends_late_section
+cd autospec/kovan/repro && cargo test --release --no-fail-fast --test test_bug3_old_guard_drop_ends_late_section
 ```
 
 | Method | Reproduced |
@@ -361,10 +361,10 @@ end of a flush or by the thread's exit.
 
 ### Reproduction
 
-`autospec/repro/tests/test_bug4_flush_after_caught_id_panic.rs`, no source modification:
+`autospec/kovan/repro/tests/test_bug4_flush_after_caught_id_panic.rs`, no source modification:
 
 ```
-cd autospec/repro && cargo test --release --no-fail-fast --test test_bug4_flush_after_caught_id_panic
+cd autospec/kovan/repro && cargo test --release --no-fail-fast --test test_bug4_flush_after_caught_id_panic
 ```
 
 | Method | Reproduced |
@@ -450,11 +450,11 @@ destructor aborts the process.
 
 ### Reproduction
 
-`autospec/repro/tests/test_bug5_exit_aborts_at_id_exhaustion.rs`, no source modification.
+`autospec/kovan/repro/tests/test_bug5_exit_aborts_at_id_exhaustion.rs`, no source modification.
 The test runs the scenario in a child process and asserts that the child ends normally:
 
 ```
-cd autospec/repro && cargo test --release --no-fail-fast --test test_bug5_exit_aborts_at_id_exhaustion
+cd autospec/kovan/repro && cargo test --release --no-fail-fast --test test_bug5_exit_aborts_at_id_exhaustion
 ```
 
 | Method | Reproduced |
@@ -565,7 +565,7 @@ released one when there is one, else the next one never handed out."
 
 Two ways were tried.
 
-`autospec/repro/gated/`: a private copy of the crate with one stop added to `alloc_tid`,
+`autospec/kovan/repro/gated/`: a private copy of the crate with one stop added to `alloc_tid`,
 between the load of a word and the first `fetch_and` (`patch.py`: one line in `slot.rs`
 and the module that holds the stop; nothing else changes). The test hands out every ID
 through the public API, frees the lower of two, holds one claim at the stop after its
@@ -574,10 +574,10 @@ the claim go on. It also checks that an ID was free: a thread that pins right af
 one.
 
 ```
-cd autospec/repro/gated && ./run.sh 20
+cd autospec/kovan/repro/gated && ./run.sh 20
 ```
 
-`autospec/repro/tests/test_bug6_claim_panics_with_ids_free.rs`: the unmodified crate
+`autospec/kovan/repro/tests/test_bug6_claim_panics_with_ids_free.rs`: the unmodified crate
 through its public API, as a stress: every ID handed out, two free, two threads at a time
 pinning from short-lived threads for 120 seconds on one CPU.
 

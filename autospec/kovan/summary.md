@@ -116,7 +116,7 @@ checker in a configuration that was expected to pass. Severity and likelihood:
   validation, classification), not through its agent pipeline.
 - Scope: the core crate, centred on the pull request's first-use code, with the
   reservation and reclamation code that uses the slot table.
-- Everything is under `autospec/`. The `kovan` crate is not modified by the check:
+- Everything is under `autospec/kovan/`. The `kovan` crate is not modified by the check:
   instrumentation and the stop for D-6 go into private copies.
 - TLC and the Rust runs were done on a second machine (16 threads); the checksums of the
   58 spec, harness and reproduction files there were compared with this tree before
@@ -129,7 +129,7 @@ checker in a configuration that was expected to pass. Severity and likelihood:
 
 ```
 export TLA2TOOLS=<Specular>/lib/tla2tools.jar COMMUNITY=<Specular>/lib/CommunityModules-deps.jar
-cd autospec/spec
+cd autospec/kovan/spec
 ./check.sh 12                                  # all 21 configurations: 22 minutes of search here
 cd ../harness && ./run.sh 3                    # record 12 traces of the instrumented code
 cd ../spec && ./validate.sh ../traces/*.json   # each PASS

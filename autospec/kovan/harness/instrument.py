@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """instrument.py <kovan crate> <copy> [defect]: a private copy of the kovan crate that
-records a trace event at each operation the model of autospec/spec/base.tla has an action
+records a trace event at each operation the model of autospec/kovan/spec/base.tla has an action
 for. With a defect named (DEFECTS below), the copy also carries that seeded defect: a
 negative control, whose traces the validation has to refuse.
 

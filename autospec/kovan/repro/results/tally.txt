@@ -1,4 +1,4 @@
-Reproduction runs of autospec/repro, 20 runs a tree, each: cargo test --release --no-fail-fast
+Reproduction runs of autospec/kovan/repro, 20 runs a tree, each: cargo test --release --no-fail-fast
 rustc 1.100.0 (0ef1bc386 2026-11-09), Linux 7.3.8-1-cachyos x86_64
 
 == pull request #53 at 8eba37a (kovan 0.2.7): number of runs with each result
@@ -39,7 +39,7 @@ rustc 1.100.0 (0ef1bc386 2026-11-09), Linux 7.3.8-1-cachyos x86_64
      20 the process ended with ExitStatus(unix_wait_status(134)); the end of its stderr, last line first: [
      60 the value was freed while the guard that loaded it was live
 
-== gated reproduction of entry 6 (autospec/repro/gated/run.sh 20), each tree
+== gated reproduction of entry 6 (autospec/kovan/repro/gated/run.sh 20), each tree
 == pull request tree (8eba37a)
 test_bug6_claim_panics_with_an_id_free: passed 0, failed 20, of 20
      20 a thread ID was free and the claim panicked: kovan: exceeded maximum thread count (65536)

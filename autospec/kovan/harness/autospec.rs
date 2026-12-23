@@ -1,7 +1,7 @@
-//! Trace events for the TLA+ trace validation under `autospec/`.
+//! Trace events for the TLA+ trace validation under `autospec/kovan/`.
 //!
-//! This module is not part of kovan. `autospec/harness/instrument.py` adds it, and the
-//! calls to it, to a private copy of the crate; see `autospec/spec/instrumentation-spec.md`.
+//! This module is not part of kovan. `autospec/kovan/harness/instrument.py` adds it, and the
+//! calls to it, to a private copy of the crate; see `autospec/kovan/spec/instrumentation-spec.md`.
 //!
 //! Each thread writes to a buffer of its own, so that tracing adds no shared write between
 //! two operations of the code under test. An event carries the interval in which its one

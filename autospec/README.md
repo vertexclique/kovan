@@ -1,0 +1,10 @@
+# autospec
+
+Specular checks of the kovan crates, one directory a crate. Each holds what the check of
+that crate produced: the code analysis, the TLA+ model and its configurations, the trace
+harness and the recorded traces, the reproductions of what it confirmed, and the reports.
+Start at a directory's `summary.md`.
+
+| Directory | Crate |
+|---|---|
+| `kovan/` | `kovan`, the core (reclamation, guards, thread IDs, the first use) |

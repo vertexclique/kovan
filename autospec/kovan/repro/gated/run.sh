@@ -5,7 +5,7 @@
 # tests run against another revision.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-repo=$here/../../..
+repo=$here/../../../..
 crate=${KOVAN:-$repo/kovan}
 work=$here/../.gated-work
 runs=${1:-20}

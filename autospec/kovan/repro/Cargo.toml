@@ -5,10 +5,10 @@ edition = "2024"
 rust-version = "1.99"
 license = "Apache-2.0"
 publish = false
-description = "Reproductions of the defects the Specular run on kovan recorded (autospec/confirmed-bugs.md)"
+description = "Reproductions of the defects the Specular run on kovan recorded (autospec/kovan/confirmed-bugs.md)"
 
 [dev-dependencies]
-kovan = { path = "../../kovan" }
+kovan = { path = "../../../kovan" }
 
 # Not a member of the kovan workspace.
 [workspace]
