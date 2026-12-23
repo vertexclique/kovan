@@ -117,6 +117,11 @@ shuttle-target crate target:
 miri:
     MIRIFLAGS="-Zmiri-disable-isolation -Zmiri-permissive-provenance -Zmiri-ignore-leaks -Zmiri-tree-borrows" RUSTFLAGS="{{ cmpxchg }}" RUSTUP_TOOLCHAIN=nightly bash .github/workflows/miri.sh
 
+# Count the instructions the first use of kovan takes, under cachegrind, against first-use-budget.txt; needs valgrind (CI: test.yml, first-use)
+[group("test")]
+first-use:
+    RUSTFLAGS="{{ cmpxchg }}" bash .github/workflows/first-use.sh
+
 # ---------------------------------------------------------------- wasm and 32-bit
 
 # Build every crate for both wasm targets, and kovan and kovan-map without the standard library (CI: wasm.yml)
@@ -230,4 +235,4 @@ proofs: tla-all lean-check-sorry lean lean-check-axioms
 # ---------------------------------------------------------------- all of CI
 
 # Run what CI runs, one job after another, on this machine; miri last, since it cleans the build directory (hours)
-ci: fmt-check clippy clippy-no-std build test-release bench-build test test-nightly shuttle semver wasm-build wasm-clippy wasm-test-all test-i686 width-check tla-all lean-check-sorry lean lean-check-axioms miri
+ci: fmt-check clippy clippy-no-std build test-release bench-build test test-nightly shuttle first-use semver wasm-build wasm-clippy wasm-test-all test-i686 width-check tla-all lean-check-sorry lean lean-check-axioms miri

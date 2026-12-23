@@ -116,6 +116,23 @@ jobs:
       - name: Run tests (AddressSanitizer, nightly handle)
         run: cargo test --workspace --lib --tests --features nightly --target x86_64-unknown-linux-gnu
 
+  first-use:
+    name: First use (instruction budget)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install valgrind
+        run: sudo apt-get update && sudo apt-get install -y valgrind
+
+      # The instructions a process's and a thread's first use of kovan take, counted by
+      # cachegrind, against first-use-budget.txt.
+      - name: Count the first use
+        run: .github/workflows/first-use.sh
+
   clippy:
     name: Clippy
     runs-on: ubuntu-latest
