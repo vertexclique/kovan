@@ -16,7 +16,7 @@
 //!   ring size (`tests/disruptor_shutdown.rs` states it for a fixed run).
 
 use ephyra::prelude::*;
-use kovan_pbt_ephyra::{Ledger, Tracked, serial, together};
+use kovan_pbt_ephyra::{DEADLINE, Ledger, Tracked, serial, together};
 use kovan_queue::array_queue::ArrayQueue;
 use kovan_queue::disruptor::{
     BlockingWaitStrategy, BusySpinWaitStrategy, Disruptor, EventHandler, YieldingWaitStrategy,
@@ -26,10 +26,7 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::{Duration, Instant};
-
-/// How long a consumer waits for values that were pushed before it says they were lost.
-const DEADLINE: Duration = Duration::from_secs(60);
+use std::time::Instant;
 
 fn value(tracked: &Tracked) -> (u64, u64) {
     (tracked.id(), tracked.tag())
@@ -265,9 +262,16 @@ fn every_value_pushed_to_an_array_queue_comes_out_once_in_its_producers_order(
         &ledger,
         &queue,
         |queue, value| {
-            // A full queue hands the value back: the producer offers it again.
+            // A full queue hands the value back: the producer offers it again, until the
+            // consumers took one or left for good.
             let mut offered = value;
+            let mut deadline = None;
             while let Err(back) = queue.push(offered) {
+                let deadline = *deadline.get_or_insert_with(|| Instant::now() + DEADLINE);
+                assert!(
+                    Instant::now() < deadline,
+                    "a full queue of {capacity} never took the value offered to it"
+                );
                 offered = back;
                 thread::yield_now();
             }

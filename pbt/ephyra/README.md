@@ -29,13 +29,27 @@ and where a run searches, without a rebuild. The properties that start threads
 check what holds for every schedule; a replay of one runs the same input, not
 the same schedule.
 
-A case that ends the process (a fault, a stack overflow) or never returns
-leaves no report. Each run writes its seed to `.ephyra/seeds/<property>` before
-its first case, and the seed generates the same inputs again:
+A case that ends the process (a fault, a stack overflow) leaves no report.
+Each run writes its seed to `.ephyra/seeds/<property>` before its first case,
+and the seed generates the same inputs again:
 
 ```bash
 EPHYRA_SEED=$(cat .ephyra/seeds/a_hash_map_follows_a_std_map) cargo test --release --test map a_hash_map_follows_a_std_map
 ```
+
+## No case waits for good
+
+A wake-up that never comes fails no assertion: the case would wait until the
+job runs out of time, and say nothing of where.
+
+- The threads of a case start at a `Gate`, which opens whoever is missing. A
+  thread that does not start fails the case, with the others called off.
+- A wait a property makes itself (a value offered to a full queue, a
+  transaction tried again, a snapshot read again) ends at `DEADLINE`, 60 s,
+  with an assertion.
+- A case that still does not end, because the wait is inside a structure,
+  ends the process after 300 s with the property's name. The seed is in
+  `.ephyra/seeds/`. `KOVAN_PBT_CASE_LIMIT_MS` gives another limit.
 
 ## No byte left to chance
 
@@ -46,6 +60,10 @@ is what a null pointer, an empty table and a slot at rest look like, and freed
 memory keeps its last values for a while: a structure that publishes bytes it
 never wrote, or reads a block it freed, would pass on those. Here it follows a
 pointer that faults or reads a value no test made, and the property fails.
+The fill of a block given back is made of volatile writes, which a compiler
+may not drop. A block kovan keeps for its next allocation (the feature
+`recycle`) is not given back, so it keeps what it held: there the books below
+are what tells a read of an old value.
 
 ## The properties
 
@@ -66,8 +84,10 @@ test file.
 Every file but the last also counts its values: each one handed to a
 structure is dropped exactly once and never read after its drop
 (`src/lib.rs`). The books are kept outside the values, so a value read from
-freed or unwritten memory is counted, not followed. `tests/map.rs` checks its own generator too: that the cases
-grow and shrink the tables and meet both sides of every condition.
+freed or unwritten memory is counted, not followed. `tests/map.rs` checks its
+own generator too: that the cases grow and shrink the tables and meet both
+sides of every condition. `tests/support.rs` checks the harness itself: the
+allocator's fill, the gate, the threads' panics and the limit of a case.
 
 ## Adding a property
 
@@ -80,3 +100,6 @@ grow and shrink the tables and meet both sides of every condition.
   `#[ephyra::test(config = kovan_pbt_ephyra::config(), tests = 10_000)]`.
 - Hold `serial()` for the whole case, and end with `Ledger::settle` when the
   property counts values.
+- Start a case's threads with `together`. Carry what a thread found out of it
+  and assert after the join where a failed thread would leave others waiting.
+- Bound every wait the property makes with `DEADLINE`.

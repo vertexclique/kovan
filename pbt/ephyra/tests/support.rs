@@ -1,0 +1,224 @@
+//! The support the properties stand on (`src/lib.rs`), checked on its own: a property is
+//! worth what its harness is.
+//!
+//! - A block from the allocator arrives filled, a zeroed one zero, and a grown one keeps
+//!   its bytes and has its new ones filled. (That a block is filled again when it is given
+//!   back cannot be read here: the fill is made of volatile writes, which the compiler
+//!   keeps.)
+//! - The threads at a gate go together, or are called off together, and a thread that
+//!   comes to an open gate does not wait.
+//! - `together` answers in the inputs' order, and raises a thread's panic with what it
+//!   said, at the caller's line.
+//! - A case that does not end ends the process, with the name of the thread it ran on.
+
+use kovan_pbt_ephyra::{DEADLINE, Gate, said, serial, together};
+use std::alloc::{Layout, alloc, alloc_zeroed, dealloc, realloc};
+use std::hint::black_box;
+use std::panic::{Location, catch_unwind};
+use std::process::{Command, Stdio};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+/// The bytes of the block at `block`, read through a pointer the compiler knows nothing of
+/// (a read it can trace to a fresh allocation is one it may answer without reading).
+///
+/// # Safety
+///
+/// `block` is a live block of `size` bytes at least.
+unsafe fn bytes(block: *mut u8, size: usize) -> Vec<u8> {
+    // SAFETY: the caller's contract.
+    unsafe { std::slice::from_raw_parts(black_box(block), size) }.to_vec()
+}
+
+#[test]
+fn a_block_arrives_filled_and_a_zeroed_one_zero() {
+    for size in [1usize, 7, 8, 24, 64, 4096, 1 << 20] {
+        let layout = Layout::from_size_align(size, 8).expect("a layout");
+        // SAFETY: the layout has a size, every block is read inside its size while it is
+        // live, and each is given back once with the layout it has by then.
+        unsafe {
+            let fresh = alloc(layout);
+            assert!(!fresh.is_null());
+            assert_eq!(bytes(fresh, size), vec![0x55; size], "a block of {size}");
+
+            fresh.write_bytes(0xA1, size);
+            let grown = realloc(fresh, layout, 2 * size);
+            assert!(!grown.is_null());
+            let mut expected = vec![0xA1; size];
+            expected.resize(2 * size, 0x55);
+            assert_eq!(
+                bytes(grown, 2 * size),
+                expected,
+                "a block grown from {size}"
+            );
+            dealloc(
+                grown,
+                Layout::from_size_align(2 * size, 8).expect("a layout"),
+            );
+
+            let zeroed = alloc_zeroed(layout);
+            assert!(!zeroed.is_null());
+            assert_eq!(
+                bytes(zeroed, size),
+                vec![0; size],
+                "a zeroed block of {size}"
+            );
+            dealloc(zeroed, layout);
+        }
+    }
+}
+
+#[test]
+fn the_threads_at_a_gate_go_together_or_are_called_off() {
+    for go in [true, false] {
+        let gate = Gate::default();
+        thread::scope(|scope| {
+            let waiting: Vec<_> = (0..4).map(|_| scope.spawn(|| gate.wait())).collect();
+            assert!(gate.filled(4), "four threads did not reach the gate");
+            gate.open(go);
+            for thread in waiting {
+                assert_eq!(thread.join().expect("a thread at the gate panicked"), go);
+            }
+        });
+        // The gate stays open: a late thread is answered at once.
+        assert_eq!(gate.wait(), go);
+    }
+}
+
+#[test]
+fn together_answers_in_order_and_raises_what_a_thread_said() {
+    let doubled = together((0..6u64).collect(), |index, input| (index, 2 * input));
+    assert_eq!(
+        doubled,
+        (0..6).map(|n| (n as usize, 2 * n)).collect::<Vec<_>>()
+    );
+    assert_eq!(
+        together(Vec::<u8>::new(), |_, input| input),
+        Vec::<u8>::new()
+    );
+
+    let raised = catch_unwind(|| {
+        together(vec![1, 2, 3], |_, input| {
+            assert!(input != 2, "the second of {}", 3);
+            input
+        })
+    })
+    .expect_err("a panic on a thread was not raised");
+    assert_eq!(said(raised.as_ref()), "thread 1: the second of 3");
+}
+
+/// `together` raises a thread's panic where it was called from, so the failures of one
+/// call have one place and shrink as one. The place is read by a panic hook, which hands
+/// the panics of every other thread to the hook that was there.
+#[test]
+fn together_raises_at_its_callers_line() {
+    let seen = Arc::new(Mutex::new(None));
+    let earlier = Arc::new(std::panic::take_hook());
+    let (record, others) = (Arc::clone(&seen), Arc::clone(&earlier));
+    let this = thread::current().id();
+    std::panic::set_hook(Box::new(move |info| {
+        if thread::current().id() != this {
+            return others(info);
+        }
+        let place = info
+            .location()
+            .map(|place| (place.file().to_owned(), place.line()));
+        *record
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = place;
+    }));
+    // The call is on the line after this one.
+    let here = Location::caller();
+    let raised = catch_unwind(|| together(vec![()], |_, ()| panic!("on a thread")));
+    std::panic::set_hook(Box::new(move |info| earlier(info)));
+    assert!(raised.is_err());
+    let place = seen
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .take()
+        .expect("the panic raised by `together` had no place");
+    assert_eq!(place, (here.file().to_owned(), here.line() + 1));
+}
+
+/// The limit the two tests below give a case, in milliseconds.
+const LIMIT_MS: u64 = 300;
+
+/// Runs the ignored test `name` of this file in a process of its own, a case limited to
+/// [`LIMIT_MS`], and answers how the process ended and what it wrote. The test runs on a
+/// thread of its name (two test threads: with one, the tests run on the main thread).
+fn alone(name: &str) -> (bool, String) {
+    let mut child = Command::new(std::env::current_exe().expect("the path of this test"))
+        .args([
+            "--ignored",
+            "--exact",
+            name,
+            "--nocapture",
+            "--test-threads=2",
+        ])
+        .env("KOVAN_PBT_CASE_LIMIT_MS", LIMIT_MS.to_string())
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("this test started again as a process of its own");
+    let deadline = Instant::now() + DEADLINE;
+    let mut nap = Duration::from_millis(10);
+    let status = loop {
+        if let Some(status) = child.try_wait().expect("the state of the process") {
+            break status;
+        }
+        if Instant::now() >= deadline {
+            child
+                .kill()
+                .expect("the process that did not end was killed");
+            panic!("the process of `{name}` did not end in {DEADLINE:?}");
+        }
+        thread::sleep(nap);
+        nap = (2 * nap).min(Duration::from_millis(200));
+    };
+    let wrote = child.wait_with_output().expect("what the process wrote");
+    (
+        status.success(),
+        String::from_utf8_lossy(&wrote.stderr).into_owned(),
+    )
+}
+
+/// A case that waits for good.
+#[test]
+#[ignore = "run by a_case_that_does_not_end_ends_the_process_with_its_name"]
+fn a_case_that_never_ends() {
+    let _serial = serial();
+    loop {
+        thread::park();
+    }
+}
+
+#[test]
+fn a_case_that_does_not_end_ends_the_process_with_its_name() {
+    let (ended_well, wrote) = alone("a_case_that_never_ends");
+    assert!(!ended_well, "the process ended well: {wrote}");
+    assert!(
+        wrote.contains(&format!(
+            "thread `a_case_that_never_ends` did not end in {LIMIT_MS}ms"
+        )),
+        "the process did not name the case: {wrote}"
+    );
+}
+
+/// Cases that end, in a test that goes on for several times the limit of a case: before,
+/// between and after them no case runs, and nothing is there to end.
+#[test]
+#[ignore = "run by a_test_whose_cases_end_is_left_alone"]
+fn cases_that_end_in_a_test_that_goes_on() {
+    for _ in 0..3 {
+        drop(serial());
+        thread::sleep(Duration::from_millis(2 * LIMIT_MS));
+    }
+}
+
+#[test]
+fn a_test_whose_cases_end_is_left_alone() {
+    let (ended_well, wrote) = alone("cases_that_end_in_a_test_that_goes_on");
+    assert!(ended_well, "the process was ended: {wrote}");
+}

@@ -133,9 +133,12 @@ enum Move {
     /// A receive whose deadline is already past.
     RecvByNow(Pick),
     CloneSender(Pick),
-    DropSender(Pick),
+    /// Drops a sender. The last one goes only one time in four (the second number is
+    /// zero): most cases keep both ends for most of their moves.
+    DropSender(Pick, #[ephyra(gen = gens::int(0u8..=3))] u8),
     CloneReceiver(Pick),
-    DropReceiver(Pick),
+    /// Drops a receiver, the last one as rarely as the last sender.
+    DropReceiver(Pick, #[ephyra(gen = gens::int(0u8..=3))] u8),
 }
 
 /// The capacity of a channel: none for an unbounded one. A bounded channel of capacity zero
@@ -224,8 +227,8 @@ fn a_channel_is_a_fifo_that_tells_when_an_end_is_gone(
                     senders.push(senders[pick % senders.len()].clone());
                 }
             }
-            Move::DropSender(Pick(pick)) => {
-                if !senders.is_empty() {
+            Move::DropSender(Pick(pick), last) => {
+                if senders.len() > 1 || (senders.len() == 1 && last == 0) {
                     drop(senders.remove(pick % senders.len()));
                 }
             }
@@ -234,8 +237,8 @@ fn a_channel_is_a_fifo_that_tells_when_an_end_is_gone(
                     receivers.push(receivers[pick % receivers.len()].clone());
                 }
             }
-            Move::DropReceiver(Pick(pick)) => {
-                if !receivers.is_empty() {
+            Move::DropReceiver(Pick(pick), last) => {
+                if receivers.len() > 1 || (receivers.len() == 1 && last == 0) {
                     drop(receivers.remove(pick % receivers.len()));
                 }
             }

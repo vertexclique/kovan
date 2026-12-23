@@ -17,10 +17,10 @@
 
 use ephyra::prelude::*;
 use kovan::{Atomic, Guard, RetiredNode, Shared, flush, pin, retire};
-use kovan_pbt_ephyra::{Ledger, Tracked, serial, together};
+use kovan_pbt_ephyra::{DEADLINE, Gate, Ledger, Tracked, said, serial, together};
 use std::ptr;
+use std::sync::Arc;
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, Barrier};
 use std::thread;
 
 const CELLS: usize = 4;
@@ -83,15 +83,20 @@ struct Seen {
 }
 
 /// Loads `cell` under `guard` and reads the value it names, if any.
-fn read(cell: &Atomic<Node>, guard: &Guard, ledger: &Ledger) -> Option<Seen> {
+fn look(cell: &Atomic<Node>, guard: &Guard) -> Option<Seen> {
     let loaded = cell.load(Ordering::Acquire, guard);
     // SAFETY: loaded under `guard`, which outlives the reference.
     let node = unsafe { loaded.as_ref() }?;
-    let seen = Seen {
+    Some(Seen {
         id: node.value.id(),
         tag: node.value.tag(),
         node,
-    };
+    })
+}
+
+/// [`look`], failing when the value it found was freed already.
+fn read(cell: &Atomic<Node>, guard: &Guard, ledger: &Ledger) -> Option<Seen> {
+    let seen = look(cell, guard)?;
     assert!(
         ledger.is_alive(seen.id),
         "a cell named a value already freed"
@@ -320,54 +325,81 @@ fn readers_on_any_number_of_threads_and_any_stack_keep_what_they_loaded(crowd: C
     let first = ledger.make(0);
     let first_id = first.id();
     let cell = Arc::new(Atomic::new(node(first)));
-    let loaded = Arc::new(Barrier::new(crowd.readers + 1));
-    let release = Arc::new(Barrier::new(crowd.readers + 1));
+    // Where every reader waits, its guard held, while the values are retired under it.
+    let loaded = Arc::new(Gate::default());
 
-    let readers: Vec<_> = (0..crowd.readers)
-        .map(|_| {
-            let (cell, ledger) = (Arc::clone(&cell), Arc::clone(&ledger));
-            let (loaded, release) = (Arc::clone(&loaded), Arc::clone(&release));
-            thread::Builder::new()
-                .stack_size(crowd.stack_kib * 1024)
-                .spawn(move || {
-                    // The thread's first pin: it claims an ID and, for the first thread of a
-                    // page, builds the page.
-                    let guard = pin();
-                    let seen = read(&cell, &guard, &ledger);
-                    loaded.wait();
-                    release.wait();
-                    // SAFETY: read under `guard`, dropped only below.
-                    let kept = seen.map(|seen| (seen.id, unsafe { kept(&seen, &ledger) }));
-                    drop(guard);
-                    kept
-                })
-                .expect("a reader thread did not start")
-        })
-        .collect();
-
-    loaded.wait();
-    for tag in 1..=crowd.retired as u64 {
-        exchange(&cell, node(ledger.make(tag)), Retire::AfterTheGuard);
+    let mut refused = None;
+    let mut readers = Vec::with_capacity(crowd.readers);
+    for _ in 0..crowd.readers {
+        let (cell, ledger) = (Arc::clone(&cell), Arc::clone(&ledger));
+        let loaded = Arc::clone(&loaded);
+        let reader = thread::Builder::new()
+            .stack_size(crowd.stack_kib * 1024)
+            .spawn(move || {
+                // The thread's first pin: it claims an ID and, for the first thread of a
+                // page, builds the page.
+                let guard = pin();
+                let seen = look(&cell, &guard);
+                // Carried out, not asserted here: a reader that failed on its way to the
+                // gate is one the others would wait for.
+                let alive_when_loaded = seen.as_ref().map(|seen| ledger.is_alive(seen.id));
+                loaded.wait();
+                // SAFETY: read under `guard`, dropped only below.
+                let kept = seen.map(|seen| (seen.id, unsafe { kept(&seen, &ledger) }));
+                drop(guard);
+                (alive_when_loaded, kept)
+            });
+        match reader {
+            Ok(reader) => readers.push(reader),
+            Err(error) => {
+                refused = Some(error);
+                break;
+            }
+        }
     }
-    flush();
-    let alive_under_the_readers = ledger.is_alive(first_id);
-    // Released before anything is asserted: a failure leaves no reader waiting.
-    release.wait();
-    let kept: Vec<_> = readers
-        .into_iter()
-        .map(|reader| reader.join().expect("a reader panicked"))
-        .collect();
 
+    let all_loaded = refused.is_none() && loaded.filled(crowd.readers);
+    let mut alive_under_the_readers = false;
+    if all_loaded {
+        for tag in 1..=crowd.retired as u64 {
+            exchange(&cell, node(ledger.make(tag)), Retire::AfterTheGuard);
+        }
+        flush();
+        alive_under_the_readers = ledger.is_alive(first_id);
+    }
+    // Opened before anything is asserted: a failure leaves no reader waiting.
+    loaded.open(true);
+    let found: Vec<_> = readers.into_iter().map(|reader| reader.join()).collect();
+
+    if let Some(error) = refused {
+        panic!(
+            "reader {} of {} did not start: {error}",
+            found.len(),
+            crowd.readers
+        );
+    }
+    let mut ended = Vec::with_capacity(found.len());
+    for (reader, found) in found.into_iter().enumerate() {
+        match found {
+            Ok(found) => ended.push(found),
+            Err(panic) => panic!("reader {reader}: {}", said(panic.as_ref())),
+        }
+    }
+    assert!(
+        all_loaded,
+        "the {} readers did not all load in {DEADLINE:?}",
+        crowd.readers
+    );
     assert!(
         alive_under_the_readers,
         "the value {} readers had loaded was freed under them",
         crowd.readers
     );
-    for (reader, kept) in kept.into_iter().enumerate() {
+    for (reader, found) in ended.into_iter().enumerate() {
         assert_eq!(
-            kept,
-            Some((first_id, true)),
-            "reader {reader} of {} lost the value it had loaded",
+            found,
+            (Some(true), Some((first_id, true))),
+            "reader {reader} of {} found the value freed (first), or lost it under its guard",
             crowd.readers
         );
     }

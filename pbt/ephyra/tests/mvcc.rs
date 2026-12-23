@@ -23,15 +23,12 @@
 
 use ephyra::prelude::*;
 use kovan_mvcc::{IsolationLevel, KovanMVCC, MvccError, Txn};
-use kovan_pbt_ephyra::{serial, together};
+use kovan_pbt_ephyra::{DEADLINE, serial, together};
 use std::collections::{BTreeMap, BTreeSet};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 const KEYS: usize = 4;
-
-/// How long a transfer may be tried again before the property says it never commits.
-const DEADLINE: Duration = Duration::from_secs(60);
 
 fn key_bytes(key: usize) -> [u8; 2] {
     [b'k', b'0' + key as u8]
@@ -426,14 +423,24 @@ fn transfers_on_several_threads_move_what_they_say_at_every_isolation_level(
         }
         Work::Audits(audits) => {
             for audit in 0..audits {
-                // A snapshot that met a lock answers an error instead of a guess: not counted.
-                if let Ok(now) = accounts(&db) {
-                    assert_eq!(
-                        now.iter().sum::<u64>(),
-                        START * KEYS as u64,
-                        "thread {thread} audit {audit}: a snapshot holds a transfer halfway"
-                    );
-                }
+                // A snapshot that met a lock answers an error instead of a guess: it is
+                // taken again until it reads, so every audit is one snapshot checked.
+                let deadline = Instant::now() + DEADLINE;
+                let now = loop {
+                    match accounts(&db) {
+                        Ok(now) => break now,
+                        Err(error) => assert!(
+                            Instant::now() < deadline,
+                            "thread {thread} audit {audit}: no snapshot could be read: {error}"
+                        ),
+                    }
+                    thread::yield_now();
+                };
+                assert_eq!(
+                    now.iter().sum::<u64>(),
+                    START * KEYS as u64,
+                    "thread {thread} audit {audit}: a snapshot holds a transfer halfway"
+                );
             }
         }
     });
