@@ -1,0 +1,82 @@
+# Property-based tests (ephyra)
+
+Properties of every kovan crate, checked on generated inputs with
+[ephyra](https://crates.io/crates/ephyra). A crate of its own, outside the
+workspace: its dependencies stay out of the workspace's lock file.
+
+```bash
+cd pbt/ephyra
+cargo test --release                      # every property
+cargo test --release --features recycle   # over kovan's magazine cache
+cargo test --release --test mvcc          # one file
+just pbt                                  # from the repository root: format, lint, both runs
+```
+
+The release profile here keeps debug assertions and overflow checks on.
+
+## What a failure prints
+
+The smallest input ephyra found, the assertion it failed, and a line to run
+that input again:
+
+```bash
+EPHYRA_REPLAY=13538456636133602880:13 cargo test --release --test map a_hash_map_follows_a_std_map
+```
+
+A failure is also written to `.ephyra/regressions/` and tried first by the
+next run. `EPHYRA_TESTS`, `EPHYRA_SEED` and `EPHYRA_BUDGET_MS` change how long
+and where a run searches, without a rebuild. The properties that start threads
+check what holds for every schedule; a replay of one runs the same input, not
+the same schedule.
+
+A case that ends the process (a fault, a stack overflow) or never returns
+leaves no report. Each run writes its seed to `.ephyra/seeds/<property>` before
+its first case, and the seed generates the same inputs again:
+
+```bash
+EPHYRA_SEED=$(cat .ephyra/seeds/a_hash_map_follows_a_std_map) cargo test --release --test map a_hash_map_follows_a_std_map
+```
+
+## No byte left to chance
+
+Every test binary allocates through `Dirty` (`src/lib.rs`): the system's
+allocator, with a block filled with `0x55` when it is handed out and with
+`0x5A` when it is given back. Memory new from the system reads as zero, which
+is what a null pointer, an empty table and a slot at rest look like, and freed
+memory keeps its last values for a while: a structure that publishes bytes it
+never wrote, or reads a block it freed, would pass on those. Here it follows a
+pointer that faults or reads a value no test made, and the property fails.
+
+## The properties
+
+Each expectation is one kovan states: in a crate's documentation, in an
+item's, or in one of its own tests. The sentence is quoted at the top of the
+test file.
+
+| File | Checked against | Properties |
+|---|---|---|
+| `tests/reclaim.rs` | which values a live guard has loaded | A guard keeps what it loaded, in any order of pins, retires, flushes and drops; a flush with no guard held frees everything retired; `compare_exchange` wins exactly against the present pointer; readers keep their value while other threads retire; the same with 1 to 300 readers at once, past one page of the thread table, on stacks from 32 KiB |
+| `tests/atom.rs` | a plain value, a plain `Option` | Every `Atom` and `AtomOption` operation; guards and removed values keep what they hold; no increment made through `rcu` is lost |
+| `tests/map.rs` | `std::collections::BTreeMap` | Every operation of `HashMap` and `HopscotchMap`, the conditional writes and their closure counts, `len`, iteration, clones, capacity; threads on keys of their own; increments of shared keys through `compute`; one winner per absent key |
+| `tests/queue.rs` | `VecDeque` | `ArrayQueue` as a bounded queue of the next power of two; `SegQueue` as an unbounded one; every value pushed by several threads comes out once, in its producer's order; every disruptor handler is handed every event in order |
+| `tests/channel.rs` | `VecDeque` | Both channel flavors through any number of handles: order, `is_full`, `is_empty`, disconnection of either end, `recv_deadline`; `select!` with a `default` arm; every message sent by several threads is received once, in its sender's order, a rendezvous channel included |
+| `tests/stm.rs` | a plain array | Reads, stores, commits, user errors and retries of transactions run one after another, with their commit and rollback hooks; transfers on several threads with a reader of every account |
+| `tests/mvcc.rs` | a model of snapshot isolation | Interleaved transactions at the three isolation levels: reads, atomic commits, write conflicts, serialization failures, commit timestamps, garbage collection below the watermark; transfers on several threads tried again until they commit |
+
+Every file but the last also counts its values: each one handed to a
+structure is dropped exactly once and never read after its drop
+(`src/lib.rs`). The books are kept outside the values, so a value read from
+freed or unwritten memory is counted, not followed. `tests/map.rs` checks its own generator too: that the cases
+grow and shrink the tables and meet both sides of every condition.
+
+## Adding a property
+
+- Take the expectation from kovan's documentation or tests, and quote it.
+- Generate operations, not states: a sequence of steps over a small set of
+  keys, cells or handles, so that steps meet.
+- Give each check its own `assert!` line: ephyra keeps a failure at its line
+  while it shrinks the input.
+- Start from `kovan_pbt_ephyra::config()`, which records the run's seed:
+  `#[ephyra::test(config = kovan_pbt_ephyra::config(), tests = 10_000)]`.
+- Hold `serial()` for the whole case, and end with `Ledger::settle` when the
+  property counts values.
