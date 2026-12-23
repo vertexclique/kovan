@@ -6,8 +6,8 @@
 //! still complete.
 //!
 //! Each test runs on fresh threads (their own slots, released at exit) and
-//! the tests are serialized: the slots of every thread in the process
-//! decide which batches wait for which traversal.
+//! the tests are serialized, exits included (`serial`): the slots of every
+//! thread in the process decide which batches wait for which traversal.
 
 use super::{Handle, flush, pin, retire, with_handle};
 use crate::reclaim::MAX_CACHE;
@@ -15,16 +15,12 @@ use crate::retired::{INVPTR, RetiredNode};
 use crate::slot::{EPOCH_FREQ, EPOCH_UNCONDITIONAL, ERA_INACTIVE, RETIRE_FREQ};
 use crate::stall::{self, Step};
 use std::boxed::Box;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
 
-static LOCK: Mutex<()> = Mutex::new(());
-
-fn lock() -> MutexGuard<'static, ()> {
-    LOCK.lock().unwrap_or_else(|e| e.into_inner())
-}
+use serial::lock;
 
 /// Whether this thread's exit has run and is over: the handle takes no
 /// retire, which goes through a handle of its own.
@@ -892,6 +888,7 @@ mod era;
 mod late;
 mod nesting;
 mod progress;
+mod serial;
 mod tag;
 
 /// A thread-local destructor that runs after the thread's exit retires a
