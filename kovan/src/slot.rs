@@ -651,7 +651,7 @@ pub(crate) struct ASMRState {
     next_tid: AtomicUsize,
     /// Released thread IDs, one bit per ID: set by
     /// [`release_tid`](Self::release_tid), cleared by the
-    /// [`alloc_tid`](Self::alloc_tid) that takes the ID over. An ID never
+    /// [`try_alloc_tid`](Self::try_alloc_tid) that takes the ID over. An ID never
     /// handed out has its bit clear, so only its first owner takes it.
     released: [AtomicU64; MAX_THREADS / 64],
 }
@@ -773,8 +773,20 @@ impl ASMRState {
         self.next_tid.load(Ordering::Acquire)
     }
 
+    /// Allocate a thread ID, panicking when every ID is in use, as a pin
+    /// does (`Handle::tid`). For the tests of the table.
+    #[cfg(test)]
+    pub(crate) fn alloc_tid(&self) -> usize {
+        match self.try_alloc_tid() {
+            Some(tid) => tid,
+            None => exhausted(),
+        }
+    }
+
     /// Allocate a thread ID: a released one when there is one, else the next
-    /// one never handed out.
+    /// one never handed out, `None` when neither is left. Called as it is by
+    /// what does its work without an ID then (a retire, a flush, a thread's
+    /// exit).
     ///
     /// Wait-free, and no step waits for another thread. Step `TidClaim` is
     /// one pass over the release words of the IDs handed out so far, with at
@@ -786,7 +798,8 @@ impl ASMRState {
     /// `next_tid` with a compare-exchange that fails only when another thread
     /// took that ID first, which can happen at most `MAX_THREADS` times in
     /// the process.
-    pub(crate) fn alloc_tid(&self) -> usize {
+    #[inline]
+    pub(crate) fn try_alloc_tid(&self) -> Option<usize> {
         let handed_out = self.next_tid.load(Ordering::Acquire);
         for (w, word) in self.released[..handed_out.div_ceil(64)].iter().enumerate() {
             let mut seen = word.load(Ordering::Relaxed);
@@ -797,20 +810,18 @@ impl ASMRState {
                 // exited owner's last writes to the ID's slots happen before
                 // this thread's first.
                 if word.fetch_and(!bit, Ordering::Acquire) & bit != 0 {
-                    return w * 64 + bit.trailing_zeros() as usize;
+                    return Some(w * 64 + bit.trailing_zeros() as usize);
                 }
             }
         }
         // CAS loop: only increment on success so the counter stays valid
-        // if the assert panics and is caught by catch_unwind.
+        // when no ID is left.
         loop {
             let current = self.next_tid.load(Ordering::Relaxed);
             let page_idx = current >> PAGE_SHIFT;
-            assert!(
-                page_idx < MAX_PAGES,
-                "kovan: exceeded maximum thread count ({})",
-                MAX_PAGES * SLOTS_PER_PAGE,
-            );
+            if page_idx >= MAX_PAGES {
+                return None;
+            }
             // Ensure the page is allocated BEFORE publishing the tid via next_tid.
             // This guarantees concurrent scanners (via max_threads()) never see a
             // tid whose page doesn't exist yet.
@@ -825,7 +836,7 @@ impl ASMRState {
                 .compare_exchange(current, current + 1, Ordering::SeqCst, Ordering::Relaxed)
                 .is_ok()
             {
-                return current;
+                return Some(current);
             }
         }
     }
@@ -855,6 +866,13 @@ use once_cell::race::OnceBox;
 
 /// Global singleton instance
 static GLOBAL: OnceBox<ASMRState> = OnceBox::new();
+
+/// The panic of a pin that found every thread ID in use (`Handle::no_id`).
+#[cold]
+#[inline(never)]
+pub(crate) fn exhausted() -> ! {
+    panic!("kovan: exceeded maximum thread count ({MAX_THREADS})");
+}
 
 /// Get reference to global ASMR state
 #[inline]

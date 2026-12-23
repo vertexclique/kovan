@@ -51,6 +51,13 @@
 //!   pinned claims a thread ID first, as a first pin does, while its batch
 //!   holds values it retired.
 //!
+//! With every thread ID in use, a `pin()` on a thread that has none panics
+//! and leaves the thread as it was. A retire, a flush and a thread's exit
+//! then work without an ID: they place what the thread retired and leave the
+//! epoch where it is, since an advance helps the pending slow paths first,
+//! in slots only a thread with an ID has. What such a thread retires while
+//! another thread's section stays open is held until that section ends.
+//!
 //! Every walk of a slot list takes the list with one exchange first, so it
 //! is as long as the list was at that instant: one entry per batch
 //! submitted while the slot was eligible, since its previous walk. What

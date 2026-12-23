@@ -71,6 +71,24 @@ const MAX_LOAD_ATTEMPTS: usize = 16;
 /// (an outermost pin, which enters the slot for its own section), load and
 /// retire, as any code outside a critical section may.
 ///
+/// # A guard that outlives the thread's exit
+///
+/// A guard kept in a thread-local that is destroyed after kovan's own is
+/// still live when the thread's exit runs. Its critical section goes on:
+/// what it loaded stays valid, what it loads there is protected, and a
+/// `pin()` beside it is nested in it. The exit submits what the thread
+/// retired, and the drop of the thread's last guard ends the section and
+/// leaves the protocol as an exit does (releases the thread ID). The same
+/// holds for a guard that a destructor run by the exit takes and keeps.
+///
+/// A guard that is never dropped (`mem::forget`) is such a guard for good:
+/// its thread's exit cannot tell it from one that is kept, so the section
+/// never ends. It keeps its thread ID, and what other threads retire that
+/// was allocated before the section's epoch stays allocated, for the rest
+/// of the process. What its thread retires after the exit is submitted in
+/// full batches (64 values) or by a [`flush()`](crate::flush); a last
+/// partial batch waits for an end of the section that never comes.
+///
 /// # A pin after the thread's exit
 ///
 /// A thread-local destructor that runs after kovan's own (the thread's exit
@@ -80,6 +98,10 @@ const MAX_LOAD_ATTEMPTS: usize = 16;
 /// does (submits what it retired, releases the ID). A guard of such a
 /// section that is never dropped (`mem::forget`) keeps the reservation and
 /// the ID for the rest of the process, since no exit runs to end it.
+///
+/// The last guard of such a section may be dropped by a destructor that a
+/// retire or a flush of the same thread runs: the section ends there, and
+/// the thread's ID is given back when that retire or flush is done.
 pub struct Guard {
     _private: (),
     // Psy szczekają, a karawana jedzie dalej.
@@ -109,7 +131,7 @@ struct Handle {
     /// so the activation and the leave reach the slot's words with one load
     /// and no page-table walk.
     slots: Cell<*const ThreadSlots>,
-    /// Thread IDs this handle claimed (`claim_tid`), for the tests.
+    /// Thread IDs this handle claimed (`try_claim`), for the tests.
     #[cfg(test)]
     claims: Cell<usize>,
     /// Number of live Guard instances on this thread.
@@ -162,11 +184,16 @@ struct Handle {
     /// destructor runs inside one.
     #[cfg(test)]
     in_try_retire: Cell<u32>,
-    /// The handle runs a critical section that began after this thread's
-    /// exit was over (a thread-local destructor that runs after kovan's):
-    /// the section holds a reservation under an ID of its own, and its end
-    /// (the outermost drop's `leave`) runs the exit every thread runs, since
-    /// no exit runs for the thread any more.
+    /// This handle owes its exit (`cleanup`): the sentinel that runs a
+    /// thread's exit is gone, and the handle holds an ID that exit did not
+    /// give back. That is a critical section begun after the exit was over
+    /// (a thread-local destructor that runs after kovan's), under an ID of
+    /// its own; one whose guard was live when the exit ran (`ExitHeld`,
+    /// `ExitKept`); or an ID a retire claimed for its advance. The exit runs
+    /// as soon as the thread holds no guard and runs no reclamation
+    /// (`leave_late`, `exit_if_owed`), and clears the flag at its end. Set
+    /// only while the handle holds an ID: each place that sets it holds one,
+    /// and the exit clears it where it gives the ID back.
     late: Cell<bool>,
     /// This thread's exit (`cleanup`) has run: a retire from now on, outside
     /// a late section and the exit's own destructors, goes to a handle of
@@ -242,33 +269,74 @@ impl Handle {
         }
     }
 
-    /// Get or allocate thread ID
+    /// Get or allocate thread ID. Panics when every ID is in use: for the
+    /// caller that cannot do its work without one (a pin, and what runs
+    /// under its guard).
     #[inline]
     fn tid(&self) -> usize {
-        match self.tid.get() {
+        match self.try_tid() {
             Some(tid) => tid,
-            None => {
-                let tid = self.claim_tid();
-                // Register the sentinel whose destructor runs the exit. Once
-                // the sentinel is gone the exit is over and runs no more:
-                // the ID is a late section's, which releases it at its end.
-                if !exit_pending() {
-                    self.late.set(true);
-                }
-                tid
-            }
+            None => self.no_id(),
         }
     }
 
-    /// Claim a thread ID for this handle (`alloc_tid`), which its exit
-    /// releases. The exit itself claims through this, not `tid()`.
-    fn claim_tid(&self) -> usize {
-        let tid = self.global().alloc_tid();
+    /// Get or allocate thread ID, `None` when every ID is in use: for the
+    /// callers that do their work without one then (a retire, a flush, the
+    /// exit).
+    #[inline]
+    fn try_tid(&self) -> Option<usize> {
+        match self.tid.get() {
+            Some(tid) => Some(tid),
+            None => self.try_claim(),
+        }
+    }
+
+    /// Claim a thread ID for this handle (`try_alloc_tid`), which its exit
+    /// releases.
+    fn try_claim(&self) -> Option<usize> {
+        let global = self.global();
+        let tid = global.try_alloc_tid()?;
         self.tid.set(Some(tid));
-        self.slots.set(self.global().thread_slots(tid));
+        self.slots.set(global.thread_slots(tid));
         #[cfg(test)]
         self.claims.set(self.claims.get() + 1);
-        tid
+        // Register the sentinel whose destructor runs the exit. Once the
+        // sentinel is gone that exit runs no more, and the exit that
+        // releases this ID is owed (see `late`).
+        if !exit_pending() {
+            self.late.set(true);
+        }
+        Some(tid)
+    }
+
+    /// A pin found every ID in use. The outermost pin (`enter`) has raised
+    /// the pin count, and the caller that catches this panic holds no
+    /// guard: the count goes back to 0, so a pin after it is an outermost
+    /// one again and enters. Left at 1, every later pin would be a nested
+    /// one, whose guard reserves nothing.
+    #[cold]
+    #[inline(never)]
+    fn no_id(&self) -> ! {
+        self.pin_count.set(0);
+        slot::exhausted()
+    }
+
+    /// What a thread with no ID does where another advances the epoch
+    /// (every ID is in use, and an advance helps first, in slots of its
+    /// own): its next allocations are stamped with the epoch as the other
+    /// threads have moved it, as a pin stamps them, and the epoch stays.
+    #[cold]
+    fn refresh_birth(&self) {
+        self.cached_birth_epoch.set(slot::epoch());
+    }
+
+    /// This thread reached `step` (tests only): runs the hook armed for its
+    /// ID. A thread with no ID has none armed, and the look claims none.
+    #[cfg(test)]
+    fn stall(&self, step: crate::stall::Step) {
+        if let Some(tid) = self.tid.get() {
+            crate::stall::at(step, tid);
+        }
     }
 
     /// This thread's slots, claimed with its ID at the first use.
@@ -278,11 +346,13 @@ impl Handle {
         if slots.is_null() {
             return self.claim_slots();
         }
-        // SAFETY: set by `claim_tid` to a slot group of the global table,
+        // SAFETY: set by `try_claim` to a slot group of the global table,
         // which lives for the rest of the process.
         unsafe { &*slots }
     }
 
+    /// The claim of a handle with no ID, reached from the outermost pin
+    /// (`enter`).
     #[cold]
     fn claim_slots(&self) -> &'static ThreadSlots {
         self.tid();
@@ -481,13 +551,48 @@ impl Handle {
     #[inline(always)]
     fn leave(&self) {
         if self.late.get() {
-            self.late.set(false);
-            self.cleanup();
-            return;
+            return self.leave_late();
         }
         let first = self.leave_slot();
         if is_list(first) || !self.free_list.get().is_null() {
             self.leave_cold(first);
+        }
+    }
+
+    /// The outermost drop on a handle whose exit is owed (`late`): the exit
+    /// runs here, as the thread holds no guard any more.
+    ///
+    /// [LeaveLateInside] Not inside a reclamation of this handle (a
+    /// destructor dropped the thread's last guard): the frames that run it
+    /// go on in this ID's slots, and the exit gives the ID back. The slot is
+    /// left as any outermost drop leaves it, and the operation the
+    /// reclamation belongs to runs the exit when it is done (`exit_if_owed`).
+    #[cold]
+    fn leave_late(&self) {
+        if self.in_reclaim.get() {
+            let first = self.leave_slot();
+            self.leave_cold(first);
+            return;
+        }
+        self.cleanup();
+    }
+
+    /// [ExitOwed] Runs the exit this handle owes (`late`) once the thread
+    /// holds no guard and runs no reclamation: at the end of a retire and of
+    /// a flush, inside which a destructor may have dropped the thread's last
+    /// guard (`leave_late`) or claimed an ID no exit is registered for
+    /// (`try_claim`).
+    #[inline]
+    fn exit_if_owed(&self) {
+        if self.late.get() {
+            self.exit_owed();
+        }
+    }
+
+    #[cold]
+    fn exit_owed(&self) {
+        if self.pin_count.get() == 0 && !self.in_reclaim.get() {
+            self.cleanup();
         }
     }
 
@@ -524,7 +629,7 @@ impl Handle {
             self.cached_epoch.set(0);
         }
         #[cfg(test)]
-        crate::stall::at(crate::stall::Step::Left, self.tid());
+        self.stall(crate::stall::Step::Left);
         first
     }
 
@@ -913,14 +1018,14 @@ impl Handle {
     fn detach_nodes(&self, slots: &slot::ThreadSlots, index: usize, tag: u64) -> u64 {
         let _ = slots.epoch[index].compare_exchange_hi(tag, tag + 1);
         #[cfg(test)]
-        crate::stall::at(crate::stall::Step::EraClosed, self.tid());
+        self.stall(crate::stall::Step::EraClosed);
         loop {
             let (lo, hi) = slots.first[index].load();
             if hi != tag {
                 return INVPTR as u64;
             }
             #[cfg(test)]
-            crate::stall::at(crate::stall::Step::DetachList, self.tid());
+            self.stall(crate::stall::Step::DetachList);
             if slots.first[index]
                 .compare_exchange(lo, hi, 0, tag + 1)
                 .is_ok()
@@ -1246,10 +1351,19 @@ impl Handle {
         // born after a long section's reservation skip its slot. A retire
         // that placed a batch advances too, so the sections that took a
         // node of it see a later epoch at their next load.
+        //
+        // The advance helps first, which takes an ID (the help works in the
+        // helper's own slots). A thread with none claims one here, and with
+        // every ID in use the retire goes on without the advance: an advance
+        // only lets later batches skip older reservations, so leaving one out
+        // delays reclamation and never frees early.
         let alloc_count = self.alloc_counter.get();
         self.alloc_counter.set(alloc_count + 1);
         if placed || alloc_count.is_multiple_of(EPOCH_FREQ) {
-            self.increment_era(self.tid());
+            match self.try_tid() {
+                Some(tid) => self.increment_era(tid),
+                None => self.refresh_birth(),
+            }
         }
 
         // The batches the submission released wait on the cache: no
@@ -1258,6 +1372,7 @@ impl Handle {
         if outermost && !self.free_list.get().is_null() {
             self.drain_free_list();
         }
+        self.exit_if_owed();
     }
 
     /// Advance the global epoch [IncrementEra]: help the pending slow-path
@@ -1434,7 +1549,7 @@ impl Handle {
         // protect_load_cold, escalate) and with the SeqCst load of protect_load().
         fence(Ordering::SeqCst);
         // The thread count is read after the fence, never before: a thread
-        // that claimed its ID (`alloc_tid`, a SeqCst compare-exchange) before
+        // that claimed its ID (`try_alloc_tid`, a SeqCst compare-exchange) before
         // this fence in the SeqCst order is in the range scanned, and one that
         // claimed it after loads, with an SC load or after an SC fence, the
         // unlink that precedes this fence. Read before the fence, the count
@@ -1547,10 +1662,10 @@ impl Handle {
 
             // Exchange our node in as the new list head
             #[cfg(test)]
-            crate::stall::at(crate::stall::Step::InsertReady, self.tid());
+            self.stall(crate::stall::Step::InsertReady);
             let prev = slot_first_ref.exchange_lo(curr as u64, Ordering::AcqRel);
             #[cfg(test)]
-            crate::stall::at(crate::stall::Step::InsertExchanged, self.tid());
+            self.stall(crate::stall::Step::InsertExchanged);
 
             if prev == INVPTR as u64 {
                 // Slot was inactive (its thread left it) - undo by
@@ -1697,7 +1812,7 @@ impl Handle {
     /// As for `traverse_into_cache`.
     unsafe fn traverse_onto_cache(&self, first: *mut RetiredNode) {
         #[cfg(test)]
-        crate::stall::at(crate::stall::Step::Traverse, self.tid());
+        self.stall(crate::stall::Step::Traverse);
         let mut free_list = self.free_list.get();
         unsafe { crate::reclaim::traverse(&mut free_list, first) };
         self.free_list.set(free_list);
@@ -1763,7 +1878,9 @@ impl Handle {
     /// This does NOT guarantee that nodes retired by OTHER threads are freed:
     /// those threads must flush themselves or exit. A thread that has no ID
     /// (it never pinned) and nothing in its batch returns at once; with a
-    /// value in its batch it claims an ID first, as its first pin would.
+    /// value in its batch it claims an ID first, as its first pin would, and
+    /// with every ID in use it places the batch without one and leaves the
+    /// epoch where it is.
     fn flush(&self) {
         // A thread that has never claimed an ID claims one only when its
         // batch holds a value (not reached before the exit any more: a
@@ -1781,15 +1898,22 @@ impl Handle {
         if self.in_reclaim.get() {
             return;
         }
+        // The ID before the flag: nothing is left set if the claim fails.
+        // With every ID in use the batch is placed all the same, without the
+        // epoch advance (`place_all`).
+        let tid = self.try_tid();
         self.in_reclaim.set(true);
-        let tid = self.tid();
         self.place_all(tid);
         self.in_reclaim.set(false);
+        self.exit_if_owed();
     }
 
     /// [FlushPlace] to [FlushDrain], repeated while the batch holds a
-    /// value: the one placement loop of `flush` and of the exit.
-    fn place_all(&self, tid: usize) {
+    /// value: the one placement loop of `flush` and of the exit. A thread
+    /// that has no ID and can claim none (`tid` is `None`: every ID is in
+    /// use) places and drains as any other and leaves the advance out, which
+    /// needs an ID for its helping.
+    fn place_all(&self, tid: Option<usize>) {
         // Another pass only for what the destructors of this pass retired:
         // bounded by those destructors, never by other threads.
         loop {
@@ -1799,7 +1923,10 @@ impl Handle {
                 // Help pending slow-path threads before advancing the epoch
                 // (the wait-free pin() bound requires every advance to be
                 // helped first).
-                self.increment_era(tid);
+                match tid {
+                    Some(tid) => self.increment_era(tid),
+                    None => self.refresh_birth(),
+                }
             }
             self.drain_free_list();
             if self.batch_first.get().is_null() {
@@ -1810,65 +1937,125 @@ impl Handle {
 }
 
 impl Handle {
-    /// Cleanup thread-local state. Called on thread exit.
-    /// Extracted from Drop so it can also be called by the nightly sentinel.
+    /// The thread's exit: what it retired is submitted and freed, and its
+    /// ID given back. Run by the sentinel's destructor, and for an exit
+    /// that is owed (`late`) by the operation that leaves the thread with no
+    /// guard (`leave_late`, `exit_if_owed`). Never run inside a reclamation
+    /// of this handle, whose frames go on in the ID's slots.
+    ///
+    /// It ends in one of two states. A guard of the thread is live: the
+    /// exit is owed, the ID and the section kept. Or none is: the thread
+    /// holds no ID, no retired value, and owes nothing.
     fn cleanup(&self) {
         self.exited.set(true);
-        // A thread with a batch and no ID (a retire after its exit, where the
-        // handle outlives the exit and its retire count is not at an advance)
-        // claims one, as a first pin would, and exits as any thread does.
-        // Without an ID its batch would be dropped with the handle, unfreed.
-        if self.tid.get().is_none() && !self.batch_first.get().is_null() {
-            self.claim_tid();
+        if self.pin_count.get() > 0 {
+            return self.exit_held();
         }
-        if let Some(tid) = self.tid.get() {
-            // Prevent re-entrant flush() from destructors during cleanup.
+        let Some(tid) = self.tid.get() else {
+            return self.exit_no_id();
+        };
+        // Prevent re-entrant flush() from destructors during cleanup. No
+        // guard is live, so the destructors below run outside any section,
+        // as `leave`'s do, and one that pins and drops leaves the exit to
+        // this frame (`leave_late`).
+        self.in_reclaim.set(true);
+
+        // [ExitLeave] The slot is left as the outermost drop leaves it:
+        // one exchange, what it captured traversed onto the cache. From
+        // here no batch is placed in this thread's slot.
+        let first = self.leave_slot();
+        if is_list(first) {
+            unsafe { self.traverse_onto_cache(first as *mut RetiredNode) };
+        }
+        // Every helper slot was left by the help that used it; the
+        // parent slot is never activated (see `help_thread`).
+        debug_assert!(
+            (1..crate::slot::SLOTS_PER_THREAD)
+                .all(|j| self.global().thread_slots(tid).first[j].load_lo() == INVPTR as u64),
+            "kovan: a helper slot active at exit"
+        );
+
+        // [ExitPlace] What the thread holds is placed and freed as a
+        // flush does, until it holds nothing: the batches the traversal
+        // released, the partial batch, and whatever the destructors of
+        // those retire. The slot is inactive, so no other thread's
+        // retire lands in it meanwhile, and the exit is bounded by the
+        // thread's own values.
+        self.place_all(Some(tid));
+
+        self.in_reclaim.set(false);
+
+        // [ExitKept] A destructor this exit ran holds a guard: kept past
+        // its own end, or never dropped. Its section entered this ID's slot
+        // and goes on as one found live at `ExitHeld` does, with the exit
+        // owed. Given back here, the ID could pass to another thread under
+        // that guard, and the thread's next pin, taken for a nested one,
+        // would enter no slot at all.
+        if self.pin_count.get() > 0 {
+            self.late.set(true);
+            return;
+        }
+
+        // Only now may another thread take this ID over, after every
+        // destructor this exit ran: a destructor may pin and load, and
+        // its section enters and leaves this ID's slot. Released
+        // earlier, the ID could already belong to a new thread, whose
+        // reservation that section would overwrite.
+        self.global().release_tid(tid);
+
+        // Mark TID as unused so cleanup is idempotent. The slot is gone:
+        // a later pin on this thread (a TLS destructor running after
+        // this one) must allocate a tid and enter before any load is
+        // protected, so no cached epoch may claim a publication.
+        self.tid.set(None);
+        self.slots.set(core::ptr::null());
+        self.cached_epoch.set(0);
+        // The exit is done and none is owed, whatever a destructor's claim
+        // marked meanwhile (`try_claim`).
+        self.late.set(false);
+    }
+
+    /// [ExitHeld] The exit found a guard of this thread still live: kept
+    /// where it outlives this exit (a thread-local destroyed after kovan's
+    /// own), or never dropped. Its section goes on: the slot stays active
+    /// and the ID stays taken, so what the guard loaded and what it loads
+    /// from here on stay reserved, and the drop of the thread's last guard
+    /// runs the exit (`leave_late`). What the thread retired is submitted
+    /// now, as a flush inside a section submits it, since no later drop may
+    /// ever come.
+    #[cold]
+    fn exit_held(&self) {
+        self.late.set(true);
+        self.flush();
+    }
+
+    /// The exit of a handle with no ID. With nothing retired it holds
+    /// nothing. With a batch (a retire after its exit, where the handle
+    /// outlives the exit and its retire count is not at an advance) it
+    /// claims an ID, as a first pin would, and exits as any thread does:
+    /// without one its batch would be dropped with the handle, unfreed.
+    /// With every ID in use it has no slot to leave and no ID to give back:
+    /// [ExitPlaceNoId] its batch is placed as a flush with no ID places it.
+    /// Never a panic here: this runs in a thread-local destructor, where a
+    /// panic ends the process.
+    #[cold]
+    fn exit_no_id(&self) {
+        if !self.batch_first.get().is_null() {
             self.in_reclaim.set(true);
-            // A guard still live here was never dropped (`mem::forget`): no
-            // code can use it any more, so its section ends here, and the
-            // destructors below run outside any section, as `leave`'s do.
-            self.pin_count.set(0);
-
-            // [ExitLeave] The slot is left as the outermost drop leaves it:
-            // one exchange, what it captured traversed onto the cache. From
-            // here no batch is placed in this thread's slot.
-            let first = self.leave_slot();
-            if is_list(first) {
-                unsafe { self.traverse_onto_cache(first as *mut RetiredNode) };
+            if self.try_claim().is_none() {
+                self.place_all(None);
             }
-            // Every helper slot was left by the help that used it; the
-            // parent slot is never activated (see `help_thread`).
-            debug_assert!(
-                (1..crate::slot::SLOTS_PER_THREAD)
-                    .all(|j| self.global().thread_slots(tid).first[j].load_lo() == INVPTR as u64),
-                "kovan: a helper slot active at exit"
-            );
-
-            // [ExitPlace] What the thread holds is placed and freed as a
-            // flush does, until it holds nothing: the batches the traversal
-            // released, the partial batch, and whatever the destructors of
-            // those retire. The slot is inactive, so no other thread's
-            // retire lands in it meanwhile, and the exit is bounded by the
-            // thread's own values.
-            self.place_all(tid);
-
-            // Only now may another thread take this ID over, after every
-            // destructor this exit ran: a destructor may pin and load, and
-            // its section enters and leaves this ID's slot. Released
-            // earlier, the ID could already belong to a new thread, whose
-            // reservation that section would overwrite.
-            self.global().release_tid(tid);
-
             self.in_reclaim.set(false);
-
-            // Mark TID as unused so cleanup is idempotent. The slot is gone:
-            // a later pin on this thread (a TLS destructor running after
-            // this one) must allocate a tid and enter before any load is
-            // protected, so no cached epoch may claim a publication.
-            self.tid.set(None);
-            self.slots.set(core::ptr::null());
-            self.cached_epoch.set(0);
+            // An ID claimed above, or by a destructor of that placement
+            // once one came back (its pin, or the advance of its retire):
+            // the exit with an ID places what is left and gives it back, or
+            // keeps it under a guard that destructor holds.
+            if self.tid.get().is_some() {
+                return self.cleanup();
+            }
         }
+        // No exit is owed without an ID (see `late`).
+        debug_assert!(!self.late.get(), "kovan: an exit owed with no ID");
     }
 }
 
@@ -2011,6 +2198,15 @@ pub(crate) fn protect_load(data: &AtomicUsize) -> usize {
 /// Returns a `Guard` that represents the active critical section.
 /// While the guard exists, any `Shared<'g, T>` pointers loaded are
 /// guaranteed to remain valid.
+///
+/// # Panics
+///
+/// A thread's first `pin()` claims a thread ID, which the thread's exit
+/// gives back. A process has 65,536 of them, and with every one in use the
+/// pin panics. A caught panic leaves the thread as it was: its next `pin()`
+/// claims an ID again and enters once one is free. [`retire`], [`flush`]
+/// and a thread's exit never panic for want of an ID: they do their work
+/// without one.
 #[inline(always)]
 pub fn pin() -> Guard {
     with_handle(Handle::pin)

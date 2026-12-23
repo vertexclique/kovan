@@ -20,6 +20,55 @@ Every crate goes to 0.2.7.
   before). Tests:
   `kovan/src/slot/tests.rs` (`a_page_is_built_on_a_stack_no_larger_than_a_page`,
   `a_table_is_built_on_a_stack_no_larger_than_a_table`) and `kovan/tests/first_use.rs`.
+- kovan: a `pin()` that found no thread ID left the thread unprotected for good. A process has
+  65,536 thread IDs, a thread takes one at its first `pin()` and its exit gives it back; with
+  every one in use the pin panics. When the caller caught that panic, the thread's count of live
+  guards stayed raised, so every later `pin()` of the thread was taken for a nested one and
+  entered no critical section: what its guards loaded could be freed while they were live. The
+  count is put back, and the next `pin()` claims an ID and enters as a first pin does. Present
+  since thread IDs were bounded; found by the Specular check in `autospec/kovan` (D-1). Test:
+  `kovan/tests/id_exhaustion.rs` (`a_pin_that_found_no_id_leaves_the_thread_as_it_was`).
+- kovan: `retire()`, `flush()` and a thread's exit no longer panic when every thread ID is in
+  use. Each claimed an ID, to help the pending slow paths before it advances the epoch, and
+  panicked with none left: in a retire or a flush on a thread that had never pinned, and in the
+  exit of such a thread, which runs in a thread-local destructor, where the panic ended the
+  process. A flush whose panic was caught also left the thread's later flushes doing nothing.
+  With no ID left they now place what the thread retired and leave the epoch where it is; what
+  the thread allocates is still stamped with the epoch the other threads have reached. Found by
+  the same check (D-4, D-5). Tests: `kovan/tests/id_exhaustion.rs`
+  (`a_retire_and_a_flush_need_no_thread_id`, `a_thread_that_retired_exits_with_no_id_left`,
+  `a_retire_after_the_exit_needs_no_thread_id`,
+  `a_thread_with_no_id_stamps_births_with_the_epoch_others_reached`).
+- kovan: a guard that outlives its thread's exit goes on protecting. A guard kept in a
+  thread-local that is destroyed after kovan's own was still live when the thread's exit ran;
+  the exit left the reservation and gave the thread ID back all the same, so what the guard had
+  loaded, and what it loaded from then on, could be freed while it was live. A `pin()` in a
+  later thread-local destructor then opened a critical section of its own, which the drop of
+  the older guard ended under it. The exit of a thread with a live guard now submits what the
+  thread retired and leaves the critical section as it is; a later `pin()` nests in it, and the
+  drop of the thread's last guard ends it and gives the ID back. The same holds for a guard that
+  a destructor run by the exit takes and keeps or never drops, where the exit used to give the
+  ID back under it. Present since guards could be kept in thread-locals; found by the same check
+  (D-2, D-3). Tests: `kovan/tests/guard_outlives_exit.rs`, `kovan/src/guard/tests/held.rs`,
+  `kovan/tests/id_exhaustion.rs`
+  (`a_guard_forgotten_inside_the_exit_of_a_thread_with_no_id_keeps_its_section`).
+- kovan: a destructor that drops its thread's last guard inside a `retire()` or a `flush()` of
+  that thread, in a critical section that began after the thread's exit, no longer gives the
+  thread ID back under the call that is still running with it. The critical section ends there
+  as before, and the ID is given back when the call is done. Tests:
+  `kovan/src/guard/tests/held.rs` (`a_last_guard_dropped_inside_a_flush_leaves_the_exit_to_its_end`,
+  `a_last_guard_dropped_inside_a_retire_leaves_the_exit_to_its_end`).
+
+### Changed behaviour
+
+- kovan: a guard that is never dropped (`mem::forget`) keeps its thread ID and its reservation
+  for the rest of the process, where its thread's exit used to end both. Such a guard holds
+  what was born by the epoch of its `pin()`, as a guard held for good always did while its
+  thread ran; every forgotten guard of a thread that exits takes one of the 65,536 thread IDs
+  for good. What that thread retires after its exit is submitted in full batches or by a
+  `flush()`; a last partial batch (fewer than 64 values) is not.
+- kovan: `retire()` and `flush()` no longer panic when every thread ID is in use (see Fixed);
+  `pin()` still does.
 
 ### Changed
 
