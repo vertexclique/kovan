@@ -1,0 +1,61 @@
+Invariant IdUnique is violated
+  1  init
+  2  t1:     "idle" -> "ct_start" h[t1].pin=1
+  3  t1: "ct_start" -> "gl_load"  
+  4  t2:     "idle" -> "ct_start" h[t2].pin=1
+  5  t1:  "gl_load" -> "gl_build" 
+  6  t1: "gl_build" -> "gl_cas"   
+  7  t3:     "idle" -> "ct_start" h[t3].pin=1
+  8  t1:   "gl_cas" -> "at_handed" table=t1; h[t1].global=t1
+  9  t1: "at_handed" -> "at_word"  
+ 10  t1:  "at_word" -> "at_fresh" 
+ 11  t1: "at_fresh" -> "pg_load"  
+ 12  t1:  "pg_load" -> "pg_build" 
+ 13  t1: "pg_build" -> "pg_zero"  
+ 14  t1:  "pg_zero" -> "pg_pairs" 
+ 15  t1: "pg_pairs" -> "pg_help"  
+ 16  t1:  "pg_help" -> "pg_zero"  
+ 17  t1:  "pg_zero" -> "pg_pairs" 
+ 18  t1: "pg_pairs" -> "pg_help"  
+ 19  t1:  "pg_help" -> "pg_cas"   
+ 20  t1:   "pg_cas" -> "at_cas"   pagePtr=(0 :> <<t1, 0>> @@ 1 :> NULL)
+ 21  t1:   "at_cas" -> "ct_done"  nextTid=1
+ 22  t1:  "ct_done" -> "en_act"   h[t1].tid=0; h[t1].sentinel="registered"
+ 23  t1:   "en_act" -> "ac_tag"   
+ 24  t1:   "ac_tag" -> "ac_xchg"  tagged=(0 :> FALSE @@ 1 :> TRUE @@ 2 :> TRUE @@ 3 :> TRUE)
+ 25  t2: "ct_start" -> "gl_load"  
+ 26  t1:  "ac_xchg" -> "en_epoch" first=(0 :> EMPTY @@ 1 :> INV @@ 2 :> INV @@ 3 :> INV)
+ 27  t1: "en_epoch" -> "en_cold"  
+ 28  t1:  "en_cold" -> "en_cold2" 
+ 29  t1: "en_cold2" -> "up_first" 
+ 30  t1: "up_first" -> "up_store" 
+ 31  t2:  "gl_load" -> "at_handed" h[t2].global=t1
+ 32  t1: "up_store" -> "tn_epoch" era=(0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0); h[t1].cEpoch=1; h[t1].cBirth=1
+ 33  t1: "tn_epoch" -> "en_done"  
+ 34  t1:  "en_done" -> "idle"     guards=(t1 :> {1} @@ t2 :> {} @@ t3 :> {})
+ 35  t1:     "idle" -> "lv_mark"  guards=(t1 :> {} @@ t2 :> {} @@ t3 :> {}); h[t1].pin=0
+ 36  t1:  "lv_mark" -> "lv_xchg"  tagged=(0 :> TRUE @@ 1 :> TRUE @@ 2 :> TRUE @@ 3 :> TRUE)
+ 37  t1:  "lv_xchg" -> "dp_left"  first=(0 :> INV @@ 1 :> INV @@ 2 :> INV @@ 3 :> INV)
+ 38  t1:  "dp_left" -> "dp_drain" 
+ 39  t1: "dp_drain" -> "idle"     
+ 40  t1:     "idle" -> "cu_start" phase=(t1 :> "post" @@ t2 :> "run" @@ t3 :> "run"); h[t1].sentinel="gone"; h[t1].exitTok=1
+ 41  t1: "cu_start" -> "cu_claimed" h[t1]. exited=TRUE
+ 42  t1: "cu_claimed" -> "lv_mark"  
+ 43  t1:  "lv_mark" -> "lv_xchg"  
+ 44  t1:  "lv_xchg" -> "cu_left"  
+ 45  t1:  "cu_left" -> "cu_place" 
+ 46  t1: "cu_place" -> "pa_loop"  
+ 47  t1:  "pa_loop" -> "pa_drain" 
+ 48  t1: "pa_drain" -> "pa_check" 
+ 49  t1: "pa_check" -> "cu_release" 
+ 50  t3: "ct_start" -> "gl_load"  
+ 51  t1: "cu_release" -> "ex_done"  released={0}; h[t1].tid=NULL; h[t1].cEpoch=0
+ 52  t2: "at_handed" -> "at_word"  
+ 53  t3:  "gl_load" -> "at_handed" h[t3].global=t1
+ 54  t3: "at_handed" -> "at_word"  
+ 55  t2:  "at_word" -> "at_claim" 
+ 56  t3:  "at_word" -> "at_claim" 
+ 57  t2: "at_claim" -> "ct_done"  released={}
+ 58  t2:  "ct_done" -> "en_act"   h[t2].tid=0; h[t2].sentinel="registered"
+ 59  t3: "at_claim" -> "ct_done"  
+ 60  t3:  "ct_done" -> "en_act"   h[t3].tid=0; h[t3].sentinel="registered"

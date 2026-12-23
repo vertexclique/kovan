@@ -1,0 +1,72 @@
+{
+  "defects": [
+    {
+      "id": "D-1",
+      "location": [
+        "kovan/src/guard.rs:631-643"
+      ],
+      "trigger": "A thread's first pin() panics in alloc_tid (every ID handed out), the panic is caught, the thread pins again",
+      "wrong_behavior": "pin_count stays 1 with no guard; every later pin() on the thread is a nested pin that enters nothing, so its guards reserve nothing and what they load can be freed under them",
+      "evidence": "guard.rs:633 before 637; slot.rs:804-813; scans skip INVPTR at guard.rs:1450-1453; contract guard.rs:47-48",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "1",
+      "known": null
+    },
+    {
+      "id": "D-2",
+      "location": [
+        "kovan/src/guard.rs:1827-1830",
+        "kovan/src/guard.rs:344-415"
+      ],
+      "trigger": "A Guard kept in a thread-local that is destroyed after kovan's exit is used for a load there",
+      "wrong_behavior": "The load publishes an era on a slot that was never activated (unprotected), claims an ID marked late with no section, and that ID is not released unless the thread pins again",
+      "evidence": "guard.rs:1830, 1870, 383, 402, 255-257, 443",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "1",
+      "known": null
+    },
+    {
+      "id": "D-3",
+      "location": [
+        "kovan/src/guard.rs:437-445",
+        "kovan/src/guard.rs:482-487"
+      ],
+      "trigger": "A guard that outlived the exit is dropped while a late section's guard is live",
+      "wrong_behavior": "The drop finds the count at 1 and runs leave(), which ends the late section: the live guard reserves nothing from then on",
+      "evidence": "guard.rs:439-441, 483-486",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "1",
+      "known": null
+    },
+    {
+      "id": "D-4",
+      "location": [
+        "kovan/src/guard.rs:1784-1785"
+      ],
+      "trigger": "flush() on a thread with a batch and no ID panics in alloc_tid, the panic is caught",
+      "wrong_behavior": "in_reclaim stays set: later flushes return at once and the thread's freed batches are not destructed until it exits",
+      "evidence": "guard.rs:1781-1785, 510-512, 1143, 1258",
+      "category": "low-level",
+      "verification": "CR",
+      "scenario": null,
+      "known": null
+    },
+    {
+      "id": "D-5",
+      "location": [
+        "kovan/src/guard.rs:1821-1823",
+        "kovan/src/guard.rs:2186-2191"
+      ],
+      "trigger": "A thread that retired without pinning exits (or retires after its exit) while every ID is handed out",
+      "wrong_behavior": "claim_tid panics inside a thread-local destructor: the process aborts",
+      "evidence": "guard.rs:1822, 2190; slot.rs:809-813",
+      "category": "low-level",
+      "verification": "CR",
+      "scenario": null,
+      "known": null
+    }
+  ]
+}

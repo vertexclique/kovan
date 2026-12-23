@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "id": "D-4",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "origin_run": "kovan-pr53-8eba37a",
+  "source_revision": "8eba37a47734e7b9b3ebaa04d07c72f3f6629885",
+  "reusable": true,
+  "title": "After a flush() that panicked because every thread ID was in use, later flushes on that thread do nothing",
+  "cause": "Handle::flush sets in_reclaim and then claims the thread ID; a panic in the claim leaves in_reclaim set, and every later flush returns at the re-entrancy check.",
+  "trigger": "Every thread ID is in use; a thread with no ID retires a value (the retire panics, caught) and flushes (panics, caught); IDs become available; the thread flushes again.",
+  "consequence": "flush returns and the thread still holds what it retired, until the thread exits.",
+  "sites": [
+    "kovan/src/guard.rs:Handle::flush"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "alloc_tid reports exhaustion as a panic that callers may catch.",
+    "in_reclaim is cleared only at the end of a flush and by the exit."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan/src/guard.rs",
+      "start": "    fn flush(&self) {",
+      "end": "    fn cleanup(&self) {",
+      "sha256": "54a661aa5bfaa05909264716cb69f07bbd83e9455ad5b409a2fcef7182de0936"
+    },
+    {
+      "root": "source",
+      "path": "kovan/src/slot.rs",
+      "start": "    pub(crate) fn alloc_tid(&self) -> usize {",
+      "end": "    pub(crate) fn release_tid(&self, tid: usize) {",
+      "sha256": "b9f0d25aa32a02e9865133db134b2908f278c83dcd1cb23e9b5b186cb347a960"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmed-bugs.md",
+      "path": "spec/persistent-findings/evidence/D-4/confirmed-bugs.md",
+      "sha256": "5a06886dc7ac2121e93768c6418dd60d33adfdd0d46b4655b830c2ab983ff91e"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-4/repro/tests/common/mod.rs",
+      "sha256": "34dc770ddaf66f79b5c108f76a44835d7a1ab17e9647535930f9c915b701c5d8"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-4/repro/results/tally.txt",
+      "sha256": "a7bb127f8058a7d36202c89dd23f3acc9a70f567b1d500e35c27f8c0df944e9a"
+    },
+    {
+      "original": "repro/tests/test_bug4_flush_after_caught_id_panic.rs",
+      "path": "spec/persistent-findings/evidence/D-4/repro/tests/test_bug4_flush_after_caught_id_panic.rs",
+      "sha256": "eb43540005d822b02366d26d1a7a77eb7453cdef731000fcf63bfaf1377fe446"
+    },
+    {
+      "original": "repro/tests/control_with_every_id_handed_out.rs",
+      "path": "spec/persistent-findings/evidence/D-4/repro/tests/control_with_every_id_handed_out.rs",
+      "sha256": "c63471415e9ee1863a12d18e1079155f0198d33e03171f02286535b2a6f20abb"
+    }
+  ]
+}

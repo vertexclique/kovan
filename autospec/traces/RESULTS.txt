@@ -1,0 +1,35 @@
+PASS first_use-1: all 845 events matched (894 distinct states found)
+PASS first_use-2: all 1239 events matched (2594 distinct states found)
+PASS first_use-3: all 1239 events matched (3304 distinct states found)
+PASS id_reuse-1: all 1316 events matched (3808 distinct states found)
+PASS id_reuse-2: all 1305 events matched (2458 distinct states found)
+PASS id_reuse-3: all 913 events matched (1525 distinct states found)
+PASS late_section-1: all 491 events matched (564 distinct states found)
+PASS late_section-2: all 1275 events matched (2188 distinct states found)
+PASS late_section-3: all 881 events matched (1223 distinct states found)
+PASS second_page-1: all 4383 events matched (8762 distinct states found)
+PASS second_page-2: all 4386 events matched (8719 distinct states found)
+PASS second_page-3: all 4389 events matched (9536 distinct states found)
+validate rc=0
+14 tampered copies of first_use-1.json in ~/kovan-work/autospec-tlc/out/tampered
+refused  first_use-1.epoch-other: 641 of 845 events can be matched; there: << "reached",    641,    "of",    845,    [ t1 |-> <<396, "en_epoch", "EnterReadEpoch">>,      t2 |-> <<247, "pg_pairs", "GroupPairs">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
+refused  first_use-1.exchange-other: 640 of 845 events can be matched; there: << "reached",    640,    "of",    845,    [ t1 |-> <<395, "ac_xchg", "ActExchange">>,      t2 |-> <<247, "pg_pairs", "GroupPairs">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
+refused  first_use-1.group-help-missing: 281 of 844 events can be matched; there: << "reached",    281,    "of",    844,    [ t1 |-> <<36, "pg_help", "GroupZero">>,      t2 |-> <<247, "pg_pairs", "GroupPairs">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
+refused  first_use-1.group-not-zeroed: 267 of 845 events can be matched; there: << "reached",    267,    "of",    845,    [ t1 |-> <<22, "pg_zero", "GroupZero">>,      t2 |-> <<247, "pg_pairs", "GroupPairs">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
+refused  first_use-1.group-order: 252 of 845 events can be matched; there: << "reached",    252,    "of",    845,    [ t1 |-> <<7, "pg_zero", "GroupPairs">>,      t2 |-> <<247, "pg_pairs", "GroupPairs">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
+refused  first_use-1.handed-other: 248 of 845 events can be matched; there: << "reached",    248,    "of",    845,    [ t1 |-> <<3, "at_handed", "TidLoadHandedOut">>,      t2 |-> <<247, "pg_pairs", "GroupPairs">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
+refused  first_use-1.id-cas-flipped: 637 of 845 events can be matched; there: << "reached",    637,    "of",    845,    [ t1 |-> <<392, "at_cas", "TidFreshCas">>,      t2 |-> <<247, "pg_pairs", "GroupPairs">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
+refused  first_use-1.id-other: 638 of 845 events can be matched; there: << "reached",    638,    "of",    845,    [ t1 |-> <<393, "ct_done", "ClaimDone">>,      t2 |-> <<247, "pg_pairs", "GroupPairs">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
+refused  first_use-1.leave-order: 817 of 845 events can be matched; there: << "reached",    817,    "of",    845,    [ t1 |-> <<404, "lv_mark", "LeaveExchange">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
+refused  first_use-1.page-not-whole: 636 of 845 events can be matched; there: << "reached",    636,    "of",    845,    [ t1 |-> <<391, "pg_cas", "PagePublish">>,      t2 |-> <<247, "pg_pairs", "GroupPairs">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
+refused  first_use-1.page-won-flipped: 636 of 845 events can be matched; there: << "reached",    636,    "of",    845,    [ t1 |-> <<391, "pg_cas", "PagePublish">>,      t2 |-> <<247, "pg_pairs", "GroupPairs">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
+refused  first_use-1.release-other: 822 of 845 events can be matched; there: << "reached",    822,    "of",    845,    [ t1 |-> <<409, "cu_left", "CleanupRelease">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
+refused  first_use-1.table-not-zero: 2 of 845 events can be matched; there: << "reached",    2,    "of",    845,    [ t1 |-> <<1, "idle", "OpPin">>,      t2 |-> <<3, "gl_build", "TableBuild">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
+refused  first_use-1.table-won-flipped: 3 of 845 events can be matched; there: << "reached",    3,    "of",    845,    [ t1 |-> <<1, "idle", "OpPin">>,      t2 |-> <<4, "gl_cas", "TablePublish">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
+refused  id_before_page-first_use-1: 12 of 1234 events can be matched; there: << "reached",    12,    "of",    1234,    [ t1 |-> <<1, "idle", "OpPin">>,      t2 |-> <<7, "pg_load", "TidFreshCas">>,      t3 |-> <<7, "pg_load", "TidFreshCas">> ] >>  
+refused  id_before_page-first_use-2: 18 of 1237 events can be matched; there: << "reached",    18,    "of",    1237,    [ t1 |-> <<7, "pg_load", "TidFreshCas">>,      t2 |-> <<7, "pg_load", "TidFreshCas">>,      t3 |-> <<7, "pg_load", "TidFreshCas">> ] >>  
+refused  no_zero-first_use-1: 25 of 1239 events can be matched; there: << "reached",    25,    "of",    1239,    [ t1 |-> <<9, "pg_zero", "GroupZero">>,      t2 |-> <<9, "pg_zero", "GroupZero">>,      t3 |-> <<10, "pg_pairs", "GroupPairs">> ] >>  
+refused  no_zero-first_use-2: 16 of 1237 events can be matched; there: << "reached",    16,    "of",    1237,    [ t1 |-> <<9, "pg_zero", "GroupZero">>,      t2 |-> <<1, "idle", "OpPin">>,      t3 |-> <<9, "pg_zero", "GroupZero">> ] >>  
+refused  short_page-first_use-1: 737 of 1228 events can be matched; there: << "reached",    737,    "of",    1228,    [ t1 |-> <<390, "pg_zero", "PagePublish">>,      t2 |-> <<185, "pg_pairs", "GroupPairs">>,      t3 |-> <<165, "pg_zero", "GroupZero">> ] >>  
+refused  short_page-first_use-2: 389 of 454 events can be matched; there: << "reached",    389,    "of",    454,    [ t1 |-> <<1, "idle", "OpPin">>,      t2 |-> <<1, "idle", "OpPin">>,      t3 |-> <<390, "pg_zero", "PagePublish">> ] >>  
+controls rc=0

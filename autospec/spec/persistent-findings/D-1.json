@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "id": "D-1",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-pr53-8eba37a",
+  "source_revision": "8eba37a47734e7b9b3ebaa04d07c72f3f6629885",
+  "reusable": true,
+  "title": "After a pin() that panicked because every thread ID was in use, later guards on that thread protect nothing",
+  "cause": "Handle::pin raises the pin count before enter(); the first enter() claims a thread ID, and a panic in that claim leaves the count at 1 with no guard, so every later pin() is taken for a nested one and enters nothing.",
+  "trigger": "Every thread ID is in use; a thread's first pin() panics and the caller catches it; the thread pins again and loads a value; another thread retires that value and flushes.",
+  "consequence": "The value is freed while the guard that loaded it is live.",
+  "sites": [
+    "kovan/src/guard.rs:Handle::pin",
+    "kovan/src/slot.rs:ASMRState::alloc_tid"
+  ],
+  "actions": [
+    "OpPin",
+    "TidFreshLoad",
+    "Panic"
+  ],
+  "invariants": [
+    "GuardImpliesActive",
+    "NoFreeUnderGuard"
+  ],
+  "premises": [
+    "alloc_tid reports exhaustion as a panic that callers may catch.",
+    "65,536 thread IDs can be in use at once (threads, or late-section guards that were never dropped)."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan/src/guard.rs",
+      "start": "    fn pin(&self) -> Guard {",
+      "end": "    fn enter(&self) {",
+      "sha256": "ffd532fa7d8dfb967754878d4ed89600c3bbe0906b708eb0b84896c6b128d7ac"
+    },
+    {
+      "root": "source",
+      "path": "kovan/src/slot.rs",
+      "start": "    pub(crate) fn alloc_tid(&self) -> usize {",
+      "end": "    pub(crate) fn release_tid(&self, tid: usize) {",
+      "sha256": "b9f0d25aa32a02e9865133db134b2908f278c83dcd1cb23e9b5b186cb347a960"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_state.tla",
+      "sha256": "5df45634ca9063bd36de2ffabbf25c052e2f4c757d544c1f9ee66393b366e77e"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_firstuse.tla",
+      "sha256": "cd39661ecafab3327af01b139acf583df0ceda1ad123751d34350f86bd0d15da"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_guard.tla",
+      "sha256": "b1de37dd8a340b8e57057ca701d2aea17f09ec002ffc58228c74f21d3f5f7c05"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_retire.tla",
+      "sha256": "b9ed5543fff27906925431d6de2d0cadcc9678ebfa105576d383c827a73387f5"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla",
+      "sha256": "371c384abc3c1a116b12b4744cb72fa840e072283393e2c59483b2bc79f44717"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla",
+      "sha256": "8b84cc005dd5c3feff9eccd6d4fca306652533d80e42b23019a803dece26f208"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_guard_exhaustion.cfg",
+      "sha256": "ffaf9f8e0d13a4d964eb60b58b26d5f9f4491b6507502e126b821683db4a40e1"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_guard_exhaustion_free.cfg",
+      "sha256": "08b22991b1019ac3b6991601ffc18eeff5cc49d3fa8addb8ff8335509e610a23"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmed-bugs.md",
+      "path": "spec/persistent-findings/evidence/D-1/confirmed-bugs.md",
+      "sha256": "5a06886dc7ac2121e93768c6418dd60d33adfdd0d46b4655b830c2ab983ff91e"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-1/repro/tests/common/mod.rs",
+      "sha256": "34dc770ddaf66f79b5c108f76a44835d7a1ab17e9647535930f9c915b701c5d8"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-1/repro/results/tally.txt",
+      "sha256": "a7bb127f8058a7d36202c89dd23f3acc9a70f567b1d500e35c27f8c0df944e9a"
+    },
+    {
+      "original": "repro/tests/test_bug1_guard_after_caught_id_panic.rs",
+      "path": "spec/persistent-findings/evidence/D-1/repro/tests/test_bug1_guard_after_caught_id_panic.rs",
+      "sha256": "3d6da4ae4d4cccc57ac8f006ab4783d0fc302a5a7db57b625f3679f507b08d77"
+    },
+    {
+      "original": "repro/tests/control_with_every_id_handed_out.rs",
+      "path": "spec/persistent-findings/evidence/D-1/repro/tests/control_with_every_id_handed_out.rs",
+      "sha256": "c63471415e9ee1863a12d18e1079155f0198d33e03171f02286535b2a6f20abb"
+    }
+  ]
+}

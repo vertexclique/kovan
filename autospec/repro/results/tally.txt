@@ -1,0 +1,59 @@
+Reproduction runs of autospec/repro, 20 runs a tree, each: cargo test --release --no-fail-fast
+rustc 1.100.0 (0ef1bc386 2026-11-09), Linux 7.3.8-1-cachyos x86_64
+
+== pull request #53 at 8eba37a (kovan 0.2.7): number of runs with each result
+     20 test a_flush_after_a_caught_id_panic_frees_what_the_thread_retired ... FAILED
+     20 test a_flush_frees_what_a_thread_that_never_pinned_retired ... ok
+     20 test a_guard_holds_the_value_it_loaded_and_its_drop_frees_it ... ok
+     20 test a_guard_kept_past_the_exit_holds_the_value_it_loads ... FAILED
+     20 test a_guard_taken_after_a_caught_id_panic_holds_the_value_it_loaded ... FAILED
+     20 test a_pin_after_the_exit_holds_the_value_it_loaded ... ok
+     20 test a_section_after_the_exit_outlives_the_drop_of_a_guard_from_before_it ... FAILED
+     20 test the_exit_of_a_thread_that_retired_without_an_id_does_not_end_the_process ... FAILED
+     20 test with_every_id_handed_out_a_guard_and_a_flush_do_what_they_document ... ok
+
+== pull request #53 at 8eba37a (kovan 0.2.7): the messages of the failing tests, with the number of times each was printed
+     20 child: the retire panicked and was caught: true
+     20 fatal runtime error: thread local panicked on drop, aborting
+     20 flush returned and the thread still holds the value it retired
+    100 kovan: exceeded maximum thread count (65536)
+     20 the process ended with ExitStatus(unix_wait_status(134)); the end of its stderr, last line first: [
+     60 the value was freed while the guard that loaded it was live
+
+== kovan 0.2.6 (7355dc8): number of runs with each result
+     20 test a_flush_after_a_caught_id_panic_frees_what_the_thread_retired ... FAILED
+     20 test a_flush_frees_what_a_thread_that_never_pinned_retired ... ok
+     20 test a_guard_holds_the_value_it_loaded_and_its_drop_frees_it ... ok
+     20 test a_guard_kept_past_the_exit_holds_the_value_it_loads ... FAILED
+     20 test a_guard_taken_after_a_caught_id_panic_holds_the_value_it_loaded ... FAILED
+     20 test a_pin_after_the_exit_holds_the_value_it_loaded ... ok
+     20 test a_section_after_the_exit_outlives_the_drop_of_a_guard_from_before_it ... FAILED
+     20 test the_exit_of_a_thread_that_retired_without_an_id_does_not_end_the_process ... FAILED
+     20 test with_every_id_handed_out_a_guard_and_a_flush_do_what_they_document ... ok
+
+== kovan 0.2.6 (7355dc8): the messages of the failing tests, with the number of times each was printed
+     20 child: the retire panicked and was caught: true
+     20 fatal runtime error: thread local panicked on drop, aborting
+     20 flush returned and the thread still holds the value it retired
+    100 kovan: exceeded maximum thread count (65536)
+     20 the process ended with ExitStatus(unix_wait_status(134)); the end of its stderr, last line first: [
+     60 the value was freed while the guard that loaded it was live
+
+== gated reproduction of entry 6 (autospec/repro/gated/run.sh 20), each tree
+== pull request tree (8eba37a)
+test_bug6_claim_panics_with_an_id_free: passed 0, failed 20, of 20
+     20 a thread ID was free and the claim panicked: kovan: exceeded maximum thread count (65536)
+     20 kovan: exceeded maximum thread count (65536)
+     20 thread 'a_claim_takes_the_id_that_is_free' panicked at tests/test_bug6_claim_panics_with_an_id_free.rs:60:9:
+     20 thread '<unnamed>' panicked at .gated-work/kovan/src/slot.rs:810:13:
+control_claim_with_the_id_untaken: passed 20, failed 0, of 20
+== kovan 0.2.6 (7355dc8)
+test_bug6_claim_panics_with_an_id_free: passed 0, failed 20, of 20
+     20 a thread ID was free and the claim panicked: kovan: exceeded maximum thread count (65536)
+     20 kovan: exceeded maximum thread count (65536)
+     20 thread 'a_claim_takes_the_id_that_is_free' panicked at tests/test_bug6_claim_panics_with_an_id_free.rs:60:9:
+     20 thread '<unnamed>' panicked at .gated-work/kovan/src/slot.rs:672:13:
+control_claim_with_the_id_untaken: passed 20, failed 0, of 20
+
+== entry 6 through the public API, unmodified crate (tests/test_bug6_claim_panics_with_ids_free.rs), pull request tree
+one run of 120 s pinned to one CPU: 1664271 pins, none panicked (the test passed: not reproduced this way)

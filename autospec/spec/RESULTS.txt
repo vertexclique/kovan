@@ -1,0 +1,21 @@
+MC_hunt_guard_exhaustion         as-expected  violated GuardImpliesActive; expected GuardImpliesActive; 1310 distinct states found; 2s
+MC_hunt_guard_exhaustion_free    as-expected  violated NoFreeUnderGuard; expected NoFreeUnderGuard; 1886246 distinct states found; 45s
+MC_hunt_guard_exit               as-expected  violated GuardImpliesActive; expected GuardImpliesActive; 19431 distinct states found; 2s
+MC_hunt_guard_exit_free          as-expected  violated NoFreeUnderGuard; expected NoFreeUnderGuard; 299291 distinct states found; 9s
+MC_hunt_guard_exit_late          as-expected  violated PostExitGuardActive; expected PostExitGuardActive; 205 distinct states found; 2s
+MC_hunt_guard_exit_late_free     as-expected  violated NoFreeUnderPostExitGuard; expected NoFreeUnderPostExitGuard; 23004 distinct states found; 3s
+MC_hunt_exit_exhaustion          as-expected  violated NoAbort; expected NoAbort; 7783 distinct states found; 2s
+MC_hunt_id_stale                 as-expected  violated NoPanic; expected NoPanic; 118499 distinct states found; 5s
+MC_seeded_table_store            as-expected  violated TableOne; expected TableOne; 295 distinct states found; 1s
+MC_seeded_page_store             as-expected  violated PageWholeWhenPublished; expected PageWholeWhenPublished; 9018 distinct states found; 3s
+MC_seeded_no_zero                as-expected  violated PageWholeWhenPublished; expected PageWholeWhenPublished; 990 distinct states found; 2s
+MC_seeded_short_page             as-expected  violated PageWholeWhenPublished; expected PageWholeWhenPublished; 638 distinct states found; 2s
+MC_seeded_id_before_page         as-expected  violated PageBeforeId; expected PageBeforeId; 187 distinct states found; 1s
+MC_seeded_claim_stale            as-expected  violated IdUnique; expected IdUnique; 811524 distinct states found; 26s
+MC_seeded_fresh_store            as-expected  violated IdUnique; expected IdUnique; 4823 distinct states found; 2s
+MC_hunt_firstuse                 as-expected  no violation, search complete; expected none; 14355151 distinct states found; 443s
+MC_hunt_firstuse_scan            as-expected  no violation, search complete; expected none; 1270582 distinct states found; 27s
+MC                               as-expected  no violation, search complete; expected none; 10377119 distinct states found; 233s
+MC_hunt_exit                     as-expected  no violation, search complete; expected none; 1850243 distinct states found; 43s
+MC_sim_handover                  as-expected  no violation found, search NOT finished (stopped at 240s); expected walks; Progress: 10889649 states checked, 135375 traces generated; 240s
+MC_sim                           as-expected  no violation found, search NOT finished (stopped at 240s); expected walks; Progress: 10330790 states checked, 49111 traces generated; 241s
