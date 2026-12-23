@@ -71,7 +71,7 @@ Not modelled, and why:
 - Memory orderings (see above), and the fallback `WordPair` of targets without native 128-bit
   atomics, whose sub-word operations are compare-exchange loops (`lib.rs`: not lock-free there).
 - The orderings this model assumes were wrong in 0.2.4 in two places: the store of the left tag
-  in `leave` (0.2.4's `slot.rs:505`, Relaxed; 0.2.5 stores it Release) and the outermost pin's fast
+  in `leave` (0.2.4's `slot.rs:537`, Relaxed; 0.2.5 stores it Release) and the outermost pin's fast
   path on x86-64, where `publish_fence` after the activation is a no-op (0.2.4's `guard.rs:663`,
   `guard.rs:1985`). Under Miri a
   writer that replaced a value and submitted it at once, against readers that pin, load, read and
@@ -736,13 +736,13 @@ and `DU2s` run only then, and `leave` always stores.
 |---|---|---|---|---|
 | `AT0` | alloc_tid |  | control | (model) the tid lock (ttas_locks only; a no-op otherwise) |
 | (alloc_tid call) | claim_tid | `guard.rs:266` | atomic | the call of alloc_tid (a pin's first claim, a retire's, a flush's, an exit's): the steps are the `TidClaim` to `TidFresh2` rows |
-| `TidClaim` | alloc_tid | `slot.rs:756` | atomic | next_tid.load: the ids handed out |
-| `TidClaim2` | alloc_tid | `slot.rs:758` | atomic | a release word loaded |
-| `TidClaim3` | alloc_tid | `slot.rs:765` | atomic | fetch_and of the lowest bit seen |
-| `TidFresh` | alloc_tid | `slot.rs:773` | atomic | next_tid.load |
-| `TidFresh2` | alloc_tid | `slot.rs:791` | atomic | the strong compare_exchange (current, current + 1) |
+| `TidClaim` | alloc_tid | `slot.rs:790` | atomic | next_tid.load: the ids handed out |
+| `TidClaim2` | alloc_tid | `slot.rs:792` | atomic | a release word loaded |
+| `TidClaim3` | alloc_tid | `slot.rs:799` | atomic | fetch_and of the lowest bit seen |
+| `TidFresh` | alloc_tid | `slot.rs:807` | atomic | next_tid.load |
+| `TidFresh2` | alloc_tid | `slot.rs:825` | atomic | the strong compare_exchange (current, current + 1) |
 | `RL0` | release_tid |  | control | (model) the tid lock (ttas_locks only) |
-| `TidRelease` | release_tid | `slot.rs:804` | atomic | one fetch_or |
+| `TidRelease` | release_tid | `slot.rs:838` | atomic | one fetch_or |
 | `TV1` | traverse | `reclaim.rs:282` | atomic | the end of the list; next swapped with INVPTR |
 | `TV2` | traverse | `reclaim.rs:290` | atomic | batch_link.load |
 | `TV3` | traverse | `reclaim.rs:291-294` | atomic | refs fetch_sub; the count's last decrement pushes the batch (next.store); (ghost) the node leaves its list |
@@ -754,9 +754,9 @@ and `DU2s` run only then, and `leave` always stores.
 | `DF1` | drain_free_list | `guard.rs:1715-1716`, `guard.rs:1722-1729` | control | in_reclaim; the cache taken out of its cell and freed |
 | `DF2` | drain_free_list | `guard.rs:1721-1731` | control | again until the cell stays empty |
 | `DU1` | do_update | `guard.rs:575` | atomic | first.load_lo |
-| `DU2` | do_update, ThreadSlots::activate | `guard.rs:577`, `slot.rs:578` | split | the era word's load_lo (one row per caller: do_update here, enter at `PNE`) |
-| `DU2s` | do_update, ThreadSlots::activate | `slot.rs:587` | split | store_lo of the era without the tag, only when tagged (one row per caller, `PNE2`) |
-| `DU2b` | do_update, ThreadSlots::activate | `slot.rs:589` | split | the exchange_lo(0) (one row per caller, `PNX`); the list traversed onto the cache (slot 0) or into it (a helper slot) |
+| `DU2` | do_update, ThreadSlots::activate | `guard.rs:577`, `slot.rs:607` | split | the era word's load_lo (one row per caller: do_update here, enter at `PNE`) |
+| `DU2s` | do_update, ThreadSlots::activate | `slot.rs:616` | split | store_lo of the era without the tag, only when tagged (one row per caller, `PNE2`) |
+| `DU2b` | do_update, ThreadSlots::activate | `slot.rs:618` | split | the exchange_lo(0) (one row per caller, `PNX`); the list traversed onto the cache (slot 0) or into it (a helper slot) |
 | `DU3` | do_update | `guard.rs:586` | atomic | epoch() after the traversal |
 | `DU4` | do_update | `guard.rs:587-595` | atomic | store_lo(curr_epoch), fence, mirror_transition |
 | `DetachEra` | detach_nodes | `guard.rs:914` | atomic | the era's compare_exchange_hi(tag, tag + 1) |
@@ -807,9 +807,9 @@ and `DU2s` run only then, and `leave` always stores.
 | `HT12` | help_thread | `guard.rs:1080` | atomic | result.load_lo() |
 | `HT12b` | help_thread | `guard.rs:1083` | atomic | result.load_hi(); the request the one read first? |
 | `HT12c` | help_thread | `guard.rs:1084` | atomic | the era's seqno still the request's: another pass |
-| `HelperLeave` | help_thread, ThreadSlots::leave | `guard.rs:1090`, `slot.rs:600` | split | the helper slot's era word load_lo (one row per caller: `LeaveMark`, `ExitMark`) |
-| `HelperLeaveS` | help_thread, ThreadSlots::leave | `slot.rs:609` | split | store_lo(kept, tagged left) |
-| `HelperLeave2` | help_thread, ThreadSlots::leave | `slot.rs:610` | split | the helper slot's first.exchange_lo(INVPTR); traverse_into_cache of the list |
+| `HelperLeave` | help_thread, ThreadSlots::leave | `guard.rs:1090`, `slot.rs:629` | split | the helper slot's era word load_lo (one row per caller: `LeaveMark`, `ExitMark`) |
+| `HelperLeaveS` | help_thread, ThreadSlots::leave | `slot.rs:638` | split | store_lo(kept, tagged left) |
+| `HelperLeave2` | help_thread, ThreadSlots::leave | `slot.rs:639` | split | the helper slot's first.exchange_lo(INVPTR); traverse_into_cache of the list |
 | `HT20` | help_thread | `guard.rs:1118` | control | drain_free_list (the parent branch before it is never taken, abstract below) |
 | `TR1` | try_retire | `guard.rs:1443`, `guard.rs:1435` | atomic | max_threads, min_epoch, the scan's fence |
 | `TS2` | try_retire | `guard.rs:1450` | atomic | first.load_lo (reservation slot) |
@@ -839,9 +839,9 @@ and `DU2s` run only then, and `leave` always stores.
 | `RE6` | increment_era | `guard.rs:1275` | atomic | advance_epoch; the birth stamp |
 | `RE7` | enqueue_due | `guard.rs:1258-1260` | control | a retire outside every reclamation drains the cache (what its submission released); a nested one leaves it to the reclamation it runs in |
 | `PN1` | pin | `guard.rs:631-637` | control | the count; an outermost pin enters (the tid is claimed on a thread's first pin, `AllocTid`) |
-| `PNE` | enter, ThreadSlots::activate | `guard.rs:662`, `slot.rs:578` | split | the era word's load_lo (pin_skips_activation: nothing when the epoch did not move) |
-| `PNE2` | ThreadSlots::activate | `slot.rs:587` | split | store_lo of the era without the tag, only when tagged (tag_clear_late: skipped, done at `PNX2`) |
-| `PNX` | enter, ThreadSlots::activate | `slot.rs:589` | split | the one exchange_lo(0) of the list word, SeqCst |
+| `PNE` | enter, ThreadSlots::activate | `guard.rs:662`, `slot.rs:607` | split | the era word's load_lo (pin_skips_activation: nothing when the epoch did not move) |
+| `PNE2` | ThreadSlots::activate | `slot.rs:616` | split | store_lo of the era without the tag, only when tagged (tag_clear_late: skipped, done at `PNX2`) |
+| `PNX` | enter, ThreadSlots::activate | `slot.rs:618` | split | the one exchange_lo(0) of the list word, SeqCst |
 | `PNX2` | (model) |  | control | (tag_clear_late only: the tag cleared here; a no-op otherwise) |
 | `PNG` | enter | `guard.rs:664` | atomic | epoch() read after the activation (publish_fence: abstract, below) |
 | `PNT` | enter_cold | `guard.rs:676-680` | control | what the activation took traversed onto the cache |
@@ -849,9 +849,9 @@ and `DU2s` run only then, and `leave` always stores.
 | `PNU` | transition | `guard.rs:698` | control | do_update |
 | `PNC` | transition | `guard.rs:701-709` | atomic | attempts; epoch() compared; slow_path |
 | `UP1` | unpin | `guard.rs:438-445` | control | the count lowered; the outermost drop leaves |
-| `LeaveMark` | leave_slot, ThreadSlots::leave | `guard.rs:521`, `slot.rs:600` | split | the era word's load_lo |
-| `LeaveMarkS` | ThreadSlots::leave | `slot.rs:609` | split | store_lo(kept, tagged left); an escalated era reset to 0 |
-| `Leave` | leave_slot, ThreadSlots::leave | `slot.rs:610` | split | first.exchange_lo(INVPTR); the cached epoch reset (`guard.rs:523-525`); [LeaveTraverse] the captured list onto the cache |
+| `LeaveMark` | leave_slot, ThreadSlots::leave | `guard.rs:521`, `slot.rs:629` | split | the era word's load_lo |
+| `LeaveMarkS` | ThreadSlots::leave | `slot.rs:638` | split | store_lo(kept, tagged left); an escalated era reset to 0 |
+| `Leave` | leave_slot, ThreadSlots::leave | `slot.rs:639` | split | first.exchange_lo(INVPTR); the cached epoch reset (`guard.rs:523-525`); [LeaveTraverse] the captured list onto the cache |
 | `LeaveDrain` | leave_cold | `guard.rs:506-512` | control | the captured list onto the cache; drain_free_list with the slot inactive and the count 0, skipped inside a reclamation (in_reclaim) |
 | `LD1` | protect_load | `guard.rs:357` | atomic | data.load |
 | `LD2` | protect_load | `guard.rs:360` | atomic | epoch() vs cached_epoch |
@@ -873,9 +873,9 @@ and `DU2s` run only then, and `leave` always stores.
 | `FL8b` | place_all | `guard.rs:1805-1807` | control | another round while the batch holds a value |
 | `FL9` | flush | `guard.rs:1787` | control | in_reclaim restored |
 | `EX1` | cleanup | `guard.rs:1816-1830` | control | with no tid and a batch, claim_tid; in_reclaim; the pin count 0 |
-| `ExitMark` | cleanup, leave_slot | `slot.rs:600` | split | [ExitLeave] leave_slot (`guard.rs:1835`): the era word's load_lo, as the outermost drop does |
-| `ExitMarkS` | cleanup, leave_slot | `slot.rs:609` | split | the era word stored tagged left |
-| `ExitLeave` | cleanup, leave_slot | `slot.rs:610` | split | first.exchange_lo(INVPTR); the captured list onto the cache (`guard.rs:1836-1838`) |
+| `ExitMark` | cleanup, leave_slot | `slot.rs:629` | split | [ExitLeave] leave_slot (`guard.rs:1835`): the era word's load_lo, as the outermost drop does |
+| `ExitMarkS` | cleanup, leave_slot | `slot.rs:638` | split | the era word stored tagged left |
+| `ExitLeave` | cleanup, leave_slot | `slot.rs:639` | split | first.exchange_lo(INVPTR); the captured list onto the cache (`guard.rs:1836-1838`) |
 | `ExitLeave2` | (model) |  | control | (tid_released_early only: the tid released here; a no-op otherwise) |
 | `ExitPlace` | place_all, take_batch | `guard.rs:1328` | split | [ExitPlace] take_batch, try_retire padded (`1812`, `1755-1756`) |
 | `ExitHelp` | place_all, increment_era | `guard.rs:1802` | control | help_read |
@@ -902,11 +902,11 @@ and `DU2s` run only then, and `leave` always stores.
 | (none) | slow_path | `guard.rs:868-877` | abstract | the hand-over of a result pointer (batch_link load, refs fetch_add, list exchange): a pin's request carries pointer 0 and every answer 0, so `result_ptr` is 0 (`DN9` records "handoff" if not) |
 | (none) | help_thread | `guard.rs:994-995`, `guard.rs:1000-1005`, `guard.rs:1008` | abstract | state.epoch, .parent and .pointer loaded, and the parent-slot activation they gate: the words hold 0, so `parent != 0` never holds |
 | (none) | help_thread | `guard.rs:1098-1112` | abstract | the parent hand-over drop (parent.swap, refs fetch_sub, cache push, parent-slot leave): behind `parent != 0`, never taken |
-| (none) | thread_slots | `slot.rs:710`, `guard.rs:268`, `guard.rs:384`, `guard.rs:424`, `guard.rs:570`, `guard.rs:739`, `guard.rs:952`, `guard.rs:985-986`, `guard.rs:1447`, `guard.rs:1528-1529` | abstract | the page-table load: the page is published before next_tid covers its ids, so every load that follows a next_tid read finds it set (the [firstuse family](../firstuse/README.md): `TidHasPage`, `ReadsWhole`) |
-| (none) | ensure_page | `slot.rs:686`, `slot.rs:689` | abstract | the page's load and compare_exchange: allocation, no step of this model; the [firstuse family](../firstuse/README.md) models it (`E1`, `P1`) |
+| (none) | thread_slots | `slot.rs:744`, `guard.rs:268`, `guard.rs:384`, `guard.rs:424`, `guard.rs:570`, `guard.rs:739`, `guard.rs:952`, `guard.rs:985-986`, `guard.rs:1447`, `guard.rs:1528-1529` | abstract | the page-table load: the page is published before next_tid covers its ids, so every load that follows a next_tid read finds it set (the [firstuse family](../firstuse/README.md): `TidHasPage`, `ReadsWhole`) |
+| (none) | ensure_page | `slot.rs:720`, `slot.rs:723` | abstract | the page's load and compare_exchange: allocation, no step of this model; the [firstuse family](../firstuse/README.md) models it (`E1`, `P1`) |
 | (none) | cleanup | `guard.rs:1843` | abstract | the debug_assert load of the helper slots: debug builds only |
 | (none) | publish_fence | `guard.rs:1987` | abstract | the SeqCst fence after an activation on targets that are not x86-64: the model's steps are sequentially consistent, which is that fence |
-| (none) | epoch, advance_epoch, slow_counter, inc_slow, dec_slow, max_threads | `slot.rs:641`, `slot.rs:647`, `slot.rs:721`, `slot.rs:727`, `slot.rs:733`, `slot.rs:739` | abstract | the bodies of the wrappers: one atomic access each, a step of the model at each call site (rows `DU3`, `RE6`, `HR1`, `SP2`, `DN10`, `HR2`, ...) |
+| (none) | epoch, advance_epoch, slow_counter, inc_slow, dec_slow, max_threads | `slot.rs:670`, `slot.rs:676`, `slot.rs:755`, `slot.rs:761`, `slot.rs:767`, `slot.rs:773` | abstract | the bodies of the wrappers: one atomic access each, a step of the model at each call site (rows `DU3`, `RE6`, `HR1`, `SP2`, `DN10`, `HR2`, ...) |
 | (none) | RetiredNode::batch_next, set_batch_next, set_slot_info, get_slot_info | `retired.rs:160`, `retired.rs:167`, `retired.rs:183`, `retired.rs:192` | abstract | relaxed accesses to the words of an unpublished batch or of a batch whose count is zero, which no other thread reaches: the model writes them where the call sites do (rows `RE1`, `RE3`, `TS5`, `TG2`, `TN2`, `FB1`) |
 | (none) | WordPair (native) | `slot.rs:53-152` | abstract | the bodies of the pair methods: `load` is two loads (lo, then hi), `store` two stores (hi, then lo), `compare_exchange` one 128-bit step, the others one access of the half; each call site is modelled by the rows that name it. The fallback pair for targets without native 128-bit atomics is not modelled |
 

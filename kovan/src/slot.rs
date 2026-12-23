@@ -466,6 +466,37 @@ pub(crate) struct HelpState {
     pub(crate) parent: AtomicU64,
 }
 
+/// A type with no byte outside its words: written whole, every byte of its place is
+/// written. A type with bytes between its fields is not one: a write of it leaves those
+/// bytes undefined, whatever the place held before, so it is written field by field.
+///
+/// # Safety
+///
+/// The type's size is the sum of the sizes of its fields, all the way down.
+unsafe trait NoPadding: Sized {
+    /// Writes `self` at `at`.
+    ///
+    /// # Safety
+    ///
+    /// `at` is valid for the write of a `Self` and aligned for one. What it held is not
+    /// dropped.
+    #[inline(always)]
+    unsafe fn put(self, at: *mut Self) {
+        // SAFETY: the caller's contract.
+        unsafe { at.write(self) }
+    }
+}
+
+// SAFETY: one 64-bit word and no byte more (asserted below).
+unsafe impl NoPadding for AtomicU64 {}
+// SAFETY: two 64-bit words and no byte more (asserted below).
+unsafe impl NoPadding for WordPair {}
+// SAFETY: an array is its elements, one after the other, and no byte more.
+unsafe impl<T: NoPadding, const N: usize> NoPadding for [T; N] {}
+
+const _: () = assert!(core::mem::size_of::<AtomicU64>() == core::mem::size_of::<u64>());
+const _: () = assert!(core::mem::size_of::<WordPair>() == 2 * core::mem::size_of::<u64>());
+
 impl HelpState {
     const fn new() -> Self {
         Self {
@@ -477,7 +508,8 @@ impl HelpState {
     }
 
     /// Moves the state's words to `at`, each to its own place. The bytes between them are
-    /// left as they are: a move of the whole state would leave those undefined.
+    /// left as they are: a move of the whole state would leave those undefined, and does
+    /// not compile here (the state is not [`NoPadding`]).
     ///
     /// # Safety
     ///
@@ -495,10 +527,10 @@ impl HelpState {
         // SAFETY: the caller's contract: each place is inside the state at `at`, and nothing
         // is read through it.
         unsafe {
-            (&raw mut (*at).result).write(result);
-            (&raw mut (*at).epoch).write(epoch);
-            (&raw mut (*at).pointer).write(pointer);
-            (&raw mut (*at).parent).write(parent);
+            result.put(&raw mut (*at).result);
+            epoch.put(&raw mut (*at).epoch);
+            pointer.put(&raw mut (*at).pointer);
+            parent.put(&raw mut (*at).parent);
         }
     }
 }
@@ -513,9 +545,6 @@ pub(crate) struct ThreadSlots {
     pub(crate) epoch: [WordPair; SLOTS_PER_THREAD],
     pub(crate) state: [HelpState; SLOTS_PER_THREAD],
 }
-
-// A pair is its two words and no byte more, so a pair written is every byte of it written.
-const _: () = assert!(core::mem::size_of::<WordPair>() == 2 * core::mem::size_of::<u64>());
 
 impl ThreadSlots {
     fn new() -> Self {
@@ -539,7 +568,7 @@ impl ThreadSlots {
     /// not dropped.
     unsafe fn write_inactive(at: *mut Self) {
         // Every field is named: one added to the group does not compile until it is moved
-        // here too.
+        // here too, and `put` takes only what has no byte outside its words.
         let Self {
             first,
             epoch,
@@ -551,8 +580,8 @@ impl ThreadSlots {
         // its words, so its words are moved one by one and those bytes stay zero.
         unsafe {
             at.write_bytes(0, 1);
-            (&raw mut (*at).first).write(first);
-            (&raw mut (*at).epoch).write(epoch);
+            first.put(&raw mut (*at).first);
+            epoch.put(&raw mut (*at).epoch);
             for (i, help) in state.into_iter().enumerate() {
                 help.write_words(&raw mut (*at).state[i]);
             }
@@ -670,14 +699,19 @@ impl ASMRState {
         // the bit validity of the pointer and the integers they hold: a zeroed pointer is null,
         // a zeroed integer zero, and the state is made of nothing else.
         let state = unsafe { Box::<Self>::new_zeroed().assume_init() };
-        // Every field is named: one added to the state does not compile until it is named
-        // here too, where zero bytes have to be the value it starts with.
+        // Every field is named, with its type: one added to the state, or one whose type
+        // changes, does not compile until it is looked at here, where zero bytes have to be
+        // the value it starts with.
         let Self {
-            pages: _,
-            slow_counter: _,
-            next_tid: _,
-            released: _,
+            pages,
+            slow_counter,
+            next_tid,
+            released,
         } = &*state;
+        let _: &[AtomicPtr<SlotPage>; MAX_PAGES] = pages;
+        let _: &AtomicU64 = slow_counter;
+        let _: &AtomicUsize = next_tid;
+        let _: &[AtomicU64; MAX_THREADS / 64] = released;
         state
     }
 
