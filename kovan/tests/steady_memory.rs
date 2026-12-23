@@ -3,6 +3,10 @@
 //! threads whose thread-local destructors pin, load and retire after their
 //! exit, leave the bytes held at a quiet point where they were.
 
+#[cfg(not(feature = "std"))]
+#[path = "support/local.rs"]
+mod local;
+
 #[path = "support/steady_memory.rs"]
 mod steady_memory;
 #[path = "support/thread_exit.rs"]

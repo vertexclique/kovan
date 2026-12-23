@@ -3,6 +3,10 @@
 //! global allocator tells whether a steady state still calls into the
 //! global allocator.
 
+#[cfg(not(feature = "std"))]
+#[path = "support/local.rs"]
+mod local;
+
 use kovan::{
     Atomic, RetiredNode, Shared, alloc_node, alloc_node_uninit, drop_node, flush, free_node, pin,
     retire_node,

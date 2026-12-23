@@ -229,6 +229,52 @@ so there is no contention to remove and lock-free machinery buys nothing there.
 The reason to support the target is portability: one code path that compiles
 everywhere, instead of a second implementation to keep in step.
 
+### Without `std`
+
+`kovan` builds for targets that have no standard library, with
+`default-features = false`. It needs an allocator and atomics that compare and
+swap at pointer width (`thumbv6m` has none and is not supported).
+
+```toml
+kovan = { version = "0.2.7", default-features = false }
+```
+
+`std` gives kovan a place for each thread's state and the moment a thread
+ends. Without it the program gives both, in one line and one call:
+
+```rust
+// One state for each task of the kernel, found by the task's number.
+static TASKS: [kovan::Local; 8] = [const { kovan::Local::new() }; 8];
+
+// SAFETY: a task keeps its number for its whole life, and no two share one.
+kovan::local!(unsafe &TASKS[task_number()], yield: task_yield);
+
+fn task_main() {
+    // ... any use of kovan ...
+    kovan::Local::exit(); // before the task ends
+}
+```
+
+- A program with one thread writes neither: `features = ["single-thread"]`.
+  Only the final program turns it on, since it is unsound with a second thread
+  or an interrupt handler that calls kovan.
+- A program that has no `kovan::local!` line does not link: the symbol
+  `_kovan_local` is missing.
+- With `std` the same lines build and name nothing, so one source serves both.
+- `yield:` is what a thread runs while it waits for another one; without it a
+  wait is a spin hint.
+- A destructor that panics while kovan frees its value ends the program.
+- On targets without 64-bit atomics (`thumbv7em`, `riscv32imac`) the 64-bit
+  and 128-bit words come from `portable-atomic`, which takes a lock for each
+  operation. Where tasks of different priority share one core, turn on the
+  `portable-atomic` feature that fits the program (`critical-section` or
+  `unsafe-assume-single-core`), or a task that interrupts the holder of that
+  lock waits for it for good.
+
+CI builds `kovan` for `x86_64-unknown-none` and `thumbv7em-none-eabihf`, and
+runs the crate's whole test suite through the std-free paths
+(`.github/workflows/no-std.sh`).
+
 ### Per-crate wasm support
 
 There is **no `wasm` feature**. Everything is selected by

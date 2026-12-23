@@ -122,6 +122,11 @@ miri:
 first-use:
     RUSTFLAGS="{{ cmpxchg }}" bash .github/workflows/first-use.sh
 
+# Build kovan for targets without the standard library and run its tests through the std-free paths; needs the targets x86_64-unknown-none and thumbv7em-none-eabihf (CI: test.yml, no-std)
+[group("test")]
+no-std:
+    RUSTFLAGS="{{ cmpxchg }}" bash .github/workflows/no-std.sh
+
 # Check every crate's properties on generated inputs (pbt/ephyra): format, lint, then the properties over the global allocator and over `recycle` (CI: test.yml, pbt)
 [group("test")]
 pbt:
@@ -249,4 +254,4 @@ proofs: tla-all lean-check-sorry lean lean-check-axioms
 # ---------------------------------------------------------------- all of CI
 
 # Run what CI runs, one job after another, on this machine; miri last, since it cleans the build directory (hours)
-ci: fmt-check clippy clippy-no-std build test-release bench-build test test-nightly shuttle first-use pbt pbt-asan semver wasm-build wasm-clippy wasm-test-all test-i686 width-check tla-all lean-check-sorry lean lean-check-axioms miri
+ci: fmt-check clippy clippy-no-std build test-release bench-build test test-nightly shuttle first-use no-std pbt pbt-asan semver wasm-build wasm-clippy wasm-test-all test-i686 width-check tla-all lean-check-sorry lean lean-check-axioms miri

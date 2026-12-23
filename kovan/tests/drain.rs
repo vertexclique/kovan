@@ -15,6 +15,10 @@
 //! process decide which batches wait for which traversal, so a concurrent
 //! scenario would perturb the counts.
 
+#[cfg(not(feature = "std"))]
+#[path = "support/local.rs"]
+mod local;
+
 use kovan::{Atomic, RetiredNode, Shared, flush, pin, retire};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc;

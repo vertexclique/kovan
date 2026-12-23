@@ -887,6 +887,8 @@ fn flush_without_a_tid_or_a_batch_claims_none() {
 mod era;
 mod held;
 mod late;
+#[cfg(not(feature = "std"))]
+mod local;
 mod nesting;
 mod progress;
 mod serial;

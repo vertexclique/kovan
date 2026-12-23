@@ -21,6 +21,26 @@ pub(crate) use core::sync::atomic::AtomicUsize;
 #[cfg(feature = "shuttle")]
 pub(crate) use shuttle::sync::atomic::AtomicUsize;
 
+/// A 64-bit atomic integer: the standard library's where the target has
+/// one, and `portable-atomic`'s elsewhere (32-bit microcontrollers), with the
+/// same methods. kovan's epochs and the other kovan crates' counters,
+/// timestamps and sequences are 64 bits wide on every target and use this
+/// type.
+///
+/// Where it comes from `portable-atomic` an operation takes a lock inside
+/// that crate, so nothing built on it is lock-free there.
+#[cfg(target_has_atomic = "64")]
+pub use core::sync::atomic::AtomicU64;
+#[cfg(not(target_has_atomic = "64"))]
+pub use portable_atomic::AtomicU64;
+
+/// A signed 64-bit atomic integer, chosen as [`AtomicU64`] is: the
+/// sequences of kovan-queue's disruptor.
+#[cfg(target_has_atomic = "64")]
+pub use core::sync::atomic::AtomicI64;
+#[cfg(not(target_has_atomic = "64"))]
+pub use portable_atomic::AtomicI64;
+
 /// A pointer to a heap-allocated value with atomic operations.
 ///
 /// This type provides atomic load, store, and compare-exchange operations

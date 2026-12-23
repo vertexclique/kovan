@@ -5,6 +5,10 @@
 //!
 //! Not ported (race-only): none.
 
+#[cfg(not(feature = "std"))]
+#[path = "../support/local.rs"]
+mod local;
+
 // On wasm32 there is no libtest runner; the wasm-bindgen harness supplies one.
 // Aliasing its attribute to `test` lets every case below run unmodified on both
 // native (libtest) and wasm32-unknown-unknown (wasm-bindgen-test).

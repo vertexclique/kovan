@@ -1,3 +1,7 @@
+#[cfg(not(feature = "std"))]
+#[path = "support/local.rs"]
+mod local;
+
 use kovan::CachePadded;
 use std::sync::atomic::{AtomicUsize, Ordering};
 

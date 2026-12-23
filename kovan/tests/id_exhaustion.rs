@@ -5,6 +5,10 @@
 
 #![cfg(not(miri))] // 65,536 threads a case, and a process of its own
 
+#[cfg(not(feature = "std"))]
+#[path = "support/local.rs"]
+mod local;
+
 #[path = "support/thread_exit.rs"]
 mod thread_exit;
 

@@ -2,6 +2,10 @@
 
 #![allow(unused_unsafe)]
 
+#[cfg(not(feature = "std"))]
+#[path = "support/local.rs"]
+mod local;
+
 use kovan::{Atomic, RetiredNode, pin, retire};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};

@@ -33,6 +33,10 @@
 //! allows, which miri explores with its weak memory emulation. Natively
 //! they run as stress tests at larger sizes.
 
+#[cfg(not(feature = "std"))]
+#[path = "support/local.rs"]
+mod local;
+
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, RwLock};
 use std::thread;

@@ -1,5 +1,9 @@
 //! Integration tests for `Atom<T>`, `AtomOption<T>`, `AtomMap`, and `AtomGuard`.
 
+#[cfg(not(feature = "std"))]
+#[path = "support/local.rs"]
+mod local;
+
 use kovan::{Atom, AtomOption};
 use std::hint;
 use std::sync::Arc;

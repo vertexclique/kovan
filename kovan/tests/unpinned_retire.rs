@@ -19,6 +19,10 @@
 //! inserts a value into a slot, so a thread that went through one would have
 //! an ID and hide the defect.
 
+#[cfg(not(feature = "std"))]
+#[path = "support/local.rs"]
+mod local;
+
 use kovan::{RetiredNode, flush, pin, retire};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};

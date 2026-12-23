@@ -6,6 +6,10 @@
 //! destructor chains, epoch-churn stress with payload validation, and
 //! liveness of pin() under a flush storm.
 
+#[cfg(not(feature = "std"))]
+#[path = "support/local.rs"]
+mod local;
+
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Barrier, Mutex};
 use std::thread;

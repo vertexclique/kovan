@@ -9,6 +9,10 @@
 //! the slots of every thread in the process decide which batches wait for
 //! which traversal.
 
+#[cfg(not(feature = "std"))]
+#[path = "support/local.rs"]
+mod local;
+
 use kovan::{Atom, RetiredNode, flush, pin, retire};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};

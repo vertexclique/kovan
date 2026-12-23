@@ -6,6 +6,10 @@
 
 #![cfg(not(miri))] // threads and thread-local destructors after the exit
 
+#[cfg(not(feature = "std"))]
+#[path = "support/local.rs"]
+mod local;
+
 #[path = "support/thread_exit.rs"]
 mod thread_exit;
 

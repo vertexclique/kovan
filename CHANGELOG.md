@@ -66,8 +66,37 @@ Every crate goes to 0.2.7.
   found no released ID at all. While an ID never handed out is left, nothing changes. Found by
   the model checker of the same check (D-6). Tests: `kovan/src/slot/tests/claim.rs`.
 
+### Added
+
+- kovan builds without the standard library (`default-features = false`), for targets that have
+  none. `std` gave kovan a place for each thread's state and the moment a thread ends; without it
+  the program gives both: a `kovan::Local` a thread, named once with `kovan::local!(unsafe <an
+  expression that gives the calling thread's Local>)`, and a call of `kovan::Local::exit()`
+  before a thread ends. A program with one thread turns the new feature `single-thread` on and
+  writes neither. With `std` the same lines build and name nothing, and `Local::exit()` does
+  nothing, so one source serves both. A program without the line does not link (the symbol
+  `_kovan_local` is missing). Without `std` a destructor that panics while kovan frees its value
+  ends the program, and the `recycle` feature is not available. A process's first `pin()` takes
+  17,213 instructions in the `single-thread` build and 17,659 in the `std` build (the whole
+  process, the C library's part included, counted by callgrind on x86-64 Linux); the `std`
+  build's own counts are unchanged. Tests: the crate's whole suite runs through the
+  std-free paths (`.github/workflows/no-std.sh`), and `kovan/tests/local.rs`,
+  `kovan/tests/local_std.rs`, `kovan/tests/single_thread.rs`, `kovan/tests/destructor_panic.rs`,
+  `kovan/src/guard/tests/local.rs`.
+- kovan: `kovan::yield_now()`, what a thread runs while it waits for another thread: the
+  operating system's yield with `std`, and without it the function named in the program's
+  `kovan::local!` line after `yield:`, or a spin hint. Test: `kovan/tests/local.rs`
+  (`a_wait_runs_the_function_named_after_yield`).
+- kovan: `kovan::AtomicU64` and `kovan::AtomicI64`, the standard library's types where the target
+  has 64-bit atomics and `portable-atomic`'s elsewhere, so that kovan builds for 32-bit microcontrollers
+  (`thumbv7em-none-eabihf` in CI). An operation takes a lock inside `portable-atomic` there.
+
 ### Changed behaviour
 
+- kovan: `default-features = false` now means a build without the standard library. Until now
+  kovan linked `std` with its default features off as well, so such a program built and ran. It
+  now fails to link, naming the symbol `_kovan_local`, until it turns `std` on
+  (`features = ["std"]`) or names its threads' state with `kovan::local!`.
 - kovan: a guard that is never dropped (`mem::forget`) keeps its thread ID and its reservation
   for the rest of the process, where its thread's exit used to end both. Such a guard holds
   what was born by the epoch of its `pin()`, as a guard held for good always did while its

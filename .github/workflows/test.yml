@@ -116,6 +116,23 @@ jobs:
       - name: Run tests (AddressSanitizer, nightly handle)
         run: cargo test --workspace --lib --tests --features nightly --target x86_64-unknown-linux-gnu
 
+  # kovan built without `std`: for bare targets, and the crate's whole suite through the
+  # std-free paths (see the script).
+  no-std:
+    name: Without std
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: x86_64-unknown-none, thumbv7em-none-eabihf
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build, lint and test without std
+        run: .github/workflows/no-std.sh
+
   first-use:
     name: First use (instruction budget)
     runs-on: ubuntu-latest

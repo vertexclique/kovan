@@ -19,6 +19,10 @@
 //! at a time: a reader pinned by one would otherwise hold back the batches
 //! another waits on, and the allocation counts would depend on test order.
 
+#[cfg(not(feature = "std"))]
+#[path = "support/local.rs"]
+mod local;
+
 use kovan::{Atomic, Reclaimable, RetiredNode, Shared, flush, pin, retire_reclaimable};
 use std::collections::HashSet;
 use std::mem::MaybeUninit;

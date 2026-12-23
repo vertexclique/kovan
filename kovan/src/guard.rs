@@ -20,22 +20,10 @@ use core::marker::PhantomData as marker;
 use core::sync::atomic::Ordering;
 use core::sync::atomic::fence;
 
-// vertexia: shuttle's `thread::spawn` schedules cooperative, stackful
-// coroutines that all run on one real OS thread ("Shuttle tests are single
-// threaded" -- shuttle's own `runtime::thread::continuation` doc). A plain
-// `std::thread_local!` `HANDLE` (below) is scoped to that one OS thread, so
-// every kovan-based "thread" a shuttle test spawns would silently share the
-// same `Handle` -- same `tid`, same epoch cache, same batch -- collapsing
-// every per-thread slot the reclamation protocol depends on into one and
-// making any interleaving-dependent bug in it unreachable (confirmed
-// empirically: the map resize/reclaim shuttle test could not reproduce the
-// proxy-birth-epoch UAF this crate has a real regression test for, with
-// std's `thread_local!`, at any iteration budget, until this shadow import
-// was added). `shuttle::thread_local!` builds a `shuttle::thread::LocalKey`
-// instead, which is keyed per-task the way this algorithm needs. Only
-// shadows the macro name used below; every other type stays untouched.
-#[cfg(feature = "shuttle")]
-use shuttle::thread_local;
+mod local;
+
+pub use local::{Local, yield_now};
+use local::{exit_pending, with_handle};
 
 /// Bounded convergence attempts in `protect_load` before escalating to the
 /// unconditional reservation (mirrors the reference algorithm's 16-attempt
@@ -300,10 +288,11 @@ impl Handle {
         self.slots.set(global.thread_slots(tid));
         #[cfg(test)]
         self.claims.set(self.claims.get() + 1);
-        // Register the sentinel whose destructor runs the exit. Once the
-        // sentinel is gone that exit runs no more, and the exit that
-        // releases this ID is owed (see `late`).
-        if !exit_pending() {
+        // The exit that releases this ID is still to run (with `std` the
+        // sentinel whose destructor runs it is registered here). Once that
+        // exit has run it runs no more, and the exit that releases this ID
+        // is owed (see `late`).
+        if !exit_pending(self) {
             self.late.set(true);
         }
         Some(tid)
@@ -1256,12 +1245,12 @@ impl Handle {
         // before every such read.
         let first = self.batch_first.get();
         if first.is_null() {
-            // A thread's exit (`cleanup`) runs from the sentinel, which a
-            // thread registers when it claims an ID. A thread with no ID
-            // that starts a batch registers it here, so its exit runs and
-            // submits the batch.
+            // With `std` a thread's exit (`cleanup`) runs from the
+            // sentinel, which a thread registers when it claims an ID. A
+            // thread with no ID that starts a batch registers it here, so
+            // its exit runs and submits the batch.
             if self.tid.get().is_none() {
-                let _ = exit_pending();
+                let _ = exit_pending(self);
             }
             // First node in batch -> becomes batch_last (refs-node)
             self.batch_last.set(node_ptr);
@@ -1887,7 +1876,7 @@ impl Handle {
         // thread's first retire claims an ID for its epoch advance; kept as
         // a guard), since the ID stays taken until the thread exits, and only
         // while that exit is still to run, as the exit is what releases it.
-        if self.tid.get().is_none() && (self.batch_first.get().is_null() || !exit_pending()) {
+        if self.tid.get().is_none() && (self.batch_first.get().is_null() || !exit_pending(self)) {
             return;
         }
         // Skip if we're already inside a reclamation operation (e.g. a
@@ -2062,19 +2051,6 @@ impl Handle {
 #[cfg(test)]
 mod tests;
 
-/// This thread's handle: a thread-local with no destructor (see `Handle`).
-/// On nightly a `#[thread_local]` static; elsewhere a `thread_local!` with
-/// a const initializer, which for a type with no destructor is one address
-/// too, with no state to check.
-#[cfg(feature = "nightly")]
-#[thread_local]
-static HANDLE: Handle = Handle::new();
-
-#[cfg(not(feature = "nightly"))]
-thread_local! {
-    static HANDLE: Handle = const { Handle::new() };
-}
-
 /// Counts the `try_retire` calls live on a thread (tests only).
 #[cfg(test)]
 struct TryRetireScope<'a>(&'a Handle);
@@ -2092,64 +2068,6 @@ impl Drop for TryRetireScope<'_> {
     fn drop(&mut self) {
         self.0.in_try_retire.set(self.0.in_try_retire.get() - 1);
     }
-}
-
-/// Run `f` on this thread's handle.
-#[inline(always)]
-fn with_handle<R>(f: impl FnOnce(&Handle) -> R) -> R {
-    #[cfg(feature = "nightly")]
-    {
-        f(&HANDLE)
-    }
-    #[cfg(not(feature = "nightly"))]
-    {
-        HANDLE.with(f)
-    }
-}
-
-/// The thread-local whose destructor runs the thread's exit
-/// (`Handle::cleanup`): `HANDLE` has none, so that it answers during every
-/// thread-local destructor, the exit's own included. Registered when the
-/// thread claims an ID or starts a batch (`exit_pending`).
-#[cfg(not(feature = "shuttle"))]
-struct HandleCleanupSentinel;
-
-#[cfg(not(feature = "shuttle"))]
-impl Drop for HandleCleanupSentinel {
-    fn drop(&mut self) {
-        with_handle(Handle::cleanup);
-    }
-}
-
-#[cfg(not(feature = "shuttle"))]
-thread_local! {
-    static HANDLE_CLEANUP_SENTINEL: HandleCleanupSentinel = const { HandleCleanupSentinel };
-}
-
-/// Whether this thread's exit is still to run: the sentinel whose
-/// destructor runs it is still registered (registered here if it never
-/// was). False once it has run, during the thread-local destructors that
-/// follow it.
-#[cfg(not(feature = "shuttle"))]
-#[inline]
-fn exit_pending() -> bool {
-    HANDLE_CLEANUP_SENTINEL.try_with(|_| {}).is_ok()
-}
-
-// Under shuttle a task's thread-locals cannot reach one another while they
-// are destroyed, so the handle runs its exit from a destructor of its own
-// and no task-local destructor runs after it.
-#[cfg(feature = "shuttle")]
-impl Drop for Handle {
-    fn drop(&mut self) {
-        self.cleanup();
-    }
-}
-
-#[cfg(feature = "shuttle")]
-#[inline]
-fn exit_pending() -> bool {
-    true
 }
 
 /// Whether a slot's list word holds a list: neither 0 (active, empty) nor

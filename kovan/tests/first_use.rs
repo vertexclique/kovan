@@ -11,6 +11,10 @@
 //! threads hold at once are every ID handed out: they fill two pages of slot groups and
 //! start a third, each page made by whichever of the threads got there first.
 
+#[cfg(not(feature = "std"))]
+#[path = "support/local.rs"]
+mod local;
+
 use kovan::{Atom, flush, pin};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Barrier};

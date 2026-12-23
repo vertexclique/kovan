@@ -4,10 +4,11 @@
 //! for the retirement list and epoch, plus helping state. The global state holds
 //! the epoch counter, slow-path counter, and thread ID allocator.
 
+use crate::atomic::AtomicU64;
 use crate::cache_padded::CachePadded;
 use crate::retired::INVPTR;
 use alloc::boxed::Box;
-use core::sync::atomic::{AtomicPtr, AtomicU64, AtomicUsize, Ordering};
+use core::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
 
 // ---------------------------------------------------------------------------
 // WordPair: split-field (native) vs single-AtomicU128 (fallback)
