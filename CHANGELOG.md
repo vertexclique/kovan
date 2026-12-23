@@ -23,7 +23,7 @@ Every crate goes to 0.2.7.
 
 ### Changed
 
-- kovan: the first `pin()` of a process runs 17,627 instructions where it ran 58,671, and takes
+- kovan: the first `pin()` of a process runs 17,641 instructions where it ran 58,685, and takes
   15 microseconds where it took 26 (the median of 2,001 runs of each); it takes 7 page faults
   fewer, and eight threads started one after the other 35 fewer. Every byte of a page of slot
   groups is written before the page is published, the bytes between its words too (zero), where

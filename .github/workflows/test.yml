@@ -128,8 +128,8 @@ jobs:
       - name: Install valgrind
         run: sudo apt-get update && sudo apt-get install -y valgrind
 
-      # The instructions a process's and a thread's first use of kovan take, counted by
-      # cachegrind, against first-use-budget.txt.
+      # The instructions and allocations a process's and a thread's first use of kovan take,
+      # counted by callgrind, against first-use-budget.txt.
       - name: Count the first use
         run: .github/workflows/first-use.sh
 

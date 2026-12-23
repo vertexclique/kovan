@@ -1,5 +1,5 @@
 //! The first use of kovan in a process and in a thread, one workload a run, for an
-//! instruction count: `.github/workflows/first-use.sh` runs each under cachegrind and takes
+//! instruction count: `.github/workflows/first-use.sh` runs each under callgrind and takes
 //! the count of the workload that does nothing from its count.
 //!
 //! `first_use <workload>`, the workload one of:

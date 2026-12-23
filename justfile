@@ -117,7 +117,7 @@ shuttle-target crate target:
 miri:
     MIRIFLAGS="-Zmiri-disable-isolation -Zmiri-permissive-provenance -Zmiri-ignore-leaks -Zmiri-tree-borrows" RUSTFLAGS="{{ cmpxchg }}" RUSTUP_TOOLCHAIN=nightly bash .github/workflows/miri.sh
 
-# Count the instructions the first use of kovan takes, under cachegrind, against first-use-budget.txt; needs valgrind (CI: test.yml, first-use)
+# Count the instructions and allocations the first use of kovan takes, under callgrind, against first-use-budget.txt; needs valgrind (CI: test.yml, first-use)
 [group("test")]
 first-use:
     RUSTFLAGS="{{ cmpxchg }}" bash .github/workflows/first-use.sh
