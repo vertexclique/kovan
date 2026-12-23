@@ -19,7 +19,7 @@
 # break a property runs one worker, so breadth-first search keeps its trace the shortest, and the
 # trace is kept in <family>/<name>_counterexample.txt. Exit status 0 means every result matched.
 # The whole check, of every family, stays within an hour, locally (`local`, 16 workers in all) and
-# in CI (16 share jobs at once): a share past TLC_DEADLINE seconds (default 3600) is stopped and
+# in CI (24 share jobs at once): a share past TLC_DEADLINE seconds (default 3600) is stopped and
 # fails, and a model that outgrows the budget is cut down, not given more time.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
