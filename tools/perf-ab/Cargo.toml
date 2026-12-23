@@ -1,0 +1,23 @@
+# A crate of its own: it is copied into each tree it measures and built there, so it takes
+# nothing from the workspace around it.
+[workspace]
+
+[package]
+name = "perf-ab"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+kovan = { path = "../../kovan" }
+kovan-channel = { path = "../../kovan-channel" }
+kovan-map = { path = "../../kovan-map" }
+kovan-mvcc = { path = "../../kovan-mvcc" }
+kovan-queue = { path = "../../kovan-queue" }
+kovan-stm = { path = "../../kovan-stm" }
+
+# The release profile of the kovan workspace.
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1

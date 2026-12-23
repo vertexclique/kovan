@@ -1,0 +1,155 @@
+//! One workload of kovan a run, a fixed amount of work each, so that the counts `run.sh`
+//! takes of two trees can be compared. Only API that kovan 0.2.6 already has, so the same
+//! source builds against every tree.
+//!
+//! `perf-ab <workload>`; it prints one line when the workload has run to its end. The
+//! workloads that start no kovan are `none` (the process alone) and `idle-threads` (the
+//! threads alone): `compare.py` takes them from the others.
+
+use std::hint::black_box;
+
+use kovan::Atom;
+use kovan_map::{HashMap, HopscotchMap};
+use kovan_mvcc::KovanMVCC;
+use kovan_queue::array_queue::ArrayQueue;
+use kovan_queue::seg_queue::SegQueue;
+use kovan_stm::Stm;
+
+/// Threads `idle-threads` and `threads` run, one after the other.
+const THREADS: usize = 64;
+/// Calls of `pin-loop`, `atom-load`, the gets of the maps and the pairs of the queues and
+/// channels.
+const OPS: u64 = 1_000_000;
+/// Stores of `atom-store`, keys of the maps and transactions of `stm`.
+const WRITES: u64 = 100_000;
+/// Transactions of `mvcc`.
+const MVCC_TXNS: u64 = 10_000;
+/// Capacity of the bounded queue and channel.
+const CAPACITY: usize = 1024;
+
+fn pin_once() {
+    let guard = kovan::pin();
+    black_box(&guard);
+    drop(guard);
+}
+
+fn in_turn(work: fn()) {
+    for _ in 0..THREADS {
+        std::thread::spawn(work)
+            .join()
+            .expect("the thread ran to its end");
+    }
+}
+
+fn atom_load() {
+    let atom = Atom::new(1_u64);
+    for _ in 0..OPS {
+        black_box(*black_box(&atom).load());
+    }
+}
+
+fn atom_store() {
+    let atom = Atom::new(0_u64);
+    for i in 0..WRITES {
+        black_box(&atom).store(black_box(i));
+    }
+    kovan::flush();
+}
+
+/// Inserts, gets and removes, on one map type: the two have the same methods and no trait.
+macro_rules! map_workload {
+    ($map:expr) => {{
+        let map = $map;
+        for key in 0..WRITES {
+            black_box(map.insert(black_box(key), key));
+        }
+        for i in 0..OPS {
+            assert!(black_box(map.get(&black_box(i % WRITES))).is_some());
+        }
+        for key in 0..WRITES {
+            assert!(black_box(map.remove(&black_box(key))).is_some());
+        }
+    }};
+}
+
+fn queue_array() {
+    let queue = ArrayQueue::<u64>::new(CAPACITY);
+    for i in 0..OPS {
+        assert!(black_box(&queue).push(black_box(i)).is_ok());
+        assert!(black_box(queue.pop()).is_some());
+    }
+}
+
+fn queue_seg() {
+    let queue = SegQueue::<u64>::new();
+    for i in 0..OPS {
+        black_box(&queue).push(black_box(i));
+        assert!(black_box(queue.pop()).is_some());
+    }
+}
+
+/// Send and receive pairs on one thread: the channel holds at most one value, so neither
+/// side waits. The two flavors have the same methods and no trait.
+macro_rules! channel_workload {
+    ($channel:expr) => {{
+        let (sender, receiver) = $channel;
+        for i in 0..OPS {
+            black_box(&sender).send(black_box(i));
+            assert!(black_box(receiver.try_recv()).is_some());
+        }
+    }};
+}
+
+fn stm() {
+    let stm = Stm::new();
+    let var = stm.tvar(0_u64);
+    for _ in 0..WRITES {
+        stm.atomically(|tx| {
+            let value = tx.load(&var)?;
+            tx.store(&var, value + 1)?;
+            Ok(())
+        });
+    }
+    assert_eq!(stm.atomically(|tx| tx.load(&var)), WRITES);
+}
+
+fn mvcc() {
+    let db = KovanMVCC::new();
+    for i in 0..MVCC_TXNS {
+        let mut txn = db.begin();
+        txn.write("key", black_box(i.to_le_bytes().to_vec()))
+            .expect("the write was buffered");
+        black_box(txn.commit().expect("no transaction is in the way"));
+    }
+}
+
+fn main() {
+    let workload = std::env::args().nth(1).unwrap_or_default();
+    match workload.as_str() {
+        "none" => {}
+        "idle-threads" => in_turn(|| {}),
+        "pin-first" => pin_once(),
+        "pin-loop" => {
+            pin_once();
+            for _ in 0..OPS {
+                pin_once();
+            }
+        }
+        "atom-load" => atom_load(),
+        "atom-store" => atom_store(),
+        "threads" => in_turn(pin_once),
+        "map-chained" => map_workload!(HashMap::<u64, u64>::new()),
+        "map-hopscotch" => map_workload!(HopscotchMap::<u64, u64>::new()),
+        "queue-array" => queue_array(),
+        "queue-seg" => queue_seg(),
+        "channel-unbounded" => channel_workload!(kovan_channel::unbounded::<u64>()),
+        "channel-bounded" => channel_workload!(kovan_channel::bounded::<u64>(CAPACITY)),
+        "stm" => stm(),
+        "mvcc" => mvcc(),
+        other => {
+            eprintln!("perf-ab: unknown workload {other:?}; the list is in run.sh");
+            std::process::exit(2);
+        }
+    }
+    println!("{workload} done");
+}
