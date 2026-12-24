@@ -160,38 +160,70 @@ jobs:
   # workspace. A failure prints the smallest input found and the EPHYRA_REPLAY line that
   # runs it again.
   pbt:
-    name: Property tests (${{ matrix.os }})
+    name: Property tests (${{ matrix.os }}${{ matrix.run != 'default' && format(', {0}', matrix.run) || '' }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
+        run: [default]
+        # A job of its own for each further run, so that each keeps its own 30 minutes.
+        include:
+          - os: ubuntu-latest
+            run: nightly
+          - os: ubuntu-latest
+            run: 32 bits
+    env:
+      # No +cmpxchg16b at 32 bits: i686 has no 128-bit atomic.
+      RUSTFLAGS: ${{ matrix.run == '32 bits' && ' ' || '-C target-feature=+cmpxchg16b' }}
     defaults:
       run:
         working-directory: pbt/ephyra
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ matrix.run == 'nightly' && 'nightly' || 'stable' }}
+          targets: ${{ matrix.run == '32 bits' && 'i686-unknown-linux-gnu' || '' }}
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: pbt/ephyra
 
+      - name: Install 32-bit toolchain
+        if: matrix.run == '32 bits'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-multilib libc6-dev-i386
+
       - name: Check formatting
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.os == 'ubuntu-latest' && matrix.run == 'default'
         run: cargo fmt -- --check
 
       - name: Clippy
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.os == 'ubuntu-latest' && matrix.run == 'default'
         run: cargo clippy --all-targets --features recycle -- -D warnings
 
       - name: Run the properties
+        if: matrix.run == 'default'
         run: cargo test --release
 
       - name: Run the properties over the magazine cache
+        if: matrix.run == 'default'
         run: cargo test --release --features recycle
+
+      - name: Run the properties (nightly)
+        if: matrix.run == 'nightly'
+        run: cargo test --release --features nightly
+
+      - name: Run the properties (32 bits)
+        if: matrix.run == '32 bits'
+        run: cargo test --release --target i686-unknown-linux-gnu
+
+      - name: Run the properties (32 bits, recycle)
+        if: matrix.run == '32 bits'
+        run: cargo test --release --features recycle --target i686-unknown-linux-gnu
 
       # A case that ended the process left no report: its run's seed generates it again.
       - name: Show the seeds of a failed run

@@ -135,6 +135,17 @@ pbt:
     cd pbt/ephyra && RUSTFLAGS="{{ cmpxchg }}" cargo test --release
     cd pbt/ephyra && RUSTFLAGS="{{ cmpxchg }}" cargo test --release --features recycle
 
+# Check the same properties with kovan's `nightly` feature (CI: test.yml, pbt)
+[group("test")]
+pbt-nightly:
+    cd pbt/ephyra && RUSTFLAGS="{{ cmpxchg }}" cargo +nightly test --release --features nightly
+
+# Check the same properties at 32 bits, on Linux with gcc-multilib (CI: test.yml, pbt)
+[group("test")]
+pbt-32:
+    cd pbt/ephyra && RUSTFLAGS="" cargo test --release --target i686-unknown-linux-gnu
+    cd pbt/ephyra && RUSTFLAGS="" cargo test --release --features recycle --target i686-unknown-linux-gnu
+
 # Check the same properties under AddressSanitizer, with the nightly compiler (CI: test.yml, pbt-asan)
 [group("test")]
 pbt-asan:
