@@ -111,7 +111,15 @@ impl Backoff {
     }
 }
 
+/// What the map's marker names: the keys and values it owns, as its auto
+/// traits and its drop see them, and a function of both, which makes the map
+/// invariant in each.
+type Marked<K, V> = (K, V, fn(K, V));
+
 /// High-Performance Lock-Free Map with automatic grow/shrink.
+///
+/// The map is invariant in `K` and `V`: a value goes in through `&self`, so a
+/// map of one value type is never taken for a map of another.
 pub struct HashMap<K: 'static, V: 'static, S = FixedState> {
     table: Atomic<TableHeader>,
     /// Single-resizer latch, held by a resize or a clear from before it
@@ -122,8 +130,39 @@ pub struct HashMap<K: 'static, V: 'static, S = FixedState> {
     /// the historical fixed-table behavior for `new()`).
     floor: usize,
     hasher: S,
-    _marker: core::marker::PhantomData<(K, V)>,
+    /// The map owns keys and values, and `fn(K, V)` makes it invariant in
+    /// both: the table's pointer is type-erased, so nothing else would.
+    _marker: core::marker::PhantomData<Marked<K, V>>,
 }
+
+/// A `&HashMap<K, V>` does not turn into the map of a wider value type: a
+/// value of the wider type put in through that view would be read back as the
+/// original one. This program is refused:
+///
+/// ```compile_fail,E0308
+/// use kovan_map::HashMap;
+///
+/// type AnyStr = for<'a> fn(&'a str);
+/// type StaticStr = fn(&'static str);
+///
+/// fn widened(map: &HashMap<u32, AnyStr>) -> &HashMap<u32, StaticStr> {
+///     map
+/// }
+/// ```
+///
+/// The same program with one value type builds:
+///
+/// ```
+/// use kovan_map::HashMap;
+///
+/// type AnyStr = for<'a> fn(&'a str);
+///
+/// fn same(map: &HashMap<u32, AnyStr>) -> &HashMap<u32, AnyStr> {
+///     map
+/// }
+/// ```
+#[cfg(doctest)]
+struct Invariant;
 
 /// The node an insert links: its key and value until an attempt needs the allocation, then that
 /// allocation, carried across the attempts that fail to link it, so a retry neither clones the

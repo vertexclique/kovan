@@ -128,6 +128,12 @@ Every crate goes to 0.2.7.
   (`a_channel_whose_value_panics_on_drop_drops_the_rest`,
   `a_waiter_that_panics_on_drop_leaves_the_others_dropped`,
   `a_rendezvous_drops_a_parked_value_that_panics`).
+- kovan-map: the chained `HashMap` is invariant in its key and value types. It was covariant
+  although a value goes in through `&self`, so safe code could take a
+  `&HashMap<K, for<'a> fn(&'a str)>` for a `&HashMap<K, fn(&'static str)>`, put a function of
+  static strings in, and call it through the map with a string that is freed afterwards. The
+  compiler refuses that conversion now, as it always did for `HopscotchMap`. In 0.2.6 as well.
+  Tests: the two programs on `Invariant` in `kovan-map/src/hashmap.rs`.
 - kovan-map: dropping a map needs no thread ID. The drop of `HashMap` and of `HopscotchMap`, and
   the destructor of a table a resize replaced, pinned to read their own pointers, so with every
   thread ID in use a drop on a thread that held none panicked and left the map's entries
