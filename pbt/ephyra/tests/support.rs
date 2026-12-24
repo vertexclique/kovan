@@ -327,3 +327,66 @@ mod heap {
         assert_eq!(allocator_calls() - calls, 2);
     }
 }
+
+mod nodes {
+    use kovan::{Atomic, pin};
+    use kovan_pbt_ephyra::nodes::{Retire, exchange, kept, node, read, replaced_elsewhere};
+    use kovan_pbt_ephyra::{Ledger, said, serial};
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    use std::ptr;
+
+    #[test]
+    fn a_read_of_a_cell_that_names_a_dropped_value_fails() {
+        let _serial = serial();
+        let ledger = Ledger::new();
+        let named = node(ledger.make(7));
+        let cell = Atomic::new(named);
+        let guard = pin();
+        // SAFETY: the cell names the node above, unlinked and retired at the end only.
+        let seen = unsafe { read(&cell, &guard, &ledger) }.expect("the cell names a node");
+        // SAFETY: the node lives; its value is written anew below, before anything drops it.
+        unsafe { ptr::drop_in_place(&mut (*named).value) };
+        // SAFETY: as above, and `seen` was read under `guard`, which lives.
+        let found = unsafe {
+            (
+                kept(&seen, &ledger),
+                catch_unwind(AssertUnwindSafe(|| read(&cell, &guard, &ledger))).is_err(),
+            )
+        };
+        // SAFETY: the value was dropped in place and nothing read it since.
+        unsafe { ptr::write(&mut (*named).value, ledger.make(7)) };
+        assert_eq!(
+            found,
+            (false, true),
+            "a dropped value passed for a kept one"
+        );
+        drop(guard);
+        // SAFETY: the cell holds the node above.
+        unsafe { exchange(&cell, ptr::null_mut(), Retire::AfterTheGuard) };
+        // The ledger keeps the failed read.
+        let settled = catch_unwind(AssertUnwindSafe(|| ledger.settle(0, "retired")))
+            .expect_err("a read of a dropped value was forgotten");
+        assert_eq!(
+            said(settled.as_ref()),
+            "retired: a value was read after its drop"
+        );
+    }
+
+    #[test]
+    fn a_node_replaced_elsewhere_is_kept_for_a_guard_and_freed_without_one() {
+        let _serial = serial();
+        let ledger = Ledger::new();
+        let cell = Atomic::new(node(ledger.make(1)));
+        let guard = pin();
+        // SAFETY: the cell holds nodes of `node`, retired by the exchange that unlinks them.
+        let seen = unsafe { read(&cell, &guard, &ledger) }.expect("the cell names a node");
+        // SAFETY: as above.
+        unsafe { replaced_elsewhere(&cell, node(ledger.make(2))) };
+        // SAFETY: `seen` was read under `guard`, which lives.
+        assert!(unsafe { kept(&seen, &ledger) });
+        drop(guard);
+        // SAFETY: as above.
+        unsafe { replaced_elsewhere(&cell, ptr::null_mut()) };
+        ledger.settle(0, "after both nodes were replaced");
+    }
+}

@@ -4,10 +4,11 @@
 //! A cell of these functions holds null or a node made by [`node`] that was not retired. Every
 //! function that reads or retires what a cell names is `unsafe` for that reason.
 
-use crate::{Ledger, Tracked};
+use crate::{Ledger, Tracked, heap};
 use ephyra::prelude::*;
 use kovan::{Atomic, Guard, RetiredNode, Shared, pin, retire};
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
 
 /// A node as `retire` wants it: boxed, its `RetiredNode` first.
 #[repr(C)]
@@ -17,10 +18,17 @@ pub struct Node<T = Tracked> {
     pub value: T,
 }
 
-/// A new boxed node holding `value`, which nothing names yet.
+/// A new boxed node holding `value`, which nothing names yet. Its header is made by
+/// `RetiredNode::new` and by `RetiredNode::default` in turn.
 pub fn node<T: Send + 'static>(value: T) -> *mut Node<T> {
+    static BY_DEFAULT: AtomicBool = AtomicBool::new(false);
+    let header = if BY_DEFAULT.fetch_xor(true, Ordering::Relaxed) {
+        RetiredNode::default()
+    } else {
+        RetiredNode::new()
+    };
     Box::into_raw(Box::new(Node {
-        _retired: RetiredNode::new(),
+        _retired: header,
         value,
     }))
 }
@@ -136,4 +144,29 @@ pub unsafe fn read(cell: &Atomic<Node>, guard: &Guard, ledger: &Ledger) -> Optio
 pub unsafe fn kept(seen: &Seen, ledger: &Ledger) -> bool {
     // SAFETY: the caller's contract: the node is protected by a live guard.
     ledger.is_alive(seen.id) && unsafe { (*seen.node).value.tag() } == seen.tag
+}
+
+/// On a fresh thread: exchanges `new` into `cell`, retires what it replaced, flushes, and ends.
+/// The thread is joined, its exit over, before this returns.
+///
+/// # Safety
+///
+/// As [`exchange`].
+pub unsafe fn replaced_elsewhere<T: Send + Sync + 'static>(
+    cell: &Atomic<Node<T>>,
+    new: *mut Node<T>,
+) {
+    let new = new as usize;
+    let counted = heap::counting();
+    thread::scope(|scope| {
+        let replacing = scope.spawn(move || {
+            heap::count(counted);
+            // SAFETY: the caller's contract.
+            unsafe { exchange(cell, new as *mut Node<T>, Retire::AfterTheGuard) };
+            kovan::flush();
+        });
+        if let Err(panic) = replacing.join() {
+            std::panic::resume_unwind(panic);
+        }
+    });
 }
