@@ -6,7 +6,7 @@ extern crate alloc;
 
 use super::table::{Entry, Table, Walk, Word};
 use super::{HopscotchMap, NEIGHBORHOOD_SIZE};
-use crate::MaybeSend;
+use crate::{MaybeSend, drain_then};
 use core::hash::{BuildHasher, Hash};
 use core::marker::PhantomData;
 use core::sync::atomic::Ordering;
@@ -329,9 +329,9 @@ impl<K, V> Iterator for HopscotchIntoIter<K, V> {
 
 impl<K, V> Drop for HopscotchIntoIter<K, V> {
     fn drop(&mut self) {
-        while self.next().is_some() {}
-        // All slots nulled above; Table::drop frees only the bucket array.
-        unsafe { drop_node(self.table) };
+        // All slots are nulled by then; Table::drop frees only the bucket array.
+        // SAFETY: the table is this iterator's alone.
+        drain_then(self, |iter| unsafe { drop_node(iter.table) });
     }
 }
 

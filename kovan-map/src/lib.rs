@@ -97,6 +97,23 @@ mod test_support;
 #[path = "../../kovan/tests/support/local.rs"]
 mod test_local;
 
+/// Drops every item `iter` has left and then runs `then`: also when an item's destructor
+/// panics, after which the items past it are dropped first.
+#[inline]
+pub(crate) fn drain_then<I: Iterator>(iter: &mut I, then: fn(&mut I)) {
+    struct Rest<'a, I: Iterator>(&'a mut I, fn(&mut I));
+    impl<I: Iterator> Drop for Rest<'_, I> {
+        fn drop(&mut self) {
+            while self.0.next().is_some() {}
+            (self.1)(self.0);
+        }
+    }
+    let rest = Rest(&mut *iter, then);
+    while rest.0.next().is_some() {}
+    core::mem::forget(rest);
+    then(iter);
+}
+
 pub use hashmap::*;
 pub use hopscotch::*;
 pub use maybe_send::MaybeSend;

@@ -132,6 +132,11 @@ Every crate goes to 0.2.7.
   the map as it was. Tests:
   `kovan-map/tests/no_id.rs`, `kovan-map/src/hashmap/tests.rs` and
   `kovan-map/src/hopscotch/tests.rs` (`a_resize_with_no_thread_id_leaves_the_latch_free`).
+- kovan-map: a key or value whose destructor panics while its map is dropped no longer leaks the
+  rest. The drop of either map, of a table a resize replaced and of an owning iterator stopped at
+  the panic and left the entries past it and the table allocated. The others are dropped now,
+  each once, the memory is freed and the panic goes on to the caller. Tests:
+  `kovan-map/tests/drop_panic.rs`.
 
 ### Added
 

@@ -17,7 +17,7 @@ use super::node::{Node, is_marked, ptr};
 use super::table::TableRef;
 use super::walk::still_links;
 use super::{HashMap, MIN_CAPACITY};
-use crate::MaybeSend;
+use crate::{MaybeSend, drain_then};
 use alloc::vec::Vec;
 use core::hash::{BuildHasher, Hash};
 use core::sync::atomic::Ordering;
@@ -279,8 +279,9 @@ impl<K, V> Iterator for IntoIter<K, V> {
 
 impl<K, V> Drop for IntoIter<K, V> {
     fn drop(&mut self) {
-        while self.next().is_some() {} // drop remaining live K/V + free shells
-        unsafe { self.table.free_array_only() };
+        // Drops the remaining keys and values and frees their nodes, then the table.
+        // SAFETY: every chain is drained by then.
+        drain_then(self, |iter| unsafe { iter.table.free_array_only() });
     }
 }
 

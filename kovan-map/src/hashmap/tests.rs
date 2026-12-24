@@ -172,3 +172,35 @@ mod no_id_left {
         in_a_process_of_its_own("hashmap::tests::no_id_left::case_a_resize_with_no_id_left");
     }
 }
+
+/// The owned walk frees a deleted node still in a chain, also when the node's value panics as it
+/// is dropped (AddressSanitizer's leak check sees the memory).
+#[test]
+fn a_deleted_node_whose_value_panics_is_freed() {
+    struct Bomb(bool);
+    impl Clone for Bomb {
+        fn clone(&self) -> Self {
+            Bomb(false)
+        }
+    }
+    impl Drop for Bomb {
+        fn drop(&mut self) {
+            if self.0 {
+                panic!("a value refused to drop");
+            }
+        }
+    }
+    let map: HashMap<u64, Bomb> = HashMap::with_capacity(64);
+    map.insert(1, Bomb(true));
+    {
+        let guard = pin();
+        let hash = map.hasher.hash_one(1u64);
+        let node = map.lookup(hash, &1, &guard).expect("just inserted");
+        // Marked and left linked, as a remove whose unlink lost its race leaves it.
+        node.next
+            .store(word(with(core::ptr::null_mut(), MARK)), Ordering::Release);
+    }
+    let unwound =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| map.into_iter().count()));
+    assert!(unwound.is_err());
+}

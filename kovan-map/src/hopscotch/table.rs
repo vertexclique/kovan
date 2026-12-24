@@ -769,12 +769,33 @@ impl<K, V> Drop for Table<K, V> {
         // entry's home guard, and a resize holds every home guard before it
         // replaces (and retires) a table. Without this, every resize leaked
         // the old table's entries.
-        let mut walk = Walk::new_mut(self);
-        while let Some((_, entry_ptr)) = walk.next_mut(self) {
+        let walk = Walk::new_mut(self);
+        let mut entries = Entries { table: self, walk };
+        entries.drop_entries();
+    }
+}
+
+/// The entries a table being dropped has yet to drop. Dropped itself, it drops the ones left
+/// (there are some only when a key's or a value's destructor panicked).
+struct Entries<'a, K, V> {
+    table: &'a mut Table<K, V>,
+    walk: Walk<K, V>,
+}
+
+impl<K, V> Entries<'_, K, V> {
+    #[inline(always)]
+    fn drop_entries(&mut self) {
+        while let Some((_, entry_ptr)) = self.walk.next_mut(self.table) {
             if !entry_ptr.is_null() {
-                // SAFETY: the table owns the entries its slots hold (see above).
+                // SAFETY: the table owns the entries its slots hold (see `Table::drop`).
                 unsafe { drop_node(entry_ptr) };
             }
         }
+    }
+}
+
+impl<K, V> Drop for Entries<'_, K, V> {
+    fn drop(&mut self) {
+        self.drop_entries();
     }
 }

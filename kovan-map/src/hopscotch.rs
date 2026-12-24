@@ -31,7 +31,7 @@ use core::hash::{BuildHasher, Hash};
 use core::sync::atomic::Ordering;
 use displace::{InsertResult, Pending};
 use foldhash::fast::FixedState;
-use kovan::{Atomic, CachePadded, alloc_node, drop_node, pin, retire_node};
+use kovan::{Atomic, CachePadded, alloc_node, pin, retire_node};
 use table::{HOP_MASK, HomeGuard, Table, Word, hop_bits};
 
 pub use iter::{HopscotchIntoIter, HopscotchIter, HopscotchKeys, HopscotchValues};
@@ -556,7 +556,7 @@ impl<K, V, S> Drop for HopscotchMap<K, V, S> {
         // readers can exist. The Table's destructor frees the remaining entries.
         // SAFETY: the map's own table, reached by nobody else.
         unsafe {
-            drop_node(self.table.load_mut());
+            kovan::drop_node(self.table.load_mut());
         }
 
         // Submit what this thread retired (its batch), if anything.
