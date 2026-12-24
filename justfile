@@ -122,7 +122,7 @@ miri:
 first-use:
     RUSTFLAGS="{{ cmpxchg }}" bash .github/workflows/first-use.sh
 
-# Build kovan for targets without the standard library and run its tests through the std-free paths; needs the targets x86_64-unknown-none and thumbv7em-none-eabihf (CI: test.yml, no-std)
+# Build the crates for targets without the standard library and run their tests through the std-free paths; needs the targets x86_64-unknown-none and thumbv7em-none-eabihf (CI: test.yml, no-std)
 [group("test")]
 no-std:
     RUSTFLAGS="{{ cmpxchg }}" bash .github/workflows/no-std.sh

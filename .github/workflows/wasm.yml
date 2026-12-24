@@ -49,8 +49,8 @@ jobs:
       # `--no-default-features` is what proves the no_std + alloc path still
       # builds at 32 bits; `std` is on by default. kovan-map carries the same
       # `std` feature (it stores its table behind `kovan::Atomic<T>`), so it
-      # gets the same check; kovan-stm has a `std` feature too, the other
-      # crates have none to drop.
+      # gets the same check. The std-free builds of the other crates are
+      # checked for bare-metal targets by no-std.sh.
       - name: Build kovan (no_std, no default features)
         run: cargo build -p kovan --target wasm32-unknown-unknown --no-default-features
 
