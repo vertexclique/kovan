@@ -279,3 +279,51 @@ mod panics {
         assert!(!wrote.contains("hushed-marker"), "{wrote}");
     }
 }
+
+mod heap {
+    use kovan_pbt_ephyra::heap::{allocator_calls, heap, steady};
+    use kovan_pbt_ephyra::{said, serial, together};
+    use std::hint::black_box;
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+
+    #[test]
+    fn rounds_that_leave_nothing_behind_are_steady() {
+        let _serial = serial();
+        steady("three threads a round", 8, 64, |_| {
+            together(vec![(); 3], |_, ()| drop(black_box(Box::new([0u8; 24]))));
+        });
+    }
+
+    #[test]
+    fn a_round_that_leaks_one_small_block_is_reported() {
+        let _serial = serial();
+        // Held, not forgotten: the sanitizer's job reports a block nothing reaches.
+        let mut held = Vec::with_capacity(72);
+        let failed = catch_unwind(AssertUnwindSafe(|| {
+            steady("a leak", 8, 64, |_| {
+                held.push(black_box(Box::new([0u8; 24])))
+            });
+        }))
+        .expect_err("a block a round was not reported");
+        assert!(
+            said(failed.as_ref()).contains("more blocks are held"),
+            "{}",
+            said(failed.as_ref())
+        );
+    }
+
+    #[test]
+    fn a_case_counts_what_it_holds_and_its_calls() {
+        let _serial = serial();
+        let (before, calls) = (heap(), allocator_calls());
+        let block = black_box(Box::new([0u8; 40]));
+        let during = heap();
+        assert_eq!(
+            (during.blocks - before.blocks, during.bytes - before.bytes),
+            (1, 40)
+        );
+        drop(block);
+        assert_eq!(heap(), before);
+        assert_eq!(allocator_calls() - calls, 2);
+    }
+}
