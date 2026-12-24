@@ -527,9 +527,14 @@ where
                 unsafe { retire_node(word.ptr()) };
             }
 
-            if i < table.capacity {
+            // The hop bits of the home whose last slot this was: a home's
+            // entries sit in its own slot and the 31 after it, and a lookup
+            // finds a key through them until the key's slot is emptied. One
+            // compare: for a slot before the 32nd the difference wraps.
+            let home = i.wrapping_sub(NEIGHBORHOOD_SIZE - 1);
+            if home < table.capacity {
                 // Keeps the guard (held by this clear) and the move stamp.
-                let b = table.get_bucket(i);
+                let b = table.get_bucket(home);
                 b.control.fetch_and(!HOP_MASK, Ordering::Release);
             }
         }

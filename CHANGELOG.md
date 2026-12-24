@@ -162,6 +162,11 @@ Every crate goes to 0.2.7.
   clones the value it finds. In 0.2.6 as well. Tests: `kovan-map/tests/get_or_insert_test.rs`
   (`the_chained_map_clones_its_answer_before_the_key_is_there`,
   `a_clone_that_panics_in_the_chained_map_leaves_the_key_absent`).
+- kovan-map: while a `clear` of a `HopscotchMap` runs, a walk no longer yields a key that a
+  `get` before it did not find. The clear took a home's hop bits with the home's own slot, up
+  to 31 slots before it emptied the last slot of that home's entries. It takes them once that
+  last slot is emptied: the same loop and the same writes. In 0.2.6 as well. Test:
+  `kovan-map/tests/clear_walk.rs`.
 - kovan-map: the chained `HashMap` is invariant in its key and value types. It was covariant
   although a value goes in through `&self`, so safe code could take a
   `&HashMap<K, for<'a> fn(&'a str)>` for a `&HashMap<K, fn(&'static str)>`, put a function of
