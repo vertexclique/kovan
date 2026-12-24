@@ -4,6 +4,7 @@ CM_iia_iia                         MC_ChainedMap      pass
 CM_iia_rem                         MC_ChainedMap      pass
 CM_ins_rem                         MC_ChainedMap      pass
 CM_rem_rem                         MC_ChainedMap      pass
+CM_rem_rem_grow                    MC_ChainedMap      pass
 CM_frm                             MC_ChainedMap      pass
 CM_get                             MC_ChainedMap      pass
 CM_late_grow                       MC_ChainedMap      pass
@@ -25,7 +26,9 @@ CM_wit_validation                  MC_ChainedMap      violated:NoValidationPass
 CM_wit_resize_under_write          MC_ChainedMap      violated:NoResizeUnderWrite
 CM_wit_replace                     MC_ChainedMap      violated:NoReplace
 CM_big_claims                      MC_ChainedMap      pass
+CM_big_claims_grow                 MC_ChainedMap      pass
 CM_big_iter                        MC_ChainedMap      pass
+CM_big_iter_grow                   MC_ChainedMap      pass
 CM_live_reader                     MC_ChainedMap      pass
 CM_live_walker                     MC_ChainedMap      pass
 CM_mut_validate_current            MC_ChainedMap      violated:ReaderEnds

@@ -63,6 +63,7 @@ One bucket (every key in one chain) grown to two, or two shrunk to one; keys 1 t
 | `CM_iia_rem` | a claim racing a remove and a re-claim | grow | 8, 2 | pass |
 | `CM_ins_rem` | a replace racing a remove | grow | 7, 2 | pass |
 | `CM_rem_rem` | adjacent removes and a lookup behind them (three workers) | none | 6, 2 | pass |
+| `CM_rem_rem_grow` | the same racing a grow | grow | 6, 2 | pass |
 | `CM_frm` | a `force_remove` racing an insert | shrink | 7, 2 | pass |
 | `CM_get` | lookups racing a replace and a remove | grow | 7, 2 | pass |
 | `CM_late_grow` | a replace racing two grows (one bucket to two, to four) and then a request made late, by a write that saw one bucket and asks for two | two grows, one late request | 10, 4 | pass, `NoResizeBackward` among it |
@@ -70,7 +71,9 @@ One bucket (every key in one chain) grown to two, or two shrunk to one; keys 1 t
 | `CM_iter_shrink` | the same | shrink | 8, 2 | pass |
 | `CM_clear` | writes and a lookup racing a clear | clear | 6, 2 | pass |
 | `CM_big_claims` | two claims and a remove of one key (three workers) | none | 7, 2 | pass |
+| `CM_big_claims_grow` | the same racing a grow | grow | 7, 2 | pass |
 | `CM_big_iter` | a walk racing a replace and a claim (three workers) | none | 8, 2 | pass |
+| `CM_big_iter_grow` | the same racing a grow | grow | 8, 2 | pass |
 | `CM_live` | two removes and a lookup behind them, weak fairness | none | 5, 1 | `Termination` holds |
 | `CM_live_reader` | the same, only the lookup scheduled fairly (the removers may stop between a mark and its unlink) | none | 5, 1 | `ReaderEnds` holds |
 | `CM_live_walker` | two removes and a walk, only the walk scheduled fairly | none | 5, 1 | `ReaderEnds` holds |
@@ -169,20 +172,21 @@ One bucket (every key in one chain) grown to two, or two shrunk to one; keys 1 t
 
 ## TLC results
 
-The run recorded in `tlc-run.txt` (6 workers for a passing configuration, one for a
-violation, at low priority on a 16-core machine shared with other heavy work): 49 of 49
-configurations match `EXPECTED.txt`, in 475 s of TLC time; the largest passing ones are
-`CM_big_cond` (854,360 distinct states, 17 s), `CM_cond_cmp` (517,114, 12 s), `CM_live_walker`
-(355,406, 41 s, with `ReaderEnds`), `CM_rem_rem` (306,462, 10 s) and `CM_live` (291,912, 44 s,
-with `Termination`). Every configuration recorded before a late request was given up reaches
-exactly the states and gives exactly the result of the record before it (a request without a
-`from` is of the table as it is), except two kinds. The two liveness mutations
-`CM_mut_validate_current` and `CM_mut_validate_current_iter` break `ReaderEnds` as before, but
-TLC checks liveness on the part of the state space explored so far at intervals, so where it
-stops, and the count it stops at, varies from run to run. And `CM_rem_rem`, `CM_big_claims`,
-`CM_big_iter`, `CM_wit_failed_snip` and `CM_wit_validation` run without a resizer since 0.2.1,
-while that record was of their runs with a grow (10,004,502, 3,260,753 and 7,974,721 distinct
-states for the first three), so their counts here are the first recorded for what they check
+The run recorded in `tlc-run.txt` (8 workers for a passing configuration, one for a
+violation, at low priority on a 16-core machine shared with other heavy work): 52 of 52
+configurations match `EXPECTED.txt`, in 800 s of TLC time; the largest passing ones are
+`CM_rem_rem_grow` (10,004,502 distinct states, 164 s), `CM_big_iter_grow` (7,974,721, 144 s),
+`CM_big_claims_grow` (3,260,753, 59 s) and `CM_big_cond` (854,360, 16 s). Every configuration
+recorded before a late request was given up reaches exactly the states and gives exactly the
+result of the record before it (a request without a `from` is of the table as it is), except
+two kinds. The two liveness mutations `CM_mut_validate_current` and
+`CM_mut_validate_current_iter` break `ReaderEnds` as before, but TLC checks liveness on the part
+of the state space explored so far at intervals, so where it stops, and the count it stops at,
+varies from run to run. And `CM_rem_rem`, `CM_big_claims`, `CM_big_iter`, `CM_wit_failed_snip`
+and `CM_wit_validation` run without a resizer since 0.2.1, while that record was of their runs
+with a grow. The first three are back with the grow under names of their own (`*_grow`), and
+reach exactly the states of that record; the two witnesses reach their case without one, so
+their counts here are the first recorded for what they check
 now. Every configuration that passed before the held flag reaches
 exactly the states it reached before (the flag is never set without a conditional write). A
 variant of `CM_big_cond` racing a grow (7 nodes, 2 tables) passed too, with 51,695,290 distinct
