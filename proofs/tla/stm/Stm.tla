@@ -363,8 +363,8 @@ process Thread \in Threads
 begin
 TX:
     if tj[self] > Len(Prog[self]) then
-        \* the thread ends: it drops the handles it still holds (a variable's drop pins a guard
-        \* of its own around retiring the node)
+        \* the thread ends: it drops the handles it still holds (a variable's drop reads its
+        \* node through `&mut self`, with no pin, and retires it)
         with nh = [hold EXCEPT ![self] = {}], d = Dying(nh, rset, wset), rn = RetireSet(d, data) do
             hold := nh || gone := [x \in Vars |-> gone[x] \/ x \in d]
                 || nst := [v \in Values |-> IF v \in rn THEN "retired" ELSE nst[v]]
@@ -597,11 +597,11 @@ RC1:
     end while;
 end process;
 end algorithm; *)
-\* BEGIN TRANSLATION (chksum(pcal) = "2eeb3681" /\ chksum(tla) = "35cefcf4")
-VARIABLES pc, clock, lk, ver, data, hold, gone, nst, drops, holders, made, tj, 
-          ti, fired, first, pinned, rv, rset, wset, wold, seen, lv, ln, cx, 
-          cur, lkd, ul, wv, dec, pos, pubs, commits, tc, done, before, errs, 
-          ev
+\* BEGIN TRANSLATION (chksum(pcal) = "95cae29b" /\ chksum(tla) = "759419f")
+VARIABLES clock, lk, ver, data, hold, gone, nst, drops, holders, made, tj, ti, 
+          fired, first, pinned, rv, rset, wset, wold, seen, lv, ln, cx, cur, 
+          lkd, ul, wv, dec, pos, pubs, commits, tc, done, before, errs, ev, 
+          pc
 
 (* define statement *)
 Op(t) == Prog[t][tj[t]][ti[t]]
@@ -629,10 +629,10 @@ Rank(n) == Cardinality({m \in Live : m < n})
 AllDone == \A t \in Threads : pc[t] = "Done"
 
 
-vars == << pc, clock, lk, ver, data, hold, gone, nst, drops, holders, made, 
-           tj, ti, fired, first, pinned, rv, rset, wset, wold, seen, lv, ln, 
-           cx, cur, lkd, ul, wv, dec, pos, pubs, commits, tc, done, before, 
-           errs, ev >>
+vars == << clock, lk, ver, data, hold, gone, nst, drops, holders, made, tj, 
+           ti, fired, first, pinned, rv, rset, wset, wold, seen, lv, ln, cx, 
+           cur, lkd, ul, wv, dec, pos, pubs, commits, tc, done, before, errs, 
+           ev, pc >>
 
 ProcSet == (Threads) \cup {0}
 

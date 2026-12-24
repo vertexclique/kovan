@@ -10,7 +10,8 @@ count, the transactions' read and write sets, and kovan's reclamation of the nod
 the variables' drops retire.
 
 - `atomically` pins a guard for each attempt and `Transaction::new` loads the clock: the read
-  version. The closure's operations run in order: a store buffers a fresh value in the write set
+  version. The clock is one word for the process, whichever `Stm` engine a transaction runs on,
+  so the model's one clock is every arrangement of engines. The closure's operations run in order: a store buffers a fresh value in the write set
   (a second store to the variable drops the first one's value), a load of a variable the
   transaction wrote answers that value, a load of a variable it read before loads the node pointer
   again and clones its value with no version check, and any other load reads the lock word (locked,
@@ -65,8 +66,8 @@ What is left out or folded, and why it changes nothing:
 - A reference count's increments and decrements commute with every other step but the decrement
   that reaches zero, which runs the variable's drop: the model counts the references (handles,
   read entries, write entries) and drops the variable in the step that releases the last one. The
-  drop's own pin, its load of the pointer (no other thread can write it any more) and its retire
-  are one step. The `TVar` handle is one reference however many threads share it (behind an `Arc`,
+  drop's read of the pointer (through `&mut self`, with no pin: no other thread can reach it any
+  more) and its retire are one step. The `TVar` handle is one reference however many threads share it (behind an `Arc`,
   or borrowed in a scope): the model gives each thread that names a variable a reference of its
   own, which drops the variable at the same moment, when the last one goes.
 - A write entry's drop is one step: the retire of the node its swap replaced, then the release of
@@ -85,7 +86,9 @@ What is left out or folded, and why it changes nothing:
 - A closure that returns `StmError::User` panics out of `atomically`; the unwinding drops the
   transaction as an abort does. Not modelled: the thread ends there.
 - The hooks are the code's flag (`committed`) and the order of the steps that run them: every
-  transaction has a commit hook and a rollback hook, and running them is an event.
+  transaction has a commit hook and a rollback hook, and running them is an event. A hook that
+  panics is not modelled: the hooks after it run while its panic unwinds
+  (`kovan-stm/tests/hooks.rs`), and the thread ends there.
 - A variable created inside a closure is a new variable at each attempt. The model's variables
   exist from the start; a variable whose last handle the closure drops (`<<"d", x>>`) covers the
   same paths: the read entry or the write entry is its last reference, dropped at the attempt's end
@@ -245,34 +248,35 @@ first two threads of `ST_transfer3`) for `keep_locks`, `keep_locks_live`, `free_
 
 | label | function | code | step |
 |---|---|---|---|
-| `TX` | `Stm::atomically`, `Transaction::new` | `lib.rs:80-85`, `transaction.rs:127-138` | the pin, the clock loaded (the read version); at the program's end the handles dropped (`TVarInner::drop`, `var.rs:57-65`) |
-| `OP` (load) | `Transaction::load`, `load_version_lock` | `transaction.rs:190-197`, `var.rs:46-49` | the lock word: locked or newer than the read version, `Retry`; a repeat load too |
-| `OP` (private) | `Transaction::load`, `Transaction::store` | `transaction.rs:179-188`, `transaction.rs:240-255` | a load of a variable written, a store |
-| `OP` (retry) | `Stm::atomically`, `Transaction::drop` | `lib.rs:110-123`, `transaction.rs:113-124` | the closure's `Err(Retry)`: the transaction dropped, the guard dropped |
-| `OP` (handle) | `TVarInner::drop` | `var.rs:57-65` | the closure drops its handle; the last reference drops the variable |
-| `OP` (commit) | `Transaction::commit` | `transaction.rs:259-273`, `transaction.rs:276-278` | read-only: committed, the hooks, the drops; otherwise the first write's lock word loaded |
-| `RD2` | `Transaction::load` | `transaction.rs:200` | the pointer loaded |
-| `RD3` | `Transaction::load` | `transaction.rs:202-224` | the lock word again: changed or locked, `Retry`; the read entry recorded, or a repeat load's version checked against it |
-| `RD4` | `Transaction::load` | `transaction.rs:226-230` | the node's value cloned |
-| `LK1` | `Transaction::commit` | `transaction.rs:276-286` | the next write's lock word loaded; held by another: abort, releasing `range(..id)` |
-| `LK2` | `Transaction::commit` | `transaction.rs:287-307` | the lock's compare-and-swap; a failure on a locked word aborts; a variable read and written since aborts, releasing `range(..=id)` |
-| `CK` | `Transaction::commit` | `transaction.rs:310-324` | the clock's fetch-add: the write version |
-| `VA` | `Transaction::commit` | `transaction.rs:326-354` | a read entry's lock word: locked or newer, abort, releasing every lock |
-| `PB1` | `Write::commit` | `transaction.rs:67-80` | the fresh node swapped in, the replaced one retired |
-| `PB2` | `Write::commit` | `transaction.rs:81-83` | the version stored (the lock released); the entry's reference dropped (`TVarInner::drop`, `var.rs:57-65`, for the last one) |
-| `FIN` | `Transaction::commit`, `Stm::atomically` | `transaction.rs:361-369`, `lib.rs:91-93` | committed, the commit hooks, the transaction dropped, the guard dropped |
-| `UL` | `unlock` | `transaction.rs:89-93` | a lock released (`fetch_and(!1)`); after the last, the transaction and the guard dropped |
-| `RC1` | kovan | `retire_node` (`kovan/src/node.rs:149-160`), the guard's drop | a retired node freed, its value dropped, once every guard pinned at its retirement dropped |
+| `TX` | `Stm::try_atomically`, `Transaction::new` | `lib.rs:153-156`, `transaction.rs:185-195` | the pin, the clock loaded (the read version); at the program's end the handles dropped (`TVarInner::drop`, `var.rs:56-66`) |
+| `OP` (load) | `Transaction::load`, `load_version_lock` | `transaction.rs:256-261`, `var.rs:46-49` | the lock word: locked or newer than the read version, `Retry`; a repeat load too |
+| `OP` (private) | `Transaction::load`, `Transaction::store` | `transaction.rs:241-252`, `transaction.rs:304-321` | a load of a variable written, a store |
+| `OP` (retry) | `Stm::try_atomically`, `Transaction::drop` | `lib.rs:163-177`, `transaction.rs:174-182` | the closure's `Err(Retry)`: the transaction dropped, the guard dropped |
+| `OP` (handle) | `TVarInner::drop` | `var.rs:56-66` | the closure drops its handle; the last reference drops the variable |
+| `OP` (commit) | `Transaction::commit` | `transaction.rs:325-337`, `transaction.rs:343-345` | read-only: committed, the hooks, the drops; otherwise the first write's lock word loaded |
+| `RD2` | `Transaction::load` | `transaction.rs:264` | the pointer loaded |
+| `RD3` | `Transaction::load` | `transaction.rs:267-288` | the lock word again: changed or locked, `Retry`; the read entry recorded, or a repeat load's version checked against it |
+| `RD4` | `Transaction::load` | `transaction.rs:291-294` | the node's value cloned |
+| `LK1` | `Transaction::commit` | `transaction.rs:343-353` | the next write's lock word loaded; held by another: abort, releasing `range(..id)` |
+| `LK2` | `Transaction::commit` | `transaction.rs:354-375` | the lock's compare-and-swap; a failure on a locked word aborts; a variable read and written since aborts, releasing `range(..=id)` |
+| `CK` | `Transaction::commit` | `transaction.rs:391-392` | the clock's fetch-add: the write version |
+| `VA` | `Transaction::commit` | `transaction.rs:401-426` | a read entry's lock word: locked or newer, abort, releasing every lock; no step when every variable read is also written (the walk is skipped) |
+| `PB1` | `Write::publish` | `transaction.rs:84-94` | the fresh node swapped in under the transaction's guard, the replaced one kept by the entry |
+| `PB2` | `Write::publish`, `Transaction::commit` | `transaction.rs:96`, `transaction.rs:430-432` | the version stored (the lock released); the next entry |
+| `RT` | `Transaction::commit`, `Write::drop` | `transaction.rs:435-439`, `transaction.rs:100-112` | committed; the write set dropped: an entry's replaced node retired, its reference dropped (`TVarInner::drop`, `var.rs:56-66`, for the last one) |
+| `FIN` | `Transaction::commit`, `Stm::try_atomically` | `transaction.rs:442-444`, `lib.rs:161`, `lib.rs:183-185` | the commit hooks, the transaction dropped, the guard dropped |
+| `UL` | `unlock` | `transaction.rs:151-155` | a lock released (`fetch_and(!1)`); after the last, the transaction and the guard dropped |
+| `RC1` | kovan | `retire_node` (`kovan/src/node.rs`), the guard's drop | a retired node freed, its value dropped, once every guard pinned at its retirement dropped |
 
 ## TLC results
 
 The run recorded in `tlc-run.txt` (4 workers for a passing configuration, one for a violation,
-at the lowest priority on a 36-core machine shared with other heavy work): 38 of 38
-configurations match `EXPECTED.txt`, in 143 s of TLC time. The passing ones are `ST_transfer3`
-(809,342 distinct states, 33 s), `ST_cross3` (299,799, 12 s), `ST_drops` (271,237, 12 s),
-`ST_incr3` (130,657, 6 s), `ST_rounds` (81,426, 4 s), `ST_live` (81,426, 22 s, with
-`Termination`), `ST_reread_quiet` (7,392, 1 s), `ST_live_cross` (2,848, 3 s, with `SoloEnds`) and
-the four `ST_reread*` ones (at most 1,490 each). Every run that breaks a property stops within
-8,437 distinct states and 4 s. `ST_wit_livelock` breaks `Termination` on the 2,848 states on which
+at a low priority on a 16-core machine shared with other work): 39 of 39 configurations match
+`EXPECTED.txt`, in 232 s of TLC time. The passing ones are `ST_transfer3` (1,050,856 distinct
+states, 62 s), `ST_cross3` (347,085, 20 s), `ST_drops` (287,630, 17 s), `ST_incr3` (166,870,
+10 s), `ST_rounds` (90,937, 7 s), `ST_live` (90,937, 33 s, with `Termination`),
+`ST_reread_quiet` (7,907, 3 s), `ST_live_cross` (3,208, 4 s, with `SoloEnds`) and the four
+`ST_reread*` ones (at most 1,687 each). Every run that breaks a property stops within 8,606
+distinct states and 7 s. `ST_wit_livelock` breaks `Termination` in the model on which
 `ST_live_cross` passes `SoloEnds`: the schedule that keeps both transactions aborting lets either
 one finish once the other is done.

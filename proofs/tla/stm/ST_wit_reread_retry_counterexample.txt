@@ -11,8 +11,8 @@ State 1: <Initial predicate>
 /\ wset = <<<<0>>, <<0>>>>
 /\ pos = (1 :> 0 @@ 211 :> -1)
 /\ clock = 0
-/\ pc = (0 :> "RC1" @@ 1 :> "TX" @@ 2 :> "TX")
 /\ rset = <<<<-1>>, <<-1>>>>
+/\ pc = (0 :> "RC1" @@ 1 :> "TX" @@ 2 :> "TX")
 /\ cx = <<0, 0>>
 /\ pinned = <<FALSE, FALSE>>
 /\ dec = <<FALSE, FALSE>>
@@ -50,8 +50,8 @@ State 2: <TX line 679, col 13 to line 711, col 52 of module Stm>
 /\ wset = <<<<0>>, <<0>>>>
 /\ pos = (1 :> 0 @@ 211 :> -1)
 /\ clock = 0
-/\ pc = (0 :> "RC1" @@ 1 :> "OP" @@ 2 :> "TX")
 /\ rset = <<<<-1>>, <<-1>>>>
+/\ pc = (0 :> "RC1" @@ 1 :> "OP" @@ 2 :> "TX")
 /\ cx = <<0, 0>>
 /\ pinned = <<TRUE, FALSE>>
 /\ dec = <<FALSE, FALSE>>
@@ -89,8 +89,8 @@ State 3: <OP line 713, col 13 to line 912, col 81 of module Stm>
 /\ wset = <<<<0>>, <<0>>>>
 /\ pos = (1 :> 0 @@ 211 :> -1)
 /\ clock = 0
-/\ pc = (0 :> "RC1" @@ 1 :> "RD2" @@ 2 :> "TX")
 /\ rset = <<<<-1>>, <<-1>>>>
+/\ pc = (0 :> "RC1" @@ 1 :> "RD2" @@ 2 :> "TX")
 /\ cx = <<0, 0>>
 /\ pinned = <<TRUE, FALSE>>
 /\ dec = <<FALSE, FALSE>>
@@ -128,8 +128,8 @@ State 4: <RD2 line 914, col 14 to line 921, col 34 of module Stm>
 /\ wset = <<<<0>>, <<0>>>>
 /\ pos = (1 :> 0 @@ 211 :> -1)
 /\ clock = 0
-/\ pc = (0 :> "RC1" @@ 1 :> "RD3" @@ 2 :> "TX")
 /\ rset = <<<<-1>>, <<-1>>>>
+/\ pc = (0 :> "RC1" @@ 1 :> "RD3" @@ 2 :> "TX")
 /\ cx = <<0, 0>>
 /\ pinned = <<TRUE, FALSE>>
 /\ dec = <<FALSE, FALSE>>
@@ -167,8 +167,8 @@ State 5: <RD3 line 923, col 14 to line 964, col 38 of module Stm>
 /\ wset = <<<<0>>, <<0>>>>
 /\ pos = (1 :> 0 @@ 211 :> -1)
 /\ clock = 0
-/\ pc = (0 :> "RC1" @@ 1 :> "RD4" @@ 2 :> "TX")
 /\ rset = <<<<0>>, <<-1>>>>
+/\ pc = (0 :> "RC1" @@ 1 :> "RD4" @@ 2 :> "TX")
 /\ cx = <<0, 0>>
 /\ pinned = <<TRUE, FALSE>>
 /\ dec = <<FALSE, FALSE>>
@@ -206,8 +206,8 @@ State 6: <RD4 line 966, col 14 to line 986, col 48 of module Stm>
 /\ wset = <<<<0>>, <<0>>>>
 /\ pos = (1 :> 0 @@ 211 :> -1)
 /\ clock = 0
-/\ pc = (0 :> "RC1" @@ 1 :> "OP" @@ 2 :> "TX")
 /\ rset = <<<<0>>, <<-1>>>>
+/\ pc = (0 :> "RC1" @@ 1 :> "OP" @@ 2 :> "TX")
 /\ cx = <<0, 0>>
 /\ pinned = <<TRUE, FALSE>>
 /\ dec = <<FALSE, FALSE>>
@@ -245,8 +245,8 @@ State 7: <TX line 679, col 13 to line 711, col 52 of module Stm>
 /\ wset = <<<<0>>, <<211>>>>
 /\ pos = (1 :> 0 @@ 211 :> -1)
 /\ clock = 0
-/\ pc = (0 :> "RC1" @@ 1 :> "OP" @@ 2 :> "OP")
 /\ rset = <<<<0>>, <<-1>>>>
+/\ pc = (0 :> "RC1" @@ 1 :> "OP" @@ 2 :> "OP")
 /\ cx = <<0, 0>>
 /\ pinned = <<TRUE, TRUE>>
 /\ dec = <<FALSE, FALSE>>
@@ -284,8 +284,8 @@ State 8: <OP line 713, col 13 to line 912, col 81 of module Stm>
 /\ wset = <<<<0>>, <<211>>>>
 /\ pos = (1 :> 0 @@ 211 :> -1)
 /\ clock = 0
-/\ pc = (0 :> "RC1" @@ 1 :> "OP" @@ 2 :> "LK2")
 /\ rset = <<<<0>>, <<-1>>>>
+/\ pc = (0 :> "RC1" @@ 1 :> "OP" @@ 2 :> "LK2")
 /\ cx = <<0, 1>>
 /\ pinned = <<TRUE, TRUE>>
 /\ dec = <<FALSE, FALSE>>
@@ -323,8 +323,8 @@ State 9: <LK2 line 1035, col 14 to line 1100, col 79 of module Stm>
 /\ wset = <<<<0>>, <<211>>>>
 /\ pos = (1 :> 0 @@ 211 :> -1)
 /\ clock = 0
-/\ pc = (0 :> "RC1" @@ 1 :> "OP" @@ 2 :> "CK")
 /\ rset = <<<<0>>, <<-1>>>>
+/\ pc = (0 :> "RC1" @@ 1 :> "OP" @@ 2 :> "CK")
 /\ cx = <<0, 1>>
 /\ pinned = <<TRUE, TRUE>>
 /\ dec = <<FALSE, FALSE>>
@@ -362,8 +362,8 @@ State 10: <OP line 713, col 13 to line 912, col 81 of module Stm>
 /\ wset = <<<<0>>, <<211>>>>
 /\ pos = (1 :> 0 @@ 211 :> -1)
 /\ clock = 0
-/\ pc = (0 :> "RC1" @@ 1 :> "TX" @@ 2 :> "CK")
 /\ rset = <<<<-1>>, <<-1>>>>
+/\ pc = (0 :> "RC1" @@ 1 :> "TX" @@ 2 :> "CK")
 /\ cx = <<0, 1>>
 /\ pinned = <<FALSE, TRUE>>
 /\ dec = <<FALSE, FALSE>>
