@@ -901,3 +901,23 @@ mod versions {
         }
     }
 }
+
+mod attempts {
+    use kovan_pbt_ephyra::attempts::within;
+    use kovan_pbt_ephyra::serial;
+    use kovan_stm::{Stm, StmError};
+
+    #[test]
+    fn a_transaction_that_never_commits_gives_up() {
+        let _serial = serial();
+        let stm = Stm::new();
+        let mut made = 0;
+        let outcome: Option<()> = within(&stm, 3, |_| {
+            made += 1;
+            Err(StmError::Retry)
+        });
+        assert_eq!((outcome, made), (None, 3));
+        assert_eq!(within(&stm, 1, |_| Ok(4)), Some(4));
+        assert_eq!(within(&stm, 0, |_| Ok(4)), None);
+    }
+}

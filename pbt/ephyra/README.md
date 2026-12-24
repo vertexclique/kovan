@@ -113,6 +113,7 @@ checks each of them, that it reports what it is there to catch included.
 | `turns` | Threads that run one at a time, in an order the case chooses |
 | `interposed` | A storage and an oracle for mvcc that panic, fail or act at a chosen call |
 | `versions` | The committed versions of keys, as mvcc should read them |
+| `attempts` | A transaction tried a bounded number of times |
 
 ## Adding a property
 
