@@ -206,7 +206,8 @@ State 1: <Initial predicate>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 0 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -253,7 +254,8 @@ State 1: <Initial predicate>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
@@ -463,7 +465,8 @@ State 2: <Dispatch line 207, col 5 to line 221, col 81 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 0 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -510,11 +513,12 @@ State 2: <Dispatch line 207, col 5 to line 221, col 81 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 3: <RW line 614, col 5 to line 617, col 81 of module HopscotchMap>
+State 3: <RW line 636, col 5 to line 639, col 81 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -720,7 +724,8 @@ State 3: <RW line 614, col 5 to line 617, col 81 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 0 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -767,11 +772,12 @@ State 3: <RW line 614, col 5 to line 617, col 81 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 4: <RC line 623, col 5 to line 639, col 77 of module HopscotchMap>
+State 4: <RC line 645, col 5 to line 661, col 77 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -977,7 +983,8 @@ State 4: <RC line 623, col 5 to line 639, col 77 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 0 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -1024,11 +1031,12 @@ State 4: <RC line 623, col 5 to line 639, col 77 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 5: <RS line 645, col 5 to line 660, col 75 of module HopscotchMap>
+State 5: <RS line 667, col 5 to line 682, col 75 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -1234,7 +1242,8 @@ State 5: <RS line 645, col 5 to line 660, col 75 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 0 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -1281,11 +1290,12 @@ State 5: <RS line 645, col 5 to line 660, col 75 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 6: <RU line 665, col 5 to line 683, col 61 of module HopscotchMap>
+State 6: <RU line 687, col 5 to line 705, col 61 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -1491,7 +1501,8 @@ State 6: <RU line 665, col 5 to line 683, col 61 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 0 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -1538,11 +1549,12 @@ State 6: <RU line 665, col 5 to line 683, col 61 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 7: <RN line 709, col 5 to line 715, col 69 of module HopscotchMap>
+State 7: <RN line 731, col 5 to line 737, col 69 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -1748,7 +1760,8 @@ State 7: <RN line 709, col 5 to line 715, col 69 of module HopscotchMap>
         shr |-> TRUE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -1795,11 +1808,12 @@ State 7: <RN line 709, col 5 to line 715, col 69 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 8: <RR line 718, col 5 to line 724, col 77 of module HopscotchMap>
+State 8: <RR line 740, col 5 to line 746, col 77 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -2005,7 +2019,8 @@ State 8: <RR line 718, col 5 to line 724, col 77 of module HopscotchMap>
         shr |-> TRUE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -2052,11 +2067,12 @@ State 8: <RR line 718, col 5 to line 724, col 77 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 9: <RT line 728, col 5 to line 732, col 71 of module HopscotchMap>
+State 9: <RT line 750, col 5 to line 754, col 71 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -2262,7 +2278,8 @@ State 9: <RT line 728, col 5 to line 732, col 71 of module HopscotchMap>
         shr |-> TRUE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -2309,11 +2326,12 @@ State 9: <RT line 728, col 5 to line 732, col 71 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 10: <RQ line 738, col 5 to line 746, col 68 of module HopscotchMap>
+State 10: <RQ line 760, col 5 to line 768, col 68 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -2519,7 +2537,8 @@ State 10: <RQ line 738, col 5 to line 746, col 68 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -2566,11 +2585,12 @@ State 10: <RQ line 738, col 5 to line 746, col 68 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 11: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 11: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -2776,7 +2796,8 @@ State 11: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -2823,11 +2844,12 @@ State 11: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 12: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 12: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -3033,7 +3055,8 @@ State 12: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -3080,11 +3103,12 @@ State 12: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 13: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 13: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -3290,7 +3314,8 @@ State 13: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -3337,11 +3362,12 @@ State 13: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 14: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 14: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -3547,7 +3573,8 @@ State 14: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -3594,11 +3621,12 @@ State 14: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 15: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 15: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -3804,7 +3832,8 @@ State 15: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -3851,11 +3880,12 @@ State 15: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 16: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 16: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -4061,7 +4091,8 @@ State 16: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -4108,11 +4139,12 @@ State 16: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 17: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 17: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -4318,7 +4350,8 @@ State 17: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -4365,11 +4398,12 @@ State 17: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 18: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 18: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -4575,7 +4609,8 @@ State 18: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -4622,11 +4657,12 @@ State 18: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 19: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 19: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -4832,7 +4868,8 @@ State 19: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -4879,11 +4916,12 @@ State 19: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 20: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 20: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -5089,7 +5127,8 @@ State 20: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -5136,11 +5175,12 @@ State 20: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 21: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 21: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -5346,7 +5386,8 @@ State 21: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -5393,11 +5434,12 @@ State 21: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 22: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 22: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -5603,7 +5645,8 @@ State 22: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -5650,11 +5693,12 @@ State 22: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 23: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 23: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -5860,7 +5904,8 @@ State 23: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -5907,11 +5952,12 @@ State 23: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 24: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 24: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -6117,7 +6163,8 @@ State 24: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -6164,11 +6211,12 @@ State 24: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 25: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 25: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -6374,7 +6422,8 @@ State 25: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -6421,11 +6470,12 @@ State 25: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 26: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 26: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -6631,7 +6681,8 @@ State 26: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -6678,11 +6729,12 @@ State 26: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 27: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 27: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -6888,7 +6940,8 @@ State 27: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -6935,11 +6988,12 @@ State 27: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 28: <ZC line 1051, col 5 to line 1059, col 72 of module HopscotchMap>
+State 28: <ZC line 1085, col 5 to line 1093, col 72 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -7145,7 +7199,8 @@ State 28: <ZC line 1051, col 5 to line 1059, col 72 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -7192,11 +7247,12 @@ State 28: <ZC line 1051, col 5 to line 1059, col 72 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 29: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
+State 29: <ZK line 1098, col 5 to line 1152, col 49 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -7402,7 +7458,8 @@ State 29: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -7449,11 +7506,12 @@ State 29: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 30: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
+State 30: <ZK line 1098, col 5 to line 1152, col 49 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -7659,7 +7717,8 @@ State 30: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -7706,11 +7765,12 @@ State 30: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 31: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
+State 31: <ZK line 1098, col 5 to line 1152, col 49 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -7916,7 +7976,8 @@ State 31: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -7963,11 +8024,12 @@ State 31: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 32: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
+State 32: <ZK line 1098, col 5 to line 1152, col 49 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -8173,7 +8235,8 @@ State 32: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -8220,11 +8283,12 @@ State 32: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 33: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
+State 33: <ZK line 1098, col 5 to line 1152, col 49 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -8430,7 +8494,8 @@ State 33: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -8477,11 +8542,12 @@ State 33: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 34: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
+State 34: <ZK line 1098, col 5 to line 1152, col 49 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -8687,7 +8753,8 @@ State 34: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -8734,11 +8801,12 @@ State 34: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 35: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
+State 35: <ZK line 1098, col 5 to line 1152, col 49 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -8944,7 +9012,8 @@ State 35: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -8991,11 +9060,12 @@ State 35: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 36: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
+State 36: <ZK line 1098, col 5 to line 1152, col 49 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -9201,7 +9271,8 @@ State 36: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -9248,11 +9319,12 @@ State 36: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 37: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
+State 37: <ZK line 1098, col 5 to line 1152, col 49 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -9458,7 +9530,8 @@ State 37: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "R9",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -9505,11 +9578,12 @@ State 37: <ZK line 1064, col 5 to line 1118, col 49 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 38: <Z4 line 1166, col 5 to line 1170, col 68 of module HopscotchMap>
+State 38: <Z4 line 1207, col 5 to line 1211, col 68 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -9715,7 +9789,8 @@ State 38: <Z4 line 1166, col 5 to line 1170, col 68 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -9762,11 +9837,12 @@ State 38: <Z4 line 1166, col 5 to line 1170, col 68 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 39: <R9 line 749, col 5 to line 758, col 70 of module HopscotchMap>
+State 39: <R9 line 771, col 5 to line 780, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -9972,7 +10048,8 @@ State 39: <R9 line 749, col 5 to line 758, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -10019,7 +10096,8 @@ State 39: <R9 line 749, col 5 to line 758, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
@@ -10229,7 +10307,8 @@ State 40: <Dispatch line 207, col 5 to line 221, col 81 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -10276,7 +10355,8 @@ State 40: <Dispatch line 207, col 5 to line 221, col 81 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
@@ -10486,7 +10566,8 @@ State 41: <IW line 232, col 5 to line 235, col 81 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -10533,11 +10614,12 @@ State 41: <IW line 232, col 5 to line 235, col 81 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 0 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 42: <Z0 line 1011, col 5 to line 1019, col 74 of module HopscotchMap>
+State 42: <Z0 line 1035, col 5 to line 1044, col 74 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -10743,7 +10825,8 @@ State 42: <Z0 line 1011, col 5 to line 1019, col 74 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "Z1",
@@ -10790,11 +10873,12 @@ State 42: <Z0 line 1011, col 5 to line 1019, col 74 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 43: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 43: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -11000,7 +11084,8 @@ State 43: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "Z1",
@@ -11047,11 +11132,12 @@ State 43: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 44: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 44: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -11257,7 +11343,8 @@ State 44: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "Z1",
@@ -11304,11 +11391,12 @@ State 44: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 45: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 45: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -11514,7 +11602,8 @@ State 45: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "Z1",
@@ -11561,11 +11650,12 @@ State 45: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 46: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 46: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -11771,7 +11861,8 @@ State 46: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "Z1",
@@ -11818,11 +11909,12 @@ State 46: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 47: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 47: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -12028,7 +12120,8 @@ State 47: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "Z1",
@@ -12075,11 +12168,12 @@ State 47: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 48: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 48: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -12285,7 +12379,8 @@ State 48: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "Z1",
@@ -12332,11 +12427,12 @@ State 48: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 49: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 49: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -12542,7 +12638,8 @@ State 49: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "Z1",
@@ -12589,11 +12686,12 @@ State 49: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 50: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 50: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -12799,7 +12897,8 @@ State 50: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "Z1",
@@ -12846,11 +12945,12 @@ State 50: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 51: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 51: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -13056,7 +13156,8 @@ State 51: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "Z1",
@@ -13103,11 +13204,12 @@ State 51: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 52: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 52: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -13313,7 +13415,8 @@ State 52: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "Z1",
@@ -13360,11 +13463,12 @@ State 52: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 53: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 53: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -13570,7 +13674,8 @@ State 53: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "Z1",
@@ -13617,11 +13722,12 @@ State 53: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 54: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 54: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -13827,7 +13933,8 @@ State 54: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "Z1",
@@ -13874,11 +13981,12 @@ State 54: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 55: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 55: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -14084,7 +14192,8 @@ State 55: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "Z1",
@@ -14131,11 +14240,12 @@ State 55: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 56: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 56: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -14341,7 +14451,8 @@ State 56: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "Z1",
@@ -14388,11 +14499,12 @@ State 56: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 57: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 57: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -14598,7 +14710,8 @@ State 57: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "Z1",
@@ -14645,11 +14758,12 @@ State 57: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 58: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 58: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -14855,7 +14969,8 @@ State 58: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "Z1",
@@ -14902,11 +15017,12 @@ State 58: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 59: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
+State 59: <Z1 line 1056, col 5 to line 1073, col 70 of module HopscotchMap>
 /\ ent = [ st |->
       << "live",
          "live",
@@ -15112,7 +15228,8 @@ State 59: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "ZX",
@@ -15159,11 +15276,12 @@ State 59: <Z1 line 1023, col 5 to line 1039, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 60: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
+State 60: <ZX line 1176, col 5 to line 1204, col 42 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "live",
@@ -15369,7 +15487,8 @@ State 60: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "ZX",
@@ -15416,11 +15535,12 @@ State 60: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 61: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
+State 61: <ZX line 1176, col 5 to line 1204, col 42 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -15626,7 +15746,8 @@ State 61: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "ZX",
@@ -15673,11 +15794,12 @@ State 61: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 62: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
+State 62: <ZX line 1176, col 5 to line 1204, col 42 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -15883,7 +16005,8 @@ State 62: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "ZX",
@@ -15930,11 +16053,12 @@ State 62: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 63: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
+State 63: <ZX line 1176, col 5 to line 1204, col 42 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -16140,7 +16264,8 @@ State 63: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "ZX",
@@ -16187,11 +16312,12 @@ State 63: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 64: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
+State 64: <ZX line 1176, col 5 to line 1204, col 42 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -16397,7 +16523,8 @@ State 64: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "ZX",
@@ -16444,11 +16571,12 @@ State 64: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 65: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
+State 65: <ZX line 1176, col 5 to line 1204, col 42 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -16654,7 +16782,8 @@ State 65: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "ZX",
@@ -16701,11 +16830,12 @@ State 65: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 66: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
+State 66: <ZX line 1176, col 5 to line 1204, col 42 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -16911,7 +17041,8 @@ State 66: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "ZX",
@@ -16958,11 +17089,12 @@ State 66: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 67: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
+State 67: <ZX line 1176, col 5 to line 1204, col 42 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -17168,7 +17300,8 @@ State 67: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "ZX",
@@ -17215,11 +17348,12 @@ State 67: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 68: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
+State 68: <ZX line 1176, col 5 to line 1204, col 42 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -17425,7 +17559,8 @@ State 68: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "ZX",
@@ -17472,11 +17607,12 @@ State 68: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 69: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
+State 69: <ZX line 1176, col 5 to line 1204, col 42 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -17682,7 +17818,8 @@ State 69: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "ZX",
@@ -17729,11 +17866,12 @@ State 69: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 70: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
+State 70: <ZX line 1176, col 5 to line 1204, col 42 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -17939,7 +18077,8 @@ State 70: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "ZX",
@@ -17986,11 +18125,12 @@ State 70: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 71: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
+State 71: <ZX line 1176, col 5 to line 1204, col 42 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -18196,7 +18336,8 @@ State 71: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "ZX",
@@ -18243,11 +18384,12 @@ State 71: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 72: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
+State 72: <ZX line 1176, col 5 to line 1204, col 42 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -18453,7 +18595,8 @@ State 72: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "ZX",
@@ -18500,11 +18643,12 @@ State 72: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 73: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
+State 73: <ZX line 1176, col 5 to line 1204, col 42 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -18710,7 +18854,8 @@ State 73: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "ZX",
@@ -18757,11 +18902,12 @@ State 73: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 74: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
+State 74: <ZX line 1176, col 5 to line 1204, col 42 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -18967,7 +19113,8 @@ State 74: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "ZX",
@@ -19014,11 +19161,12 @@ State 74: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 75: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
+State 75: <ZX line 1176, col 5 to line 1204, col 42 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -19224,7 +19372,8 @@ State 75: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "ZX",
@@ -19271,11 +19420,12 @@ State 75: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 76: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
+State 76: <ZX line 1176, col 5 to line 1204, col 42 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -19481,7 +19631,8 @@ State 76: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "ZX",
@@ -19528,11 +19679,12 @@ State 76: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 77: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
+State 77: <ZX line 1176, col 5 to line 1204, col 42 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -19738,7 +19890,8 @@ State 77: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "ZX",
@@ -19785,11 +19938,12 @@ State 77: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<3>>, sum |-> <<3>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 78: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
+State 78: <ZX line 1176, col 5 to line 1204, col 42 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -19995,7 +20149,8 @@ State 78: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "Z4",
@@ -20042,11 +20197,12 @@ State 78: <ZX line 1135, col 5 to line 1163, col 42 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 79: <Z4 line 1166, col 5 to line 1170, col 68 of module HopscotchMap>
+State 79: <Z4 line 1207, col 5 to line 1211, col 68 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -20252,7 +20408,8 @@ State 79: <Z4 line 1166, col 5 to line 1170, col 68 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -20299,7 +20456,8 @@ State 79: <Z4 line 1166, col 5 to line 1170, col 68 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
@@ -20509,7 +20667,8 @@ State 80: <IC line 239, col 5 to line 247, col 77 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -20556,7 +20715,8 @@ State 80: <IC line 239, col 5 to line 247, col 77 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
@@ -20766,7 +20926,8 @@ State 81: <IS line 252, col 5 to line 254, col 81 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -20813,11 +20974,12 @@ State 81: <IS line 252, col 5 to line 254, col 81 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 82: <IU line 263, col 5 to line 298, col 56 of module HopscotchMap>
+State 82: <IU line 263, col 5 to line 300, col 56 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -21023,7 +21185,8 @@ State 82: <IU line 263, col 5 to line 298, col 56 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -21070,11 +21233,12 @@ State 82: <IU line 263, col 5 to line 298, col 56 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 83: <IFr line 306, col 5 to line 331, col 67 of module HopscotchMap>
+State 83: <IFr line 308, col 5 to line 333, col 67 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -21280,7 +21444,8 @@ State 83: <IFr line 306, col 5 to line 331, col 67 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -21327,11 +21492,12 @@ State 83: <IFr line 306, col 5 to line 331, col 67 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 84: <IL line 337, col 5 to line 358, col 61 of module HopscotchMap>
+State 84: <IL line 339, col 5 to line 360, col 61 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -21537,7 +21703,8 @@ State 84: <IL line 337, col 5 to line 358, col 61 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -21584,11 +21751,12 @@ State 84: <IL line 337, col 5 to line 358, col 61 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 85: <ICnt line 523, col 5 to line 528, col 72 of module HopscotchMap>
+State 85: <ICnt line 535, col 5 to line 540, col 72 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -21794,7 +21962,8 @@ State 85: <ICnt line 523, col 5 to line 528, col 72 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -21841,11 +22010,12 @@ State 85: <ICnt line 523, col 5 to line 528, col 72 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 86: <IR line 536, col 5 to line 545, col 66 of module HopscotchMap>
+State 86: <IR line 548, col 5 to line 557, col 66 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -22051,7 +22221,8 @@ State 86: <IR line 536, col 5 to line 545, col 66 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -22098,11 +22269,12 @@ State 86: <IR line 536, col 5 to line 545, col 66 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 87: <IA line 549, col 5 to line 565, col 70 of module HopscotchMap>
+State 87: <IA line 563, col 5 to line 582, col 65 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -22308,7 +22480,8 @@ State 87: <IA line 549, col 5 to line 565, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -22355,7 +22528,8 @@ State 87: <IA line 549, col 5 to line 565, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
@@ -22565,7 +22739,8 @@ State 88: <Dispatch line 207, col 5 to line 221, col 81 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -22612,7 +22787,8 @@ State 88: <Dispatch line 207, col 5 to line 221, col 81 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
@@ -22822,7 +22998,8 @@ State 89: <IW line 232, col 5 to line 235, col 81 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -22869,7 +23046,8 @@ State 89: <IW line 232, col 5 to line 235, col 81 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
@@ -23079,7 +23257,8 @@ State 90: <IC line 239, col 5 to line 247, col 77 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -23126,7 +23305,8 @@ State 90: <IC line 239, col 5 to line 247, col 77 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
@@ -23336,7 +23516,8 @@ State 91: <IS line 252, col 5 to line 254, col 81 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -23383,11 +23564,12 @@ State 91: <IS line 252, col 5 to line 254, col 81 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 92: <IU line 263, col 5 to line 298, col 56 of module HopscotchMap>
+State 92: <IU line 263, col 5 to line 300, col 56 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -23593,7 +23775,8 @@ State 92: <IU line 263, col 5 to line 298, col 56 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -23640,11 +23823,12 @@ State 92: <IU line 263, col 5 to line 298, col 56 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 93: <IFr line 306, col 5 to line 331, col 67 of module HopscotchMap>
+State 93: <IFr line 308, col 5 to line 333, col 67 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -23850,7 +24034,8 @@ State 93: <IFr line 306, col 5 to line 331, col 67 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -23897,11 +24082,12 @@ State 93: <IFr line 306, col 5 to line 331, col 67 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 94: <IL line 337, col 5 to line 358, col 61 of module HopscotchMap>
+State 94: <IL line 339, col 5 to line 360, col 61 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -24107,7 +24293,8 @@ State 94: <IL line 337, col 5 to line 358, col 61 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -24154,11 +24341,12 @@ State 94: <IL line 337, col 5 to line 358, col 61 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 95: <ICnt line 523, col 5 to line 528, col 72 of module HopscotchMap>
+State 95: <ICnt line 535, col 5 to line 540, col 72 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -24364,7 +24552,8 @@ State 95: <ICnt line 523, col 5 to line 528, col 72 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -24411,11 +24600,12 @@ State 95: <ICnt line 523, col 5 to line 528, col 72 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 96: <IR line 536, col 5 to line 545, col 66 of module HopscotchMap>
+State 96: <IR line 548, col 5 to line 557, col 66 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -24621,7 +24811,8 @@ State 96: <IR line 536, col 5 to line 545, col 66 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -24668,11 +24859,12 @@ State 96: <IR line 536, col 5 to line 545, col 66 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 97: <IA line 549, col 5 to line 565, col 70 of module HopscotchMap>
+State 97: <IA line 563, col 5 to line 582, col 65 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -24878,7 +25070,8 @@ State 97: <IA line 549, col 5 to line 565, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -24925,7 +25118,8 @@ State 97: <IA line 549, col 5 to line 565, col 70 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
@@ -25135,7 +25329,8 @@ State 98: <Dispatch line 207, col 5 to line 221, col 81 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -25182,11 +25377,12 @@ State 98: <Dispatch line 207, col 5 to line 221, col 81 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 99: <RW line 614, col 5 to line 617, col 81 of module HopscotchMap>
+State 99: <RW line 636, col 5 to line 639, col 81 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -25392,7 +25588,8 @@ State 99: <RW line 614, col 5 to line 617, col 81 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -25439,11 +25636,12 @@ State 99: <RW line 614, col 5 to line 617, col 81 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 100: <RC line 623, col 5 to line 639, col 77 of module HopscotchMap>
+State 100: <RC line 645, col 5 to line 661, col 77 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -25649,7 +25847,8 @@ State 100: <RC line 623, col 5 to line 639, col 77 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -25696,11 +25895,12 @@ State 100: <RC line 623, col 5 to line 639, col 77 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 101: <RS line 645, col 5 to line 660, col 75 of module HopscotchMap>
+State 101: <RS line 667, col 5 to line 682, col 75 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -25906,7 +26106,8 @@ State 101: <RS line 645, col 5 to line 660, col 75 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -25953,11 +26154,12 @@ State 101: <RS line 645, col 5 to line 660, col 75 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 102: <RU line 665, col 5 to line 683, col 61 of module HopscotchMap>
+State 102: <RU line 687, col 5 to line 705, col 61 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -26163,7 +26365,8 @@ State 102: <RU line 665, col 5 to line 683, col 61 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -26210,11 +26413,12 @@ State 102: <RU line 665, col 5 to line 683, col 61 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 
-State 103: <RN line 709, col 5 to line 715, col 69 of module HopscotchMap>
+State 103: <RN line 731, col 5 to line 737, col 69 of module HopscotchMap>
 /\ ent = [ st |->
       << "retired",
          "retired",
@@ -26420,7 +26624,8 @@ State 103: <RN line 709, col 5 to line 715, col 69 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 3,
         ret |-> "IW",
-        stale |-> FALSE ] @@
+        stale |-> FALSE,
+        rf |-> 16 ] @@
   9 :>
       [ i |-> 1,
         pc |-> "next",
@@ -26467,7 +26672,8 @@ State 103: <RN line 709, col 5 to line 715, col 69 of module HopscotchMap>
         shr |-> FALSE,
         left |-> 0,
         ret |-> "IW",
-        stale |-> FALSE ] )
+        stale |-> FALSE,
+        rf |-> 16 ] )
 /\ work = [first |-> <<0>>, sum |-> <<0>>, ins |-> <<0>>]
 /\ cur = 1
 

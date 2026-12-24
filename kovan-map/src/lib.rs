@@ -135,5 +135,29 @@ fn buckets_for(capacity: usize, least: usize) -> usize {
 fn too_large(capacity: usize) -> ! {
     panic!("a capacity of {capacity} buckets is too large: no power of two holds it")
 }
+
+/// A resize a write asks for once it let its guard go: of the table of `from` buckets, the one
+/// the write was made in, to `to` buckets. A request is given up when another resize replaced
+/// that table first: its `to` was worked out for a table the map no longer has, and a write that
+/// finds the new table too full or too empty asks again.
+#[derive(Clone, Copy)]
+struct Resize {
+    from: usize,
+    to: usize,
+}
+
+impl Resize {
+    /// To twice the buckets of a table of `from`.
+    #[inline(always)]
+    fn grow(from: usize) -> Self {
+        Self { from, to: from * 2 }
+    }
+
+    /// To half the buckets of a table of `from`.
+    #[inline(always)]
+    fn shrink(from: usize) -> Self {
+        Self { from, to: from / 2 }
+    }
+}
 pub use hopscotch::*;
 pub use maybe_send::MaybeSend;

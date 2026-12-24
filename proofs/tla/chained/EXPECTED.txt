@@ -6,6 +6,7 @@ CM_ins_rem                         MC_ChainedMap      pass
 CM_rem_rem                         MC_ChainedMap      pass
 CM_frm                             MC_ChainedMap      pass
 CM_get                             MC_ChainedMap      pass
+CM_late_grow                       MC_ChainedMap      pass
 CM_iter                            MC_ChainedMap      pass
 CM_iter_shrink                     MC_ChainedMap      pass
 CM_clear                           MC_ChainedMap      pass
@@ -46,3 +47,4 @@ CM_wit_freeze_wait                 MC_ChainedMap      violated:NoFreezeWait
 CM_mut_insert_skips_lookup         MC_ChainedMap      violated:NoDuplicate
 CM_mut_unlink_no_retire            MC_ChainedMap      violated:NoLeak
 CM_mut_revalidate_claim_frozen     MC_ChainedMap      violated:OldFrozen
+CM_mut_late_resize                 MC_ChainedMap      violated:NoResizeBackward

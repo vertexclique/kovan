@@ -11,16 +11,19 @@ defect. `kovan-map/src` is byte for byte the same in both. Tool: Specular 1.7.1 
 |---|---|---|
 | D-1, D-2 | fixed: `get_or_insert` of the chained map clones before it links | `kovan-map/tests/get_or_insert_test.rs` |
 | D-3 | fixed: the chained map is invariant in `K` and `V` | doctest `hashmap::Invariant` in `kovan-map/src/hashmap.rs` |
-| D-4, D-5, D-6 | open | |
+| D-4 | fixed: a claim that lost hands its key and value back, and they are dropped after the home guard; a replaced entry is retired after it too | `kovan-map/tests/drops_after_the_guard.rs` |
+| D-5 | fixed: a resize keeps the tables whose copy did not fit until it gave the guards and the latch back, and clones an entry only once a slot for it is found; the tables of a resize that unwinds are freed after the latch. `clear`'s retires stay under the guards: kovan frees what a pinned thread retired at that thread's guard's drop, which is after them (the finding's control shows the same) | `kovan-map/tests/drops_after_the_guard.rs` |
+| D-6 | fixed: a resize and a clear of the chained map let the latch go, then retire the old table and drop their guard; the table of a migration that unwinds is freed after the latch. Left open, in both maps: a resize and a clear pin with the latch taken, and a pin that meets sixteen epoch changes in a row frees what its walks released before it returns, so a destructor run there that clears the same map waits for the latch for good. Not reproduced | `kovan-map/tests/chained_frees_after_the_latch.rs`, `kovan-map/tests/drops_after_the_guard.rs` |
 | D-7 | fixed: the latch is released when the pin of a clear or a resize panics | `kovan-map/tests/no_id.rs` |
 | D-8 | documented, by decision: the limit of 32 keys of one hash is stated on `HopscotchMap` | `kovan-map/src/hopscotch.rs`, "Keys of one hash" |
-| D-9, D-10 | open | |
+| D-9 | fixed: a resize request carries the capacity it was worked out from and is given up under the latch when the table no longer has it, in both maps | `kovan-map/tests/late_resize.rs`; `proofs/tla/hopscotch` (`HS_late_grow`, `HS_mut_late_resize`), `proofs/tla/chained` (`CM_late_grow`, `CM_mut_late_resize`) |
+| D-10 | fixed: a displacement step passes a slot a compute reserved and moves an entry further on. The insert still waits when no other entry can move, which `compute`'s documentation says | unit test `an_insert_moves_an_entry_past_a_slot_a_compute_of_another_home_reserved`; `proofs/tla/hopscotch` (`HS_live_beside_compute`, `HS_mut_move_takes_reserved`) |
 | D-11 | fixed: the claim of a slot acquires as well as releases | `repro/gated/run.sh`, which now puts the old order back to show the miss: under Miri the key was missed in 0 of 100 seeds with the fix (both controls 0 of 100), and in 7 of 100 with the old order |
 | D-12 | fixed: a capacity no power of two holds panics | `kovan-map/tests/capacity.rs` |
 | D-13 | fixed: a clear keeps a home's hop bits until the last slot of its neighborhood is emptied | `kovan-map/tests/clear_walk.rs` |
 
 The model in `spec/` is of the revision checked. Its configurations named `MC_fix_*` describe
-the code as it is now for D-1, D-2 and D-13.
+the code as it is now for D-1, D-2, D-9, D-10 and D-13.
 
 The reproductions under `repro/` and the scripts beside them are the record of the confirmation
 at the revision checked. At the head of this pull request an entry marked fixed no longer

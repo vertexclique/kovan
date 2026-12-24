@@ -43,12 +43,13 @@ where
             // unlinks or retires it.
             let found = unsafe { &*found_ptr };
             if only_if_absent {
-                return InsertResult::Exists(found.value.clone());
+                return InsertResult::Exists(found.value.clone(), pending);
             }
             let old_value = found.value.clone();
             // SAFETY: `found_ptr` is the entry of the slot `offset` past the held home.
-            unsafe { table.replace_held(home, offset, found_ptr, pending.into_entry()) };
-            return InsertResult::Replaced(old_value);
+            let replaced =
+                unsafe { table.replace_held(home, offset, found_ptr, pending.into_entry()) };
+            return InsertResult::Replaced(old_value, replaced);
         }
 
         #[cfg(test)]
@@ -157,6 +158,12 @@ where
             // Acquire: pairs with the release that linked the entry; its hash is read below.
             let word = table.get_bucket(from).load(Ordering::Acquire, guard);
             let Some(entry) = word.entry() else {
+                if !word.is_free() {
+                    // Reserved by a `compute` of another home while its closure runs: no entry
+                    // to move and no slot to take, so an entry further on moves.
+                    contended = true;
+                    continue;
+                }
                 // Freed meanwhile, and nearer the home: nothing to move.
                 return Ok(from);
             };
@@ -273,10 +280,13 @@ impl<K, V> Pending<K, V> {
 pub(super) enum InsertResult<K, V> {
     /// The key was absent: this attempt linked its new entry.
     Linked(*const Entry<K, V>),
-    /// The key was present: its entry replaced, the old value.
-    Replaced(V),
-    /// The key was present and the attempt only claims an absent key: its value.
-    Exists(V),
+    /// The key was present: its entry replaced. The old value, and the old entry, unlinked,
+    /// for the caller to retire after the home guard.
+    Replaced(V, *mut Entry<K, V>),
+    /// The key was present and the attempt only claims an absent key: its value, and the key
+    /// and value the attempt came with, for the caller to drop after the home guard (a
+    /// destructor may write to the map).
+    Exists(V, Pending<K, V>),
     NeedResize(Pending<K, V>),
     Retry(Pending<K, V>),
 }

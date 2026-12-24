@@ -170,6 +170,32 @@ Every crate goes to 0.2.7.
   reasoning on their memory models, not by a run, x86-64, ARMv8, RISC-V and POWER do not show
   this for the instructions the old order compiled to; on x86-64 the instruction is the same.
   In 0.2.6 as well. Shown under Miri by `autospec/kovan-map/repro/gated/run.sh`.
+- kovan-map: what a map drops, it drops with no writer guard and no resize latch held, so a
+  destructor of a key or a value may write to the map it was in. Before, such a destructor
+  waited for a guard or the latch its own thread held, and the call never returned. In
+  `HopscotchMap`: the key and value of an `insert_if_absent` or `get_or_insert` that lost its
+  key to another call; the copies of a resize that did not fit (an entry is now cloned only
+  once a slot for it is found, and a table that did not fit is freed when the resize ends,
+  where it was freed at once) and of a resize whose clone panics; and the entry an `insert`,
+  `replace_if` or `compute` replaced is retired after the guard. In `HashMap`: a resize and a
+  `clear` let the latch go before they retire the old table and drop their guard, and the
+  copies of a migration whose clone panics are freed after the latch. In 0.2.6 as well.
+  Tests: `kovan-map/tests/drops_after_the_guard.rs`,
+  `kovan-map/tests/chained_frees_after_the_latch.rs`.
+- kovan-map: a resize asked for a table that has been replaced since is given up. A write
+  works out the capacity it asks for from the table it wrote to and asks once its guard is
+  released; when other writes had grown the table further in between, an insert's late
+  request for twice the buckets it saw replaced the table by a smaller one (every entry kept,
+  the copies down and back up wasted). Both maps. In 0.2.6 as well. Test:
+  `kovan-map/tests/late_resize.rs`; in the model, `HS_late_grow` and `HS_mut_late_resize`.
+- kovan-map: an insert into a full neighborhood of `HopscotchMap` no longer waits for the
+  closure of a `compute` of another home. The slot a `compute` of an absent key keeps for its
+  answer was taken for a free one by the insert's displacement, which could not link into
+  it and started over for as long as the closure ran. The displacement now passes that slot
+  and moves an entry further on; it still waits when no other entry can move, which
+  `compute`'s documentation now says. In 0.2.6 as well. Test:
+  `an_insert_moves_an_entry_past_a_slot_a_compute_of_another_home_reserved`; in the model,
+  `HS_live_beside_compute` and `HS_mut_move_takes_reserved`.
 - kovan-map: a map asked for more buckets than the largest power of two a `usize` holds
   panics, naming the capacity. In a release build the rounding wrapped to 0 and
   `with_capacity` returned a map of 64 buckets. In 0.2.6 as well. Test:

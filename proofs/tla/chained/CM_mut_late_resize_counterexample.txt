@@ -1,0 +1,3958 @@
+Error: Invariant NoResizeBackward is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = FALSE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 0, 0, 0, 0, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 0, 0, 0, 0, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 0, 0, 0>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"current", "unused", "unused", "unused">>,
+  cnt |-> <<2, 0, 0, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 1
+
+State 2: <Z0 line 809, col 5 to line 816, col 61 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 0, 0, 0, 0, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 0, 0, 0, 0, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 0, 0, 0>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"current", "unused", "unused", "unused">>,
+  cnt |-> <<2, 0, 0, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z1",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 1,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 1
+
+State 3: <Z1 line 819, col 5 to line 839, col 52 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 0, 0, 0, 0, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 0, 0, 0, 0, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 0, 0>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"current", "building", "unused", "unused">>,
+  cnt |-> <<2, 0, 0, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z2",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 1,
+        nt |-> 2,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 1
+
+State 4: <Z2 line 845, col 5 to line 857, col 58 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {1})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 0, 0, 0, 0, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 0, 0, 0, 0, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 0, 0>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"current", "building", "unused", "unused">>,
+  cnt |-> <<2, 0, 0, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z3",
+        c |-> 1,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 1,
+        nt |-> 2,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 1
+
+State 5: <Z3 line 861, col 5 to line 888, col 48 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {1, 2, 3})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 0, 0, 0, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 0, 0, 0, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 0, 0>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"current", "building", "unused", "unused">>,
+  cnt |-> <<2, 0, 0, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z3",
+        c |-> 2,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 1,
+        nt |-> 2,
+        cp |-> 1,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 1
+
+State 6: <Z3 line 861, col 5 to line 888, col 48 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {1, 2, 3, 4})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 0, 0, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 0, 0, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 0, 0>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"current", "building", "unused", "unused">>,
+  cnt |-> <<2, 0, 0, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z3",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 1,
+        nt |-> 2,
+        cp |-> 2,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 1
+
+State 7: <Z3 line 861, col 5 to line 888, col 48 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {1, 2, 3, 4})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 0, 0, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 0, 0, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 0, 0>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"current", "building", "unused", "unused">>,
+  cnt |-> <<2, 0, 0, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z2",
+        c |-> 0,
+        b |-> 1,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 1,
+        nt |-> 2,
+        cp |-> 2,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 1
+
+State 8: <Z2 line 845, col 5 to line 857, col 58 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {1, 2, 3, 4})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 0, 0, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 0, 0, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 0, 0>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"current", "building", "unused", "unused">>,
+  cnt |-> <<2, 0, 0, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z5",
+        c |-> 0,
+        b |-> 1,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 1,
+        nt |-> 2,
+        cp |-> 2,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 1
+
+State 9: <Z5 line 893, col 5 to line 912, col 37 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {1, 2, 3, 4})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 0, 0, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 0, 0, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 0, 0>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "current", "unused", "unused">>,
+  cnt |-> <<2, 2, 0, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z6",
+        c |-> 0,
+        b |-> 1,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 1,
+        nt |-> 2,
+        cp |-> 2,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 2
+
+State 10: <Z6 line 915, col 5 to line 919, col 55 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = FALSE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 0, 0, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 0, 0, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 0, 0>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "current", "unused", "unused">>,
+  cnt |-> <<2, 2, 0, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 1,
+        n |-> 0,
+        i |-> 1,
+        j |-> 2,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 1,
+        nt |-> 2,
+        cp |-> 2,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 2
+
+State 11: <Z0 line 809, col 5 to line 816, col 61 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 0, 0, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 0, 0, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 0, 0>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "current", "unused", "unused">>,
+  cnt |-> <<2, 2, 0, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z1",
+        c |-> 0,
+        b |-> 1,
+        n |-> 0,
+        i |-> 1,
+        j |-> 2,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 2,
+        nt |-> 2,
+        cp |-> 2,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 2
+
+State 12: <Z1 line 819, col 5 to line 839, col 52 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 0, 0, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 0, 0, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 4, 0>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "current", "building", "unused">>,
+  cnt |-> <<2, 2, 0, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z2",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 2,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 2,
+        nt |-> 3,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 2
+
+State 13: <Z2 line 845, col 5 to line 857, col 58 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {4})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 0, 0, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 0, 0, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 4, 0>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "current", "building", "unused">>,
+  cnt |-> <<2, 2, 0, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z3",
+        c |-> 4,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 2,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 2,
+        nt |-> 3,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 2
+
+State 14: <Z3 line 861, col 5 to line 888, col 48 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {4, 5})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 2, 0, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 1, 0, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 4, 0>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 5, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "current", "building", "unused">>,
+  cnt |-> <<2, 2, 0, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z3",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 2,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 2,
+        nt |-> 3,
+        cp |-> 1,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 2
+
+State 15: <Z3 line 861, col 5 to line 888, col 48 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {4, 5})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 2, 0, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 1, 0, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 4, 0>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 5, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "current", "building", "unused">>,
+  cnt |-> <<2, 2, 0, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z2",
+        c |-> 0,
+        b |-> 1,
+        n |-> 0,
+        i |-> 1,
+        j |-> 2,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 2,
+        nt |-> 3,
+        cp |-> 1,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 2
+
+State 16: <Z2 line 845, col 5 to line 857, col 58 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {3, 4, 5})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 2, 0, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 1, 0, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 4, 0>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 5, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "current", "building", "unused">>,
+  cnt |-> <<2, 2, 0, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z3",
+        c |-> 3,
+        b |-> 1,
+        n |-> 0,
+        i |-> 1,
+        j |-> 2,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 2,
+        nt |-> 3,
+        cp |-> 1,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 2
+
+State 17: <Z3 line 861, col 5 to line 888, col 48 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {3, 4, 5, 6})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 2, 1, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 1, 1, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 4, 0>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 6, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 5, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "current", "building", "unused">>,
+  cnt |-> <<2, 2, 0, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z3",
+        c |-> 0,
+        b |-> 1,
+        n |-> 0,
+        i |-> 1,
+        j |-> 2,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 2,
+        nt |-> 3,
+        cp |-> 2,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 2
+
+State 18: <Z3 line 861, col 5 to line 888, col 48 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {3, 4, 5, 6})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 2, 1, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 1, 1, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 4, 0>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 6, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 5, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "current", "building", "unused">>,
+  cnt |-> <<2, 2, 0, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z2",
+        c |-> 0,
+        b |-> 2,
+        n |-> 0,
+        i |-> 1,
+        j |-> 2,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 2,
+        nt |-> 3,
+        cp |-> 2,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 2
+
+State 19: <Z2 line 845, col 5 to line 857, col 58 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {3, 4, 5, 6})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 2, 1, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 1, 1, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 4, 0>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 6, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 5, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "current", "building", "unused">>,
+  cnt |-> <<2, 2, 0, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z5",
+        c |-> 0,
+        b |-> 2,
+        n |-> 0,
+        i |-> 1,
+        j |-> 2,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 2,
+        nt |-> 3,
+        cp |-> 2,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 2
+
+State 20: <Z5 line 893, col 5 to line 912, col 37 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {3, 4, 5, 6})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 2, 1, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 1, 1, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 4, 0>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 6, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 5, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "old", "current", "unused">>,
+  cnt |-> <<2, 2, 2, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z6",
+        c |-> 0,
+        b |-> 2,
+        n |-> 0,
+        i |-> 1,
+        j |-> 2,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 2,
+        nt |-> 3,
+        cp |-> 2,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 3
+
+State 21: <Z6 line 915, col 5 to line 919, col 55 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = FALSE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 2, 1, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 1, 1, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 4, 0>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 6, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 5, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "old", "current", "unused">>,
+  cnt |-> <<2, 2, 2, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 2,
+        n |-> 0,
+        i |-> 1,
+        j |-> 3,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 2,
+        nt |-> 3,
+        cp |-> 2,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 3
+
+State 22: <Z0 line 809, col 5 to line 816, col 61 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 2, 1, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 1, 1, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 4, 0>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 6, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 5, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "old", "current", "unused">>,
+  cnt |-> <<2, 2, 2, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z1",
+        c |-> 0,
+        b |-> 2,
+        n |-> 0,
+        i |-> 1,
+        j |-> 3,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 3,
+        nt |-> 3,
+        cp |-> 2,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 3
+
+State 23: <Z1 line 819, col 5 to line 839, col 52 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 2, 1, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 1, 1, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 4, 2>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 6, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 5, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "old", "current", "building">>,
+  cnt |-> <<2, 2, 2, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z2",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 3,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 3,
+        nt |-> 4,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 3
+
+State 24: <Z2 line 845, col 5 to line 857, col 58 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 2, 1, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 1, 1, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 4, 2>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 6, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 5, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "old", "current", "building">>,
+  cnt |-> <<2, 2, 2, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z3",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 3,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 3,
+        nt |-> 4,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 3
+
+State 25: <Z3 line 861, col 5 to line 888, col 48 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 2, 1, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 1, 1, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 4, 2>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 6, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 5, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "old", "current", "building">>,
+  cnt |-> <<2, 2, 2, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z2",
+        c |-> 0,
+        b |-> 1,
+        n |-> 0,
+        i |-> 1,
+        j |-> 3,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 3,
+        nt |-> 4,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 3
+
+State 26: <Z2 line 845, col 5 to line 857, col 58 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {6})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 2, 1, 0, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 1, 1, 0, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 4, 2>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 6, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 5, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "old", "current", "building">>,
+  cnt |-> <<2, 2, 2, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z3",
+        c |-> 6,
+        b |-> 1,
+        n |-> 0,
+        i |-> 1,
+        j |-> 3,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 3,
+        nt |-> 4,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 3
+
+State 27: <Z3 line 861, col 5 to line 888, col 48 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {6, 7})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 2, 1, 1, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 1, 1, 1, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 4, 2>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 6, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 5, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 7, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "old", "current", "building">>,
+  cnt |-> <<2, 2, 2, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z3",
+        c |-> 0,
+        b |-> 1,
+        n |-> 0,
+        i |-> 1,
+        j |-> 3,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 3,
+        nt |-> 4,
+        cp |-> 1,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 3
+
+State 28: <Z3 line 861, col 5 to line 888, col 48 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {6, 7})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 2, 1, 1, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 1, 1, 1, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 4, 2>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 6, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 5, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 7, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "old", "current", "building">>,
+  cnt |-> <<2, 2, 2, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z2",
+        c |-> 0,
+        b |-> 2,
+        n |-> 0,
+        i |-> 1,
+        j |-> 3,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 3,
+        nt |-> 4,
+        cp |-> 1,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 3
+
+State 29: <Z2 line 845, col 5 to line 857, col 58 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {5, 6, 7})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 2, 1, 1, 0, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 1, 1, 1, 0, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 4, 2>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 6, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 5, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 7, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "old", "current", "building">>,
+  cnt |-> <<2, 2, 2, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z3",
+        c |-> 5,
+        b |-> 2,
+        n |-> 0,
+        i |-> 1,
+        j |-> 3,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 3,
+        nt |-> 4,
+        cp |-> 1,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 3
+
+State 30: <Z3 line 861, col 5 to line 888, col 48 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {5, 6, 7, 8})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 2, 1, 1, 2, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 1, 1, 1, 1, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 4, 2>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 6, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 5, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 8, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 7, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "old", "current", "building">>,
+  cnt |-> <<2, 2, 2, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z3",
+        c |-> 0,
+        b |-> 2,
+        n |-> 0,
+        i |-> 1,
+        j |-> 3,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 3,
+        nt |-> 4,
+        cp |-> 2,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 3
+
+State 31: <Z3 line 861, col 5 to line 888, col 48 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {5, 6, 7, 8})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 2, 1, 1, 2, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 1, 1, 1, 1, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 4, 2>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 6, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 5, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 8, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 7, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "old", "current", "building">>,
+  cnt |-> <<2, 2, 2, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z2",
+        c |-> 0,
+        b |-> 3,
+        n |-> 0,
+        i |-> 1,
+        j |-> 3,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 3,
+        nt |-> 4,
+        cp |-> 2,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 3
+
+State 32: <Z2 line 845, col 5 to line 857, col 58 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {5, 6, 7, 8})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 2, 1, 1, 2, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 1, 1, 1, 1, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 4, 2>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 6, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 5, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE] ),
+         ( 0 :> [p |-> 8, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 7, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "old", "current", "building">>,
+  cnt |-> <<2, 2, 2, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z3",
+        c |-> 0,
+        b |-> 3,
+        n |-> 0,
+        i |-> 1,
+        j |-> 3,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 3,
+        nt |-> 4,
+        cp |-> 2,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 3
+
+State 33: <Z3 line 861, col 5 to line 888, col 48 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {5, 6, 7, 8})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 2, 1, 1, 2, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 1, 1, 1, 1, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 4, 2>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 6, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 5, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE] ),
+         ( 0 :> [p |-> 8, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 7, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "old", "current", "building">>,
+  cnt |-> <<2, 2, 2, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z2",
+        c |-> 0,
+        b |-> 4,
+        n |-> 0,
+        i |-> 1,
+        j |-> 3,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 3,
+        nt |-> 4,
+        cp |-> 2,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 3
+
+State 34: <Z2 line 845, col 5 to line 857, col 58 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "none"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {5, 6, 7, 8})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 2, 1, 1, 2, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 1, 1, 1, 1, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 4, 2>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 6, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 5, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE] ),
+         ( 0 :> [p |-> 8, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 7, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "old", "current", "building">>,
+  cnt |-> <<2, 2, 2, 0>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z5",
+        c |-> 0,
+        b |-> 4,
+        n |-> 0,
+        i |-> 1,
+        j |-> 3,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 3,
+        nt |-> 4,
+        cp |-> 2,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 3
+
+State 35: <Z5 line 893, col 5 to line 912, col 37 of module ChainedMap>
+/\ gcnt = 2
+/\ err = "backward"
+/\ latch = TRUE
+/\ abs = <<1, 1>>
+/\ prot = (1 :> {} @@ 9 :> {5, 6, 7, 8})
+/\ mem = [ nx |->
+      << [p |-> 2, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+         [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] >>,
+  st |->
+      << "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "live",
+         "free",
+         "free" >>,
+  key |-> <<1, 2, 1, 2, 2, 1, 1, 2, 0, 0>>,
+  val |-> <<1, 1, 1, 1, 1, 1, 1, 1, 0, 0>> ]
+/\ hist = <<>>
+/\ tb = [ cap |-> <<1, 2, 4, 2>>,
+  head |->
+      << ( 0 :> [p |-> 1, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 4, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 3, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ),
+         ( 0 :> [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           1 :> [p |-> 6, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           2 :> [p |-> 5, m |-> FALSE, f |-> TRUE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> TRUE, h |-> FALSE] ),
+         ( 0 :> [p |-> 8, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           1 :> [p |-> 7, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           2 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] @@
+           3 :> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE] ) >>,
+  st |-> <<"old", "old", "old", "current">>,
+  cnt |-> <<2, 2, 2, 2>> ]
+/\ ts = ( 1 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "next",
+        c |-> 0,
+        b |-> 0,
+        n |-> 0,
+        i |-> 1,
+        j |-> 1,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 0,
+        nt |-> 0,
+        cp |-> 0,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] @@
+  9 :>
+      [ w |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        pc |-> "Z6",
+        c |-> 0,
+        b |-> 4,
+        n |-> 0,
+        i |-> 1,
+        j |-> 3,
+        abs0 |-> <<0, 0>>,
+        inv |-> 0,
+        tbl |-> 0,
+        prev |-> <<0, 0, 0>>,
+        nw |-> [p |-> 0, m |-> FALSE, f |-> FALSE, h |-> FALSE],
+        fres |-> "none",
+        ret |-> "none",
+        res |-> 0,
+        ins |-> FALSE,
+        cnt |-> FALSE,
+        rmv |-> FALSE,
+        buf |-> {},
+        ycnt |-> <<0, 0>>,
+        yv |-> {},
+        old |-> 3,
+        nt |-> 4,
+        cp |-> 2,
+        rn |-> 0,
+        dec |-> "none",
+        saw |-> 0,
+        nv |-> 0,
+        runs |-> 0 ] )
+/\ cur = 4
+
+8619 states generated, 5160 distinct states found, 623 states left on queue.

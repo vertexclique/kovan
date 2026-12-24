@@ -161,9 +161,12 @@ mod no_id_left {
         let map = Arc::new(HashMap::<u64, u64>::with_capacity(64));
         use_up_thread_ids();
         let m = Arc::clone(&map);
-        let resize = std::thread::spawn(move || m.try_resize(256)).join();
+        // Written out: reading the capacity pins, and the thread below is to find no ID in the
+        // resize itself, with the latch taken.
+        let request = crate::Resize { from: 64, to: 256 };
+        let resize = std::thread::spawn(move || m.try_resize(request)).join();
         assert!(resize.is_err(), "the resize found a thread ID");
-        map.try_resize(256);
+        map.try_resize(request);
         assert_eq!(map.capacity(), 256, "the latch stayed taken");
     }
 

@@ -381,7 +381,12 @@ fn a_resize_waits_for_the_closure() {
     arrival.recv_timeout(MEET).expect("the closure runs");
     let resizer = {
         let map = Arc::clone(&map);
-        thread::spawn(move || map.try_resize(128))
+        thread::spawn(move || {
+            map.try_resize(crate::Resize {
+                from: map.capacity(),
+                to: 128,
+            })
+        })
     };
     release.send(()).expect("let the closure answer");
     assert_eq!(computer.join().expect("the compute"), Some(21));

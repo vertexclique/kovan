@@ -44,8 +44,8 @@ extern crate alloc;
 #[cfg(any(feature = "std", not(feature = "no-std")))]
 extern crate std;
 
-use crate::MaybeSend;
 use crate::sync::AtomicBool;
+use crate::{MaybeSend, Resize};
 use core::borrow::Borrow;
 use core::hash::{BuildHasher, Hash};
 use core::sync::atomic::Ordering;
@@ -540,7 +540,7 @@ where
         // Integer load-factor check: count/cap > 3/4.
         if 4 * (count.max(0) as usize) > 3 * capacity {
             drop(guard);
-            self.try_resize(capacity * 2);
+            self.try_resize(Resize::grow(capacity));
         }
     }
 

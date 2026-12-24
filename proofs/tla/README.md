@@ -85,12 +85,17 @@ The [chained](chained/README.md) and [hopscotch](hopscotch/README.md) families c
 - `RetiredUnreachable`: no node or entry is retired while a table in use can reach it.
 - `OldFrozen` (chained) and `OldHeld` (hopscotch): a replaced table admits no write.
 - `CountExact`: at rest the count is the number of entries.
+- `NoResizeBackward`: no resize publishes a table against the direction it was asked for (a
+  request to grow never makes the table smaller): a request worked out from a table that has
+  been replaced since is given up. Broken by `late_resize` in both families.
 - `NoLeak`: when every thread is done, every allocated node or entry is freed, retired, or held by
   a table in use.
 - `Termination` (the `*_live` configurations, under weak fairness of every thread): every
   operation ends. `ReaderEnds` (the `*_live_reader` and `*_live_walker` configurations, where
   only the reader is scheduled fairly and every writer may stop anywhere): a lookup or a walk
-  ends without waiting for any writer.
+  ends without waiting for any writer. `HS_live_beside_compute` holds an insert to the same
+  property beside a compute of another home that may stop at its closure
+  (`move_takes_reserved` breaks it).
 - Witnesses (`*_wit_*`): each asserts a case never happens, so TLC's counterexample proves the
   passing configurations reach it and are not vacuous.
 - Every property above has at least one mutation (`*_mut_*`) that breaks it, so none of them is a

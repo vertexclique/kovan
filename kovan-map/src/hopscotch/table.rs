@@ -14,7 +14,7 @@ use alloc::boxed::Box;
 use alloc::vec::Vec;
 use core::borrow::Borrow;
 use core::sync::atomic::Ordering;
-use kovan::{Atomic, NodeBox, RetiredNode, Shared, drop_node, retire_node};
+use kovan::{Atomic, NodeBox, RetiredNode, Shared, drop_node};
 
 // A bucket's control word describes the bucket as a home, in three fields:
 // - the hop bits (`HOP_MASK`): bit `i` set means slot `home + i` holds an entry of this home. An
@@ -705,14 +705,21 @@ impl<K, V> Table<K, V> {
     ///
     /// `held` is the guard of `old`'s home in this table, and `old` is the entry that slot holds
     /// (found by [`find_held`](Self::find_held) under `held`).
+    ///
+    ///
+    /// Answers the entry replaced, unlinked and not retired: the caller retires it once it has
+    /// given the guard back. A retire may free what was retired before it and so run a
+    /// destructor, which may write to this map and would wait for the guard.
     #[inline(always)]
+    #[must_use = "the entry replaced is retired by the caller, after the guard"]
     pub(super) unsafe fn replace_held(
         &self,
         held: &HomeGuard<'_>,
         offset: usize,
         old: *mut Entry<K, V>,
         entry: NodeBox<Entry<K, V>>,
-    ) where
+    ) -> *mut Entry<K, V>
+    where
         K: 'static,
         V: 'static,
     {
@@ -720,9 +727,7 @@ impl<K, V> Table<K, V> {
         // call holds. Release: a reader that acquires the slot sees the entry's fields.
         self.get_bucket(held.idx + offset)
             .store(Word::of(entry), Ordering::Release);
-        // SAFETY: unlinked above under its home guard, so no other thread unlinks or retires
-        // it; a reader that loaded it holds a guard that keeps it alive.
-        unsafe { retire_node(old) };
+        old
     }
 
     /// The scan of [`find`](Self::find) and [`find_held`](Self::find_held), reading a slot with
