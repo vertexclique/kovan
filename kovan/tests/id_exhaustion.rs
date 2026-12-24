@@ -447,9 +447,10 @@ fn case_a_guard_forgotten_inside_the_exit_of_a_thread_with_no_id() {
             let replaced = a.clone();
             worker.tell(Tell::Run(Box::new(move || {
                 let guard = pin();
-                // SAFETY: a live box of a `Node`.
-                let new = unsafe { Shared::from_raw(Node::boxed(&counter())) };
-                let old = replaced.swap(new, Ordering::SeqCst, &guard);
+                // SAFETY: the null pointer, which no one dereferences. Not a
+                // new value: nothing would free one left here.
+                let null = unsafe { Shared::from_raw(std::ptr::null_mut()) };
+                let old = replaced.swap(null, Ordering::SeqCst, &guard);
                 // SAFETY: unlinked by the swap, a `RetiredNode` first,
                 // retired once.
                 unsafe { retire(old.as_raw()) };
