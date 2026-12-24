@@ -120,6 +120,11 @@ Every crate goes to 0.2.7.
   (`a_channel_whose_value_panics_on_drop_drops_the_rest`,
   `a_waiter_that_panics_on_drop_leaves_the_others_dropped`,
   `a_rendezvous_drops_a_parked_value_that_panics`).
+- kovan-map: dropping a map needs no thread ID. The drop of `HashMap` and of `HopscotchMap`, and
+  the destructor of a table a resize replaced, pinned to read their own pointers, so with every
+  thread ID in use a drop on a thread that held none panicked and left the map's entries
+  allocated. They read through exclusive access now (`kovan::Atomic::load_mut`). Tests:
+  `kovan-map/tests/no_id.rs`.
 
 ### Added
 

@@ -553,16 +553,12 @@ impl<K, V, S> Drop for HopscotchMap<K, V, S> {
     fn drop(&mut self) {
         // SAFETY: `drop(&mut self)` guarantees exclusive ownership - no concurrent
         // readers can exist. The Table's destructor frees the remaining entries.
-        let guard = pin();
-        let table_ptr = self.table.load(Ordering::Acquire, &guard);
-
+        // SAFETY: the map's own table, reached by nobody else.
         unsafe {
-            drop_node(table_ptr.as_raw());
+            drop_node(self.table.load_mut());
         }
 
-        // Flush nodes previously retired by concurrent operations (insert/remove/resize)
-        // to prevent use-after-free during process teardown.
-        drop(guard);
+        // Submit what this thread retired (its batch), if anything.
         kovan::flush_pending();
     }
 }

@@ -527,9 +527,7 @@ impl<K: 'static, V: 'static, S> Drop for HashMap<K, V, S> {
         // readers can exist. Rust's type system enforces this: `Iter<'a, ...>` borrows
         // `&'a HashMap`, so it cannot outlive the `HashMap`. The Table's destructor
         // frees its chains.
-        let guard = pin();
-        let table = TableRef::<K, V>::from_raw(self.table.load(Ordering::Relaxed, &guard).as_raw());
-        drop(guard);
+        let table = TableRef::<K, V>::from_raw(self.table.load_mut());
         // SAFETY: exclusive access; frees remaining chains + the allocation.
         unsafe { table.free() };
 

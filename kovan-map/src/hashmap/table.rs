@@ -12,8 +12,7 @@ extern crate alloc;
 use super::MIN_CAPACITY;
 use super::node::{Node, ptr};
 use crate::sync::AtomicIsize;
-use core::sync::atomic::Ordering;
-use kovan::{Atomic, CachePadded, RetiredNode, alloc_node, drop_node, free_node, pin};
+use kovan::{Atomic, CachePadded, RetiredNode, alloc_node, drop_node, free_node};
 
 // ---------------------------------------------------------------------------
 // Single-allocation table: [TableHeader][Atomic<Node>; capacity]
@@ -181,19 +180,19 @@ impl<K: 'static, V: 'static> TableRef<K, V> {
     pub(super) unsafe fn free(self) {
         unsafe { self.drop_unused_proxy() };
         let capacity = unsafe { (*self.header).capacity };
-        let guard = pin();
         for i in 0..capacity {
-            let mut current = ptr(self.bucket(i).load(Ordering::Relaxed, &guard).as_raw());
+            // SAFETY: the caller's exclusive access: no other thread reaches the table, so no
+            // guard is needed to read its links.
+            let mut current = ptr(unsafe { (*self.bucket_mut(i)).load_mut() });
             while !current.is_null() {
                 // SAFETY: exclusive access; a node is in one chain, once.
                 unsafe {
-                    let next = ptr((*current).next.load(Ordering::Relaxed, &guard).as_raw());
+                    let next = ptr((*current).next.load_mut());
                     drop_node(current);
                     current = next;
                 }
             }
         }
-        drop(guard);
         unsafe { self.drop_words(capacity) };
         let (layout, _) = Self::layout(capacity);
         unsafe { alloc::alloc::dealloc(self.header as *mut u8, layout) };
@@ -259,8 +258,8 @@ impl<K: 'static, V: 'static> TableRef<K, V> {
         unsafe { &*self.buckets().add(idx) }
     }
 
-    /// Bucket `idx` for its in-place construction or destruction.
-    #[cfg(feature = "shuttle")]
+    /// Bucket `idx` for exclusive access: its in-place construction or destruction, and the
+    /// read of its word when the table is freed.
     #[inline(always)]
     fn bucket_mut(self, idx: usize) -> *mut Atomic<Node<K, V>> {
         // SAFETY: idx is bounded by capacity.
