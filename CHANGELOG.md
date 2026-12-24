@@ -83,6 +83,10 @@ Every crate goes to 0.2.7.
   under `recycle`, every retired node whose destructor panics lost its block. The node is freed
   while the panic unwinds, and the fields after the one that panicked are dropped. Test:
   `kovan/tests/node.rs` (`a_node_whose_destructor_panics_is_freed`).
+- kovan-queue: with every thread ID in use, dropping a `SegQueue` on a thread that had none
+  panicked, and the values still in it and its segments were leaked. The drop owns the queue
+  alone and reads it without a pin now, so it needs no thread ID. Test:
+  `kovan-queue/tests/no_id.rs` (`a_seg_queue_with_no_id_left`).
 
 ### Added
 

@@ -953,13 +953,14 @@ impl<T> Drop for SegQueue<T> {
         // linked and was never retired (a segment is retired only after the
         // head pointer moved past it, and kovan frees those on its own,
         // holding no value). A cell holds a value exactly when its state is
-        // `FULL`: dropping those drops every remaining value once.
-        let guard = pin();
-        let mut seg = self.head.seg.load(SeqCst, &guard).as_raw();
+        // `FULL`: dropping those drops every remaining value once. No pin, so
+        // the drop needs no thread ID.
+        let mut seg = self.head.seg.load_mut();
         while !seg.is_null() {
             // SAFETY: a linked segment no other thread can reach.
+            let next = unsafe { (*seg).next.load_mut() };
+            // SAFETY: as above.
             let s = unsafe { &*seg };
-            let next = s.next.load(SeqCst, &guard).as_raw();
             for cell in &s.cells {
                 if cell.state.load(Relaxed) == FULL {
                     // SAFETY: `FULL` means initialised and not moved out.
