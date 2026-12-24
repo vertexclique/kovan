@@ -88,6 +88,7 @@
 //! finds it there takes the slot over, so it holds no slot even before
 //! `select!` takes it back.
 
+use crate::drops::release_all;
 use crate::signal::{AsyncSignal, Notifier};
 use alloc::boxed::Box;
 use alloc::sync::Arc;
@@ -401,13 +402,35 @@ impl WaitList {
     }
 }
 
-/// Drops the entries left in `slots`.
+/// Drops the entries left in `slots`, each taken out before it is dropped.
 fn drop_entries(slots: &mut [Atomic<Entry>]) {
     for slot in slots {
         let entry = slot.load_mut();
         if !entry.is_null() {
+            *slot = Atomic::null();
             // SAFETY: `&mut`: no thread reaches the list, and so the entry, any more.
             unsafe { drop_node(entry) };
+        }
+    }
+}
+
+impl WaitList {
+    /// Drops every entry, and frees each linked chunk once its entries are
+    /// gone. For `drop`.
+    fn release(&mut self) {
+        drop_entries(&mut self.first.slots);
+        loop {
+            let next = self.first.next.load(Ordering::Acquire);
+            if next.is_null() {
+                return;
+            }
+            // SAFETY: linked by `next_chunk`; `&mut self`: no other thread reaches it.
+            let chunk = unsafe { &mut *next };
+            drop_entries(&mut chunk.slots);
+            let after = chunk.next.load(Ordering::Acquire);
+            self.first.next.store(after, Ordering::Release);
+            // SAFETY: unlinked just above, freed here once.
+            drop(unsafe { Box::from_raw(next) });
         }
     }
 }
@@ -415,14 +438,7 @@ fn drop_entries(slots: &mut [Atomic<Entry>]) {
 impl Drop for WaitList {
     // No pin: `&mut self` owns the list, so a drop needs no thread ID.
     fn drop(&mut self) {
-        drop_entries(&mut self.first.slots);
-        let mut next = self.first.next.load(Ordering::Acquire);
-        while !next.is_null() {
-            // SAFETY: linked by `next_chunk`, freed here once.
-            let mut chunk = unsafe { Box::from_raw(next) };
-            drop_entries(&mut chunk.slots);
-            next = chunk.next.load(Ordering::Acquire);
-        }
+        release_all(self, Self::release);
     }
 }
 

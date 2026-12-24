@@ -79,6 +79,8 @@ mod test_clock;
 #[path = "../../kovan/tests/support/local.rs"]
 mod test_local;
 
+/// Destructors that go on past a panic.
+mod drops;
 /// Channel flavors (unbounded, bounded, special).
 pub mod flavors;
 /// Select macro implementation.

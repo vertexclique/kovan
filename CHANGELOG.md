@@ -111,6 +111,14 @@ Every crate goes to 0.2.7.
   before they take anything now: the value is dropped as the panic unwinds and the channel is as
   it was. Test: `kovan-channel/tests/no_id.rs`
   (`an_operation_with_no_thread_id_changes_nothing`).
+- kovan-channel: a value whose destructor panics no longer keeps the values after it in the
+  channel. A channel's drop stopped at it and leaked every value still queued, the drop of the
+  last receiver left them queued while a sender lived, and a wait list's drop left the waiters
+  after a panicking one. Each drops the rest now, once, frees the memory and lets the panic go
+  on. Tests: `kovan-channel/tests/ownership.rs`
+  (`a_channel_whose_value_panics_on_drop_drops_the_rest`,
+  `a_waiter_that_panics_on_drop_leaves_the_others_dropped`,
+  `a_rendezvous_drops_a_parked_value_that_panics`).
 
 ### Added
 

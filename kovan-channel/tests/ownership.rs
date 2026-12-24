@@ -17,11 +17,13 @@ mod thread_exit;
 
 use futures::FutureExt;
 use futures::executor::block_on;
-use kovan_channel::{bounded, unbounded};
+use kovan_channel::signal::Notifier;
+use kovan_channel::{bounded, never, unbounded};
 use std::collections::BTreeSet;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use thread_exit::{Val, alive, balanced, live, lock, take_double_drops};
+use thread_exit::{Val, alive, balanced, eventually, live, lock, take_double_drops};
 
 fn start() -> usize {
     take_double_drops();
@@ -192,4 +194,95 @@ fn sends_once_every_receiver_is_gone_keep_nothing() {
     }
     balanced(base, "sends once every receiver is gone");
     drop(tx);
+}
+
+/// A value, or a waiter's notifier, whose destructor panics when `armed`.
+struct Bomb {
+    _val: Val,
+    armed: bool,
+}
+
+impl Drop for Bomb {
+    fn drop(&mut self) {
+        if self.armed {
+            panic!("this destructor panics");
+        }
+    }
+}
+
+impl Notifier for Bomb {
+    fn notify(&self) {}
+}
+
+fn bomb(armed: bool) -> Bomb {
+    Bomb {
+        _val: Val::new(),
+        armed,
+    }
+}
+
+/// Where the value that panics sits among `IN` of them: first, middle, last.
+const IN: usize = 10;
+const PANICS_AT: [usize; 3] = [0, IN / 2, IN - 1];
+
+/// Runs `drop_it`, which drops a container of values one of which panics: the
+/// panic reaches the caller, and every value is dropped, once.
+fn drops_the_rest(base: usize, what: &str, drop_it: impl FnOnce()) {
+    assert!(
+        catch_unwind(AssertUnwindSafe(drop_it)).is_err(),
+        "{what}: the panic was lost"
+    );
+    balanced(base, what);
+}
+
+#[test]
+fn a_channel_whose_value_panics_on_drop_drops_the_rest() {
+    let _l = lock();
+    for at in PANICS_AT {
+        let base = start();
+        let (tx, rx) = unbounded();
+        (0..IN).for_each(|i| tx.send(bomb(i == at)));
+        drop(tx);
+        drops_the_rest(base, "unbounded, dropped with its values", || drop(rx));
+
+        // A sender lives on: the last receiver drops what is queued.
+        let (tx, rx) = unbounded();
+        (0..IN).for_each(|i| tx.send(bomb(i == at)));
+        drops_the_rest(base, "unbounded, its receiver dropped", || drop(rx));
+        drop(tx);
+
+        let (tx, rx) = bounded(IN);
+        (0..IN).for_each(|i| assert!(tx.send_async(bomb(i == at)).now_or_never().is_some()));
+        drop(tx);
+        drops_the_rest(base, "bounded", || drop(rx));
+    }
+}
+
+/// A rendezvous holds the value of a send that waits; once the receiver goes
+/// that send returns, and the value is dropped with the channel.
+#[test]
+#[cfg_attr(miri, ignore)] // threads
+fn a_rendezvous_drops_a_parked_value_that_panics() {
+    let _l = lock();
+    let base = start();
+    let (tx, rx) = bounded(0);
+    thread::scope(|s| {
+        s.spawn(|| tx.send(bomb(true)));
+        assert!(eventually(|| !rx.is_empty()), "the value never went in");
+        drop(rx);
+    });
+    drops_the_rest(base, "rendezvous", || drop(tx));
+}
+
+/// Waiters a caller registered and never withdrew go with the channel, past
+/// the first chunk of its wait list.
+#[test]
+fn a_waiter_that_panics_on_drop_leaves_the_others_dropped() {
+    let _l = lock();
+    for at in PANICS_AT {
+        let base = start();
+        let rx = never::<u8>();
+        (0..IN).for_each(|i| rx.register_signal(Arc::new(bomb(i == at))));
+        drops_the_rest(base, "wait list", || drop(rx));
+    }
 }

@@ -1,4 +1,5 @@
 use crate::Instant;
+use crate::drops::release_all;
 use alloc::sync::Arc;
 use core::ptr;
 use core::sync::atomic::Ordering;
@@ -76,6 +77,23 @@ impl<T: 'static> Channel<T> {
     }
 }
 
+impl<T: 'static> Channel<T> {
+    /// Drops the nodes from `head` on, each unlinked before its value is
+    /// dropped. For `drop`.
+    fn release(&mut self) {
+        loop {
+            let curr = self.head.load_mut();
+            if curr.is_null() {
+                return;
+            }
+            // SAFETY: linked, never retired, and unreachable by any other thread (see `drop`).
+            self.head = Atomic::new(unsafe { (*curr).next.load_mut() });
+            // SAFETY: as above, and unlinked, so dropped once.
+            unsafe { kovan::drop_node(curr) };
+        }
+    }
+}
+
 impl<T: 'static> Drop for Channel<T> {
     fn drop(&mut self) {
         // At creation time `head == tail == sentinel` (a dummy `Node` with
@@ -92,15 +110,7 @@ impl<T: 'static> Drop for Channel<T> {
         // inside on this thread (retiring them would run a value's
         // destructor on whichever thread kovan frees it on, which needs
         // `T: Send`). `&mut self` needs no pin, so no thread ID either.
-        let mut curr = self.head.load_mut();
-
-        while !curr.is_null() {
-            // SAFETY: linked, never retired, and unreachable by any other thread (see above).
-            let next = unsafe { (*curr).next.load_mut() };
-            // SAFETY: as above, and `next` is read before the node goes.
-            unsafe { kovan::drop_node(curr) };
-            curr = next;
-        }
+        release_all(self, Self::release);
 
         // Submit the old heads this thread retired, so they do not wait for
         // its next batch.
@@ -160,7 +170,7 @@ impl<T: 'static> Drop for Receiver<T> {
             // With no other handle left the channel drops next, and drops
             // what is queued with no pin, so with no thread ID.
             if Arc::get_mut(&mut self.inner).is_none() {
-                while self.try_recv().is_some() {}
+                release_all(self, |receiver| while receiver.try_recv().is_some() {});
             }
         }
     }
