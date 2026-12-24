@@ -23,7 +23,7 @@ path = "src/lib.rs"
 # (`kovan/recycle`): see kovan's crate docs.
 recycle = ["kovan/recycle"]
 default = ["std"]
-std = []
+std = ["kovan/std"]
 # See `kovan`'s `shuttle` feature doc. Cascades so `Atomic<T>` (the table and
 # node pointers) is shuttle-instrumented; also swaps this crate's own
 # `resizing` flag (see `hashmap.rs`), whose spin-wait would otherwise busy

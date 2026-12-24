@@ -26,7 +26,7 @@ shuttle = ["kovan/shuttle", "dep:shuttle"]
 
 [dependencies]
 crossbeam-utils = "0.8"
-kovan = { workspace = true }
+kovan = { workspace = true, features = ["std"] }
 shuttle = { version = "0.9.1", optional = true }
 
 [dev-dependencies]
