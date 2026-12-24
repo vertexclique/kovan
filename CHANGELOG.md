@@ -68,6 +68,13 @@ Every crate goes to 0.2.7.
   pass, a release behind it and as many claims by other threads ahead of it as IDs were free
   when it began. While an ID never handed out is left, nothing changes. Found by the model
   checker of the same check (D-6). Tests: `kovan/src/slot/tests/claim.rs`.
+- kovan: with every thread ID in use, a store into an `Atom` on a thread that had none leaked the
+  value it was given. `Atom::store`, `Atom::swap` and `AtomOption::store_some` moved the value
+  into a node and then panicked in their `pin()`, with the node never freed. They pin first now,
+  and the value is dropped as the panic unwinds. `Atom::into_inner` pinned too, though it owns
+  the atom alone, and so panicked there: it reads without a pin, as the drops of `Atom` and
+  `AtomOption` do, and needs no thread ID. Test: `kovan/tests/id_exhaustion.rs`
+  (`an_atom_needs_a_thread_id_only_to_enter_a_section`).
 
 ### Added
 
@@ -93,6 +100,9 @@ Every crate goes to 0.2.7.
 - kovan: `kovan::AtomicU64` and `kovan::AtomicI64`, the standard library's types where the target
   has 64-bit atomics and `portable-atomic`'s elsewhere, so that kovan builds for 32-bit microcontrollers
   (`thumbv7em-none-eabihf` in CI). An operation takes a lock inside `portable-atomic` there.
+- kovan: `Atomic::load_mut()`, the pointer an `Atomic` holds, read through `&mut self`: no guard,
+  so no `pin()` and no thread ID. For a destructor and for a method that consumes its structure,
+  which own it alone. Tests: its doc test, and `kovan/tests/id_exhaustion.rs`.
 - kovan-map builds without the standard library (`default-features = false`), with an allocator.
   `HashMap::new`/`with_capacity` and `HopscotchMap::new`/`with_capacity`, which needed `std`, are
   there too, with the same hashing. A wait for another thread calls `kovan::yield_now()`, and the
@@ -164,6 +174,8 @@ Every crate goes to 0.2.7.
   kovan allocates. CI holds the first use to an instruction budget
   (`.github/workflows/first-use.sh`). Tests: `kovan/src/slot/tests.rs`; model:
   `proofs/tla/firstuse`.
+- kovan: an `Atom::compare_and_swap` that finds another value than `current` returns before it
+  allocates a node for the new one; it allocated one and freed it again.
 - kovan: a thread that takes over the ID of a thread that exited claims it with one instruction
   on x86-64 (a `lock btr`), where the claim was a compare-exchange loop that another thread's
   write to the same word of IDs made repeat. Eight threads started one after the other run 31

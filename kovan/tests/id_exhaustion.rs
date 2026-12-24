@@ -9,22 +9,19 @@
 #[path = "support/local.rs"]
 mod local;
 
-#[path = "support/thread_exit.rs"]
-mod thread_exit;
+#[path = "support/no_id.rs"]
+mod no_id;
 
-use kovan::{Atomic, Guard, RetiredNode, Shared, flush, pin, retire};
+use kovan::{Atom, AtomOption, Atomic, RetiredNode, Shared, flush, pin, retire};
+use no_id::thread_exit::{self, Val, after_exit, after_exit_keeping};
+use no_id::{
+    Holder, NO_ID, Tell, assert_no_id_left, assert_said_no_id, hand_out_every_id,
+    in_a_process_of_its_own, is_child, message, with_no_id,
+};
 use std::panic::catch_unwind;
-use std::process::Command;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
-use thread_exit::{DEADLINE, after_exit, after_exit_keeping};
-
-/// The thread IDs kovan hands out (`MAX_PAGES * SLOTS_PER_PAGE`).
-const MAX_IDS: usize = 65_536;
-
-/// Set in the process a case runs in.
-const CHILD: &str = "KOVAN_ID_EXHAUSTION_CHILD";
 
 /// A value kovan reclaims, whose drop is counted outside its memory.
 #[repr(C)]
@@ -64,138 +61,6 @@ fn retire_new(n: usize, drops: &Arc<AtomicUsize>) {
     }
 }
 
-/// What a holder is told to do.
-enum Tell {
-    /// Retire a value and flush: the global epoch moves on.
-    Advance,
-    /// Enter a section and hold it.
-    Pin,
-    /// End the section it holds.
-    Unpin,
-    /// Run this, on the holder's thread and under its ID.
-    Run(Box<dyn FnOnce() + Send>),
-}
-
-/// A thread that holds a thread ID (it pinned once) until [`Holder::end`].
-struct Holder {
-    tell: mpsc::Sender<Tell>,
-    done: Mutex<mpsc::Receiver<()>>,
-    thread: thread::JoinHandle<()>,
-}
-
-impl Holder {
-    fn start() -> Self {
-        let (tell, told) = mpsc::channel::<Tell>();
-        let (did, done) = mpsc::channel::<()>();
-        let thread = thread::spawn(move || {
-            let mut held: Option<Guard> = None;
-            drop(pin());
-            did.send(()).expect("the test is gone");
-            while let Ok(tell) = told.recv() {
-                match tell {
-                    Tell::Advance => {
-                        retire_new(1, &counter());
-                        flush();
-                    }
-                    Tell::Pin => held = Some(pin()),
-                    Tell::Unpin => held = None,
-                    Tell::Run(work) => work(),
-                }
-                did.send(()).expect("the test is gone");
-            }
-            drop(held);
-        });
-        let holder = Self {
-            tell,
-            done: Mutex::new(done),
-            thread,
-        };
-        holder.wait();
-        holder
-    }
-
-    fn wait(&self) {
-        self.done
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .recv_timeout(DEADLINE)
-            .expect("a holder did not answer");
-    }
-
-    fn tell(&self, tell: Tell) {
-        self.tell.send(tell).expect("the holder is gone");
-        self.wait();
-    }
-
-    /// Ends the thread: its exit gives its ID back.
-    fn end(self) {
-        drop(self.tell);
-        self.thread.join().expect("a holder panicked");
-    }
-}
-
-/// Hands out every thread ID: `held` of them (one at least) to holders, the
-/// others for good, each by a section entered after its thread's exit and
-/// never left, which "keeps the reservation and the ID for the rest of the
-/// process" (`kovan::Guard`). Those sections reserve the epoch they entered
-/// at, so the epoch is moved on before this returns: a value made from here
-/// on is born after every one of them, and none of them holds it.
-fn hand_out_every_id(held: usize) -> Vec<Holder> {
-    let holders: Vec<Holder> = (0..held).map(|_| Holder::start()).collect();
-    for _ in 0..MAX_IDS - held {
-        after_exit(|| std::mem::forget(pin()));
-    }
-    holders[0].tell(Tell::Advance);
-    holders
-}
-
-/// Fails unless a `pin()` on a thread with no ID panics for want of one.
-fn assert_no_id_left() {
-    let said = thread::spawn(|| catch_unwind(|| drop(pin())).err().map(message))
-        .join()
-        .expect("the thread that looks for an ID panicked outside its pin");
-    let said = said.expect("a pin found a thread ID: not every ID is in use");
-    assert!(
-        said.contains("exceeded maximum thread count"),
-        "the pin panicked for another reason: {said}"
-    );
-}
-
-/// The message of a caught panic.
-fn message(panic: Box<dyn std::any::Any + Send>) -> String {
-    panic
-        .downcast_ref::<String>()
-        .cloned()
-        .or_else(|| panic.downcast_ref::<&str>().map(|s| (*s).to_owned()))
-        .unwrap_or_default()
-}
-
-/// Whether this process is the one a case runs in.
-fn is_child() -> bool {
-    std::env::var_os(CHILD).is_some()
-}
-
-/// Runs the ignored test `case` of this binary in a process of its own, and
-/// fails unless that test ran there and passed.
-fn in_a_process_of_its_own(case: &str) {
-    let out = Command::new(std::env::current_exe().expect("the test's own path"))
-        .args(["--exact", case, "--ignored", "--nocapture"])
-        .env(CHILD, "1")
-        .output()
-        .expect("the process of the case did not start");
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    let tail: Vec<&str> = stderr.lines().rev().take(12).collect();
-    assert!(
-        out.status.success() && stdout.contains("1 passed"),
-        "the case ended with {:?} (a pass prints \"1 passed\": {}); the end of its stderr, last \
-         line first: {:#?}",
-        out.status,
-        stdout.contains("1 passed"),
-        tail
-    );
-}
-
 #[test]
 #[ignore = "run by the test below it, in a process of its own"]
 fn case_a_pin_with_no_id_left() {
@@ -209,10 +74,7 @@ fn case_a_pin_with_no_id_left() {
     // This thread has no ID and none is left: each pin panics.
     for _ in 0..3 {
         let said = message(catch_unwind(|| drop(pin())).expect_err("an ID was left"));
-        assert!(
-            said.contains("exceeded maximum thread count"),
-            "another panic: {said}"
-        );
+        assert!(said.contains(NO_ID), "another panic: {said}");
     }
 
     // Two IDs come back: one for this thread, one for the thread that retires.
@@ -348,19 +210,22 @@ fn case_a_retire_after_the_exit_with_no_id_left() {
     // One ID is left once the holder ends: the thread below pins with it,
     // its exit gives it back, and a holder started after that exit takes it.
     hand_out_every_id(1).into_iter().for_each(Holder::end);
-    let freed = after_exit(|| {
+    // The holder outlives the thread, so no ID is left to the end. With
+    // `std` the retire is submitted alone; without it the thread's `Local`
+    // started over, and the exit that follows the retire submits it.
+    let (drops, holder) = after_exit(|| {
         let holder = Holder::start();
         assert_no_id_left();
         let drops = counter();
         retire_new(1, &drops);
-        let freed = count(&drops);
-        holder.end();
-        freed
+        (drops, holder)
     });
     assert_eq!(
-        freed, 1,
+        count(&drops),
+        1,
         "a retire after the thread's exit left its value held"
     );
+    holder.end();
 }
 
 /// D-5, after the exit: a retire from a thread-local destructor that runs
@@ -499,7 +364,7 @@ fn case_an_id_comes_back_during_the_exit_of_a_thread_with_none() {
         let holder = holders.pop().expect("a holder is left");
         let (inside, after) = (counter(), counter());
         let (i, a) = (inside.clone(), after.clone());
-        let freed_at_once = after_exit_keeping(
+        after_exit_keeping(
             move || {
                 // No pin: the thread has no ID, and its exit is what frees
                 // this value, running its destructor there.
@@ -515,18 +380,18 @@ fn case_an_id_comes_back_during_the_exit_of_a_thread_with_none() {
                 unsafe { retire(value) };
                 None
             },
-            move |_| {
-                retire_new(1, &a);
-                count(&a)
-            },
+            move |_| retire_new(1, &a),
         );
         assert_eq!(
             count(&inside),
             retires,
             "the exit left what its destructor retired ({retires} retires, pins: {pins})"
         );
+        // With `std` it is submitted alone; without it by the exit that
+        // follows it, the thread's `Local` having started over.
         assert_eq!(
-            freed_at_once, 1,
+            count(&after),
+            1,
             "a retire after the exit was left in a batch nothing submits ({retires} retires, \
              pins: {pins})"
         );
@@ -612,4 +477,79 @@ fn case_a_guard_forgotten_inside_the_exit_of_a_thread_with_no_id() {
 #[test]
 fn a_guard_forgotten_inside_the_exit_of_a_thread_with_no_id_keeps_its_section() {
     in_a_process_of_its_own("case_a_guard_forgotten_inside_the_exit_of_a_thread_with_no_id");
+}
+
+#[test]
+#[ignore = "run by the test below it, in a process of its own"]
+fn case_an_atom_with_no_id_left() {
+    if !is_child() {
+        return;
+    }
+    let holders = hand_out_every_id(1);
+    assert_no_id_left();
+    let base = thread_exit::live();
+
+    // Making, consuming and dropping an atom enter no section: no ID needed.
+    let taken = with_no_id(|| {
+        let taken = Atom::new(Val::new()).into_inner().id;
+        drop(Atom::new(Val::new()));
+        drop(AtomOption::some(Val::new()));
+        drop(AtomOption::<Val>::none());
+        taken
+    })
+    .expect("an atom made, consumed or dropped on a thread with no ID panicked");
+    assert!(!thread_exit::alive(taken), "into_inner leaked its value");
+    assert_eq!(thread_exit::live(), base, "an atom's drop leaked its value");
+
+    // What stores pins: it panics, and the value it was given is dropped.
+    let (value, value_option) = (Val::new(), Val::new());
+    let (first, first_option) = (value.id, value_option.id);
+    let atom = Arc::new(Atom::new(value));
+    let option = Arc::new(AtomOption::some(value_option));
+    let held = thread_exit::live();
+    for store in [
+        {
+            let atom = atom.clone();
+            Box::new(move || atom.store(Val::new())) as Box<dyn FnOnce() + Send>
+        },
+        {
+            let atom = atom.clone();
+            Box::new(move || drop(atom.swap(Val::new())))
+        },
+        {
+            let option = option.clone();
+            Box::new(move || option.store_some(Val::new()))
+        },
+    ] {
+        assert_said_no_id(with_no_id(store), "a store");
+        assert_eq!(
+            thread_exit::live(),
+            held,
+            "a store that found no thread ID leaked the value it was given"
+        );
+    }
+
+    // The atoms hold what they held, read under a holder's ID.
+    let (seen, seen_option) = {
+        let (atom, option) = (atom.clone(), option.clone());
+        holders[0].run(move || (atom.load().id, option.load().map(|v| v.id)))
+    };
+    assert_eq!(seen, first, "a store that panicked replaced the value");
+    assert_eq!(seen_option, Some(first_option));
+
+    with_no_id(move || drop((atom, option))).expect("the last drop of an atom panicked");
+    assert_eq!(
+        thread_exit::live(),
+        base,
+        "the atoms' values were not dropped"
+    );
+    assert_eq!(thread_exit::take_double_drops(), 0);
+    holders.into_iter().for_each(Holder::end);
+}
+
+/// No thread ID left: an atom is made, consumed and dropped without one, and
+/// a store, which needs one, drops the value it was given and changes nothing.
+#[test]
+fn an_atom_needs_a_thread_id_only_to_enter_a_section() {
+    in_a_process_of_its_own("case_an_atom_with_no_id_left");
 }

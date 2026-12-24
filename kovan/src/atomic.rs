@@ -89,13 +89,42 @@ impl<T> Atomic<T> {
         Self::new(ptr::null_mut())
     }
 
-    /// Load the raw pointer value without requiring a guard.
+    /// The pointer this atomic holds, read through exclusive access.
     ///
-    /// This is only safe when the caller has exclusive access (e.g. `&mut self`
-    /// in a `Drop` impl). The returned pointer has no lifetime protection.
+    /// `&mut self` shows that no other thread reaches the atomic, so the read
+    /// needs no [`Guard`]: it does not pin, and so needs no thread ID. It is
+    /// for a destructor, and for a method that consumes its structure: such
+    /// code owns the structure alone, and a [`pin()`](crate::pin) there would
+    /// panic on a thread that holds no ID while every ID is in use.
+    ///
+    /// kovan gives the pointer no protection: the pointee stays allocated for
+    /// as long as the caller's exclusive access keeps every other thread from
+    /// retiring it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kovan::Atomic;
+    ///
+    /// struct Cell {
+    ///     value: Atomic<i32>,
+    /// }
+    ///
+    /// impl Drop for Cell {
+    ///     fn drop(&mut self) {
+    ///         let value = self.value.load_mut();
+    ///         if !value.is_null() {
+    ///             // SAFETY: from `Box::into_raw`, and nobody else reaches the cell.
+    ///             drop(unsafe { Box::from_raw(value) });
+    ///         }
+    ///     }
+    /// }
+    ///
+    /// drop(Cell { value: Atomic::new(Box::into_raw(Box::new(42))) });
+    /// ```
     #[inline]
-    pub(crate) fn load_raw(&self) -> *mut T {
-        self.data.load(Ordering::Relaxed) as *mut T
+    pub fn load_mut(&mut self) -> *mut T {
+        *self.data.get_mut() as *mut T
     }
 
     /// Loads a pointer from the atomic.
