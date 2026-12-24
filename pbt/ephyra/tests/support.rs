@@ -150,8 +150,14 @@ const LIMIT_MS: u64 = 300;
 /// fails: what it says when it is ended has to reach its stderr all the same. The test runs
 /// on a thread of its name (two test threads: with one, the tests run on the main thread).
 fn alone(name: &str) -> (bool, String) {
+    child(name, &[])
+}
+
+/// [`alone`], with more arguments for the test harness.
+fn child(name: &str, more: &[&str]) -> (bool, String) {
     let mut child = Command::new(std::env::current_exe().expect("the path of this test"))
         .args(["--ignored", "--exact", name, "--test-threads=2"])
+        .args(more)
         .env("KOVAN_PBT_CASE_LIMIT_MS", LIMIT_MS.to_string())
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -217,4 +223,59 @@ fn cases_that_end_in_a_test_that_goes_on() {
 fn a_test_whose_cases_end_is_left_alone() {
     let (ended_well, wrote) = alone("cases_that_end_in_a_test_that_goes_on");
     assert!(ended_well, "the process was ended: {wrote}");
+}
+mod panics {
+    use super::child;
+    use kovan_pbt_ephyra::panics::{Brittle, Injected, Site, arm, burn, caught, disarm, quietly};
+    use kovan_pbt_ephyra::{Ledger, config, said, serial};
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+
+    #[test]
+    fn an_armed_fuse_goes_off_at_its_call_and_not_again() {
+        let _serial = serial();
+        arm(Site::Closure, 3);
+        let calls: Vec<_> = (0..5).map(|_| caught(|| burn(Site::Closure))).collect();
+        assert_eq!(calls, [Ok(()), Ok(()), Err(Injected), Ok(()), Ok(())]);
+        assert!(disarm(), "the fuse went off");
+        arm(Site::Hook, 2);
+        assert_eq!(caught(|| burn(Site::Hook)), Ok(()));
+        assert!(!disarm(), "the fuse did not go off");
+        assert_eq!(caught(|| burn(Site::Hook)), Ok(()), "a fuse taken back");
+    }
+
+    #[test]
+    fn caught_lets_a_foreign_panic_through() {
+        let foreign = catch_unwind(AssertUnwindSafe(|| caught(|| panic!("a real failure"))))
+            .expect_err("a foreign panic was taken for an injected one");
+        assert_eq!(said(foreign.as_ref()), "a real failure");
+    }
+
+    #[test]
+    fn a_brittle_value_whose_drop_burns_is_still_dropped() {
+        let _serial = serial();
+        let ledger = Ledger::new();
+        let value = Brittle(ledger.make(1));
+        arm(Site::Clone, 1);
+        assert!(caught(|| value.clone()).is_err());
+        arm(Site::Drop, 1);
+        assert_eq!(caught(|| drop(value)), Err(Injected));
+        assert!(disarm());
+        ledger.settle(0, "after a drop that panicked");
+    }
+
+    #[test]
+    #[ignore = "run by a_panic_raised_quietly_prints_nothing"]
+    fn a_quiet_panic_and_a_loud_one() {
+        config();
+        let _ = catch_unwind(|| quietly(|| panic!("hushed-marker")));
+        let _ = catch_unwind(|| panic!("loud-marker"));
+    }
+
+    #[test]
+    fn a_panic_raised_quietly_prints_nothing() {
+        let (ended_well, wrote) = child("panics::a_quiet_panic_and_a_loud_one", &["--nocapture"]);
+        assert!(ended_well, "{wrote}");
+        assert!(wrote.contains("loud-marker"), "{wrote}");
+        assert!(!wrote.contains("hushed-marker"), "{wrote}");
+    }
 }

@@ -21,6 +21,7 @@
 //! property's name after [`CASE_LIMIT`].
 
 pub mod nodes;
+pub mod panics;
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::any::Any;
@@ -112,6 +113,7 @@ impl Sink for Seeds {
 pub fn config() -> Config {
     static RECORDED: Once = Once::new();
     RECORDED.call_once(|| sink::install(Seeds));
+    panics::install_hook();
     Config::default()
 }
 

@@ -93,6 +93,15 @@ own generator too: that the cases grow and shrink the tables and meet both
 sides of every condition. `tests/support.rs` checks the harness itself: the
 allocator's fill, the gate, the threads' panics and the limit of a case.
 
+## The harness
+
+What the properties share, one module each under `src/`. `tests/support.rs`
+checks each of them, that it reports what it is there to catch included.
+
+| Module | What it gives a property |
+|---|---|
+| `panics` | A panic injected at a chosen call of a clone, a drop, a hash or a closure, and caught apart from any other panic |
+
 ## Adding a property
 
 - Take the expectation from kovan's documentation or tests, and quote it.
