@@ -114,6 +114,10 @@ Every crate goes to 0.2.7.
 - kovan: `Atomic::load_mut()`, the pointer an `Atomic` holds, read through `&mut self`: no guard,
   so no `pin()` and no thread ID. For a destructor and for a method that consumes its structure,
   which own it alone. Tests: its doc test, and `kovan/tests/id_exhaustion.rs`.
+- kovan: `Atom::load_with(&guard)`, the value of an `Atom` read under a guard the caller holds,
+  with no pin of its own: for a caller that has to be inside its critical section before a step
+  it cannot take back. Tests: its doc test, and `kovan/tests/atom.rs`
+  (`atom_load_with_reads_under_the_callers_guard`).
 - kovan-map builds without the standard library (`default-features = false`), with an allocator.
   `HashMap::new`/`with_capacity` and `HopscotchMap::new`/`with_capacity`, which needed `std`, are
   there too, with the same hashing. A wait for another thread calls `kovan::yield_now()`, and the

@@ -9,6 +9,7 @@ use std::hint;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
+use std::time::{Duration, Instant};
 
 // ============================================================================
 // Helper: drop-counting wrapper
@@ -753,6 +754,40 @@ fn atom_rcu_heavy_contention() {
 // ============================================================================
 // Drop safety
 // ============================================================================
+
+/// `Atom::load_with` reads under the guard its caller holds: the value read
+/// stays alive under that guard after it was replaced, retired and flushed,
+/// and is freed once the guard is gone.
+#[test]
+fn atom_load_with_reads_under_the_callers_guard() {
+    let drops = Arc::new(AtomicUsize::new(0));
+    let atom = Atom::new(DropCounter::new(1, drops.clone()));
+
+    let guard = kovan::pin();
+    let read = atom.load_with(&guard);
+    assert_eq!(read.id, 1);
+    atom.store(DropCounter::new(2, drops.clone()));
+    kovan::flush();
+    assert_eq!(
+        drops.load(Ordering::SeqCst),
+        0,
+        "the value read was freed under the guard"
+    );
+    assert_eq!(read.id, 1, "the reference follows no later store");
+    assert_eq!(atom.load_with(&guard).id, 2);
+    drop(guard);
+
+    let deadline = Instant::now() + Duration::from_secs(120);
+    while drops.load(Ordering::SeqCst) == 0 {
+        assert!(
+            Instant::now() < deadline,
+            "the replaced value was never freed"
+        );
+        kovan::flush();
+        thread::yield_now();
+    }
+    assert_eq!(drops.load(Ordering::SeqCst), 1);
+}
 
 #[test]
 fn atom_store_drops_old_value() {

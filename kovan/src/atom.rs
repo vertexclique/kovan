@@ -346,6 +346,33 @@ impl<T: Send + Sync + 'static> Atom<T> {
         }
     }
 
+    /// Reads the current value under a guard the caller already holds.
+    ///
+    /// [`load`](Self::load) without a pin of its own. For a caller that has to
+    /// be inside its critical section before the read: `pin()` panics when no
+    /// thread ID is left, and a caller that takes a step it cannot take back
+    /// (claims a sequence, say) pins first, takes the step, and then reads
+    /// here. The value stays alive while the guard and the atom are borrowed.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use kovan::{Atom, pin};
+    ///
+    /// let atom = Atom::new(vec![1, 2, 3]);
+    /// let guard = pin();
+    /// let list = atom.load_with(&guard);
+    /// atom.store(vec![4]);
+    /// assert_eq!(list, &[1, 2, 3]); // still the value read, kept by the guard
+    /// ```
+    #[inline]
+    pub fn load_with<'a>(&'a self, guard: &'a Guard) -> &'a T {
+        let shared = self.inner.load(Ordering::Acquire, guard);
+        // SAFETY: non-null for an `Atom`, which always holds a value; a value
+        // replaced meanwhile is retired, and not freed while `guard` lives.
+        unsafe { &*AtomNode::val_ptr(shared.as_raw()) }
+    }
+
     /// Loads and clones the current value.
     ///
     /// Equivalent to `atom.load().clone()` but expressed as a single call.
