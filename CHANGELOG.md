@@ -128,6 +128,15 @@ Every crate goes to 0.2.7.
   (`a_channel_whose_value_panics_on_drop_drops_the_rest`,
   `a_waiter_that_panics_on_drop_leaves_the_others_dropped`,
   `a_rendezvous_drops_a_parked_value_that_panics`).
+- kovan-queue: a handler that panics stops its disruptor. The panic ended the handler's
+  consumer and nothing else heard of it: once the ring was full, `publish` waited for that
+  consumer for good, and the drop of the `Producer` returned as if nothing had happened. Now a
+  `publish` that finds the ring full panics, and the drop of a producer made by
+  `Disruptor::start` panics with the handler's own panic once it has joined every consumer
+  (not while its thread unwinds already). With `start_with` the panic leaves the closure the
+  program spawned. A `publish` that finds room does nothing more than before. A processor that
+  the program runs itself with `BatchEventProcessor::run` is as it was: the program may run it
+  again, and a producer that waits for it waits on. In 0.2.6 as well. Tests: `kovan-queue/tests/disruptor_handler_panic.rs`.
 - kovan-queue: with the many-producer sequencer, an alerted consumer stops behind a sequence
   that was claimed and never published. It was told that events were left, found none it could
   read and asked again for good, so the drop of a `Producer` that joins its consumers did not
@@ -254,6 +263,10 @@ Every crate goes to 0.2.7.
 
 ### Changed behaviour
 
+- kovan-queue: the drop of a `Producer` made by `Disruptor::start` panics when one of its
+  handlers has panicked, with that handler's panic, and `publish` panics when the ring is full
+  and a handler has panicked (see "Fixed"). A program whose handlers do not panic sees no
+  change.
 - kovan, kovan-map: `default-features = false` alone is the whole build with the standard
   library. In 0.2.6 it left out the catch around a destructor run by kovan's reclamation, and
   `new` and `with_capacity` of both maps of kovan-map; they are there now. Nothing a 0.2.6

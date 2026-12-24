@@ -20,34 +20,67 @@ pub use wait::{
 /// Padded to prevent false sharing.
 #[derive(Debug)]
 pub struct Sequence {
-    value: CacheAligned<AtomicI64>,
+    inner: CacheAligned<SequenceInner>,
+}
+
+/// A sequence's value and, on the same cache line, whether the consumer it
+/// belongs to has ended in a panic. Only a producer that waits for room reads
+/// the second.
+#[derive(Debug)]
+struct SequenceInner {
+    value: AtomicI64,
+    ended: AtomicBool,
 }
 
 impl Sequence {
     /// Creates a new sequence with the given initial value.
     pub fn new(initial: i64) -> Self {
         Sequence {
-            value: CacheAligned::new(AtomicI64::new(initial)),
+            inner: CacheAligned::new(SequenceInner {
+                value: AtomicI64::new(initial),
+                ended: AtomicBool::new(false),
+            }),
         }
     }
 
     /// Gets the current value of the sequence.
     pub fn get(&self) -> i64 {
-        self.value.load(Ordering::Acquire)
+        self.inner.value.load(Ordering::Acquire)
     }
 
     /// Sets the value of the sequence.
     pub fn set(&self, value: i64) {
-        self.value.store(value, Ordering::Release);
+        self.inner.value.store(value, Ordering::Release);
     }
 
     /// Atomically compares and sets the value of the sequence.
     ///
     /// Returns `true` if the swap occurred.
     pub fn compare_and_set(&self, current: i64, new: i64) -> bool {
-        self.value
+        self.inner
+            .value
             .compare_exchange(current, new, Ordering::SeqCst, Ordering::Relaxed)
             .is_ok()
+    }
+
+    /// Records that the consumer of this sequence, one that a `Disruptor`
+    /// started, ended in a panic: the sequence stays where it is for good.
+    fn end(&self) {
+        self.inner.ended.store(true, Ordering::Release);
+    }
+
+    fn has_ended(&self) -> bool {
+        self.inner.ended.load(Ordering::Acquire)
+    }
+}
+
+/// Ends a producer's wait for room when a consumer it waits for has ended in
+/// a panic: that consumer reads nothing more, so the wait would have no end.
+/// Called in the wait only, so a producer that finds room never looks.
+#[cold]
+fn stop_if_a_consumer_ended(gating_sequences: &[Arc<Sequence>]) {
+    if gating_sequences.iter().any(|s| s.has_ended()) {
+        panic!("an event handler of this disruptor panicked and its ring buffer is full");
     }
 }
 
@@ -131,6 +164,7 @@ impl Sequencer for SingleProducerSequencer {
         let mut min_gating_sequence = min_seq(gating_sequences);
 
         while wrap_point > min_gating_sequence {
+            stop_if_a_consumer_ended(gating_sequences);
             kovan::yield_now();
             min_gating_sequence = min_seq(gating_sequences);
         }
@@ -222,6 +256,7 @@ impl Sequencer for MultiProducerSequencer {
         let mut min_gating_sequence = min_seq(gating_sequences);
 
         while wrap_point > min_gating_sequence {
+            stop_if_a_consumer_ended(gating_sequences);
             kovan::yield_now();
             min_gating_sequence = min_seq(gating_sequences);
         }
@@ -451,6 +486,14 @@ impl<T> RingBuffer<T> {
 /// `Disruptor::start` then joins the consumer threads, ensuring a clean
 /// shutdown of the disruptor pipeline; one made by
 /// [`Disruptor::start_with`] returns at once.
+///
+/// # A handler that panics
+///
+/// The panic ends that handler's consumer, and stops the pipeline: once the
+/// ring is full, [`publish`](Self::publish) panics. The drop of a producer
+/// made by `Disruptor::start` then panics with the handler's own panic, unless
+/// its thread is unwinding already. With [`Disruptor::start_with`] the panic
+/// leaves the closure that the program spawned.
 pub struct Producer<T> {
     ring_buffer: Arc<RingBuffer<T>>,
     /// Barriers for each consumer - used to alert them on shutdown.
@@ -468,6 +511,12 @@ impl<T> Producer<T> {
     /// and the panic goes on: the consumers read every sequence in order, so
     /// one claimed and never published would stop them, and once the ring
     /// wrapped, every producer.
+    ///
+    /// # Panics
+    ///
+    /// If the ring is full and an event handler has panicked: that handler's
+    /// consumer reads nothing more, so no room would ever come. Until the
+    /// ring is full, `publish` goes on and the other handlers get its events.
     pub fn publish<F>(&mut self, update: F)
     where
         F: FnOnce(&mut T),
@@ -501,11 +550,23 @@ impl<T> Drop for Producer<T> {
         for barrier in &self.barriers {
             barrier.alert();
         }
-        // Join all consumer threads to ensure clean shutdown.
+        // Join all consumer threads to ensure clean shutdown, then pass on
+        // the panic of a handler, the first if several panicked. Not while
+        // this thread unwinds: a second panic would end the program.
         #[cfg(any(feature = "std", not(feature = "no-std")))]
-        for handle in &mut self.join_handles {
-            if let Some(h) = handle.take() {
-                let _ = h.join();
+        {
+            let mut panicked = None;
+            for handle in &mut self.join_handles {
+                if let Some(h) = handle.take()
+                    && let Err(panic) = h.join()
+                {
+                    panicked.get_or_insert(panic);
+                }
+            }
+            if let Some(panic) = panicked
+                && !thread::panicking()
+            {
+                std::panic::resume_unwind(panic);
             }
         }
     }
@@ -544,6 +605,13 @@ impl<T> BatchEventProcessor<T> {
     }
 
     /// Runs the processor loop.
+    ///
+    /// If the handler panics, the panic leaves this call with the processor's
+    /// sequence at the end of the last batch it handled whole. The program
+    /// may call `run` again, and until it does a producer that waits for
+    /// this processor waits on. A processor that a [`Disruptor`] started
+    /// cannot be run again, and stops its producer instead
+    /// ([`Producer`], "A handler that panics").
     pub fn run(&self) {
         let mut next_sequence = self.sequence.get() + 1;
         loop {
@@ -578,6 +646,22 @@ impl<T> BatchEventProcessor<T> {
                 }
             }
         }
+    }
+
+    /// `run` for a processor that a [`Disruptor`] started. Nothing runs it
+    /// again, so a panic of its handler is its end: the sequence is marked
+    /// while the panic unwinds, and a producer that waits for it stops.
+    fn run_to_its_end(&self) {
+        struct Ended<'a>(&'a Sequence);
+        impl Drop for Ended<'_> {
+            fn drop(&mut self) {
+                self.0.end();
+            }
+        }
+        let ended = Ended(&self.sequence);
+        self.run();
+        // Alerted: an end that no producer has to hear of.
+        core::mem::forget(ended);
     }
 }
 
@@ -712,7 +796,7 @@ impl<T: Send + Sync + 'static> Disruptor<T> {
         let mut join_handles = Vec::new();
         let mut producer = self.launch(|p| {
             join_handles.push(Some(thread::spawn(move || {
-                p.run();
+                p.run_to_its_end();
             })));
         });
         producer.join_handles = join_handles;
@@ -735,7 +819,7 @@ impl<T: Send + Sync + 'static> Disruptor<T> {
     where
         F: FnMut(Box<dyn FnOnce() + Send + 'static>),
     {
-        self.launch(|p| spawn(Box::new(move || p.run())))
+        self.launch(|p| spawn(Box::new(move || p.run_to_its_end())))
     }
 
     /// What `start` and [`start_with`](Self::start_with) share: hands each processor to `spawn`, then gates the producer on
