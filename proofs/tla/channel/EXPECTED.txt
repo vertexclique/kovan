@@ -18,6 +18,7 @@ CH_live_recv                       MC_Channel         pass
 CH_live_async                      MC_Channel         pass
 CH_live_bounded                    MC_Channel         pass
 CH_live_select                     MC_Channel         pass
+CH_live_async_room                 MC_Channel         pass
 CH_recv_stale                      MC_Channel         pass
 CH_send_stale                      MC_Channel         pass
 CH_select_stale                    MC_Channel         pass
@@ -94,3 +95,4 @@ CH_rdv                             MC_Channel         pass
 CH_rdv_gone                        MC_Channel         pass
 CH_mut_rdv_no_wait                 MC_Channel         violated:RdvSound
 CH_mut_rdv_no_ack_notify           MC_Channel         violated:NoLostWakeup
+CH_mut_async_send_gives_up         MC_Channel         violated:NoLostWakeup

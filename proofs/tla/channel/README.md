@@ -288,6 +288,7 @@ order broken. `CH_mut_retire_next` leaves it out too: the retired node is still 
 | `CH_mut_select_asserts_fresh` | `register_signal` asserts that its signal is not notified (finding 3) | `RegisterFresh` broken |
 | `CH_mut_future_keeps_entry` | an async operation keeps its entry queued when it completes, and queues another at every poll (finding 4) | `NoLostWakeup` broken |
 | `CH_mut_future_keeps_entry_cancel` | the same, the future dropped while pending | `NoLostWakeup` broken |
+| `CH_mut_async_send_gives_up` | a `send_async` that loses the exchange of `len` twice, before and after it registers, answers Pending although room is left, and no receive comes to wake it (the code before the fix) | `NoLostWakeup` broken |
 | `CH_mut_select_registers_dead` | `select!` registers on every channel, a disconnected one too, and re-checks for a value only (finding 5) | `NoBound` broken |
 | `CH_mut_select_never_disconnects` | `select!` has no check that every channel is disconnected (finding 6); with the rest of the fix it registers on none and goes round for good | `NoBound` broken |
 | `CH_mut_no_receiver_count` | a bounded send waits for room whether or not a receiver is left (finding 7) | `NoLostWakeup` broken |
@@ -340,6 +341,7 @@ meets the bound `NoBound` checks (`CH_wit_bound`).
 | `CH_live_async` | unbounded, fair | one sender (a send, the drop), one task (two `recv_async`s); `Termination` |
 | `CH_live_bounded` | bounded, capacity one, fair | one sender (two sends, a `send_async`, the drop), one receiver (`recv`, `recv_async`, two `recv`s); `Termination` |
 | `CH_live_select` | unbounded, two channels, fair | a sender on each keeping its handle (a send), one thread of one `select!`; `Termination` |
+| `CH_live_async_room` | bounded, capacity three, fair | three threads, each a sender and a receiver (a `send_async`, then `is_empty`), no receive: room for all three, and one that loses the exchange of `len` twice still sends; `Termination` |
 | `CH_recv_stale` | unbounded | one sender keeping its handle (two sends), two receivers (a `recv` each) |
 | `CH_send_stale` | bounded, capacity one | two senders keeping their handles (two sends, one), one receiver (two `recv`s) |
 | `CH_select_stale` | unbounded | one sender keeping its handle (two sends), one thread of two `select!`s |
@@ -364,51 +366,51 @@ for the unbounded flavor, and the bounded flavor's same code is at the lines aft
 
 | label | function | code | step |
 |---|---|---|---|
-| `SE1`, `SE1r` | `unbounded::Sender::send` | `unbounded.rs:162-166` | `Node::new`, the pin, `tail.load` |
-| `SE2` | `send` | `unbounded.rs:167` | the tail's `next.load` |
-| `SE3` | `send` | `unbounded.rs:169-181`, `unbounded.rs:200-209` | `next`'s compare-and-swap; or the lagging tail moved on |
-| `SE4` | `send` | `unbounded.rs:182-196` | `tail.compare_exchange`, the guard dropped, the fence, `notify_one` |
-| `T1` (send), `LinkAtomic` | `send` | `unbounded.rs:161-196` | the list's part in one step (not `Stepped`), then `notify_one` |
-| `TR1`, `TR1r` | `unbounded::Receiver::try_recv` | `unbounded.rs:222-225` | the pin, `head.load` |
-| `TR2` | `try_recv` | `unbounded.rs:226` | `tail.load` |
-| `TR3` | `try_recv` | `unbounded.rs:227-246` | the head's `next.load`: None, a lagging tail, or the take |
-| `TR4t` | `try_recv` | `unbounded.rs:233-240` | `tail.compare_exchange`, the loop again |
-| `TR4h` | `try_recv` | `unbounded.rs:249-277` | `head.compare_exchange`; its winner's `retire_node`, `ptr::replace` |
-| `TakeAtomic` | `try_recv` | `unbounded.rs:221-280` | the whole `try_recv` in one step (not `Stepped`) |
-| `RL1` | `bounded::Receiver::try_recv` | `bounded.rs:401-408` | `len.fetch_sub(1)`, the fence, the senders' `notify_one` |
-| `IE1`-`IE3`, `EmptyAtomic` | `is_empty` | `unbounded.rs:428-434`, `bounded.rs:332-346` | the pin and the three loads |
-| `BS0`, `BS1` | `bounded::Sender::send` | `bounded.rs:147-150` | `is_disconnected` (every receiver gone: the value dropped); `len.load` |
-| `BS2`, `BS3` | `send` | `bounded.rs:151-169` | a fresh `Signal` registered; the fence, `len.load`, `is_disconnected`, the own entry abandoned or `wait` |
-| `BS5`, `BS6` | `send` | `bounded.rs:173-187` | `len.compare_exchange`; the send into the list, the fence, `notify_one` |
-| `AS0`-`AS8`, `AS2l`, `AS2a`, `AS7l`, `AS7n` | `send_async`'s `poll`, `try_send`, its drop | `bounded.rs:263-318` | `begin_poll`; `is_disconnected`; `len.load` and its compare-and-swap; `AsyncWait::register`; the re-check; `finish`; Pending |
-| `T1` (sdrop), `DC1` | `Sender`'s drop, `wake_all_receivers` | `unbounded.rs:120-126`, `unbounded.rs:64-69`, `bounded.rs:64-72` | `sender_count.fetch_sub(1)`; the last: `disconnected.store`, the fence, `notify_all` |
-| `TX` | bounded `Receiver`'s drop | `bounded.rs:93-101` | `receiver_count.fetch_sub(1)`; the last: `receivers_gone.store`, the fence, the senders' `notify_all` |
-| `RV1`-`RV8` | `Receiver::recv` | `unbounded.rs:286-339`, `bounded.rs:432-484` | `try_recv`, `is_disconnected`; a fresh `Signal` registered, the fence, the re-check, the own entry abandoned; `wait`; the drain |
-| `RD1`-`RD9` | `recv_deadline` | `unbounded.rs:352-425`, `bounded.rs:497-582` | as `recv`, with `wait_deadline` and the timed-out path |
-| `AR0`-`AR9`, `ARf` | `recv_async`'s `poll`, its drop | `unbounded.rs:506-549`, `bounded.rs:602-661` | `begin_poll`; `try_recv`, `is_disconnected`, `AsyncWait::register`, the re-check, `finish`; Pending |
-| `SL1`-`SL7`, `SLd`, `SLa`, `SLf`, `SLx`, `SLy` | `select!` without default | `select.rs:93-197` | the arms' `try_recv`; every channel disconnected: the drain and the `disconnected` arm; a fresh `Signal`; `is_disconnected`, `register_signal`; the fence, `is_empty`, `is_disconnected`; `cancel` and `wake_one_waiter`, or `wait` |
-| `SD_1`, `SD_2` | `select!` with default | `select.rs:39-57` | the arms' `try_recv`, the default |
-| `NT1`, `NT2` | `Signal::notify`, `AsyncSignal::notify`, the rest of `try_notify` | `signal.rs:148-151`, `signal.rs:473-476`, `signal.rs:157-166`, `signal.rs:482-491` | `state.store(NOTIFIED)` (none after a won `try_notify`); `unpark`, or the waker's wake |
-| `TK1`-`TK4` | `AtomicWaker::take`, `wake` | `signal.rs:404-430` | `fetch_or(WAKING)`, the cell, `fetch_and(!WAKING)`, `waker.wake()` |
-| `RG1`-`RG6` | `AtomicWaker::register` | `signal.rs:342-401` | the compare-and-swap in (or `wake_by_ref`), the cell, the compare-and-swap back, or the waker taken back, `swap`, `wake` |
-| `WT1`, `WT2` | `Signal::wait` | `signal.rs:199-203` | `state.load`, `thread::park` |
-| `WD1`, `WD2` | `Signal::wait_deadline` | `signal.rs:219-230` | `state.load`, the clock, `park_timeout` |
-| `NO1`, `NO2` | `WaitList::notify_one`, `take` | `waitlist.rs:287-336`, `waitlist.rs:231-239` | the oldest entry taken out of its slot; `try_notify`'s compare-and-swap |
-| `AB0`, `AB1` | `WaitList::abandon`, `cancel` | `waitlist.rs:341-353`, `signal.rs:168-172`, `signal.rs:493-497` | the own entry taken back; `cancel`'s compare-and-swap; lost, `notify_one` |
-| `NA1`, `NA2` | `WaitList::notify_all` | `waitlist.rs:381-399` | each slot swapped empty, `notify` |
-| `Register`, `NewSig` | `WaitList::register`, `Arc::new(Signal::new())` | `waitlist.rs:244-282` | a fresh signal in a free slot, or one taken over |
-| `SLa`, `SLw` | `select!`, `unregister_signal`, `WaitList::unregister` | `select.rs:164-167`, `select.rs:193-195`, `waitlist.rs:359-377` | the signal taken back from every channel |
-| `SLb`, `SLc`, `SLq` | `select!` | `select.rs:168-174`, `select.rs:196`, `select.rs:84-99` | `cancel`; the pass woken; `wake_one_waiter` on every channel that holds a value |
-| `TD1`-`TD4` | `unbounded::Channel`'s drop | `unbounded.rs:73-102` | the pin, `head.load`; each node's `next.load` and `retire_node`; the guard dropped, `flush` |
+| `SE1`, `SE1r` | `unbounded::Sender::send` | `unbounded.rs:212-229` | the pin, `Node::new`, `tail.load` |
+| `SE2` | `send` | `unbounded.rs:230` | the tail's `next.load` |
+| `SE3` | `send` | `unbounded.rs:232-244`, `unbounded.rs:263-272` | `next`'s compare-and-swap; or the lagging tail moved on |
+| `SE4` | `send` | `unbounded.rs:245-260` | `tail.compare_exchange`, the guard dropped, the fence, `notify_one` |
+| `T1` (send), `LinkAtomic` | `send` | `unbounded.rs:212-274` | the list's part in one step (not `Stepped`), then `notify_one` |
+| `TR1`, `TR1r` | `unbounded::Receiver::try_recv` | `unbounded.rs:292-296` | the pin, `head.load` |
+| `TR2` | `try_recv` | `unbounded.rs:297` | `tail.load` |
+| `TR3` | `try_recv` | `unbounded.rs:298-320` | the head's `next.load`: None, a lagging tail, or the take |
+| `TR4t` | `try_recv` | `unbounded.rs:305-311` | `tail.compare_exchange`, the loop again |
+| `TR4h` | `try_recv` | `unbounded.rs:322-350` | `head.compare_exchange`; its winner's `retire_node`, `ptr::replace` |
+| `TakeAtomic` | `try_recv` | `unbounded.rs:292-351` | the whole `try_recv` in one step (not `Stepped`) |
+| `RL1` | `bounded::Receiver::try_recv` | `bounded.rs:548-559` | `len.fetch_sub(1)`, the fence, the senders' `notify_one` |
+| `IE1`-`IE3`, `EmptyAtomic` | `is_empty` | `unbounded.rs:499-505`, `bounded.rs:476-482` | the pin and the three loads |
+| `BS0`, `BS1` | `bounded::Sender::send` | `bounded.rs:192-195` | `is_disconnected` (every receiver gone: the value dropped); `len.load` |
+| `BS2`, `BS3` | `send` | `bounded.rs:196-213` | a fresh `Signal` registered; the fence, `len.load`, `is_disconnected`, the own entry abandoned or `wait` |
+| `BS5`, `BS6` | `send` | `bounded.rs:221-251` | the pin, kept over the reservations a send loses (the model pins after the exchange, in the send into the list, so kovan may free more in the model than in the code); `len.compare_exchange`; the send into the list, the fence, `notify_one` |
+| `AS0`-`AS8`, `AS2l`, `AS2a`, `AS7l`, `AS7n` | `send_async`'s `poll`, `try_send`, its drop | `bounded.rs:359-389`, `bounded.rs:417-448`, `bounded.rs:456-461` | `begin_poll`; `is_disconnected`; `len.load` and its compare-and-swap, tried again while room is left; `AsyncWait::register`; the re-check; `finish`; Pending |
+| `T1` (sdrop), `DC1` | `Sender`'s drop, `wake_all_receivers` | `unbounded.rs:138-144`, `unbounded.rs:72-77`, `bounded.rs:102-110` | `sender_count.fetch_sub(1)`; the last: `disconnected.store`, the fence, `notify_all` |
+| `TX` | bounded `Receiver`'s drop | `bounded.rs:133-144` | `receiver_count.fetch_sub(1)`; the last: `receivers_gone.store`, the fence, the senders' `notify_all` |
+| `RV1`-`RV8` | `Receiver::recv` | `unbounded.rs:357-410`, `bounded.rs:583-635` | `try_recv`, `is_disconnected`; a fresh `Signal` registered, the fence, the re-check, the own entry abandoned; `wait`; the drain |
+| `RD1`-`RD9` | `recv_deadline` | `unbounded.rs:423-496`, `bounded.rs:648-733` | as `recv`, with `wait_deadline` and the timed-out path |
+| `AR0`-`AR9`, `ARf` | `recv_async`'s `poll`, its drop | `unbounded.rs:577-620`, `bounded.rs:756-825` | `begin_poll`; `try_recv`, `is_disconnected`, `AsyncWait::register`, the re-check, `finish`; Pending |
+| `SL1`-`SL7`, `SLd`, `SLa`, `SLf`, `SLx`, `SLy` | `select!` without default | `select.rs:100-204` | the arms' `try_recv`; every channel disconnected: the drain and the `disconnected` arm; a fresh `Signal`; `is_disconnected`, `register_signal`; the fence, `is_empty`, `is_disconnected`; `cancel` and `wake_one_waiter`, or `wait` |
+| `SD_1`, `SD_2` | `select!` with default | `select.rs:43-61` | the arms' `try_recv`, the default |
+| `NT1`, `NT2` | `Signal::notify`, `AsyncSignal::notify`, the rest of `try_notify` | `signal.rs:155-158`, `signal.rs:480-483`, `signal.rs:164-173`, `signal.rs:489-498` | `state.store(NOTIFIED)` (none after a won `try_notify`); `unpark`, or the waker's wake |
+| `TK1`-`TK4` | `AtomicWaker::take`, `wake` | `signal.rs:411-437` | `fetch_or(WAKING)`, the cell, `fetch_and(!WAKING)`, `waker.wake()` |
+| `RG1`-`RG6` | `AtomicWaker::register` | `signal.rs:349-408` | the compare-and-swap in (or `wake_by_ref`), the cell, the compare-and-swap back, or the waker taken back, `swap`, `wake` |
+| `WT1`, `WT2` | `Signal::wait` | `signal.rs:206-210` | `state.load`, `thread::park` |
+| `WD1`, `WD2` | `Signal::wait_deadline` | `signal.rs:226-237` | `state.load`, the clock, `park_timeout` |
+| `NO1`, `NO2` | `WaitList::notify_one`, `take` | `waitlist.rs:293-342`, `waitlist.rs:235-243` | the oldest entry taken out of its slot; `try_notify`'s compare-and-swap |
+| `AB0`, `AB1` | `WaitList::abandon`, `cancel` | `waitlist.rs:347-359`, `signal.rs:175-179`, `signal.rs:500-504` | the own entry taken back; `cancel`'s compare-and-swap; lost, `notify_one` |
+| `NA1`, `NA2` | `WaitList::notify_all` | `waitlist.rs:387-438` | each slot swapped empty, `notify` |
+| `Register`, `NewSig` | `WaitList::register`, `Arc::new(Signal::new())` | `waitlist.rs:248-288` | a fresh signal in a free slot, or one taken over |
+| `SLa`, `SLw` | `select!`, `unregister_signal`, `WaitList::unregister` | `select.rs:171-174`, `select.rs:200-202`, `waitlist.rs:365-383` | the signal taken back from every channel |
+| `SLb`, `SLc`, `SLq` | `select!` | `select.rs:175-181`, `select.rs:203`, `select.rs:91-106` | `cancel`; the pass woken; `wake_one_waiter` on every channel that holds a value |
+| `TD1`-`TD4` | `unbounded::Channel`'s drop | `unbounded.rs:98-118` | `head` read through `&mut self`, with no pin; each node's `next` read, the node dropped and freed; `flush_pending` |
 | (each unpin) | kovan | `retire_node`, the guard's drop | a retired node freed, with its value, once its holders' operations ended |
 
 ## TLC results
 
-The run recorded in `tlc-run.txt` (4 workers for a passing configuration, one for a violation, at
-the lowest priority on a 36-core machine shared with other heavy work): 83 of 83 configurations
-match `EXPECTED.txt`, in 1324 s of TLC time. The largest passing ones are `CH_send_stale`
-(14,798,865 distinct states, 516 s), `CH_live_bounded` (1,916,676, 294 s, with `Termination`),
-`CH_deadline` (1,765,129, 60 s), `CH_live_recv` (408,910, 87 s, with `Termination`) and
-`CH_async_repoll` (753,000, 30 s). The longest runs that break a property, on one worker, are
-`CH_mut_future_keeps_entry` (164,890 distinct states, 24 s) and `CH_mut_select_registers_dead`
-(123,863, 18 s).
+The run recorded in `tlc-run.txt` (8 workers for a passing configuration, one for a violation, at
+low priority on a 16-core machine shared with other heavy work): 97 of 97 configurations match
+`EXPECTED.txt`, in 2678 s of TLC time. The largest passing ones are `CH_send_stale` (20,350,052
+distinct states, 769 s), `CH_live_bounded` (2,162,689, 438 s, with `Termination`), `CH_deadline`
+(4,046,142, 162 s), `CH_list` (3,625,140, 191 s), `CH_live_recv` (493,010, 103 s, with
+`Termination`) and `CH_async_repoll` (1,529,155, 63 s). The longest runs that break a property,
+on one worker, are `CH_mut_no_stale_skip` (649,784 distinct states, 133 s),
+`CH_mut_select_no_pass_on` (549,033, 125 s) and `CH_mut_async_send_gives_up` (77,526, 117 s).

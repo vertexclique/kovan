@@ -266,6 +266,10 @@ P_live_recv == [t \in {1, 2, 3} |->
 P_live_async == [t \in {1, 2} |->
     CASE t = 1 -> <<OSend(1), ODrop(1)>>
       [] t = 2 -> <<OARecv(1), OARecv(1)>>]
+\* send_async with room left and no receive to come: three threads, capacity three, each a sender
+\* and (its is_empty) a receiver, so a thread that never finishes keeps the channel connected and
+\* no disconnect rescues it. One that loses the exchange of len to each of the others still sends.
+P_live_async_room == [t \in {1, 2, 3} |-> <<OASend(1), OEmpty(1)>>]
 P_live_bounded == [t \in {1, 2} |->
     CASE t = 1 -> <<OSend(1), OSend(1), OASend(1), ODrop(1)>>
       [] t = 2 -> <<ORecv(1), OARecv(1), ORecv(1), ORecv(1)>>]

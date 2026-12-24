@@ -197,6 +197,9 @@ MutRdvNoWait == Mutation = "rdv_no_wait"
 \* rdv_no_ack_notify: a rendezvous receive counts the value taken but wakes no send waiting for it
 \* (NoLostWakeup).
 MutRdvNoAck == Mutation = "rdv_no_ack_notify"
+\* async_send_gives_up: a send_async that loses the exchange of len answers Pending although room
+\* is left, and only a later receive wakes it (the code before the fix; NoLostWakeup).
+MutAsyncGivesUp == Mutation = "async_send_gives_up"
 
 (* --algorithm Channel
 variables
@@ -799,10 +802,15 @@ AS0r: \* is_disconnected(): every receiver gone, the value dropped, Ready
 AS1: \* len.load(Acquire)
     xl := len[xc];
     if len[xc] >= Cap then goto AS3; end if;
-AS2: \* len.compare_exchange(len, len + 1): the value into the list, the entry abandoned, Ready
+AS2: \* len.compare_exchange(len, len + 1): the value into the list, the entry abandoned, Ready;
+     \* a failure that leaves room tries again with the length it lost to (async_send_gives_up:
+     \* any failure registers and waits)
     if len[xc] = xl then
         len[xc] := xl + 1;
         if Stepped then call USend(xc, xv); goto AS2a; else goto AS2l; end if;
+    elsif len[xc] < Cap /\ ~MutAsyncGivesUp then
+        xl := len[xc];
+        goto AS2;
     else
         goto AS3;
     end if;
@@ -833,10 +841,14 @@ AS6: \* the fence, is_disconnected(), len.load(Acquire)
         xl := len[xc];
         if len[xc] >= Cap then goto AS8; end if;
     end if;
-AS7: \* len.compare_exchange: the value into the list, the entry abandoned, Ready
+AS7: \* len.compare_exchange: the value into the list, the entry abandoned, Ready; a failure
+     \* that leaves room tries again (async_send_gives_up: any failure is Pending)
     if len[xc] = xl then
         len[xc] := xl + 1;
         if Stepped then call USend(xc, xv); goto AS7n; else goto AS7l; end if;
+    elsif len[xc] < Cap /\ ~MutAsyncGivesUp then
+        xl := len[xc];
+        goto AS7;
     end if;
 AS8: \* Pending: polled again on a wake (its first load with it) or spuriously, or dropped with
      \* its value, the entry abandoned
@@ -1409,8 +1421,8 @@ TD1:
 TD2:
     while dc <= NC do
         if scount[dc] = 0 then
-            \* Channel::drop: the pin, head.load
-            busy[Teardown] := TRUE || cur := head[dc] || dropped := dropped \cup {dc};
+            \* Channel::drop: the head read through `&mut self`, with no pin
+            cur := head[dc] || dropped := dropped \cup {dc};
 TD3:        \* next.load, drop_node(curr): no thread reaches the node, so it is freed, its value
             \* dropped, at once; (drop_no_drain) the head only
             while cur # NULL do
@@ -1419,13 +1431,11 @@ TD3:        \* next.load, drop_node(curr): no thread reaches the node, so it is 
                     || drops := Dropped(drops, ndata, {cur}) || said := said \cup NodeDrops(ndata, {cur})
                     || cur := IF MutNoDrain THEN NULL ELSE nnext[cur];
             end while;
-TD5:        \* the guard dropped, kovan::flush(): kovan frees what the operations retired
-            with hold = LetGo(Teardown, holders) do
-            with F = Unheld(retired, hold) do
-                busy[Teardown] := FALSE || holders := hold || freed := freed \cup F
+TD5:        \* kovan::flush_pending(): kovan frees what the operations retired and no guard holds
+            with F = Unheld(retired, holders) do
+                freed := freed \cup F
                     || ndata := Wiped(ndata, F) || drops := Dropped(drops, ndata, F)
                     || said := said \cup NodeDrops(ndata, F);
-            end with;
             end with;
         end if;
 TD4:
@@ -1434,9 +1444,9 @@ TD4:
 end process;
 
 end algorithm; *)
-\* BEGIN TRANSLATION (chksum(pcal) = "8da2a000" /\ chksum(tla) = "c6d51186")
-\* Process variable dc of process TheDrop at line 1405 col 11 changed to dc_
-\* Procedure variable wk of procedure Notify at line 373 col 11 changed to wk_
+\* BEGIN TRANSLATION (chksum(pcal) = "b70dc954" /\ chksum(tla) = "e0a98e9c")
+\* Process variable dc of process TheDrop at line 1417 col 11 changed to dc_
+\* Procedure variable wk of procedure Notify at line 376 col 11 changed to wk_
 CONSTANT defaultInitValue
 VARIABLES head, tail, nnext, ndata, allocated, retired, freed, holders, busy, 
           aq, links, len, scount, disc, rcount, rgone, drained, rsent, rtaken, 
@@ -3072,7 +3082,12 @@ AS2(self) == /\ pc[self] = "AS2"
                                    /\ pc' = [pc EXCEPT ![self] = "SE1"]
                               ELSE /\ pc' = [pc EXCEPT ![self] = "AS2l"]
                                    /\ UNCHANGED << stack, sc, sv, st, sn >>
-                   ELSE /\ pc' = [pc EXCEPT ![self] = "AS3"]
+                        /\ xl' = xl
+                   ELSE /\ IF len[xc[self]] < Cap /\ ~MutAsyncGivesUp
+                              THEN /\ xl' = [xl EXCEPT ![self] = len[xc[self]]]
+                                   /\ pc' = [pc EXCEPT ![self] = "AS2"]
+                              ELSE /\ pc' = [pc EXCEPT ![self] = "AS3"]
+                                   /\ xl' = xl
                         /\ UNCHANGED << len, stack, sc, sv, st, sn >>
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, scount, disc, 
@@ -3083,8 +3098,8 @@ AS2(self) == /\ pc[self] = "AS2"
                              final, popd, ns, nstore, wk_, rs, ws, dws, nside, 
                              nc, bside, bch, bsig, aside, ac, apop, rlc, rc, 
                              lh, lt, ln, ec, eh, et, ene, elinks, bc, bv, bl, 
-                             bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, dsg, 
-                             yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                             bsg, xc, xv, xsg, xq, dpc, zc, zsg, dc, dsg, yc, 
+                             ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
                              rdone, dch, dc_, cur >>
 
 AS3(self) == /\ pc[self] = "AS3"
@@ -3194,7 +3209,12 @@ AS7(self) == /\ pc[self] = "AS7"
                                    /\ pc' = [pc EXCEPT ![self] = "SE1"]
                               ELSE /\ pc' = [pc EXCEPT ![self] = "AS7l"]
                                    /\ UNCHANGED << stack, sc, sv, st, sn >>
-                   ELSE /\ pc' = [pc EXCEPT ![self] = "AS8"]
+                        /\ xl' = xl
+                   ELSE /\ IF len[xc[self]] < Cap /\ ~MutAsyncGivesUp
+                              THEN /\ xl' = [xl EXCEPT ![self] = len[xc[self]]]
+                                   /\ pc' = [pc EXCEPT ![self] = "AS7"]
+                              ELSE /\ pc' = [pc EXCEPT ![self] = "AS8"]
+                                   /\ xl' = xl
                         /\ UNCHANGED << len, stack, sc, sv, st, sn >>
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, scount, disc, 
@@ -3205,8 +3225,8 @@ AS7(self) == /\ pc[self] = "AS7"
                              final, popd, ns, nstore, wk_, rs, ws, dws, nside, 
                              nc, bside, bch, bsig, aside, ac, apop, rlc, rc, 
                              lh, lt, ln, ec, eh, et, ene, elinks, bc, bv, bl, 
-                             bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, dsg, 
-                             yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                             bsg, xc, xv, xsg, xq, dpc, zc, zsg, dc, dsg, yc, 
+                             ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
                              rdone, dch, dc_, cur >>
 
 AS8(self) == /\ pc[self] = "AS8"
@@ -6334,18 +6354,17 @@ TD1 == /\ pc[Teardown] = "TD1"
 TD2 == /\ pc[Teardown] = "TD2"
        /\ IF dc_ <= NC
              THEN /\ IF scount[dc_] = 0
-                        THEN /\ /\ busy' = [busy EXCEPT ![Teardown] = TRUE]
-                                /\ cur' = head[dc_]
+                        THEN /\ /\ cur' = head[dc_]
                                 /\ dropped' = (dropped \cup {dc_})
                              /\ pc' = [pc EXCEPT ![Teardown] = "TD3"]
                         ELSE /\ pc' = [pc EXCEPT ![Teardown] = "TD4"]
-                             /\ UNCHANGED << busy, dropped, cur >>
+                             /\ UNCHANGED << dropped, cur >>
              ELSE /\ pc' = [pc EXCEPT ![Teardown] = "Done"]
-                  /\ UNCHANGED << busy, dropped, cur >>
+                  /\ UNCHANGED << dropped, cur >>
        /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, freed, 
-                       holders, aq, links, len, scount, disc, rcount, rgone, 
-                       drained, rsent, rtaken, btk, acking, wl, nsig, sst, 
-                       skind, sown, aws, cell, incell, owed, token, woken, 
+                       holders, busy, aq, links, len, scount, disc, rcount, 
+                       rgone, drained, rsent, rtaken, btk, acking, wl, nsig, 
+                       sst, skind, sown, aws, cell, incell, owed, token, woken, 
                        late, stake, created, drops, took, said, errs, bound, 
                        rv, final, popd, stack, ns, nstore, wk_, rs, ws, dws, 
                        nside, nc, bside, bch, bsig, aside, ac, apop, rlc, rc, 
@@ -6392,25 +6411,22 @@ TD3 == /\ pc[Teardown] = "TD3"
                        ready, regd, fw, wk, dj, i, rdone, dch, dc_ >>
 
 TD5 == /\ pc[Teardown] = "TD5"
-       /\ LET hold == LetGo(Teardown, holders) IN
-            LET F == Unheld(retired, hold) IN
-              /\ busy' = [busy EXCEPT ![Teardown] = FALSE]
-              /\ drops' = Dropped(drops, ndata, F)
-              /\ freed' = (freed \cup F)
-              /\ holders' = hold
-              /\ ndata' = Wiped(ndata, F)
-              /\ said' = (said \cup NodeDrops(ndata, F))
+       /\ LET F == Unheld(retired, holders) IN
+            /\ drops' = Dropped(drops, ndata, F)
+            /\ freed' = (freed \cup F)
+            /\ ndata' = Wiped(ndata, F)
+            /\ said' = (said \cup NodeDrops(ndata, F))
        /\ pc' = [pc EXCEPT ![Teardown] = "TD4"]
-       /\ UNCHANGED << head, tail, nnext, allocated, retired, aq, links, len, 
-                       scount, disc, rcount, rgone, drained, rsent, rtaken, 
-                       btk, acking, wl, nsig, sst, skind, sown, aws, cell, 
-                       incell, owed, token, woken, late, stake, created, took, 
-                       dropped, errs, bound, rv, final, popd, stack, ns, 
-                       nstore, wk_, rs, ws, dws, nside, nc, bside, bch, bsig, 
-                       aside, ac, apop, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
-                       elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, 
-                       xsg, xq, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, 
-                       ready, regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
+       /\ UNCHANGED << head, tail, nnext, allocated, retired, holders, busy, 
+                       aq, links, len, scount, disc, rcount, rgone, drained, 
+                       rsent, rtaken, btk, acking, wl, nsig, sst, skind, sown, 
+                       aws, cell, incell, owed, token, woken, late, stake, 
+                       created, took, dropped, errs, bound, rv, final, popd, 
+                       stack, ns, nstore, wk_, rs, ws, dws, nside, nc, bside, 
+                       bch, bsig, aside, ac, apop, rlc, rc, lh, lt, ln, ec, eh, 
+                       et, ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, 
+                       xv, xl, xsg, xq, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, 
+                       qsg, ready, regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 TheDrop == TD1 \/ TD2 \/ TD4 \/ TD3 \/ TD5
 
