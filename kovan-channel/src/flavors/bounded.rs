@@ -25,6 +25,8 @@ use kovan::AtomicU64;
 use shuttle::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize};
 
 struct Channel<T: 'static> {
+    // Dropped before `receiver`, which is then the queue's last handle and
+    // needs no pin to drop what is in it.
     sender: unbounded::Sender<T>,
     receiver: unbounded::Receiver<T>,
     capacity: usize,

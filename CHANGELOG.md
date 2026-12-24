@@ -98,6 +98,12 @@ Every crate goes to 0.2.7.
   dropped, the values behind it were never dropped, and a `SegQueue` also leaked its segments.
   They are dropped once each and the memory is freed now, and the panic continues; a second
   panic during it aborts, as in `std`. Test: `kovan-queue/tests/drop_panic.rs`.
+- kovan-channel: dropping a channel needs no thread ID. The drops of a channel and of its wait
+  lists pinned, and so did the drop of the last receiver when it emptied the queue, so with every
+  thread ID in use a channel dropped on a thread that had none panicked. They read without a pin
+  now, and the last handle to an unbounded channel drops what is queued along with the channel.
+  A drop that has a waiter to wake, or empties a queue that senders still hold, still pins. Test:
+  `kovan-channel/tests/no_id.rs` (`a_channel_needs_no_thread_id_to_be_dropped`).
 
 ### Added
 

@@ -91,20 +91,19 @@ impl<T: 'static> Drop for Channel<T> {
         // these nodes: each is dropped and freed here, the values still
         // inside on this thread (retiring them would run a value's
         // destructor on whichever thread kovan frees it on, which needs
-        // `T: Send`).
-        let guard = pin();
-        let mut curr = self.head.load(Ordering::Relaxed, &guard);
+        // `T: Send`). `&mut self` needs no pin, so no thread ID either.
+        let mut curr = self.head.load_mut();
 
         while !curr.is_null() {
-            let next = unsafe { curr.deref().next.load(Ordering::Relaxed, &guard) };
             // SAFETY: linked, never retired, and unreachable by any other thread (see above).
-            unsafe { kovan::drop_node(curr.as_raw()) };
+            let next = unsafe { (*curr).next.load_mut() };
+            // SAFETY: as above, and `next` is read before the node goes.
+            unsafe { kovan::drop_node(curr) };
             curr = next;
         }
 
         // Submit the old heads this thread retired, so they do not wait for
         // its next batch.
-        drop(guard);
         kovan::flush_pending();
     }
 }
@@ -158,7 +157,11 @@ impl<T: 'static> Drop for Receiver<T> {
             // the last sender goes. A send that read the flag before this
             // store may still link one value; the channel's drop drops it.
             self.inner.receivers_gone.store(true, Ordering::Release);
-            while self.try_recv().is_some() {}
+            // With no other handle left the channel drops next, and drops
+            // what is queued with no pin, so with no thread ID.
+            if Arc::get_mut(&mut self.inner).is_none() {
+                while self.try_recv().is_some() {}
+            }
         }
     }
 }

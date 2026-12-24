@@ -399,20 +399,26 @@ impl WaitList {
     }
 }
 
-impl Drop for WaitList {
-    fn drop(&mut self) {
-        let guard = pin();
-        for slot in self.slots() {
-            let entry = slot.load(Ordering::Acquire, &guard);
-            if !entry.is_null() {
-                // SAFETY: `&mut self`: no thread reaches the list, and so the entry, any more.
-                unsafe { drop_node(entry.as_raw()) };
-            }
+/// Drops the entries left in `slots`.
+fn drop_entries(slots: &mut [Atomic<Entry>]) {
+    for slot in slots {
+        let entry = slot.load_mut();
+        if !entry.is_null() {
+            // SAFETY: `&mut`: no thread reaches the list, and so the entry, any more.
+            unsafe { drop_node(entry) };
         }
+    }
+}
+
+impl Drop for WaitList {
+    // No pin: `&mut self` owns the list, so a drop needs no thread ID.
+    fn drop(&mut self) {
+        drop_entries(&mut self.first.slots);
         let mut next = self.first.next.load(Ordering::Acquire);
         while !next.is_null() {
             // SAFETY: linked by `next_chunk`, freed here once.
-            let chunk = unsafe { Box::from_raw(next) };
+            let mut chunk = unsafe { Box::from_raw(next) };
+            drop_entries(&mut chunk.slots);
             next = chunk.next.load(Ordering::Acquire);
         }
     }
