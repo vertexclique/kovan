@@ -458,3 +458,30 @@ fn select_passes_on_a_wakeup_it_did_not_use() {
 fn shuttle_channel_select_passes_on_a_wakeup_it_did_not_use() {
     shuttle::check_pct(select_passes_on_a_wakeup_it_did_not_use, WINDOW_RUNS, 3);
 }
+
+/// Three `send_async` and room for three, with no receive until all three
+/// are done: each must finish. A send that loses its reservation to another
+/// sender still has room, and no receive is coming to wake it if it waits
+/// (the hang is shuttle's deadlock detector firing on the join).
+fn send_async_with_room_does_not_wait() {
+    let (tx, rx) = bounded::<u64>(3);
+    let senders: Vec<_> = (0..3u64)
+        .map(|i| {
+            let tx = tx.clone();
+            shuttle::thread::spawn(move || shuttle::future::block_on(tx.send_async(i)))
+        })
+        .collect();
+    for sender in senders {
+        sender.join().unwrap();
+    }
+    let mut got: Vec<u64> = (0..3)
+        .map(|_| rx.try_recv().expect("a sent value is missing"))
+        .collect();
+    got.sort_unstable();
+    assert_eq!(got, [0, 1, 2]);
+}
+
+#[test]
+fn shuttle_channel_send_async_with_room_does_not_wait() {
+    shuttle::check_random(send_async_with_room_does_not_wait, 8000);
+}

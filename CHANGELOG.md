@@ -112,6 +112,14 @@ Every crate goes to 0.2.7.
   before they take anything now: the value is dropped as the panic unwinds and the channel is as
   it was. Test: `kovan-channel/tests/no_id.rs`
   (`an_operation_with_no_thread_id_changes_nothing`).
+- kovan-channel: a `send_async` on a bounded channel could wait with room left. A send whose
+  reservation was taken by another sender twice within one poll went to wait, and only a
+  receive wakes a waiting sender: three sends into room for three, received once all three
+  were done, could wait for good. A reservation that is lost is now made again while there is
+  room, and only a full channel sends the future to wait. In 0.2.6 as well. Test:
+  `kovan-channel/tests/shuttle_channel.rs`
+  (`shuttle_channel_send_async_with_room_does_not_wait`), which ends in a deadlock on the code
+  before the change.
 - kovan-channel: a value whose destructor panics no longer keeps the values after it in the
   channel. A channel's drop stopped at it and leaked every value still queued, the drop of the
   last receiver left them queued while a sender lived, and a wait list's drop left the waiters

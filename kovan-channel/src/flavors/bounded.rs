@@ -358,18 +358,24 @@ impl<T: 'static> Sender<T> {
             /// Reserves a slot and sends, when there is room.
             fn try_send(&mut self) -> bool {
                 let inner = &self.sender.inner;
-                let len = inner.len.load(Ordering::Acquire);
+                let mut len = inner.len.load(Ordering::Acquire);
                 if len >= inner.capacity {
                     return false;
                 }
                 // Pinned before the slot is reserved, as in `send`.
                 let guard = pin();
-                if inner
-                    .len
-                    .compare_exchange(len, len + 1, Ordering::Acquire, Ordering::Relaxed)
-                    .is_err()
+                // A reservation lost to another sender is made again while
+                // there is room. Only a full channel sends this future to
+                // wait: only then is a receive still to come that wakes it.
+                while let Err(now) =
+                    inner
+                        .len
+                        .compare_exchange(len, len + 1, Ordering::Acquire, Ordering::Acquire)
                 {
-                    return false;
+                    if now >= inner.capacity {
+                        return false;
+                    }
+                    len = now;
                 }
                 self.ticket = self.sender.ticket();
                 if let Some(t) = self.t.take() {
