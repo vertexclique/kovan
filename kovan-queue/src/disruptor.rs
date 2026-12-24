@@ -793,14 +793,11 @@ impl<T: Send + Sync + 'static> Disruptor<T> {
     /// joins the threads, ensuring a clean shutdown.
     #[cfg(any(feature = "std", not(feature = "no-std")))]
     pub fn start(self) -> Producer<T> {
-        let mut join_handles = Vec::new();
-        let mut producer = self.launch(|p| {
-            join_handles.push(Some(thread::spawn(move || {
+        self.launch(|producer, p| {
+            producer.join_handles.push(Some(thread::spawn(move || {
                 p.run_to_its_end();
             })));
-        });
-        producer.join_handles = join_handles;
-        producer
+        })
     }
 
     /// Starts the Disruptor on tasks or threads that the program spawns, and
@@ -819,31 +816,44 @@ impl<T: Send + Sync + 'static> Disruptor<T> {
     where
         F: FnMut(Box<dyn FnOnce() + Send + 'static>),
     {
-        self.launch(|p| spawn(Box::new(move || p.run_to_its_end())))
+        self.launch(|_, p| spawn(Box::new(move || p.run_to_its_end())))
     }
 
-    /// What `start` and [`start_with`](Self::start_with) share: hands each processor to `spawn`, then gates the producer on
-    /// their sequences.
-    fn launch(mut self, mut spawn: impl FnMut(Arc<BatchEventProcessor<T>>)) -> Producer<T> {
-        let mut gating_sequences = Vec::new();
-        let mut barriers = Vec::new();
+    /// What `start` and [`start_with`](Self::start_with) share: gates the
+    /// producer on the processors' sequences, then hands each processor to
+    /// `spawn`.
+    ///
+    /// The producer is made first. If a later step panics (the gating list's
+    /// pin finds no thread ID, the system refuses a thread, the program's
+    /// `spawn` fails), the unwinding drops it, and its drop ends the
+    /// consumers that were started.
+    fn launch(
+        mut self,
+        mut spawn: impl FnMut(&mut Producer<T>, Arc<BatchEventProcessor<T>>),
+    ) -> Producer<T> {
+        let mut producer = Producer {
+            ring_buffer: self.ring_buffer.clone(),
+            barriers: self.processors.iter().map(|p| p.barrier.clone()).collect(),
+            #[cfg(any(feature = "std", not(feature = "no-std")))]
+            join_handles: Vec::new(),
+        };
+
+        // Before any consumer runs: this pins, and a pin that panics starts
+        // none. RingBuffer::add_gating_sequences uses interior mutability in
+        // the Sequencer.
+        producer.ring_buffer.add_gating_sequences(
+            self.processors
+                .iter()
+                .map(|processor| processor.get_sequence())
+                .collect(),
+        );
 
         for processor in &self.processors {
-            gating_sequences.push(processor.get_sequence());
-            barriers.push(processor.barrier.clone());
-            spawn(processor.clone());
+            spawn(&mut producer, processor.clone());
         }
-
-        // RingBuffer::add_gating_sequences uses interior mutability in the Sequencer.
-        self.ring_buffer.add_gating_sequences(gating_sequences);
 
         self.started = true;
 
-        Producer {
-            ring_buffer: self.ring_buffer,
-            barriers,
-            #[cfg(any(feature = "std", not(feature = "no-std")))]
-            join_handles: Vec::new(),
-        }
+        producer
     }
 }

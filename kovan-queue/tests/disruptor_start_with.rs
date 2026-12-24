@@ -1,12 +1,14 @@
 //! `Disruptor::start_with`: the program runs the processors. Every published
 //! event is handled before the tasks end, `spawn` is called once a handler,
-//! and dropping the producer ends the tasks.
+//! and dropping the producer ends the tasks. A start that panics half way
+//! ends the tasks it had started.
 
 #[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 
 use kovan_queue::disruptor::{BlockingWaitStrategy, Disruptor, EventHandler, YieldingWaitStrategy};
+use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc;
@@ -123,4 +125,32 @@ fn dropping_the_producer_lets_the_tasks_end() {
             task.join().expect("a task panicked");
         }
     });
+}
+
+/// A `spawn` that fails at the second handler: the first handler's task was
+/// started, and nothing the caller holds could end it. It ends, because the
+/// start that unwinds alerts it.
+#[test]
+#[cfg_attr(miri, ignore)] // threads and spin waits
+fn a_start_that_panics_half_way_ends_the_tasks_it_started() {
+    let ended = within_a_minute(|| {
+        // The default wait strategy: a task left running would spin for good.
+        let mut disruptor = Disruptor::builder(|| Event { value: 0 }).build();
+        let seen = Arc::new(Seen::default());
+        disruptor.handle_events_with(Count(Arc::clone(&seen)));
+        disruptor.handle_events_with(Count(Arc::clone(&seen)));
+        let mut tasks = Vec::new();
+        let started = panic::catch_unwind(AssertUnwindSafe(|| {
+            disruptor.start_with(|run| {
+                if !tasks.is_empty() {
+                    panic!("no more tasks");
+                }
+                tasks.push(thread::spawn(run));
+            })
+        }));
+        assert!(started.is_err(), "the start returned a producer");
+        assert_eq!(tasks.len(), 1);
+        tasks.into_iter().all(|task| task.join().is_ok())
+    });
+    assert!(ended, "the task that was started panicked");
 }

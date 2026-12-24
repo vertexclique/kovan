@@ -128,6 +128,14 @@ Every crate goes to 0.2.7.
   (`a_channel_whose_value_panics_on_drop_drops_the_rest`,
   `a_waiter_that_panics_on_drop_leaves_the_others_dropped`,
   `a_rendezvous_drops_a_parked_value_that_panics`).
+- kovan-queue: a `Disruptor::start` or `start_with` that panics half way ends the consumers it
+  had started. They were left running for the rest of the process, each on a whole processor
+  with the default wait strategy, when the system refused a thread, the program's `spawn`
+  failed, or the starting thread got no thread ID. The producer is now made before the first
+  consumer is started, so the unwinding alerts and joins them, and the step that needs a thread
+  ID comes before any consumer runs. In 0.2.6 as well. Tests:
+  `kovan-queue/tests/disruptor_start_with.rs`
+  (`a_start_that_panics_half_way_ends_the_tasks_it_started`) and `kovan-queue/tests/no_id.rs`.
 - kovan-queue: a handler that panics stops its disruptor. The panic ended the handler's
   consumer and nothing else heard of it: once the ring was full, `publish` waited for that
   consumer for good, and the drop of the `Producer` returned as if nothing had happened. Now a

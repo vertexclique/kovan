@@ -188,6 +188,36 @@ fn a_producer_with_no_id_left(multi: bool) {
     })
     .expect("a disruptor's build panicked");
     disruptor.handle_events_with(handler);
+
+    // A start with no ID: the pin of the gating list comes before any
+    // consumer is started, so none is left running without a producer.
+    let unstarted = with_no_id(move || {
+        let builder = Disruptor::builder(|| 0_u64).buffer_size(8);
+        let mut unstarted = if multi {
+            builder.multi_producer().build()
+        } else {
+            builder.build()
+        };
+        unstarted.handle_events_with(Record(Arc::new(Mutex::new(Vec::new()))));
+        unstarted
+    })
+    .expect("a disruptor's build panicked");
+    let spawned = Arc::new(Mutex::new(0_usize));
+    let counted = spawned.clone();
+    assert_said_no_id(
+        with_no_id(move || {
+            drop(unstarted.start_with(|_run| {
+                *counted.lock().unwrap_or_else(|e| e.into_inner()) += 1;
+            }))
+        }),
+        "a start",
+    );
+    assert_eq!(
+        *spawned.lock().unwrap_or_else(|e| e.into_inner()),
+        0,
+        "a consumer was started by a start that failed"
+    );
+
     let producer = holders[0].run(move || Arc::new(Mutex::new(support::start(disruptor))));
     let publish = |producer: &Arc<Mutex<support::Started<u64>>>, value: u64| {
         let producer = producer.clone();
