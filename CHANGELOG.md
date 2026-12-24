@@ -125,6 +125,13 @@ Every crate goes to 0.2.7.
   thread ID in use a drop on a thread that held none panicked and left the map's entries
   allocated. They read through exclusive access now (`kovan::Atomic::load_mut`). Tests:
   `kovan-map/tests/no_id.rs`.
+- kovan-map: a `clear` or a resize that found no thread ID no longer blocks later writes. `clear`
+  of both maps, and the resize a write starts, took the resize latch and then pinned: the pin
+  panicked, the latch stayed taken, and a later `clear` or write waited for good. The latch is let
+  go now when what was done under it panics, so an operation that panics for want of an ID leaves
+  the map as it was. Tests:
+  `kovan-map/tests/no_id.rs`, `kovan-map/src/hashmap/tests.rs` and
+  `kovan-map/src/hopscotch/tests.rs` (`a_resize_with_no_thread_id_leaves_the_latch_free`).
 
 ### Added
 

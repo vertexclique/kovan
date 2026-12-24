@@ -6,7 +6,7 @@ extern crate alloc;
 
 use super::table::{Entry, GUARD, Table, Walk, Word, hop_bit};
 use super::{HopscotchMap, MIN_CAPACITY, NEIGHBORHOOD_SIZE};
-use crate::sync::spin_hint;
+use crate::sync::{Latch, spin_hint};
 use core::hash::{BuildHasher, Hash};
 use core::sync::atomic::Ordering;
 use kovan::{Shared, alloc_node, drop_node, pin, retire_node};
@@ -102,6 +102,9 @@ where
         {
             return;
         }
+        // The writer that asks for a resize dropped its guard, so after its thread's exit the
+        // pin below claims a thread ID anew, and panics with none left.
+        let latch = Latch(&self.resizing);
 
         let mut new_capacity = new_capacity.next_power_of_two().max(MIN_CAPACITY);
         let guard = pin();
@@ -109,7 +112,7 @@ where
         let old_table = unsafe { &*old_table_ptr.as_raw() };
 
         if old_table.capacity == new_capacity {
-            self.resizing.store(false, Ordering::Release);
+            drop(latch);
             return;
         }
 
@@ -135,7 +138,7 @@ where
         let mut undo = Undo {
             old: old_table,
             new: core::ptr::null_mut(),
-            latch: &self.resizing,
+            latch,
         };
         let published = loop {
             let new_table = alloc_node(Table::new(new_capacity));
@@ -152,7 +155,7 @@ where
             }
             new_capacity *= 2;
         };
-        core::mem::forget(undo);
+        let latch = undo.finish();
 
         match published {
             // The new table starts with no failed shrink (`Table::new` sets its `shrink_at`).
@@ -178,7 +181,7 @@ where
             }
         }
 
-        self.resizing.store(false, Ordering::Release);
+        drop(latch);
     }
 
     /// Copy every entry of `old` (whose writers are held) into `new`, unpublished: `false` when
@@ -209,7 +212,17 @@ where
 struct Undo<'a, K: 'static, V: 'static> {
     old: &'a Table<K, V>,
     new: *mut Table<K, V>,
-    latch: &'a crate::sync::AtomicBool,
+    /// Let go after the rest is undone, as a field drops after its struct's `drop`.
+    latch: Latch<'a>,
+}
+
+impl<'a, K, V> Undo<'a, K, V> {
+    /// The latch of a resize whose copy finished: nothing is undone.
+    fn finish(self) -> Latch<'a> {
+        let me = core::mem::ManuallyDrop::new(self);
+        // SAFETY: `me` is never dropped, so the latch moves out once.
+        unsafe { core::ptr::read(&me.latch) }
+    }
 }
 
 impl<K: 'static, V: 'static> Drop for Undo<'_, K, V> {
@@ -225,6 +238,5 @@ impl<K: 'static, V: 'static> Drop for Undo<'_, K, V> {
                 .control
                 .fetch_and(!GUARD, Ordering::Release);
         }
-        self.latch.store(false, Ordering::Release);
     }
 }

@@ -17,7 +17,7 @@ use super::node::{FROZEN, Node, is_frozen, is_held, is_marked, ptr, with, word};
 use super::table::TableRef;
 use super::{HashMap, MIN_CAPACITY};
 use crate::MaybeSend;
-use crate::sync::spin_hint;
+use crate::sync::{Latch, spin_hint};
 use core::hash::{BuildHasher, Hash};
 use core::sync::atomic::Ordering;
 use kovan::{Atomic, Guard, Shared, alloc_node, pin, retire_node};
@@ -49,6 +49,9 @@ where
         {
             return;
         }
+        // The writer that asks for a resize dropped its guard, so after its thread's exit the
+        // pin below claims a thread ID anew, and panics with none left.
+        let mut latch = Latch(&self.resizing);
         let new_capacity = new_capacity
             .next_power_of_two()
             .max(MIN_CAPACITY)
@@ -64,16 +67,16 @@ where
                 old,
                 new,
                 guard: &guard,
-                latch: &self.resizing,
+                latch,
             };
             let copied = Self::migrate(old, Some(new), &guard);
-            core::mem::forget(undo);
+            latch = undo.finish();
             // Relaxed: the table's publication below releases it.
             new.count().store(copied as isize, Ordering::Relaxed);
             self.publish(old, new);
         }
         drop(guard);
-        self.resizing.store(false, Ordering::Release);
+        drop(latch);
     }
 
     /// Clears the map, removing all key-value pairs.
@@ -88,12 +91,13 @@ where
         {
             spin_hint();
         }
+        let latch = Latch(&self.resizing);
         let guard = pin();
         let old = self.table_ref(&guard);
         Self::migrate(old, None, &guard);
         self.publish(old, TableRef::alloc(old.capacity()));
         drop(guard);
-        self.resizing.store(false, Ordering::Release);
+        drop(latch);
     }
 
     /// Freeze `link` and return its frozen word. A held link is waited for: only its holder
@@ -176,19 +180,28 @@ where
 /// Undoes a migration that unwinds (a clone of a key or value panicked in it): the links it
 /// froze in the old table thawed, the new table (no other thread ever saw it) freed with the
 /// copies made so far, and the latch let go, so the map goes on with its old table.
-struct Undo<'a, K: 'static, V: 'static> {
+struct Undo<'a, 'm, K: 'static, V: 'static> {
     old: TableRef<K, V>,
     new: TableRef<K, V>,
     guard: &'a Guard,
-    latch: &'a crate::sync::AtomicBool,
+    /// Let go after the rest is undone, as a field drops after its struct's `drop`.
+    latch: Latch<'m>,
 }
 
-impl<K: 'static, V: 'static> Drop for Undo<'_, K, V> {
+impl<'m, K, V> Undo<'_, 'm, K, V> {
+    /// The latch of a migration that finished: nothing is undone.
+    fn finish(self) -> Latch<'m> {
+        let me = core::mem::ManuallyDrop::new(self);
+        // SAFETY: `me` is never dropped, so the latch moves out once.
+        unsafe { core::ptr::read(&me.latch) }
+    }
+}
+
+impl<K: 'static, V: 'static> Drop for Undo<'_, '_, K, V> {
     fn drop(&mut self) {
         thaw_links(self.old, self.guard);
         // SAFETY: never published, so this thread alone reaches it and its copies.
         unsafe { self.new.free() };
-        self.latch.store(false, Ordering::Release);
     }
 }
 

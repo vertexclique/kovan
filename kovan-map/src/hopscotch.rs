@@ -24,8 +24,8 @@
 extern crate alloc;
 
 use crate::MaybeSend;
-use crate::sync::spin_hint;
 use crate::sync::{AtomicBool, AtomicUsize};
+use crate::sync::{Latch, spin_hint};
 use core::borrow::Borrow;
 use core::hash::{BuildHasher, Hash};
 use core::sync::atomic::Ordering;
@@ -484,6 +484,7 @@ where
         {
             spin_hint();
         }
+        let latch = Latch(&self.resizing);
 
         let guard = pin();
         let table_ptr = self.table.load(Ordering::Acquire, &guard);
@@ -524,7 +525,7 @@ where
             .shrink_at
             .store(shrink_at(table.capacity), Ordering::Relaxed);
         Self::release_writers(table);
-        self.resizing.store(false, Ordering::Release);
+        drop(latch);
     }
 
     /// Returns `true` if the key is present.

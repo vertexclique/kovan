@@ -14,6 +14,17 @@ pub(crate) use kovan::AtomicU64;
 #[cfg(feature = "shuttle")]
 pub(crate) use shuttle::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, AtomicUsize};
 
+/// A resize latch that has been taken. Dropping it lets the latch go, also while a panic unwinds
+/// (a `pin()` with no thread ID left), so later writers do not wait for it for good.
+pub(crate) struct Latch<'a>(pub(crate) &'a AtomicBool);
+
+impl Drop for Latch<'_> {
+    #[inline(always)]
+    fn drop(&mut self) {
+        self.0.store(false, core::sync::atomic::Ordering::Release);
+    }
+}
+
 /// The pause of a thread spinning on a condition another thread clears (a resize in flight, a
 /// held home guard).
 ///
