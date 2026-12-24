@@ -807,3 +807,77 @@ mod turns {
         assert_eq!(said(failed.as_ref()), "thread 0: the first");
     }
 }
+
+mod interposed {
+    use kovan_mvcc::{LockInfo, LockType, MvccError, Storage, TimestampOracle};
+    use kovan_pbt_ephyra::interposed::{Act, At, Name, interposed};
+    use kovan_pbt_ephyra::panics::caught;
+    use kovan_pbt_ephyra::serial;
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    use std::sync::{Arc, Mutex};
+
+    #[test]
+    fn a_plan_acts_at_its_call_on_the_right_side_of_it_and_once() {
+        let _serial = serial();
+        for after in [false, true] {
+            let (storage, _, plan) = interposed();
+            let seen = Arc::new(Mutex::new(Vec::new()));
+            let (inside, record) = (Arc::clone(&storage), Arc::clone(&seen));
+            let look = Box::new(move || {
+                let found = inside.get_data(b"k", 2).is_some();
+                record.lock().unwrap().push(found);
+            });
+            let act = if after {
+                Act::After(look)
+            } else {
+                Act::Before(look)
+            };
+            plan.arm(At::Storage(Name::PutData, 2), act);
+            storage.put_data(b"k", 1, Arc::new(vec![1]));
+            assert!(seen.lock().unwrap().is_empty(), "it acted a call early");
+            storage.put_data(b"k", 2, Arc::new(vec![2]));
+            storage.put_data(b"k", 3, Arc::new(vec![3]));
+            assert_eq!(*seen.lock().unwrap(), [after]);
+            assert!(plan.disarm());
+        }
+    }
+
+    #[test]
+    fn a_plan_fails_panics_and_names_another_transaction() {
+        let _serial = serial();
+        let (storage, oracle, plan) = interposed();
+        let lock = LockInfo {
+            txn_id: 7,
+            start_ts: 1,
+            primary_key: Arc::from(&b"k"[..]),
+            lock_type: LockType::Put,
+            short_value: None,
+        };
+        plan.arm(At::Storage(Name::PutLock, 1), Act::Fail);
+        assert!(matches!(
+            storage.put_lock(b"k", lock.clone()),
+            Err(MvccError::StorageError(_))
+        ));
+        assert_eq!(storage.get_lock(b"k"), None, "a failed call went through");
+        storage
+            .put_lock(b"k", lock.clone())
+            .expect("the lock is free");
+        plan.arm(At::Storage(Name::GetLock, 1), Act::Foreign);
+        let found = storage.get_lock(b"k").expect("the lock is there");
+        assert_ne!(found.txn_id, 7);
+        assert_eq!(storage.get_lock(b"k"), Some(lock));
+        plan.arm(At::Storage(Name::DeleteLock, 1), Act::Panic);
+        assert!(caught(|| storage.delete_lock(b"k")).is_err());
+        assert!(storage.get_lock(b"k").is_some(), "the inner call was made");
+        plan.arm(At::Oracle(2), Act::Panic);
+        assert_eq!(oracle.last(), 0);
+        let first = oracle.get_timestamp();
+        assert_eq!(oracle.last(), first);
+        assert!(!plan.disarm(), "nothing happened yet");
+
+        let refused = catch_unwind(AssertUnwindSafe(|| {
+            plan.arm(At::Storage(Name::PutWrite, 1), Act::Fail);
+        }));
+        assert!(refused.is_err(), "`put_write` cannot fail");
+    }
+}

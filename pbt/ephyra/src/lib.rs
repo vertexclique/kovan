@@ -23,6 +23,7 @@
 pub mod channels;
 pub mod hashers;
 pub mod heap;
+pub mod interposed;
 pub mod kinds;
 pub mod late;
 pub mod lin;
