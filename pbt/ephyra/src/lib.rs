@@ -21,6 +21,7 @@
 //! property's name after [`CASE_LIMIT`].
 
 pub mod heap;
+pub mod kinds;
 pub mod nodes;
 pub mod panics;
 
@@ -340,6 +341,7 @@ pub struct Ledger {
     first: u64,
     double_drops: usize,
     dead_reads: usize,
+    nothings: isize,
 }
 
 impl Ledger {
@@ -349,6 +351,7 @@ impl Ledger {
             first: MADE.load(Ordering::SeqCst),
             double_drops: DOUBLE_DROPS.load(Ordering::SeqCst),
             dead_reads: DEAD_READS.load(Ordering::SeqCst),
+            nothings: kinds::nothings(),
         })
     }
 
@@ -362,9 +365,15 @@ impl Ledger {
         alive().contains(&id)
     }
 
-    /// How many of the case's values are alive.
+    /// How many of the case's values are alive, the zero-sized ones included.
     pub fn live(&self) -> usize {
-        alive().range(self.first..).count()
+        let tracked = alive().range(self.first..).count();
+        tracked.saturating_add_signed(self.nothings())
+    }
+
+    /// How many more [`kinds::Nothing`]s are alive than when the case began.
+    fn nothings(&self) -> isize {
+        kinds::nothings() - self.nothings
     }
 
     /// How many values were dropped a second time since the case began.
@@ -388,6 +397,10 @@ impl Ledger {
             }
             thread::yield_now();
         }
+        assert!(
+            self.nothings() >= 0,
+            "{what}: a zero-sized value was dropped twice"
+        );
         let live = self.live();
         assert!(
             live <= expected,

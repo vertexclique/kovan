@@ -390,3 +390,49 @@ mod nodes {
         ledger.settle(0, "after both nodes were replaced");
     }
 }
+
+mod kinds {
+    use kovan_pbt_ephyra::kinds::{Aligned, Kind, Large, Nothing};
+    use kovan_pbt_ephyra::{Ledger, Tracked, said, serial};
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+
+    fn lives_are_counted<V: Kind>(tag: Option<u64>) {
+        let ledger = Ledger::new();
+        let value = V::make(&ledger, 5);
+        let copy = value.clone();
+        assert!(value == copy, "{}", V::NAME);
+        assert_eq!(copy.tag(), tag, "{}", V::NAME);
+        assert_eq!(ledger.live(), 2, "{}", V::NAME);
+        drop((value, copy));
+        ledger.settle(0, V::NAME);
+    }
+
+    #[test]
+    fn every_kind_is_counted() {
+        let _serial = serial();
+        lives_are_counted::<Tracked>(Some(5));
+        lives_are_counted::<Nothing>(None);
+        lives_are_counted::<Large>(Some(5));
+        lives_are_counted::<Aligned>(Some(5));
+    }
+
+    #[test]
+    fn a_zero_sized_value_dropped_twice_and_a_torn_large_one_are_reported() {
+        let _serial = serial();
+        let ledger = Ledger::new();
+        let nothing = Nothing::make(&ledger, 0);
+        // SAFETY: a `Nothing` owns no memory: the copy is one drop too many and nothing else.
+        drop(unsafe { std::ptr::read(&nothing) });
+        drop(nothing);
+        let settled = catch_unwind(AssertUnwindSafe(|| ledger.settle(0, "twice")))
+            .expect_err("a second drop passed");
+        assert_eq!(
+            said(settled.as_ref()),
+            "twice: a zero-sized value was dropped twice"
+        );
+
+        let mut large = Large::make(&ledger, 3);
+        large.words[511] ^= 1;
+        assert!(catch_unwind(AssertUnwindSafe(|| large.tag())).is_err());
+    }
+}

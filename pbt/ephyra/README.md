@@ -103,6 +103,7 @@ checks each of them, that it reports what it is there to catch included.
 | `nodes` | Cells of retired nodes: publish, exchange, read under a guard, and look again at what a guard loaded |
 | `panics` | A panic injected at a chosen call of a clone, a drop, a hash or a closure, and caught apart from any other panic |
 | `heap` | The blocks and bytes the threads of a case hold, and a check that rounds of calls do not grow them |
+| `kinds` | Values of every shape: 16 bytes, zero-sized, 4 KiB, aligned to 128 |
 
 ## Adding a property
 
