@@ -29,6 +29,7 @@ pub mod lin;
 pub mod maps;
 pub mod nodes;
 pub mod panics;
+pub mod turns;
 pub mod wakers;
 
 use std::alloc::{GlobalAlloc, Layout, System};

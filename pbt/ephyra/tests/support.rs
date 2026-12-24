@@ -712,3 +712,98 @@ mod channels {
         }
     }
 }
+
+mod turns {
+    use kovan_mvcc::{BackoffAction, BackoffStrategy};
+    use kovan_pbt_ephyra::turns::{Waits, alone, in_turns, moved, point, wait};
+    use kovan_pbt_ephyra::{DEADLINE, said, serial};
+    use std::collections::BTreeSet;
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::Instant;
+
+    /// The order in which two threads of three steps ran under `schedule`.
+    fn order(schedule: &[(u8, u8)]) -> Vec<usize> {
+        let ran = Mutex::new(Vec::new());
+        in_turns(schedule, vec![0, 1], |_, thread| {
+            for _ in 0..3 {
+                point();
+                ran.lock().unwrap().push(thread);
+            }
+        });
+        ran.into_inner().unwrap()
+    }
+
+    #[test]
+    fn every_order_of_two_threads_of_three_steps_has_a_schedule() {
+        let _serial = serial();
+        let mut orders = BTreeSet::new();
+        // Six entries of 0..=3 points each.
+        for code in 0..4u32.pow(6) {
+            let schedule: Vec<(u8, u8)> = (0..6)
+                .map(|at| ((code / 4u32.pow(at) % 4) as u8, 0))
+                .collect();
+            orders.insert(order(&schedule));
+        }
+        assert_eq!(orders.len(), 20, "{orders:?}");
+    }
+
+    #[test]
+    fn without_a_schedule_the_threads_run_one_after_another() {
+        let _serial = serial();
+        assert_eq!(order(&[]), [0, 0, 0, 1, 1, 1]);
+        assert_eq!(order(&[(0, 0)]), [1, 1, 1, 0, 0, 0]);
+    }
+
+    #[test]
+    fn threads_that_wait_for_each_other_fail_at_once() {
+        let _serial = serial();
+        let began = Instant::now();
+        let failed = catch_unwind(|| in_turns(&[], vec![(), ()], |_, ()| wait()))
+            .expect_err("two threads that wait for each other went on");
+        assert!(
+            said(failed.as_ref()).contains("every thread waits and nothing moves"),
+            "{}",
+            said(failed.as_ref())
+        );
+        assert!(began.elapsed() < DEADLINE);
+    }
+
+    #[test]
+    fn a_waiting_thread_goes_on_after_a_move_and_no_one_enters_alone() {
+        let _serial = serial();
+        let (done, inside) = (AtomicBool::new(false), AtomicBool::new(false));
+        // The turn moves at the first point of whoever holds it, four times over.
+        let schedule = [(0, 0); 4];
+        in_turns(&schedule, vec![0, 1], |_, thread| {
+            alone(|| {
+                assert!(!inside.swap(true, Ordering::SeqCst), "two are alone");
+                alone(point);
+                point();
+                inside.store(false, Ordering::SeqCst);
+            });
+            if thread == 0 {
+                while !done.load(Ordering::SeqCst) {
+                    assert_eq!(Waits.backoff(0), BackoffAction::Retry);
+                }
+            } else {
+                point();
+                done.store(true, Ordering::SeqCst);
+                moved();
+            }
+        });
+    }
+
+    #[test]
+    fn a_thread_that_panics_gives_its_turn_away() {
+        let _serial = serial();
+        let failed = catch_unwind(AssertUnwindSafe(|| {
+            in_turns(&[], vec![0, 1], |_, thread| {
+                assert!(thread == 1, "the first")
+            })
+        }))
+        .expect_err("the panic was lost");
+        assert_eq!(said(failed.as_ref()), "thread 0: the first");
+    }
+}

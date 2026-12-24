@@ -110,6 +110,7 @@ checks each of them, that it reports what it is there to catch included.
 | `wakers` | A waker that counts its wakes, and an executor with a deadline |
 | `maps` | Both maps behind one trait |
 | `channels` | Both channel flavors behind one pair of handles, and every way to send and to receive |
+| `turns` | Threads that run one at a time, in an order the case chooses |
 
 ## Adding a property
 
