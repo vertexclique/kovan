@@ -87,6 +87,13 @@ Every crate goes to 0.2.7.
   panicked, and the values still in it and its segments were leaked. The drop owns the queue
   alone and reads it without a pin now, so it needs no thread ID. Test:
   `kovan-queue/tests/no_id.rs` (`a_seg_queue_with_no_id_left`).
+- kovan-queue: with every thread ID in use, a publish on a thread that had none claimed its
+  sequence and then panicked in its `pin()`. With a single producer the next publish handed the
+  handlers a slot that nobody wrote; with many producers no handler got past the lost sequence,
+  and the producer's drop did not return. Both sequencers pin before they claim now, and read
+  the gating sequences under that pin: nothing is claimed, the closure is dropped unrun and the
+  panic continues. Tests: `kovan-queue/tests/no_id.rs` (`a_single_producer_with_no_id_left`,
+  `a_multi_producer_with_no_id_left`).
 
 ### Added
 

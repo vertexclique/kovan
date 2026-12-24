@@ -108,14 +108,16 @@ impl SingleProducerSequencer {
 
 impl Sequencer for SingleProducerSequencer {
     fn next(&self) -> i64 {
+        // Pinned before the claim: a pin that panics (no thread ID left)
+        // claims nothing.
+        let guard = kovan::pin();
         let next = self.next_sequence.get() + 1;
         self.next_sequence.set(next);
 
         let wrap_point = next - self.buffer_size as i64;
-        // Load the gating-sequence list once; the AtomGuard keeps the
-        // snapshot alive (epoch-protected) for the duration of this call.
-        let gating_guard = self.gating_sequences.load();
-        let gating_sequences: &[Arc<Sequence>] = gating_guard.as_slice();
+        // Load the gating-sequence list once; the guard keeps the snapshot
+        // alive (epoch-protected) for the duration of this call.
+        let gating_sequences: &[Arc<Sequence>] = self.gating_sequences.load_with(&guard).as_slice();
 
         let min_seq =
             |seqs: &[Arc<Sequence>]| seqs.iter().map(|s| s.get()).min().unwrap_or(i64::MAX);
@@ -200,12 +202,13 @@ impl MultiProducerSequencer {
 
 impl Sequencer for MultiProducerSequencer {
     fn next(&self) -> i64 {
+        // Pinned before the claim, as for one producer.
+        let guard = kovan::pin();
         let current = self.claim_sequence.fetch_add(1, Ordering::SeqCst);
         let next = current + 1;
 
         let wrap_point = next - self.buffer_size as i64;
-        let gating_guard = self.gating_sequences.load();
-        let gating_sequences: &[Arc<Sequence>] = gating_guard.as_slice();
+        let gating_sequences: &[Arc<Sequence>] = self.gating_sequences.load_with(&guard).as_slice();
 
         let min_seq =
             |seqs: &[Arc<Sequence>]| seqs.iter().map(|s| s.get()).min().unwrap_or(i64::MAX);
