@@ -83,11 +83,6 @@ Every crate goes to 0.2.7.
   std-free paths (`.github/workflows/no-std.sh`), and `kovan/tests/local.rs`,
   `kovan/tests/local_std.rs`, `kovan/tests/single_thread.rs`, `kovan/tests/destructor_panic.rs`,
   `kovan/src/guard/tests/local.rs`.
-- kovan-stm builds without the standard library (`default-features = false`, with `alloc`): the
-  new `std` feature, on by default, forwards to kovan and kovan-map, and `recycle` and `shuttle`
-  turn it on. Without it a transaction that waits to retry runs `kovan::yield_now()`; with it
-  nothing changes. Tests: `kovan-stm/src/lib.rs` and the crate's suite run with
-  `--no-default-features`.
 - kovan: `kovan::yield_now()`, what a thread runs while it waits for another thread: the
   operating system's yield with `std`, and without it the function named in the program's
   `kovan::local!` line after `yield:`, or a spin hint. Test: `kovan/tests/local.rs`
@@ -102,6 +97,11 @@ Every crate goes to 0.2.7.
   turn `std` on. With `std` nothing changes. Tests: the crate's suite runs with
   `--no-default-features`, and `a_pause_runs_the_wait_hook_once`,
   `a_backoff_runs_the_wait_hook_once` and `the_built_in_hasher_is_fold_hash_with_its_fixed_seed`.
+- kovan-stm builds without the standard library (`default-features = false`, with `alloc`): the
+  new `std` feature, on by default, forwards to kovan and kovan-map, and `recycle` and `shuttle`
+  turn it on. Without it a transaction that waits to retry runs `kovan::yield_now()`; with it
+  nothing changes. Tests: `kovan-stm/src/lib.rs` and the crate's suite run with
+  `--no-default-features`.
 - kovan-queue builds without the standard library (`default-features = false`). `std` is a new
   feature, on by default; `recycle` and `shuttle` turn it on. Without it everything is there but
   `Disruptor::start`, a waiting thread calls `kovan::yield_now()`, and `BlockingWaitStrategy`
@@ -115,7 +115,7 @@ Every crate goes to 0.2.7.
   it has with `std`. A blocking call has no thread to park or to put to sleep: it looks, runs
   `kovan::yield_now()` and looks again. `select!` works in a `no_std` caller, and its expansion
   no longer brings `Arc`, `Ordering`, `fence` and `Signal` into the caller's arms. With `std`
-  nothing changes. Tests: `kovan-channel/tests/without_std.rs`, the crate's whole suite run with
+  nothing else changes. Tests: `kovan-channel/tests/without_std.rs`, the crate's whole suite run with
   `--no-default-features`, and `kovan-channel/tests/select_test.rs`
   (`a_select_arm_keeps_its_callers_names`).
 - kovan-channel: `kovan_channel::Instant` and `kovan_channel::clock!(f)`, the time source of a
@@ -131,6 +131,13 @@ Every crate goes to 0.2.7.
   kovan linked `std` with its default features off as well, so such a program built and ran. It
   now fails to link, naming the symbol `_kovan_local`, until it turns `std` on
   (`features = ["std"]`) or names its threads' state with `kovan::local!`.
+- kovan-map: `default-features = false` now builds kovan without the standard library too, so
+  such a program needs the `kovan::local!` line, or `features = ["std"]`. The other crates had
+  no `std` feature to turn off.
+- kovan-channel: a `select!` that waits no longer brings the names `Arc`, `Ordering`, `fence`
+  and `Signal` into its arms: it names them by their full paths, so the macro works in a caller
+  without `std`, and a caller's own `Ordering` or `Signal` is no longer hidden inside an arm. An
+  arm that used one of the four without importing it needs the import now.
 - kovan: a guard that is never dropped (`mem::forget`) keeps its thread ID and its reservation
   for the rest of the process, where its thread's exit used to end both. Such a guard holds
   what was born by the epoch of its `pin()`, as a guard held for good always did while its

@@ -271,24 +271,21 @@ fn task_main() {
   `unsafe-assume-single-core`), or a task that interrupts the holder of that
   lock waits for it for good.
 
-`kovan-queue` builds there too, with `default-features = false`: everything
-but `Disruptor::start`, which spawns threads. `Disruptor::start_with` hands each
-handler's loop to a task or thread that the program spawns.
+The crates on top build the same way, each with `default-features = false`:
 
-CI builds `kovan` for `x86_64-unknown-none` and `thumbv7em-none-eabihf`, and
-runs the crate's whole test suite through the std-free paths
+| Crate | Without `std` | The program adds |
+|-------|---------------|------------------|
+| `kovan-map` | both maps, every constructor, the same hashing | nothing |
+| `kovan-stm` | everything | nothing |
+| `kovan-queue` | everything but `Disruptor::start`, which spawns threads; `Disruptor::start_with` hands each handler's loop to a task or thread the program spawns | nothing |
+| `kovan-channel` | everything; a blocking call looks, runs `yield:` and looks again in place of parking | `kovan_channel::clock!(f)` if it uses `after`, `tick` or `Instant::now()`: `f` gives the time since a fixed point |
+| `kovan-mvcc` | needs `std` | |
+
+Wherever one of them waits for another thread, it runs `yield:`.
+
+CI builds each of them for `x86_64-unknown-none` and `thumbv7em-none-eabihf`,
+and runs each crate's whole test suite through the std-free paths
 (`.github/workflows/no-std.sh`).
-
-`kovan-map` builds the same way (`default-features = false`): both maps with
-all their constructors and the same hashing, and every wait for another thread
-goes through `yield:`.
-
-`kovan-stm` builds the same way (`default-features = false`, with `alloc`). A
-transaction that waits to retry runs `kovan::yield_now()`.
-`kovan-channel` builds the same way, with every item it has with `std`. Its
-blocking calls run `kovan::yield_now()` between looks in place of parking, and
-`after`, `tick` and `kovan_channel::Instant::now()` need one more line,
-`kovan_channel::clock!(f)`, where `f` gives the time since a fixed point.
 
 ### Per-crate wasm support
 
