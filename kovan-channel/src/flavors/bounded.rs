@@ -192,7 +192,7 @@ impl<T: 'static> Sender<T> {
             if self.is_disconnected() {
                 return;
             }
-            let len = self.inner.len.load(Ordering::Relaxed);
+            let mut len = self.inner.len.load(Ordering::Relaxed);
             if len >= self.inner.capacity {
                 // Register unconditionally, then recheck -- the loss-free
                 // wakeup protocol documented in `crate::waitlist`.
@@ -216,33 +216,44 @@ impl<T: 'static> Sender<T> {
 
             // Try to reserve a slot. Pinned first: a pin that finds no thread
             // ID panics, and must leave no slot reserved and no ticket taken.
+            // One guard serves every attempt of this send, until it wins or
+            // finds the channel full.
             let guard = pin();
-            if self
-                .inner
-                .len
-                .compare_exchange(len, len + 1, Ordering::Acquire, Ordering::Relaxed)
-                .is_ok()
-            {
-                // A rendezvous: the slot let this send in alone, so its
-                // ticket is its value's place in the order of the values.
-                let ticket = self.ticket();
-                // Success, send the message
-                self.inner.sender.send_pinned(t, &guard);
-                // Nothing below may wait under it.
-                drop(guard);
+            loop {
+                if self
+                    .inner
+                    .len
+                    .compare_exchange(len, len + 1, Ordering::Acquire, Ordering::Relaxed)
+                    .is_ok()
+                {
+                    // A rendezvous: the slot let this send in alone, so its
+                    // ticket is its value's place in the order of the values.
+                    let ticket = self.ticket();
+                    // Success, send the message
+                    self.inner.sender.send_pinned(t, &guard);
+                    // Nothing below may wait under it.
+                    drop(guard);
 
-                // Notify one receiver
-                wakeup_fence();
-                self.inner.receivers.notify_one();
+                    // Notify one receiver
+                    wakeup_fence();
+                    self.inner.receivers.notify_one();
 
-                if let (Some(r), Some(ticket)) = (&self.inner.rendezvous, ticket) {
-                    self.wait_taken(r, ticket);
+                    if let (Some(r), Some(ticket)) = (&self.inner.rendezvous, ticket) {
+                        self.wait_taken(r, ticket);
+                    }
+                    return;
                 }
-                return;
+                // Failed to reserve: back off and look again.
+                backoff.snooze();
+                if self.is_disconnected() {
+                    return;
+                }
+                len = self.inner.len.load(Ordering::Relaxed);
+                if len >= self.inner.capacity {
+                    // Full: the guard goes before this send waits.
+                    break;
+                }
             }
-            // Failed to reserve, retry
-            drop(guard);
-            backoff.snooze();
         }
     }
     /// A rendezvous send's ticket, once its slot is reserved.

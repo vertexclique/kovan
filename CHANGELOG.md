@@ -253,6 +253,10 @@ Every crate goes to 0.2.7.
 
 ### Changed
 
+- kovan-channel: a blocking `send` on a bounded channel pins once. It takes its guard before it
+  reserves a place, keeps it over the reservations it loses to other senders, and lets it go
+  before it waits on a full channel. Tests: `kovan-channel/tests/parked_receivers.rs`
+  (`parked_senders_hold_nothing_back`).
 - kovan-stm: a transaction that reads a variable and stores it runs 1,306 instructions where
   0.2.6 runs 1,393 (`tools/perf-ab`, `stm`). A commit whose transaction wrote every variable it
   read no longer walks its read set: each of those reads is checked under its variable's lock,

@@ -4,6 +4,10 @@
 //! park on an empty channel; one thread elsewhere retires a value born
 //! before they pinned and flushes; the value is freed while they all stay
 //! parked.
+//!
+//! Senders waiting in `send()` on a full channel hold nothing back either: a
+//! send keeps one guard over the reservations it loses, and lets it go
+//! before it waits.
 
 #[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "support/clock.rs"]
@@ -12,7 +16,8 @@ mod clock;
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 
-use kovan_channel::unbounded;
+use kovan_channel::{bounded, unbounded};
+use std::cell::Cell;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Barrier};
 use std::thread;
@@ -104,6 +109,66 @@ fn parked_receivers_hold_nothing_back() {
         .collect();
     got.sort_unstable();
     assert_eq!(got, (0..RECEIVERS as u64).collect::<Vec<_>>());
+    drop(atom);
+    kovan::flush();
+    assert!(eventually(|| live.load(Ordering::SeqCst) == 0));
+}
+
+/// Senders that race for the places of a bounded channel.
+const SENDERS: usize = 36;
+
+/// The places they race for; the other senders wait.
+const ROOM: usize = 4;
+
+#[test]
+#[cfg_attr(miri, ignore)] // threads
+fn parked_senders_hold_nothing_back() {
+    let live = Arc::new(AtomicUsize::new(0));
+    // Allocated before any sender pins, as above.
+    let atom = Arc::new(kovan::Atom::new(Val::new(&live)));
+    let (tx, rx) = bounded::<u64>(ROOM);
+    let start = Arc::new(Barrier::new(SENDERS));
+    let sent = Arc::new(AtomicUsize::new(0));
+    let senders: Vec<_> = (0..SENDERS as u64)
+        .map(|i| {
+            let (tx, start, sent) = (tx.clone(), Arc::clone(&start), Arc::clone(&sent));
+            thread::spawn(move || {
+                start.wait();
+                tx.send(i);
+                sent.fetch_add(1, Ordering::SeqCst);
+            })
+        })
+        .collect();
+    // The channel is full for good: every other sender waits, or is about
+    // to, many of them after a reservation lost under a guard.
+    assert!(eventually(|| sent.load(Ordering::SeqCst) == ROOM));
+    // Each round retires the value of the round before it. A sender that
+    // waited under a guard would keep the value that was current when it
+    // pinned, and the count would never come back to one.
+    let quiet = Cell::new(0);
+    assert!(
+        eventually(|| {
+            let (stored, counted) = (Arc::clone(&atom), Arc::clone(&live));
+            thread::spawn(move || {
+                stored.store(Val::new(&counted));
+                kovan::flush();
+            })
+            .join()
+            .unwrap();
+            let held = live.load(Ordering::SeqCst) != 1;
+            quiet.set(if held { 0 } else { quiet.get() + 1 });
+            quiet.get() == 20
+        }),
+        "a retired value waited for senders parked in send()"
+    );
+    let mut got: Vec<u64> = (0..SENDERS)
+        .map(|_| rx.recv().expect("a receive found the channel closed"))
+        .collect();
+    for sender in senders {
+        sender.join().unwrap();
+    }
+    got.sort_unstable();
+    assert_eq!(got, (0..SENDERS as u64).collect::<Vec<_>>());
     drop(atom);
     kovan::flush();
     assert!(eventually(|| live.load(Ordering::SeqCst) == 0));
