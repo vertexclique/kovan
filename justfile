@@ -265,4 +265,4 @@ proofs: tla-all lean-check-sorry lean lean-check-axioms
 # ---------------------------------------------------------------- all of CI
 
 # Run what CI runs, one job after another, on this machine; miri last, since it cleans the build directory (hours)
-ci: fmt-check clippy clippy-no-std build test-release bench-build test test-nightly shuttle first-use no-std pbt pbt-asan semver wasm-build wasm-clippy wasm-test-all test-i686 width-check tla-all lean-check-sorry lean lean-check-axioms miri
+ci: fmt-check clippy clippy-no-std build test-release bench-build test test-nightly shuttle first-use no-std pbt pbt-nightly pbt-32 pbt-asan semver wasm-build wasm-clippy wasm-test-all test-i686 width-check tla-all lean-check-sorry lean lean-check-axioms miri
