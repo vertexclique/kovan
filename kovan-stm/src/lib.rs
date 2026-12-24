@@ -6,7 +6,7 @@
 //! # Architecture
 //!
 //! This STM uses a TL2-style (Transactional Locking II) algorithm with a global
-//! version clock.
+//! version clock, one for the process: every [`Stm`] engine shares it.
 //!
 //! - **Reads**: Optimistic. No locks are acquired. Validity is checked via versioning.
 //!   Memory safety is guaranteed by Kovan's safe memory reclamation.
@@ -38,22 +38,26 @@ pub use errors::StmError;
 pub use transaction::Transaction;
 pub use var::TVar;
 
-use kovan::{AtomicU64, pin};
+use kovan::{AtomicU64, CachePadded, pin};
 
-/// The STM engine containing global state (like the version clock).
+/// The version clock of every engine: a version says when a commit was, whichever engine ran
+/// it, so engines can use a variable together. Even numbers are timestamps; an odd word in a
+/// variable means it is locked. Every commit writes the clock, so it has a cache line of its
+/// own.
+static CLOCK: CachePadded<AtomicU64> = CachePadded::new(AtomicU64::new(0));
+
+/// An STM engine: what runs transactions.
+///
+/// All engines of a process share one version clock. A variable may be used through any of
+/// them, and a transaction of one sees what the others committed, as if they were one.
 pub struct Stm {
-    /// Global version clock.
-    /// Even numbers represent stable timestamps.
-    /// Odd numbers are not used for global clock, but typically indicate locked states in vars.
-    global_clock: AtomicU64,
+    _private: (),
 }
 
 impl Stm {
     /// Create a new STM engine instance.
     pub const fn new() -> Self {
-        Self {
-            global_clock: AtomicU64::new(0),
-        }
+        Self { _private: () }
     }
 }
 
@@ -142,7 +146,7 @@ impl Stm {
                 let guard = pin();
 
                 // 2. Create transaction context
-                let mut tx = Transaction::new(self, &guard);
+                let mut tx = Transaction::new(&guard);
 
                 // 3. Run user logic
                 match f(&mut tx) {
@@ -192,7 +196,7 @@ impl Stm {
         }
     }
 
-    /// Create a new transactional variable managed by this STM.
+    /// Create a new transactional variable. Any engine's transactions may use it.
     pub fn tvar<T: Send + Sync + 'static>(&self, data: T) -> TVar<T> {
         TVar::new(data)
     }

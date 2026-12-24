@@ -1,6 +1,6 @@
 use super::node::StmNode;
 use super::var::TVarInner;
-use super::{Stm, StmError, TVar};
+use super::{CLOCK, StmError, TVar};
 use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
 use alloc::sync::Arc;
@@ -156,7 +156,6 @@ fn unlock<'e>(locked: impl Iterator<Item = &'e WriteEntry>) {
 
 /// Representation of a transaction in STM.
 pub struct Transaction<'a> {
-    stm: &'a Stm,
     guard: &'a Guard,
     /// Timestamp at the start of the transaction.
     read_version: u64,
@@ -183,11 +182,10 @@ impl<'a> Drop for Transaction<'a> {
 }
 
 impl<'a> Transaction<'a> {
-    pub(crate) fn new(stm: &'a Stm, guard: &'a Guard) -> Self {
+    pub(crate) fn new(guard: &'a Guard) -> Self {
         Self {
-            stm,
             guard,
-            read_version: stm.global_clock.load(Ordering::Acquire),
+            read_version: CLOCK.load(Ordering::Acquire),
             read_set: BTreeMap::new(),
             write_set: BTreeMap::new(),
             post_commit_hooks: Vec::new(),
@@ -386,7 +384,7 @@ impl<'a> Transaction<'a> {
         // TLII is still safe (stale reads are caught by validation), but throughput suffers.
         // TODO(vclq): A correct alternative is to increment the clock *after* validation succeeds,
         // while holding all write locks.
-        let global_ver = self.stm.global_clock.fetch_add(2, Ordering::AcqRel);
+        let global_ver = CLOCK.fetch_add(2, Ordering::AcqRel);
         let write_version = global_ver + 2;
 
         // 3. Validate Read Set
@@ -505,7 +503,7 @@ mod tests {
         second.0.version_lock.fetch_or(1, Ordering::AcqRel);
         {
             let guard = kovan::pin();
-            let mut tx = Transaction::new(&stm, &guard);
+            let mut tx = Transaction::new(&guard);
             tx.store(first, 10).unwrap();
             tx.store(second, 20).unwrap();
             assert!(!tx.commit(), "a commit meeting a held lock must abort");
