@@ -75,6 +75,10 @@ impl Stm {
     /// DANGER AHEAD: Don't use IO bound operations inside the closure. It will block the entire STM.
     /// They might be retried multiple times, which is not what you may want for IO bound operations.
     ///
+    /// The closure must not run another transaction that stores a variable it reads: the inner
+    /// one commits at each attempt, so the outer one never does. Give a helper the
+    /// `&mut Transaction` instead.
+    ///
     /// # Panics
     ///
     /// If the closure returns an error other than [`StmError::Retry`] (a
@@ -110,6 +114,9 @@ impl Stm {
     /// [`StmError::Retry`] runs the closure again; any other error (a
     /// [`StmError::User`]) rolls the transaction back (its rollback hooks run,
     /// nothing it stored is published) and is returned.
+    ///
+    /// The closure must not run another transaction that stores a variable it reads: the inner
+    /// one commits at each attempt, so the outer one never does.
     ///
     /// # Example
     ///
@@ -206,6 +213,9 @@ impl Stm {
 pub static STM: Stm = Stm::new();
 
 /// Convenience helper using the global STM instance.
+///
+/// The closure must not run another transaction that stores a variable it reads: the inner
+/// one commits at each attempt, so the outer one never does.
 pub fn atomically<F, T>(f: F) -> T
 where
     F: FnMut(&mut Transaction) -> Result<T, StmError>,
@@ -214,6 +224,9 @@ where
 }
 
 /// [`Stm::try_atomically`] on the global STM instance.
+///
+/// The closure must not run another transaction that stores a variable it reads: the inner
+/// one commits at each attempt, so the outer one never does.
 pub fn try_atomically<F, T>(f: F) -> Result<T, StmError>
 where
     F: FnMut(&mut Transaction) -> Result<T, StmError>,
