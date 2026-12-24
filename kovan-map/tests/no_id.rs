@@ -215,3 +215,65 @@ fn case_a_hopscotch_map_with_no_id_left() {
 fn a_hopscotch_map_needs_no_thread_id_to_be_made_or_dropped() {
     in_a_process_of_its_own("case_a_hopscotch_map_with_no_id_left");
 }
+
+/// `into_iter` and the iterator it returns own the map alone, so a thread with no ID takes it
+/// apart: every entry once, and a drop half way drops the rest once.
+#[test]
+#[ignore = "run by into_iter_needs_no_thread_id, in a process of its own"]
+fn case_into_iter_with_no_id_left() {
+    if !is_child() {
+        return;
+    }
+    let holders = hand_out_every_id(1);
+    assert_no_id_left();
+    const KEYS: u64 = 200;
+    macro_rules! check {
+        ($map:ident) => {{
+            // Every entry, then a drop after half of them.
+            for take in [usize::MAX, KEYS as usize / 2] {
+                let base = thread_exit::live();
+                let map = holders[0].run(|| {
+                    // Grown, so there are replaced tables and chains.
+                    let map: $map<u64, Tagged> = $map::with_capacity(64);
+                    for k in 0..KEYS {
+                        map.insert(k, Tagged::new(k));
+                    }
+                    map
+                });
+                let taken = with_no_id(move || {
+                    let mut entries = map.into_iter();
+                    let taken: Vec<(u64, u64)> = entries
+                        .by_ref()
+                        .take(take)
+                        .map(|(k, v)| (k, v.tag))
+                        .collect();
+                    if take == usize::MAX {
+                        assert!(entries.next().is_none(), "an entry after the end");
+                    }
+                    drop(entries);
+                    taken
+                })
+                .expect("into_iter needed a thread ID");
+                assert_eq!(taken.len(), take.min(KEYS as usize), "entries yielded");
+                assert!(
+                    taken.iter().all(|(k, tag)| k == tag),
+                    "a key with another's value"
+                );
+                let keys: std::collections::BTreeSet<u64> = taken.iter().map(|e| e.0).collect();
+                assert_eq!(keys.len(), taken.len(), "a key yielded twice");
+                holders[0].run(move || thread_exit::balanced(base, "into_iter with no thread ID"));
+            }
+            // An empty map.
+            let map = holders[0].run($map::<u64, Tagged>::new);
+            let count = with_no_id(move || map.into_iter().count());
+            assert_eq!(count, Ok(0));
+        }};
+    }
+    check!(HashMap);
+    check!(HopscotchMap);
+}
+
+#[test]
+fn into_iter_needs_no_thread_id() {
+    in_a_process_of_its_own("case_into_iter_with_no_id_left");
+}

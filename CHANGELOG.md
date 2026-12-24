@@ -137,6 +137,10 @@ Every crate goes to 0.2.7.
   the panic and left the entries past it and the table allocated. The others are dropped now,
   each once, the memory is freed and the panic goes on to the caller. Tests:
   `kovan-map/tests/drop_panic.rs`.
+- kovan-map: `into_iter` of either map needs no thread ID. It pinned after it had taken the map
+  apart, so with every thread ID in use on a thread that held none it panicked and left the map's
+  entries and table allocated. The owning iterators read through exclusive access now and hold no
+  guard. Test: `kovan-map/tests/no_id.rs`.
 
 ### Added
 

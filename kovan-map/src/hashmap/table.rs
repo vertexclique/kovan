@@ -250,7 +250,7 @@ impl<K: 'static, V: 'static> TableRef<K, V> {
     /// Bucket `idx` for exclusive access: its in-place construction or destruction, and the
     /// read of its word when the table is freed.
     #[inline(always)]
-    fn bucket_mut(self, idx: usize) -> *mut Atomic<Node<K, V>> {
+    pub(super) fn bucket_mut(self, idx: usize) -> *mut Atomic<Node<K, V>> {
         // SAFETY: idx is bounded by capacity.
         unsafe { self.buckets().add(idx) }
     }

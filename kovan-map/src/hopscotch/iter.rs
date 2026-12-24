@@ -306,15 +306,15 @@ where
 pub struct HopscotchIntoIter<K: 'static, V: 'static> {
     table: *mut Table<K, V>,
     walk: Walk<K, V>,
-    guard: kovan::Guard,
 }
 
 impl<K, V> Iterator for HopscotchIntoIter<K, V> {
     type Item = (K, V);
 
     fn next(&mut self) -> Option<(K, V)> {
-        let table = unsafe { &*self.table };
-        while let Some((idx, entry)) = self.walk.next(table, &self.guard) {
+        // SAFETY: the table is this iterator's alone.
+        let table = unsafe { &mut *self.table };
+        while let Some((idx, entry)) = self.walk.next_mut(table) {
             if !entry.is_null() {
                 table.get_bucket(idx).store(Word::free(), Ordering::Relaxed);
                 let k = unsafe { core::ptr::read(&(*entry).key) };
@@ -345,12 +345,11 @@ where
 
     fn into_iter(self) -> HopscotchIntoIter<K, V> {
         let mut me = core::mem::ManuallyDrop::new(self);
-        let guard = pin();
-        let table = me.table.load(Ordering::Relaxed, &guard).as_raw();
+        let table = me.table.load_mut();
         unsafe { core::ptr::drop_in_place(&mut me.hasher) };
         // SAFETY: the map is consumed, so the table is this iterator's alone.
-        let walk = Walk::new(unsafe { &*table }, &guard);
-        HopscotchIntoIter { table, walk, guard }
+        let walk = Walk::new_mut(unsafe { &mut *table });
+        HopscotchIntoIter { table, walk }
     }
 }
 
