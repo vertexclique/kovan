@@ -1,9 +1,12 @@
 use crate::utils::CacheAligned;
-use kovan::Atom;
-use std::cell::UnsafeCell;
-use std::marker::PhantomData as marker;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use alloc::boxed::Box;
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+use core::cell::UnsafeCell;
+use core::marker::PhantomData as marker;
+use core::sync::atomic::{AtomicBool, Ordering};
+use kovan::{Atom, AtomicI64};
+#[cfg(feature = "std")]
 use std::thread;
 
 /// A sequence number in the Disruptor.
@@ -120,7 +123,7 @@ impl Sequencer for SingleProducerSequencer {
         let mut min_gating_sequence = min_seq(gating_sequences);
 
         while wrap_point > min_gating_sequence {
-            thread::yield_now();
+            kovan::yield_now();
             min_gating_sequence = min_seq(gating_sequences);
         }
 
@@ -210,7 +213,7 @@ impl Sequencer for MultiProducerSequencer {
         let mut min_gating_sequence = min_seq(gating_sequences);
 
         while wrap_point > min_gating_sequence {
-            thread::yield_now();
+            kovan::yield_now();
             min_gating_sequence = min_seq(gating_sequences);
         }
 
@@ -291,7 +294,8 @@ fn after_alert(sequence: i64, dependent: &Arc<dyn Sequencer>) -> Result<i64, Ale
 
 /// Busy Spin Wait Strategy.
 ///
-/// Low latency but high CPU usage.
+/// Low latency but high CPU usage. It never yields: on one core with task
+/// priorities, choose [`YieldingWaitStrategy`] or [`BlockingWaitStrategy`].
 pub struct BusySpinWaitStrategy;
 
 impl WaitStrategy for BusySpinWaitStrategy {
@@ -311,7 +315,7 @@ impl WaitStrategy for BusySpinWaitStrategy {
             if available_sequence >= sequence {
                 return Ok(available_sequence);
             }
-            std::hint::spin_loop();
+            core::hint::spin_loop();
         }
     }
 
@@ -344,10 +348,10 @@ impl WaitStrategy for YieldingWaitStrategy {
 
             counter -= 1;
             if counter == 0 {
-                thread::yield_now();
+                kovan::yield_now();
                 counter = 100;
             } else {
-                std::hint::spin_loop();
+                core::hint::spin_loop();
             }
         }
     }
@@ -358,9 +362,17 @@ impl WaitStrategy for YieldingWaitStrategy {
 /// Blocking Wait Strategy.
 ///
 /// Uses a lock and condition variable. Lowest CPU usage.
+///
+/// Without the `std` feature there is neither: a waiter looks, runs
+/// [`kovan::yield_now`] and looks again.
 pub struct BlockingWaitStrategy {
+    #[cfg(feature = "std")]
     mutex: std::sync::Mutex<()>,
+    #[cfg(feature = "std")]
     condvar: std::sync::Condvar,
+    /// Keeps the type from being built with a literal, as with `std`.
+    #[cfg(not(feature = "std"))]
+    _private: (),
 }
 
 impl Default for BlockingWaitStrategy {
@@ -373,13 +385,18 @@ impl BlockingWaitStrategy {
     /// Creates a new blocking wait strategy.
     pub fn new() -> Self {
         Self {
+            #[cfg(feature = "std")]
             mutex: std::sync::Mutex::new(()),
+            #[cfg(feature = "std")]
             condvar: std::sync::Condvar::new(),
+            #[cfg(not(feature = "std"))]
+            _private: (),
         }
     }
 }
 
 impl WaitStrategy for BlockingWaitStrategy {
+    #[cfg(feature = "std")]
     fn wait_for(
         &self,
         sequence: i64,
@@ -407,12 +424,36 @@ impl WaitStrategy for BlockingWaitStrategy {
             }
             available_sequence = dependent.get_cursor();
             // Busy spin fallback or check again
-            thread::yield_now();
+            kovan::yield_now();
         }
 
         Ok(available_sequence)
     }
 
+    #[cfg(not(feature = "std"))]
+    fn wait_for(
+        &self,
+        sequence: i64,
+        _cursor: &Arc<dyn Sequencer>,
+        dependent: &Arc<dyn Sequencer>,
+        barrier: &ProcessingSequenceBarrier,
+    ) -> Result<i64, AlertException> {
+        loop {
+            let available_sequence = dependent.get_cursor();
+            if available_sequence >= sequence {
+                return Ok(available_sequence);
+            }
+            if barrier.is_alerted() {
+                return after_alert(sequence, dependent);
+            }
+            kovan::yield_now();
+        }
+    }
+
+    #[cfg(not(feature = "std"))]
+    fn signal_all_when_blocking(&self) {}
+
+    #[cfg(feature = "std")]
     fn signal_all_when_blocking(&self) {
         let _guard = self.mutex.lock().unwrap();
         self.condvar.notify_all();
@@ -590,13 +631,16 @@ impl<T> RingBuffer<T> {
 
 /// Producer handle.
 ///
-/// When dropped, alerts all consumer barriers and joins the consumer threads,
-/// ensuring a clean shutdown of the disruptor pipeline.
+/// When dropped, alerts all consumer barriers. A producer made by
+/// `Disruptor::start` then joins the consumer threads, ensuring a clean
+/// shutdown of the disruptor pipeline; one made by
+/// [`Disruptor::start_with`] returns at once.
 pub struct Producer<T> {
     ring_buffer: Arc<RingBuffer<T>>,
     /// Barriers for each consumer - used to alert them on shutdown.
     barriers: Vec<Arc<ProcessingSequenceBarrier>>,
     /// Join handles for consumer threads, taken during drop.
+    #[cfg(feature = "std")]
     join_handles: Vec<Option<thread::JoinHandle<()>>>,
 }
 
@@ -642,6 +686,7 @@ impl<T> Drop for Producer<T> {
             barrier.alert();
         }
         // Join all consumer threads to ensure clean shutdown.
+        #[cfg(feature = "std")]
         for handle in &mut self.join_handles {
             if let Some(h) = handle.take() {
                 let _ = h.join();
@@ -836,18 +881,47 @@ impl<T: Send + Sync + 'static> Disruptor<T> {
     /// Consumer threads are spawned for each registered handler. When the
     /// returned `Producer` is dropped, it alerts all consumer barriers and
     /// joins the threads, ensuring a clean shutdown.
-    pub fn start(mut self) -> Producer<T> {
+    #[cfg(feature = "std")]
+    pub fn start(self) -> Producer<T> {
+        let mut join_handles = Vec::new();
+        let mut producer = self.launch(|p| {
+            join_handles.push(Some(thread::spawn(move || {
+                p.run();
+            })));
+        });
+        producer.join_handles = join_handles;
+        producer
+    }
+
+    /// Starts the Disruptor on tasks or threads that the program spawns, and
+    /// returns a Producer.
+    ///
+    /// `spawn` is called once for each registered handler, with the closure
+    /// that runs that handler's processor to its end. Each closure needs a
+    /// task or thread of its own, and `spawn` must not run it before it
+    /// returns: the closure ends only once the `Producer` is dropped. A
+    /// closure that never runs holds the producer up once the ring is full.
+    ///
+    /// Dropping the returned `Producer` alerts the consumer barriers and
+    /// returns without waiting. Each closure then handles what was published
+    /// and returns; the program waits for its tasks.
+    pub fn start_with<F>(self, mut spawn: F) -> Producer<T>
+    where
+        F: FnMut(Box<dyn FnOnce() + Send + 'static>),
+    {
+        self.launch(|p| spawn(Box::new(move || p.run())))
+    }
+
+    /// What `start` and [`start_with`](Self::start_with) share: hands each processor to `spawn`, then gates the producer on
+    /// their sequences.
+    fn launch(mut self, mut spawn: impl FnMut(Arc<BatchEventProcessor<T>>)) -> Producer<T> {
         let mut gating_sequences = Vec::new();
         let mut barriers = Vec::new();
-        let mut join_handles = Vec::new();
 
         for processor in &self.processors {
             gating_sequences.push(processor.get_sequence());
             barriers.push(processor.barrier.clone());
-            let p = processor.clone();
-            join_handles.push(Some(thread::spawn(move || {
-                p.run();
-            })));
+            spawn(processor.clone());
         }
 
         // RingBuffer::add_gating_sequences uses interior mutability in the Sequencer.
@@ -858,7 +932,8 @@ impl<T: Send + Sync + 'static> Disruptor<T> {
         Producer {
             ring_buffer: self.ring_buffer,
             barriers,
-            join_handles,
+            #[cfg(feature = "std")]
+            join_handles: Vec::new(),
         }
     }
 }

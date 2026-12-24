@@ -271,6 +271,10 @@ fn task_main() {
   `unsafe-assume-single-core`), or a task that interrupts the holder of that
   lock waits for it for good.
 
+`kovan-queue` builds there too, with `default-features = false`: everything
+but `Disruptor::start`, which spawns threads. `Disruptor::start_with` hands each
+handler's loop to a task or thread that the program spawns.
+
 CI builds `kovan` for `x86_64-unknown-none` and `thumbv7em-none-eabihf`, and
 runs the crate's whole test suite through the std-free paths
 (`.github/workflows/no-std.sh`).

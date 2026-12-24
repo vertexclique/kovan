@@ -102,6 +102,15 @@ Every crate goes to 0.2.7.
   turn `std` on. With `std` nothing changes. Tests: the crate's suite runs with
   `--no-default-features`, and `a_pause_runs_the_wait_hook_once`,
   `a_backoff_runs_the_wait_hook_once` and `the_built_in_hasher_is_fold_hash_with_its_fixed_seed`.
+- kovan-queue builds without the standard library (`default-features = false`). `std` is a new
+  feature, on by default; `recycle` and `shuttle` turn it on. Without it everything is there but
+  `Disruptor::start`, a waiting thread calls `kovan::yield_now()`, and `BlockingWaitStrategy`
+  has no lock and no condition variable: it looks, yields and looks again. A program that
+  already set `default-features = false` now gets this build; `features = ["std"]` gives back
+  the old one. Tests: the crate's suite in both builds and `kovan-queue/tests/wait_hook.rs`.
+- kovan-queue: `Disruptor::start_with(spawn)` runs each handler's processor on a task or thread
+  that the program spawns. Dropping its `Producer` ends them without waiting. Test:
+  `kovan-queue/tests/disruptor_start_with.rs`.
 
 ### Changed behaviour
 

@@ -110,13 +110,13 @@
 //! that knows only the segment's layout, and the queue needs no `T: 'static`
 //! bound (the proof is on the private `Header` type).
 
-use std::cell::UnsafeCell;
-use std::error::Error;
-use std::fmt;
-use std::marker::PhantomData;
-use std::mem::MaybeUninit;
-use std::ptr;
-use std::sync::atomic::Ordering::{Relaxed, SeqCst};
+use core::cell::UnsafeCell;
+use core::error::Error;
+use core::fmt;
+use core::marker::PhantomData;
+use core::mem::MaybeUninit;
+use core::ptr;
+use core::sync::atomic::Ordering::{Relaxed, SeqCst};
 
 use crate::utils::CacheAligned;
 use kovan::{
@@ -129,10 +129,12 @@ use kovan::{
 // crate's Cargo.toml). The claim words and the cell states are this queue's
 // own atomics, swapped here so every claim, every cell read-modify-write and
 // every word read is a scheduling point of the checker too.
+#[cfg(not(feature = "shuttle"))]
+use core::sync::atomic::AtomicUsize;
+#[cfg(not(feature = "shuttle"))]
+use kovan::AtomicU64;
 #[cfg(feature = "shuttle")]
 use shuttle::sync::atomic::{AtomicU64, AtomicUsize};
-#[cfg(not(feature = "shuttle"))]
-use std::sync::atomic::{AtomicU64, AtomicUsize};
 
 /// Cells per segment. Kept at the size of the earlier design, so an empty
 /// queue takes about the memory it took before.
@@ -931,13 +933,17 @@ impl<T> SegQueue<T> {
 }
 
 /// One step of a bounded spin. Under shuttle, an explicit yield, so the
-/// scheduler gives the producer being waited for a turn.
+/// scheduler gives the producer being waited for a turn. Without `std`,
+/// [`kovan::yield_now`], so that a producer of lower priority on the same core
+/// gets to run.
 #[inline(always)]
 fn spin_hint() {
     #[cfg(feature = "shuttle")]
     shuttle::hint::spin_loop();
-    #[cfg(not(feature = "shuttle"))]
-    std::hint::spin_loop();
+    #[cfg(all(feature = "std", not(feature = "shuttle")))]
+    core::hint::spin_loop();
+    #[cfg(not(feature = "std"))]
+    kovan::yield_now();
 }
 
 impl<T> Drop for SegQueue<T> {
@@ -964,5 +970,24 @@ impl<T> Drop for SegQueue<T> {
             unsafe { free_segment::<T>(seg.cast()) };
             seg = next;
         }
+    }
+}
+
+#[cfg(all(test, not(feature = "shuttle")))]
+mod tests {
+    use super::*;
+
+    /// A pop that meets a claimed cell with no value re-reads it `PATIENCE`
+    /// times, then takes it out of play. Without `std` each re-read is a wait.
+    #[test]
+    fn a_pop_waits_a_bounded_time_for_a_claimed_cell() {
+        let queue = SegQueue::<u32>::new();
+        // What a push that has not written its value yet leaves behind.
+        queue.tail.word.fetch_add(1, SeqCst);
+        #[cfg(not(feature = "std"))]
+        let before = crate::test_local::yields();
+        assert_eq!(queue.pop(), None);
+        #[cfg(not(feature = "std"))]
+        assert_eq!(crate::test_local::yields() - before, PATIENCE);
     }
 }

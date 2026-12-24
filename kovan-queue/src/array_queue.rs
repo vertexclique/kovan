@@ -1,6 +1,8 @@
-use std::cell::UnsafeCell;
-use std::mem::MaybeUninit;
-use std::sync::atomic::Ordering;
+use alloc::boxed::Box;
+use alloc::vec::Vec;
+use core::cell::UnsafeCell;
+use core::mem::MaybeUninit;
+use core::sync::atomic::Ordering;
 
 use crate::utils::{CacheAligned, backoff_hint};
 
@@ -10,10 +12,10 @@ use crate::utils::{CacheAligned, backoff_hint};
 // `shuttle` feature gives the scheduler a yield point at every stamp check
 // and every head/tail CAS -- where a lost-update or torn-slot bug would
 // show up.
+#[cfg(not(feature = "shuttle"))]
+use core::sync::atomic::AtomicUsize;
 #[cfg(feature = "shuttle")]
 use shuttle::sync::atomic::AtomicUsize;
-#[cfg(not(feature = "shuttle"))]
-use std::sync::atomic::AtomicUsize;
 
 /// SeqCst fence ordering the head/tail re-check after a stamp load in
 /// `push`'s full test and `pop`'s empty test, so a stale counter cannot
@@ -23,7 +25,7 @@ use std::sync::atomic::AtomicUsize;
 #[inline(always)]
 fn full_fence() {
     #[cfg(not(feature = "shuttle"))]
-    std::sync::atomic::fence(Ordering::SeqCst);
+    core::sync::atomic::fence(Ordering::SeqCst);
 }
 
 /// A slot in a queue.

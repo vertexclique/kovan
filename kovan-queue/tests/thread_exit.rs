@@ -3,12 +3,19 @@
 //! while other threads push and pop the same queue: every value comes out
 //! once and alive, nothing panics, and every value is freed in the end.
 
+#[cfg(not(feature = "std"))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+#[path = "support/start.rs"]
+mod start;
+
 #[path = "../../kovan/tests/support/thread_exit.rs"]
 mod thread_exit;
 
 use kovan::flush;
 use kovan_queue::disruptor::{BusySpinWaitStrategy, Disruptor, EventHandler};
 use kovan_queue::seg_queue::SegQueue;
+use start::start;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread;
@@ -118,7 +125,7 @@ fn a_disruptor_publishes_after_the_exit() {
         .wait_strategy(BusySpinWaitStrategy)
         .build();
     disruptor.handle_events_with(Sum(Arc::clone(&sum)));
-    let mut producer = disruptor.start();
+    let mut producer = start(disruptor);
     after_exit(move || {
         for i in 0..1000 {
             producer.publish(|event| event.data = i);

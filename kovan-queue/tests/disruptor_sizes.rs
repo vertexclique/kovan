@@ -6,7 +6,14 @@
 //! never read as published, and the consumer and then the producer stalled
 //! for good; a size of 0 underflowed the mask.
 
+#[cfg(not(feature = "std"))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+#[path = "support/start.rs"]
+mod start;
+
 use kovan_queue::disruptor::{Disruptor, EventHandler};
+use start::start;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc;
@@ -47,7 +54,7 @@ fn run(size: usize, multi: bool, events: u64) -> Option<(u64, u64)> {
             sum: Arc::clone(&sum),
             seen: Arc::clone(&seen),
         });
-        let mut producer = disruptor.start();
+        let mut producer = start(disruptor);
         for value in 1..=events {
             producer.publish(|e| e.value = value);
         }

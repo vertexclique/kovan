@@ -1,4 +1,4 @@
-use std::ops::{Deref, DerefMut};
+use core::ops::{Deref, DerefMut};
 
 /// Contention backoff for a spin/retry loop. Under a normal build, plain
 /// `crossbeam_utils::Backoff`'s usual exponential spin-then-yield. Under
@@ -12,7 +12,8 @@ use std::ops::{Deref, DerefMut};
 /// unfair schedule, not a real bug -- see `array_queue.rs` and
 /// `seg_queue.rs`, the two callers). `shuttle::hint::spin_loop` (which
 /// calls `shuttle::thread::yield_now`) is the explicit signal PCT/random
-/// need to guarantee the other side a turn.
+/// need to guarantee the other side a turn. Without `std`, `snooze` only
+/// spins, so the step is [`kovan::yield_now`] instead.
 #[inline(always)]
 pub(crate) fn backoff_hint(backoff: &crossbeam_utils::Backoff) {
     #[cfg(feature = "shuttle")]
@@ -20,9 +21,14 @@ pub(crate) fn backoff_hint(backoff: &crossbeam_utils::Backoff) {
         let _ = backoff;
         shuttle::hint::spin_loop();
     }
-    #[cfg(not(feature = "shuttle"))]
+    #[cfg(all(feature = "std", not(feature = "shuttle")))]
     {
         backoff.snooze();
+    }
+    #[cfg(not(feature = "std"))]
+    {
+        let _ = backoff;
+        kovan::yield_now();
     }
 }
 
@@ -72,5 +78,16 @@ impl<T> DerefMut for CacheAligned<T> {
 impl<T> CacheAligned<T> {
     pub fn new(t: T) -> Self {
         Self { data: t }
+    }
+}
+
+#[cfg(all(test, not(feature = "std")))]
+mod tests {
+    #[test]
+    fn a_queue_retry_waits_through_the_yield_hook() {
+        let backoff = crossbeam_utils::Backoff::new();
+        let before = crate::test_local::yields();
+        super::backoff_hint(&backoff);
+        assert_eq!(crate::test_local::yields() - before, 1);
     }
 }
