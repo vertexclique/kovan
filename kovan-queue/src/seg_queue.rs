@@ -946,6 +946,44 @@ fn spin_hint() {
     kovan::yield_now();
 }
 
+/// What the drop of a queue has still to do: drop the values from cell `cell`
+/// of segment `seg` on, and free the segments from `seg` on.
+struct Rest<T> {
+    seg: *mut Segment<T>,
+    cell: usize,
+}
+
+impl<T> Rest<T> {
+    fn free(&mut self) {
+        while !self.seg.is_null() {
+            while self.cell < SEGMENT_SIZE {
+                // SAFETY: a linked segment no other thread can reach.
+                let cell = unsafe { &(*self.seg).cells[self.cell] };
+                // Passed before its value is dropped, which may panic.
+                self.cell += 1;
+                if cell.state.load(Relaxed) == FULL {
+                    // SAFETY: `FULL` means initialised and not moved out.
+                    unsafe { ptr::drop_in_place((*cell.value.get()).as_mut_ptr()) };
+                }
+            }
+            // SAFETY: as above.
+            let next = unsafe { (*self.seg).next.load_mut() };
+            // SAFETY: unreachable now, and its values were dropped above.
+            unsafe { free_segment::<T>(self.seg.cast()) };
+            self.seg = next;
+            self.cell = 0;
+        }
+    }
+}
+
+impl<T> Drop for Rest<T> {
+    fn drop(&mut self) {
+        self.free();
+    }
+}
+
+/// If a value's destructor panics, the others are still dropped, the segments
+/// freed, and the panic continues.
 impl<T> Drop for SegQueue<T> {
     fn drop(&mut self) {
         // `&mut self`: no operation is in progress and no other thread can
@@ -955,22 +993,13 @@ impl<T> Drop for SegQueue<T> {
         // holding no value). A cell holds a value exactly when its state is
         // `FULL`: dropping those drops every remaining value once. No pin, so
         // the drop needs no thread ID.
-        let mut seg = self.head.seg.load_mut();
-        while !seg.is_null() {
-            // SAFETY: a linked segment no other thread can reach.
-            let next = unsafe { (*seg).next.load_mut() };
-            // SAFETY: as above.
-            let s = unsafe { &*seg };
-            for cell in &s.cells {
-                if cell.state.load(Relaxed) == FULL {
-                    // SAFETY: `FULL` means initialised and not moved out.
-                    unsafe { ptr::drop_in_place((*cell.value.get()).as_mut_ptr()) };
-                }
-            }
-            // SAFETY: unreachable now, and its values were dropped above.
-            unsafe { free_segment::<T>(seg.cast()) };
-            seg = next;
-        }
+        let mut rest = Rest {
+            seg: self.head.seg.load_mut(),
+            cell: 0,
+        };
+        // A value's destructor that panics unwinds through `rest`, whose drop
+        // goes on from the cell after it.
+        rest.free();
     }
 }
 

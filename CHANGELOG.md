@@ -94,6 +94,10 @@ Every crate goes to 0.2.7.
   the gating sequences under that pin: nothing is claimed, the closure is dropped unrun and the
   panic continues. Tests: `kovan-queue/tests/no_id.rs` (`a_single_producer_with_no_id_left`,
   `a_multi_producer_with_no_id_left`).
+- kovan-queue: when a value's destructor panicked while an `ArrayQueue` or a `SegQueue` was
+  dropped, the values behind it were never dropped, and a `SegQueue` also leaked its segments.
+  They are dropped once each and the memory is freed now, and the panic continues; a second
+  panic during it aborts, as in `std`. Test: `kovan-queue/tests/drop_panic.rs`.
 
 ### Added
 

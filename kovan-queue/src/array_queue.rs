@@ -208,17 +208,32 @@ impl<T> ArrayQueue<T> {
     }
 }
 
+/// The values still in a queue being dropped: dropping this drops them.
+struct Drain<'a, T>(&'a ArrayQueue<T>);
+
+impl<T> Drop for Drain<'_, T> {
+    fn drop(&mut self) {
+        while self.0.pop().is_some() {}
+    }
+}
+
 /// Drop all remaining values in the queue when it is dropped.
 ///
 /// Without this, `T` values sitting in initialized slots would have their
 /// memory freed (the `Box<[Slot<T>]>` backing is released) without ever
 /// calling `T::drop()`, leaking resources such as file handles or locks.
+///
+/// If a value's destructor panics, the others are still dropped and the panic
+/// continues.
 impl<T> Drop for ArrayQueue<T> {
     fn drop(&mut self) {
         // Drain all remaining elements.  Each `pop()` call moves the value out
         // of its `MaybeUninit` slot and returns it as `Some(T)`; when that
         // `Some(T)` goes out of scope at the end of the loop body, `T::drop()`
-        // runs automatically.
-        while self.pop().is_some() {}
+        // runs automatically. A value's destructor that panics unwinds through
+        // `rest`, whose drop goes on with the values left.
+        let rest = Drain(self);
+        while rest.0.pop().is_some() {}
+        core::mem::forget(rest);
     }
 }
