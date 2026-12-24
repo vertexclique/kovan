@@ -1,0 +1,93 @@
+{
+  "id": "STM-1",
+  "title": "A destructor that starts a transaction inside another transaction's commit hangs both for good, and every transaction on the variables that commit has locked",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "Write::commit retires the node it replaced before it unlocks the variable, inside the loop over the write set; kovan runs destructors inside a retire; a transaction such a destructor runs meets a lock of the commit it runs in and is retried without a bound.",
+  "trigger": "A destructor that kovan runs inside a commit's retire starts a transaction on a variable that commit has locked and not published yet.",
+  "consequence": "atomically never returns on that thread, and every other transaction on the commit's locked variables is retried for good.",
+  "sites": [
+    "kovan-stm/src/transaction.rs:Write::commit",
+    "kovan-stm/src/transaction.rs:Transaction::commit",
+    "kovan-stm/src/lib.rs:Stm::try_atomically"
+  ],
+  "actions": [
+    "Retire",
+    "Destructor",
+    "LoadWord",
+    "LockLoad"
+  ],
+  "invariants": [
+    "NoSelfDeadlock",
+    "Terminates"
+  ],
+  "premises": [
+    "kovan documents that the destructors of retired values run inside its operations; its retire drains the list of released batches before it returns.",
+    "Neither crate tells a destructor not to run a transaction.",
+    "try_atomically retries without a bound."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-stm/src/transaction.rs",
+      "start": "    fn commit(self: Box<Self>, version: u64) {",
+      "end": "type WriteEntry = Box<dyn PendingWrite>;"
+    },
+    {
+      "root": "source",
+      "path": "kovan-stm/src/transaction.rs",
+      "start": "        // 4. Commit Writes",
+      "end": "        // 5. Success"
+    },
+    {
+      "root": "source",
+      "path": "kovan-stm/src/lib.rs",
+      "start": "    pub fn try_atomically<F, T>(&self, mut f: F) -> Result<T, StmError>",
+      "end": "    /// Create a new transactional variable managed by this STM."
+    },
+    {
+      "root": "source",
+      "path": "kovan/src/guard.rs",
+      "start": "        // The batches the submission released wait on the cache: no",
+      "end": "    fn increment_era(&self, tid: usize) {"
+    },
+    {
+      "root": "work",
+      "path": "spec/stm_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/stm_run.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/stm_commit.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_dtor_in_commit.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_dtor_in_commit_live.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/tests/test_bug1_destructor_in_a_commit.rs",
+    "repro/tests/control_destructor_in_a_commit.rs",
+    "spec/counterexamples/MC_hunt_dtor_in_commit.txt",
+    "traces/findings/blocked-1.json",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt"
+  ]
+}

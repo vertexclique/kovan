@@ -1,0 +1,10 @@
+Invariant HooksRight is violated
+  1  init
+  2  t1#1   Begin(t1)      top transaction, run
+  3  t1#1   LoadWord(t1,1) run -> ld_ptr; x=1
+  4  t1#1   LoadPtr(t1)    ld_ptr -> ld_again; ptr=Fresh
+  5  t1#1   LoadAgain(t1)  ld_again -> run; rs={[ver: 0, node: Fresh]}
+  6  t1#1   EndOk(t1,{1})  run -> lk_load; x=1; ws={1}
+  7  t1#1   LockLoad(t1)   lk_load -> lk_cas
+  8  t1#1   LockCas(t1)    lk_cas -> clk; held={1}; word[1]=0 locked
+  9  t1#1   ClockBump(t1)  clk -> swap; x=1; wv=1; clock=1; *** a commit hook ran under a lock

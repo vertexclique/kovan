@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "id": "STM-1",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-stm-pr53-8eba37a",
+  "source_revision": "8eba37a47734e7b9b3ebaa04d07c72f3f6629885",
+  "reusable": true,
+  "title": "A destructor that starts a transaction inside another transaction's commit hangs both for good, and every transaction on the variables that commit has locked",
+  "cause": "Write::commit retires the node it replaced before it unlocks the variable, inside the loop over the write set; kovan runs destructors inside a retire; a transaction such a destructor runs meets a lock of the commit it runs in and is retried without a bound.",
+  "trigger": "A destructor that kovan runs inside a commit's retire starts a transaction on a variable that commit has locked and not published yet.",
+  "consequence": "atomically never returns on that thread, and every other transaction on the commit's locked variables is retried for good.",
+  "sites": [
+    "kovan-stm/src/transaction.rs:Write::commit",
+    "kovan-stm/src/transaction.rs:Transaction::commit",
+    "kovan-stm/src/lib.rs:Stm::try_atomically"
+  ],
+  "actions": [
+    "Retire",
+    "Destructor",
+    "LoadWord",
+    "LockLoad"
+  ],
+  "invariants": [
+    "NoSelfDeadlock",
+    "Terminates"
+  ],
+  "premises": [
+    "kovan documents that the destructors of retired values run inside its operations; its retire drains the list of released batches before it returns.",
+    "Neither crate tells a destructor not to run a transaction.",
+    "try_atomically retries without a bound."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-stm/src/transaction.rs",
+      "start": "    fn commit(self: Box<Self>, version: u64) {",
+      "end": "type WriteEntry = Box<dyn PendingWrite>;",
+      "sha256": "fba38a097c70cf5c5a305a75cfef86a255a4b2afded8457002a630c9ed4dd727"
+    },
+    {
+      "root": "source",
+      "path": "kovan-stm/src/transaction.rs",
+      "start": "        // 4. Commit Writes",
+      "end": "        // 5. Success",
+      "sha256": "4fbbe3af1ad74c296932b02df21551b7ff07055b595ca11a673daf70a6afdb32"
+    },
+    {
+      "root": "source",
+      "path": "kovan-stm/src/lib.rs",
+      "start": "    pub fn try_atomically<F, T>(&self, mut f: F) -> Result<T, StmError>",
+      "end": "    /// Create a new transactional variable managed by this STM.",
+      "sha256": "5e7ea1b4aa7fbb958c2be93dacbea5cafa21efad874feb71c2f8862b0b3a3c97"
+    },
+    {
+      "root": "source",
+      "path": "kovan/src/guard.rs",
+      "start": "        // The batches the submission released wait on the cache: no",
+      "end": "    fn increment_era(&self, tid: usize) {",
+      "sha256": "13e2ac5c8d1d6570f8d51e5d195cc520488e1f04e1e22ad86144e19759da858d"
+    },
+    {
+      "root": "work",
+      "path": "spec/stm_state.tla",
+      "sha256": "685d5b9ce7f15ce66b147f17f295f3c8b27e6beed3b4e5e014c7f9576515f694"
+    },
+    {
+      "root": "work",
+      "path": "spec/stm_run.tla",
+      "sha256": "cb2317d11a40b9bf6880bde6536d41d5c251a6756def43ccfc668dfaf708ecc3"
+    },
+    {
+      "root": "work",
+      "path": "spec/stm_commit.tla",
+      "sha256": "4ed7ccb2be7ca35a192883829f99de4f0f9904845cc3c76b03234f8f094e2350"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla",
+      "sha256": "f3331e777ba06115e9136dd144dd322aa5b461fbec5eb8ce2ea3e290d6ef1c73"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla",
+      "sha256": "706aac2ef9d190da0fcb1507f920cae8d73b5dffea61f0994bc2e470a34ba2c5"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_dtor_in_commit.cfg",
+      "sha256": "7a4a8748fa0cc09fa74c861667233f2c9fba838ebcc9e1fd546c45fb044d0ca5"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_dtor_in_commit_live.cfg",
+      "sha256": "e50c5a84c80a8fbd8d3c97a358abc0780e089f7da908e2a38824af3cb0289b24"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmed-bugs.md",
+      "path": "spec/persistent-findings/evidence/STM-1/confirmed-bugs.md",
+      "sha256": "3e7a3c6dac722db52aebbd2fefb2b81509101e461be05d131d5424782d5cf9d4"
+    },
+    {
+      "original": "repro/tests/test_bug1_destructor_in_a_commit.rs",
+      "path": "spec/persistent-findings/evidence/STM-1/repro/tests/test_bug1_destructor_in_a_commit.rs",
+      "sha256": "2fe536ae0c418468ace742edd4ca48b0c37801375e7ea0634b0c2faf121fcdd4"
+    },
+    {
+      "original": "repro/tests/control_destructor_in_a_commit.rs",
+      "path": "spec/persistent-findings/evidence/STM-1/repro/tests/control_destructor_in_a_commit.rs",
+      "sha256": "1a1826a68f9622c9aebeb8b8de83e067083ba42e01ff2d58350bd732c8e1cde7"
+    },
+    {
+      "original": "spec/counterexamples/MC_hunt_dtor_in_commit.txt",
+      "path": "spec/persistent-findings/evidence/STM-1/spec/counterexamples/MC_hunt_dtor_in_commit.txt",
+      "sha256": "6569a54dbd45c45e5f8c4c744fc34dbd23ef4b22d7c414d20912625d5ef72884"
+    },
+    {
+      "original": "traces/findings/blocked-1.json",
+      "path": "spec/persistent-findings/evidence/STM-1/traces/findings/blocked-1.json",
+      "sha256": "35e9f6b41fc0e6b23a10788ccef324ecb4a767270daa007a648376824a1f9c27"
+    },
+    {
+      "original": "repro/src/lib.rs",
+      "path": "spec/persistent-findings/evidence/STM-1/repro/src/lib.rs",
+      "sha256": "7238e72c6da46f8f575e8a0fad7bd11644b661952395c4bb39d7fd3fdd0bd147"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/STM-1/repro/tests/common/mod.rs",
+      "sha256": "8a0e8487006aea7fc2670e4d464d281ee9e6fc65d043a466c1707a25464f5e3b"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/STM-1/repro/results/tally.txt",
+      "sha256": "c109a79a5f9d49e3833e41fb24a7428e369f021c161eeafb67a019f03a8b6e91"
+    }
+  ]
+}

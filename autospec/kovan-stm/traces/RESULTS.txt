@@ -1,0 +1,183 @@
+Every recorded run is a behaviour of the model (validate.sh):
+PASS ends-1: all 1304 events matched (1483 distinct states found)
+PASS ends-2: all 1279 events matched (5036 distinct states found)
+PASS ends-3: all 1273 events matched (1435 distinct states found)
+PASS inner-1: all 444 events matched (491 distinct states found)
+PASS inner-2: all 479 events matched (898 distinct states found)
+PASS inner-3: all 430 events matched (479 distinct states found)
+PASS overlap-1: all 2712 events matched (6402 distinct states found)
+PASS overlap-2: all 2459 events matched (5418 distinct states found)
+PASS overlap-3: all 2479 events matched (6038 distinct states found)
+PASS skew-1: all 1987 events matched (16525 distinct states found)
+PASS skew-2: all 2037 events matched (2402 distinct states found)
+PASS skew-3: all 2131 events matched (11928 distinct states found)
+PASS transfer-1: all 2557 events matched (2899 distinct states found)
+PASS transfer-2: all 2601 events matched (3279 distinct states found)
+PASS transfer-3: all 2543 events matched (8421 distinct states found)
+
+The runs that take the path of a finding (findings.sh):
+as-expected  STM-1 PASS blocked-1: all 70 events matched (76 distinct states found); violates NoSelfDeadlock, expected NoSelfDeadlock
+as-expected  STM-2 PASS panics-1: all 46 events matched (47 distinct states found); violates LockOwned, expected LockOwned
+as-expected  STM-3 PASS engines-1: all 39 events matched (40 distinct states found); violates AbortHasCause, expected AbortHasCause
+as-expected  STM-4 PASS undone-1: all 121 events matched (122 distinct states found); violates NoSelfDoom, expected NoSelfDoom
+
+Negative controls: every one has to be refused (controls.sh):
+25 tampered copies of skew-1.json in ~/kovan-agents/spec-stm/.run/out-traces/tampered; no event for commit-other-set, nested-start-missing, destructor-start-missing, destructor-before-retire
+24 tampered copies of transfer-1.json in ~/kovan-agents/spec-stm/.run/out-traces/tampered; no event for validate-locked, validate-missing, nested-start-missing, destructor-start-missing, destructor-before-retire
+24 tampered copies of overlap-1.json in ~/kovan-agents/spec-stm/.run/out-traces/tampered; no event for validate-locked, validate-missing, nested-start-missing, destructor-start-missing, destructor-before-retire
+26 tampered copies of ends-1.json in ~/kovan-agents/spec-stm/.run/out-traces/tampered; no event for nested-start-missing, destructor-start-missing, destructor-before-retire
+26 tampered copies of inner-1.json in ~/kovan-agents/spec-stm/.run/out-traces/tampered; no event for commit-other-set, validate-locked, validate-missing
+keep_locks-overlap-1.json: 4 threads, 3 variables, 1410 events (90 overlap one of another thread)
+keep_locks-overlap-2.json: 4 threads, 3 variables, 955 events (22 overlap one of another thread)
+skip_validation-skew-1.json: 3 threads, 2 variables, 1562 events (444 overlap one of another thread)
+skip_validation-skew-2.json: 3 threads, 2 variables, 1482 events (404 overlap one of another thread)
+no_lock_check-transfer-1.json: 3 threads, 3 variables, 2575 events (529 overlap one of another thread)
+no_lock_check-transfer-2.json: 3 threads, 3 variables, 2310 events (464 overlap one of another thread)
+no_read_check-skew-1.json: 3 threads, 2 variables, 1272 events (183 overlap one of another thread)
+no_read_check-skew-2.json: 3 threads, 2 variables, 2004 events (508 overlap one of another thread)
+no_post_check-skew-1.json: 3 threads, 2 variables, 1819 events (451 overlap one of another thread)
+no_post_check-skew-2.json: 3 threads, 2 variables, 1954 events (526 overlap one of another thread)
+publish_first-transfer-1.json: 3 threads, 3 variables, 2524 events (543 overlap one of another thread)
+publish_first-transfer-2.json: 3 threads, 3 variables, 2536 events (587 overlap one of another thread)
+rollback_too-transfer-1.json: 3 threads, 3 variables, 2757 events (612 overlap one of another thread)
+rollback_too-transfer-2.json: 3 threads, 3 variables, 2651 events (596 overlap one of another thread)
+refused  ends-1.abort-keeps-lock: 23 of 1303 events can be matched 
+refused  ends-1.abort-other-word: 23 of 1304 events can be matched 
+refused  ends-1.begin-other-clock: 0 of 1304 events can be matched 
+refused  ends-1.clock-before-lock: 17 of 1304 events can be matched 
+refused  ends-1.clock-other: 19 of 1304 events can be matched 
+refused  ends-1.commit-hook-missing: 68 of 1303 events can be matched 
+refused  ends-1.commit-hook-under-lock: 64 of 1304 events can be matched 
+refused  ends-1.commit-other-set: 16 of 1304 events can be matched 
+refused  ends-1.failed-end-missing: 188 of 1303 events can be matched 
+refused  ends-1.load-again-missing: 7 of 1303 events can be matched 
+refused  ends-1.load-again-other-version: 6 of 1304 events can be matched 
+refused  ends-1.load-other-node: 4 of 1304 events can be matched 
+refused  ends-1.load-other-version: 2 of 1304 events can be matched 
+refused  ends-1.load-was-locked: 2 of 1304 events can be matched 
+refused  ends-1.lock-lost: 17 of 1304 events can be matched 
+refused  ends-1.lock-missing: 17 of 1303 events can be matched 
+refused  ends-1.lock-other-version: 14 of 1304 events can be matched 
+refused  ends-1.retire-other-node: 61 of 1304 events can be matched 
+refused  ends-1.rollback-for-commit: 68 of 1304 events can be matched 
+refused  ends-1.rollback-hook-missing: 27 of 1303 events can be matched 
+refused  ends-1.swap-other-old: 60 of 1304 events can be matched 
+refused  ends-1.unlock-before-swap: 60 of 1304 events can be matched 
+refused  ends-1.unlock-missing: 66 of 1303 events can be matched 
+refused  ends-1.unlock-other-version: 64 of 1304 events can be matched 
+refused  ends-1.validate-locked: 50 of 1304 events can be matched 
+refused  ends-1.validate-missing: 59 of 1303 events can be matched 
+refused  inner-1.abort-keeps-lock: 144 of 443 events can be matched 
+refused  inner-1.abort-other-word: 143 of 444 events can be matched 
+refused  inner-1.begin-other-clock: 0 of 444 events can be matched 
+refused  inner-1.clock-before-lock: 13 of 444 events can be matched 
+refused  inner-1.clock-other: 14 of 444 events can be matched 
+refused  inner-1.commit-hook-missing: 44 of 443 events can be matched 
+refused  inner-1.commit-hook-under-lock: 43 of 444 events can be matched 
+refused  inner-1.destructor-before-retire: 16 of 444 events can be matched 
+refused  inner-1.destructor-start-missing: 18 of 443 events can be matched 
+refused  inner-1.failed-end-missing: 141 of 443 events can be matched 
+refused  inner-1.load-again-missing: 25 of 443 events can be matched 
+refused  inner-1.load-again-other-version: 24 of 444 events can be matched 
+refused  inner-1.load-other-node: 23 of 444 events can be matched 
+refused  inner-1.load-other-version: 20 of 444 events can be matched 
+refused  inner-1.load-was-locked: 20 of 444 events can be matched 
+refused  inner-1.lock-lost: 13 of 444 events can be matched 
+refused  inner-1.lock-missing: 13 of 443 events can be matched 
+refused  inner-1.lock-other-version: 12 of 444 events can be matched 
+refused  inner-1.nested-start-missing: 67 of 443 events can be matched 
+refused  inner-1.retire-other-node: 16 of 444 events can be matched 
+refused  inner-1.rollback-for-commit: 44 of 444 events can be matched 
+refused  inner-1.rollback-hook-missing: 143 of 443 events can be matched 
+refused  inner-1.swap-other-old: 15 of 444 events can be matched 
+refused  inner-1.unlock-before-swap: 15 of 444 events can be matched 
+refused  inner-1.unlock-missing: 43 of 443 events can be matched 
+refused  inner-1.unlock-other-version: 43 of 444 events can be matched 
+refused  overlap-1.abort-keeps-lock: 24 of 2711 events can be matched 
+refused  overlap-1.abort-other-word: 20 of 2712 events can be matched 
+refused  overlap-1.begin-other-clock: 2 of 2712 events can be matched 
+refused  overlap-1.clock-before-lock: 58 of 2712 events can be matched 
+refused  overlap-1.clock-other: 62 of 2712 events can be matched 
+refused  overlap-1.commit-hook-missing: 80 of 2711 events can be matched 
+refused  overlap-1.commit-hook-under-lock: 78 of 2712 events can be matched 
+refused  overlap-1.commit-other-set: 14 of 2712 events can be matched 
+refused  overlap-1.failed-end-missing: 20 of 2711 events can be matched 
+refused  overlap-1.load-again-missing: 16 of 2711 events can be matched 
+refused  overlap-1.load-again-other-version: 8 of 2712 events can be matched 
+refused  overlap-1.load-other-node: 5 of 2712 events can be matched 
+refused  overlap-1.load-other-version: 3 of 2712 events can be matched 
+refused  overlap-1.load-was-locked: 3 of 2712 events can be matched 
+refused  overlap-1.lock-lost: 13 of 2712 events can be matched 
+refused  overlap-1.lock-missing: 13 of 2711 events can be matched 
+refused  overlap-1.lock-other-version: 10 of 2712 events can be matched 
+refused  overlap-1.retire-other-node: 66 of 2712 events can be matched 
+refused  overlap-1.rollback-for-commit: 80 of 2712 events can be matched 
+refused  overlap-1.rollback-hook-missing: 26 of 2711 events can be matched 
+refused  overlap-1.swap-other-old: 64 of 2712 events can be matched 
+refused  overlap-1.unlock-before-swap: 64 of 2712 events can be matched 
+refused  overlap-1.unlock-missing: 71 of 2711 events can be matched 
+refused  overlap-1.unlock-other-version: 67 of 2712 events can be matched 
+refused  skew-1.abort-keeps-lock: 37 of 1986 events can be matched 
+refused  skew-1.abort-other-word: 36 of 1987 events can be matched 
+refused  skew-1.begin-other-clock: 1 of 1987 events can be matched 
+refused  skew-1.clock-before-lock: 29 of 1987 events can be matched 
+refused  skew-1.clock-other: 32 of 1987 events can be matched 
+refused  skew-1.commit-hook-missing: 72 of 1986 events can be matched 
+refused  skew-1.commit-hook-under-lock: 70 of 1987 events can be matched 
+refused  skew-1.failed-end-missing: 163 of 1986 events can be matched 
+refused  skew-1.load-again-missing: 14 of 1986 events can be matched 
+refused  skew-1.load-again-other-version: 11 of 1987 events can be matched 
+refused  skew-1.load-other-node: 7 of 1987 events can be matched 
+refused  skew-1.load-other-version: 4 of 1987 events can be matched 
+refused  skew-1.load-was-locked: 4 of 1987 events can be matched 
+refused  skew-1.lock-lost: 29 of 1987 events can be matched 
+refused  skew-1.lock-missing: 31 of 1986 events can be matched 
+refused  skew-1.lock-other-version: 23 of 1987 events can be matched 
+refused  skew-1.retire-other-node: 69 of 1987 events can be matched 
+refused  skew-1.rollback-for-commit: 71 of 1987 events can be matched 
+refused  skew-1.rollback-hook-missing: 40 of 1986 events can be matched 
+refused  skew-1.swap-other-old: 68 of 1987 events can be matched 
+refused  skew-1.unlock-before-swap: 68 of 1987 events can be matched 
+refused  skew-1.unlock-missing: 70 of 1986 events can be matched 
+refused  skew-1.unlock-other-version: 70 of 1987 events can be matched 
+refused  skew-1.validate-locked: 65 of 1987 events can be matched 
+refused  skew-1.validate-missing: 67 of 1986 events can be matched 
+refused  transfer-1.abort-keeps-lock: 138 of 2556 events can be matched 
+refused  transfer-1.abort-other-word: 135 of 2557 events can be matched 
+refused  transfer-1.begin-other-clock: 0 of 2557 events can be matched 
+refused  transfer-1.clock-before-lock: 29 of 2557 events can be matched 
+refused  transfer-1.clock-other: 31 of 2557 events can be matched 
+refused  transfer-1.commit-hook-missing: 44 of 2556 events can be matched 
+refused  transfer-1.commit-hook-under-lock: 42 of 2557 events can be matched 
+refused  transfer-1.commit-other-set: 28 of 2557 events can be matched 
+refused  transfer-1.failed-end-missing: 148 of 2556 events can be matched 
+refused  transfer-1.load-again-missing: 8 of 2556 events can be matched 
+refused  transfer-1.load-again-other-version: 5 of 2557 events can be matched 
+refused  transfer-1.load-other-node: 3 of 2557 events can be matched 
+refused  transfer-1.load-other-version: 1 of 2557 events can be matched 
+refused  transfer-1.load-was-locked: 1 of 2557 events can be matched 
+refused  transfer-1.lock-lost: 25 of 2557 events can be matched 
+refused  transfer-1.lock-missing: 25 of 2556 events can be matched 
+refused  transfer-1.lock-other-version: 23 of 2557 events can be matched 
+refused  transfer-1.retire-other-node: 35 of 2557 events can be matched 
+refused  transfer-1.rollback-for-commit: 44 of 2557 events can be matched 
+refused  transfer-1.rollback-hook-missing: 139 of 2556 events can be matched 
+refused  transfer-1.swap-other-old: 33 of 2557 events can be matched 
+refused  transfer-1.unlock-before-swap: 33 of 2557 events can be matched 
+refused  transfer-1.unlock-missing: 39 of 2556 events can be matched 
+refused  transfer-1.unlock-other-version: 38 of 2557 events can be matched 
+refused  keep_locks-overlap-1: 17 of 1410 events can be matched 
+refused  keep_locks-overlap-2: 55 of 955 events can be matched 
+refused  no_lock_check-transfer-1: 1075 of 2575 events can be matched 
+refused  no_lock_check-transfer-2: 150 of 2310 events can be matched 
+refused  no_post_check-skew-1: 167 of 1819 events can be matched 
+refused  no_post_check-skew-2: 43 of 1954 events can be matched 
+refused  no_read_check-skew-1: 480 of 1272 events can be matched 
+refused  no_read_check-skew-2: 884 of 2004 events can be matched 
+refused  publish_first-transfer-1: 32 of 2524 events can be matched 
+refused  publish_first-transfer-2: 32 of 2536 events can be matched 
+refused  rollback_too-transfer-1: 47 of 2757 events can be matched 
+refused  rollback_too-transfer-2: 42 of 2651 events can be matched 
+refused  skip_validation-skew-1: 91 of 1562 events can be matched 
+refused  skip_validation-skew-2: 44 of 1482 events can be matched 
+exit code of controls.sh: 0

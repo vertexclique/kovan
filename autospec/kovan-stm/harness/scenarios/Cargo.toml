@@ -1,0 +1,10 @@
+[package]
+name = "kovan-stm-autospec-harness"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Scenarios that run an instrumented copy of kovan-stm and write its trace (autospec)."
+
+[dependencies]
+kovan = { workspace = true }
+kovan-stm = { path = "../kovan-stm" }

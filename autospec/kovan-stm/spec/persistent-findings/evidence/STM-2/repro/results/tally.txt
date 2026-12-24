@@ -1,0 +1,168 @@
+Runs of autospec/kovan-stm/repro, 20 a tree: tally.sh 20 "<name>" (cargo test --release
+--no-fail-fast -- --nocapture, then std_free/run.sh 20)
+rustc 1.99.1 (58cf8f9c3 2026-10-13), Linux 6.18.56-125.164.amzn2023.x86_64 x86_64, 16 threads
+
+== pull request #53 at 8eba37a (kovan 0.2.7): cargo test --release --no-fail-fast, 20 runs
+tests/control_destructor_in_a_commit.rs
+    20 ok      a_destructor_in_a_commit_reads_other_variables_at_its_first_attempt
+    20 ok      a_destructor_outside_a_commit_reads_the_table_at_its_first_attempt
+tests/control_ends_of_a_transaction.rs
+    20 ok      a_transaction_in_a_closure_on_another_variable_does_not_disturb_the_outer_one
+    20 ok      a_closure_that_panics_or_fails_leaves_no_trace
+    20 ok      commit_hooks_run_in_order_with_no_variable_locked
+    20   the closure panicked
+tests/control_one_engine.rs
+    20 ok      a_transaction_reads_one_state_on_one_thread
+    20 ok      a_store_is_not_lost
+    20 ok      a_transaction_that_runs_alone_commits
+    20 ok      a_transaction_reads_one_state
+tests/control_with_every_id_handed_out.rs
+    20 ok      with_one_id_free_a_transaction_commits_and_leaves_no_lock
+tests/test_bug1_destructor_in_a_commit.rs
+    20 FAILED  a_transaction_that_a_destructor_runs_commits
+    20 FAILED  alive::a_counter_that_destructors_lower_is_always_lowered
+    20   a destructor runs; the commit it runs in is over: false
+    20   another thread's transaction gave up after 76943 to 116917 attempts
+    20   the destructor's transaction gave up after 355922 to 556440 attempts
+    20   assertion `left == right` failed: (the destructor's transaction committed, another thread's did meanwhile)
+    20   left: (Some(false), false)
+    20   right: (Some(true), true)
+    47   a destructor's transaction gave up after 1594743 to 2289379 attempts; entries all threads put in meanwhile: 0 to 1190
+    20   18441 to 3234947 entries put in 2.0 to 5.1 s; a destructor stuck after 18437 to 3234943 (0: none)
+    20   assertion `left == right` failed: a destructor's transaction was retried for good inside a commit; entries put before it
+    20   left: 18437 to 3234943
+    20   right: 0
+tests/test_bug2_panic_crosses_a_commit.rs
+    20 ignored child_a_commit_finds_no_thread_id
+    20 FAILED  a_commit_that_finds_no_thread_id_leaves_no_lock_behind
+    20 ok      a_destructor_that_panics_in_a_commit_leaves_no_lock_behind
+    40   child: the transaction panicked: true
+    20   child: a later transaction read the variable: false
+    20   the variable stays locked for good
+    20   a destructor panicked
+    20   the transaction returned; 128 of 128 variables can still be read
+tests/test_bug3_two_engines.rs
+    20 FAILED  a_transaction_reads_one_state_on_one_thread
+    20 FAILED  a_transaction_reads_one_state
+    20 FAILED  a_store_is_not_lost
+    20 FAILED  a_transaction_that_runs_alone_commits
+    20   two variables stored together, read on the same thread by a transaction that committed: (0, 1)
+    20   two variables stored together, read by a transaction that committed: (0, 1)
+    20   1, then +1 beside a store of 100: 2
+    20   the only transaction gave up after 1736581 to 2424048 attempts
+    20   a transaction with nobody beside it never commits
+tests/test_bug4_transaction_in_a_closure.rs
+    20 FAILED  a_transaction_that_calls_a_helper_with_a_transaction_commits
+    20   the outer transaction gave up after 1237160 to 1786525 attempts, nobody beside it; calls counted: 1237159 to 1786524
+    20   assertion `left == right` failed: (the outer transaction committed, one call was counted)
+    20   left: (false, false)
+    20   right: (true, true)
+tests/test_bug5_hook_that_panics.rs
+    20 FAILED  every_commit_hook_of_a_transaction_that_committed_runs
+    20   the first hook panicked
+    20   committed; atomically returned: false
+    20   the transaction committed and its second hook never ran
+
+== pull request #53 at 8eba37a (kovan 0.2.7), kovan without its std feature: std_free/run.sh 20
+tests/control_destructor_in_a_commit.rs
+    20 ok      a_destructor_in_a_commit_reads_other_variables_at_its_first_attempt
+    20 ok      a_destructor_outside_a_commit_reads_the_table_at_its_first_attempt
+tests/control_ends_of_a_transaction.rs
+    20 ok      a_closure_that_panics_or_fails_leaves_no_trace
+    20 ok      a_transaction_in_a_closure_on_another_variable_does_not_disturb_the_outer_one
+    20 ok      commit_hooks_run_in_order_with_no_variable_locked
+tests/control_one_engine.rs
+    20 ok      a_transaction_reads_one_state_on_one_thread
+    20 ok      a_transaction_that_runs_alone_commits
+    20 ok      a_store_is_not_lost
+    20 ok      a_transaction_reads_one_state
+tests/test_bug2_panic_crosses_a_commit.rs
+    20 FAILED  a_destructor_that_panics_in_a_commit_leaves_no_lock_behind
+    20   a destructor panicked
+    20   the transaction panicked; 63 of 128 variables can still be read
+    20   assertion `left == right` failed: variables a transaction can still read
+    20   left: 63
+    20   right: 128
+
+== kovan 0.2.6 (7355dc8): cargo test --release --no-fail-fast, 20 runs
+tests/control_destructor_in_a_commit.rs
+    20 ok      a_destructor_in_a_commit_reads_other_variables_at_its_first_attempt
+    20 ok      a_destructor_outside_a_commit_reads_the_table_at_its_first_attempt
+tests/control_ends_of_a_transaction.rs
+    20 ok      a_transaction_in_a_closure_on_another_variable_does_not_disturb_the_outer_one
+    20 ok      a_closure_that_panics_or_fails_leaves_no_trace
+    20 ok      commit_hooks_run_in_order_with_no_variable_locked
+    20   the closure panicked
+tests/control_one_engine.rs
+    20 ok      a_transaction_reads_one_state_on_one_thread
+    20 ok      a_transaction_that_runs_alone_commits
+    20 ok      a_store_is_not_lost
+    20 ok      a_transaction_reads_one_state
+tests/control_with_every_id_handed_out.rs
+    20 ok      with_one_id_free_a_transaction_commits_and_leaves_no_lock
+tests/test_bug1_destructor_in_a_commit.rs
+    20 FAILED  a_transaction_that_a_destructor_runs_commits
+    20 FAILED  alive::a_counter_that_destructors_lower_is_always_lowered
+    20   a destructor runs; the commit it runs in is over: false
+    20   another thread's transaction gave up after 63873 to 103668 attempts
+    20   the destructor's transaction gave up after 328492 to 477002 attempts
+    20   assertion `left == right` failed: (the destructor's transaction committed, another thread's did meanwhile)
+    20   left: (Some(false), false)
+    20   right: (Some(true), true)
+    48   a destructor's transaction gave up after 1076811 to 1886618 attempts; entries all threads put in meanwhile: 0 to 2770
+    20   13216 to 2951678 entries put in 2.0 to 5.2 s; a destructor stuck after 13212 to 2951674 (0: none)
+    20   assertion `left == right` failed: a destructor's transaction was retried for good inside a commit; entries put before it
+    20   left: 13212 to 2951674
+    20   right: 0
+tests/test_bug2_panic_crosses_a_commit.rs
+    20 ignored child_a_commit_finds_no_thread_id
+    20 FAILED  a_commit_that_finds_no_thread_id_leaves_no_lock_behind
+    20 ok      a_destructor_that_panics_in_a_commit_leaves_no_lock_behind
+    40   child: the transaction panicked: true
+    20   child: a later transaction read the variable: false
+    20   the variable stays locked for good
+    20   a destructor panicked
+    20   the transaction returned; 128 of 128 variables can still be read
+     1   test a_commit_that_finds_no_thread_id_leaves_no_lock_behind has been running for over 60 seconds
+tests/test_bug3_two_engines.rs
+    20 FAILED  a_store_is_not_lost
+    20 FAILED  a_transaction_reads_one_state
+    20 FAILED  a_transaction_reads_one_state_on_one_thread
+    20 FAILED  a_transaction_that_runs_alone_commits
+    20   1, then +1 beside a store of 100: 2
+    20   two variables stored together, read by a transaction that committed: (0, 1)
+    20   two variables stored together, read on the same thread by a transaction that committed: (0, 1)
+    20   the only transaction gave up after 1605004 to 1897971 attempts
+    20   a transaction with nobody beside it never commits
+tests/test_bug4_transaction_in_a_closure.rs
+    20 FAILED  a_transaction_that_calls_a_helper_with_a_transaction_commits
+    20   the outer transaction gave up after 1109160 to 1631615 attempts, nobody beside it; calls counted: 1109159 to 1631614
+    20   assertion `left == right` failed: (the outer transaction committed, one call was counted)
+    20   left: (false, false)
+    20   right: (true, true)
+tests/test_bug5_hook_that_panics.rs
+    20 FAILED  every_commit_hook_of_a_transaction_that_committed_runs
+    20   the first hook panicked
+    20   committed; atomically returned: false
+    20   the transaction committed and its second hook never ran
+
+== kovan 0.2.6 (7355dc8), kovan without its std feature: std_free/run.sh 20
+tests/control_destructor_in_a_commit.rs
+    20 ok      a_destructor_in_a_commit_reads_other_variables_at_its_first_attempt
+    20 ok      a_destructor_outside_a_commit_reads_the_table_at_its_first_attempt
+tests/control_ends_of_a_transaction.rs
+    20 ok      commit_hooks_run_in_order_with_no_variable_locked
+    20 ok      a_transaction_in_a_closure_on_another_variable_does_not_disturb_the_outer_one
+    20 ok      a_closure_that_panics_or_fails_leaves_no_trace
+tests/control_one_engine.rs
+    20 ok      a_transaction_that_runs_alone_commits
+    20 ok      a_transaction_reads_one_state_on_one_thread
+    20 ok      a_transaction_reads_one_state
+    20 ok      a_store_is_not_lost
+tests/test_bug2_panic_crosses_a_commit.rs
+    20 FAILED  a_destructor_that_panics_in_a_commit_leaves_no_lock_behind
+    20   a destructor panicked
+    20   the transaction panicked; 63 of 128 variables can still be read
+    20   assertion `left == right` failed: variables a transaction can still read
+    20   left: 63
+    20   right: 128

@@ -1,0 +1,110 @@
+{
+  "id": "STM-3",
+  "title": "A variable used by transactions of two Stm engines loses stores, shows torn states, or keeps a lone transaction from ever committing",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "A version is a number of one engine's clock and the variable does not record which; load and commit compare it with the clock of the engine that runs the transaction.",
+  "trigger": "One TVar is used by transactions of two Stm engines.",
+  "consequence": "A store is lost though both transactions committed; a committed transaction has read a torn state; a transaction with nobody beside it is retried for good.",
+  "sites": [
+    "kovan-stm/src/lib.rs:Stm::new",
+    "kovan-stm/src/lib.rs:Stm::tvar",
+    "kovan-stm/src/var.rs:TVar::new",
+    "kovan-stm/src/transaction.rs:Transaction::load",
+    "kovan-stm/src/transaction.rs:Transaction::commit"
+  ],
+  "actions": [
+    "Begin",
+    "LoadWord",
+    "LockCas",
+    "ClockBump"
+  ],
+  "invariants": [
+    "NoLostUpdate",
+    "Serializable",
+    "AbortHasCause"
+  ],
+  "premises": [
+    "Stm::new is public, a global engine exists beside it, and TVar::new takes no engine.",
+    "Nothing in the documentation keeps a variable to one engine."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-stm/src/transaction.rs",
+      "start": "        // 2. A validated read, a repeated one too: a commit may have replaced the value since",
+      "end": "        // Load data from Kovan Atomic"
+    },
+    {
+      "root": "source",
+      "path": "kovan-stm/src/transaction.rs",
+      "start": "            // Check if we read this variable. If so, validate version.",
+      "end": "        // 2. Increment Global Clock"
+    },
+    {
+      "root": "source",
+      "path": "kovan-stm/src/lib.rs",
+      "start": "/// The STM engine containing global state (like the version clock).",
+      "end": "impl Default for Stm {"
+    },
+    {
+      "root": "source",
+      "path": "kovan-stm/src/lib.rs",
+      "start": "    /// Create a new transactional variable managed by this STM.",
+      "end": "/// Global singleton for easier usage if preferred, though explicitly passing Stm is cleaner."
+    },
+    {
+      "root": "source",
+      "path": "kovan-stm/src/var.rs",
+      "start": "/// A Transactional Variable.",
+      "end": "// Ensure TVar is safe to share across threads"
+    },
+    {
+      "root": "work",
+      "path": "spec/stm_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/stm_run.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/stm_commit.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_engines_update.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_engines_snapshot.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_engines_stuck.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/tests/test_bug3_two_engines.rs",
+    "repro/tests/control_one_engine.rs",
+    "repro/engines/one_clock.patch",
+    "repro/engines/check.patch",
+    "repro/engines/results.txt",
+    "spec/counterexamples/MC_hunt_engines_update.txt",
+    "spec/counterexamples/MC_hunt_engines_snapshot.txt",
+    "spec/counterexamples/MC_hunt_engines_stuck.txt",
+    "traces/findings/engines-1.json",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt"
+  ]
+}
