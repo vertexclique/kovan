@@ -78,6 +78,11 @@ Every crate goes to 0.2.7.
 - kovan-stm: dropping a transactional variable on a thread with no thread ID left panicked. The
   drop pinned to read the variable's value, which it owns alone; it reads through its exclusive
   access now (`Atomic::load_mut`) and needs no thread ID. Test: `kovan-stm/tests/no_id.rs`.
+- kovan: `drop_node` left the node allocated when its value's destructor panicked: the drop of
+  an `Atom` or an `AtomOption`, of a `NodeBox`, the node a lost `Atom::rcu` round discards and,
+  under `recycle`, every retired node whose destructor panics lost its block. The node is freed
+  while the panic unwinds, and the fields after the one that panicked are dropped. Test:
+  `kovan/tests/node.rs` (`a_node_whose_destructor_panics_is_freed`).
 
 ### Added
 

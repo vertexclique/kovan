@@ -96,7 +96,9 @@ pub fn alloc_node_uninit<T>() -> *mut MaybeUninit<T> {
     Box::into_raw(Box::<T>::new_uninit())
 }
 
-/// Drops the value of a node from [`alloc_node`] and frees the node now.
+/// Drops the value of a node from [`alloc_node`] and frees the node now. If the
+/// value's destructor panics the node is freed all the same, and the panic
+/// goes on.
 ///
 /// # Safety
 ///
@@ -105,11 +107,23 @@ pub fn alloc_node_uninit<T>() -> *mut MaybeUninit<T> {
 /// only this once.
 #[inline]
 pub unsafe fn drop_node<T>(node: *mut T) {
+    /// Frees the node when dropped: after the value's destructor returned, or
+    /// while its panic unwinds.
+    struct Free<T>(*mut T);
+
+    impl<T> Drop for Free<T> {
+        #[inline]
+        fn drop(&mut self) {
+            // SAFETY: the value was dropped, or its destructor unwound and is
+            // not run again; the memory is the caller's to free.
+            unsafe { free_node(self.0) };
+        }
+    }
+
+    let _free = Free(node);
     // SAFETY: the caller's contract: the value is initialised and nobody else
     // reaches it.
     unsafe { core::ptr::drop_in_place(node) };
-    // SAFETY: the value was just dropped; the memory is the caller's to free.
-    unsafe { free_node(node) };
 }
 
 /// Frees the memory of a node from [`alloc_node`] or [`alloc_node_uninit`]
