@@ -112,6 +112,7 @@ checks each of them, that it reports what it is there to catch included.
 | `channels` | Both channel flavors behind one pair of handles, and every way to send and to receive |
 | `turns` | Threads that run one at a time, in an order the case chooses |
 | `interposed` | A storage and an oracle for mvcc that panic, fail or act at a chosen call |
+| `versions` | The committed versions of keys, as mvcc should read them |
 
 ## Adding a property
 

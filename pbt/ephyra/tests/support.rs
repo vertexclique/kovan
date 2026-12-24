@@ -881,3 +881,23 @@ mod interposed {
         assert!(refused.is_err(), "`put_write` cannot fail");
     }
 }
+
+mod versions {
+    use kovan_pbt_ephyra::versions::Versions;
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn a_version_is_read_from_its_commit_on() {
+        let mut versions = Versions::default();
+        versions.commit(5, &BTreeMap::from([(0, Some('a'))]));
+        versions.commit(9, &BTreeMap::from([(0, None)]));
+        let read: Vec<_> = [4, 5, 8, 9].map(|ts| versions.at(0, ts)).into();
+        assert_eq!(read, [None, Some('a'), Some('a'), None]);
+        assert_eq!(versions.at(1, 9), None);
+        assert!(versions.between(0, 4, 6));
+        // Neither bound counts, and bounds that cross hold nothing.
+        for (after, before) in [(5, 9), (5, 5), (9, 5), (9, 20)] {
+            assert!(!versions.between(0, after, before), "{after}..{before}");
+        }
+    }
+}
