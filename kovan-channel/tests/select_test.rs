@@ -1,3 +1,10 @@
+#[cfg(not(feature = "std"))]
+#[path = "support/clock.rs"]
+mod clock;
+#[cfg(not(feature = "std"))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 use kovan_channel::{select, unbounded};
 use std::thread;
 use std::time::Duration;
@@ -99,4 +106,25 @@ fn test_select_default() {
         _v2 = r2 => panic!("Should not receive from r2");
         default => (),
     }
+}
+
+/// The waiting `select!` brings no name into its caller: an arm's `Arc`,
+/// `Ordering` and `fence` are the caller's own.
+#[test]
+fn a_select_arm_keeps_its_callers_names() {
+    struct Arc;
+    fn fence() -> u32 {
+        1
+    }
+    use std::cmp::Ordering;
+
+    let (s, r) = unbounded::<u32>();
+    s.send(1);
+    let order = select! {
+        v = r => {
+            let _ = Arc;
+            v.cmp(&fence())
+        }
+    };
+    assert_eq!(order, Ordering::Equal);
 }

@@ -43,21 +43,65 @@
 //! non-blocking surface: `try_recv`, `send_async`/`recv_async`,
 //! `unbounded::Sender::send`, `select!` with a `default` arm, and `never`.
 //!
+//! # Without `std`
+//!
+//! With `default-features = false` the crate is `no_std` (it needs `alloc`).
+//! Every item is there. The program supplies kovan's
+//! [`local!`](kovan::local) line, and one [`clock!`] line if it uses
+//! `after`, `tick` or [`Instant::now`].
+//!
+//! There is no thread to park or to put to sleep: a blocking call looks,
+//! runs [`kovan::yield_now`] and looks again. Where tasks of different
+//! priority share one core, name a function after `yield:` in the `local!`
+//! line that lets the lower one run. A blocking call is not for an interrupt
+//! handler: one that waits for the code it interrupted waits for good. A task
+//! that needs an exact wakeup awaits `recv_async` or `send_async` with a
+//! waker of its own.
+//!
 //! # Safety
 //!
 //! This crate uses `unsafe` code internally for performance and to interface with the Kovan memory
 //! reclamation system. However, it exposes a safe API. Memory safety is guaranteed by Kovan's
 //! epoch-based reclamation, ensuring that nodes are only freed when no threads are accessing them.
 
+#![cfg_attr(not(any(feature = "std", test)), no_std)]
 #![warn(missing_docs)]
+
+extern crate alloc;
+// The std-free tests keep their threads' state and their clock in the standard
+// library (`tests/support`), which names these crates as a program does.
+#[cfg(all(test, not(feature = "std")))]
+extern crate self as kovan_channel;
+#[cfg(all(test, not(feature = "std")))]
+#[path = "../tests/support/clock.rs"]
+mod test_clock;
+#[cfg(all(test, not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod test_local;
+
 /// Channel flavors (unbounded, bounded, special).
 pub mod flavors;
 /// Select macro implementation.
 pub mod select;
 /// Signal mechanism for thread synchronization.
 pub mod signal;
+/// What a waiting thread runs, under the names of `std::thread`.
+mod thread;
+/// `Instant` and `clock!`.
+mod time;
 /// Lock-free registration queues for parked senders/receivers.
 mod waitlist;
+
+/// What the expansion of [`select!`] names, by full paths: it then works in a
+/// caller without `std`, and these names neither hide nor are hidden by the
+/// caller's.
+#[doc(hidden)]
+pub mod __private {
+    pub use alloc::sync::Arc;
+    pub use core::sync::atomic::{Ordering, fence};
+}
+
+pub use time::Instant;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use flavors::RecvDeadline;

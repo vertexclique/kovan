@@ -5,6 +5,13 @@
 //! counted by id outside their memory (see kovan's
 //! `tests/support/thread_exit.rs`).
 
+#[cfg(not(feature = "std"))]
+#[path = "support/clock.rs"]
+mod clock;
+#[cfg(not(feature = "std"))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 #[path = "../../kovan/tests/support/thread_exit.rs"]
 mod thread_exit;
 

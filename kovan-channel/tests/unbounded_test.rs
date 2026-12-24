@@ -1,3 +1,10 @@
+#[cfg(not(feature = "std"))]
+#[path = "support/clock.rs"]
+mod clock;
+#[cfg(not(feature = "std"))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 use kovan_channel::unbounded;
 use std::sync::Arc;
 use std::thread;

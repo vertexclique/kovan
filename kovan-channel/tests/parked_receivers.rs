@@ -5,6 +5,13 @@
 //! before they pinned and flushes; the value is freed while they all stay
 //! parked.
 
+#[cfg(not(feature = "std"))]
+#[path = "support/clock.rs"]
+mod clock;
+#[cfg(not(feature = "std"))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 use kovan_channel::unbounded;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Barrier};

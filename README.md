@@ -285,6 +285,10 @@ goes through `yield:`.
 
 `kovan-stm` builds the same way (`default-features = false`, with `alloc`). A
 transaction that waits to retry runs `kovan::yield_now()`.
+`kovan-channel` builds the same way, with every item it has with `std`. Its
+blocking calls run `kovan::yield_now()` between looks in place of parking, and
+`after`, `tick` and `kovan_channel::Instant::now()` need one more line,
+`kovan_channel::clock!(f)`, where `f` gives the time since a fixed point.
 
 ### Per-crate wasm support
 

@@ -7,11 +7,14 @@
 // `after` and `tick` are native-only (see the crate's platform notes).
 #![cfg_attr(target_arch = "wasm32", allow(dead_code))]
 
-use std::ptr;
-use std::sync::atomic::{AtomicPtr, AtomicU64, Ordering};
-use std::task::Waker;
-use std::thread;
-use std::time::{Duration, Instant};
+use crate::Instant;
+use crate::thread;
+use crate::time::now_for;
+use core::ptr;
+use core::sync::atomic::{AtomicPtr, Ordering};
+use core::task::Waker;
+use core::time::Duration;
+use kovan::AtomicU64;
 
 /// A runtime's timer, for the channels of [`after`](crate::after) and
 /// [`tick`](crate::tick): called with a due instant and a task's waker, it
@@ -96,7 +99,7 @@ impl Clock {
         if due >= DONE {
             return None;
         }
-        let now = nanos(Instant::now().saturating_duration_since(self.start));
+        let now = nanos(now_for(self.start).saturating_duration_since(self.start));
         loop {
             if due >= DONE || now < due {
                 return None;
@@ -136,7 +139,7 @@ impl Clock {
 
     /// Whether a message is due by now.
     pub(crate) fn is_due(&self) -> bool {
-        self.due().is_some_and(|due| Instant::now() >= due)
+        self.due().is_some_and(|due| now_for(due) >= due)
     }
 
     /// Sleeps on the calling thread until it takes a message (the instant
@@ -150,7 +153,7 @@ impl Clock {
             if self.due.load(Ordering::Relaxed) == DONE {
                 return None;
             }
-            let now = Instant::now();
+            let now = now_for(self.start);
             if deadline.is_some_and(|deadline| now >= deadline) {
                 return None;
             }

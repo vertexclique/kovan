@@ -1,17 +1,17 @@
+use crate::Instant;
+use alloc::sync::Arc;
+use core::ptr;
+use core::sync::atomic::Ordering;
 use kovan::{Atomic, RetiredNode, Shared, alloc_node, pin, retire_node};
-use std::ptr;
-use std::sync::Arc;
-use std::sync::atomic::Ordering;
-use std::time::Instant;
 
 // Shuttle-instrumented so `sender_count`/`disconnected` -- raced by a
 // blocking `recv`'s register/recheck against `Sender::drop`'s
 // disconnect-then-wake, see `crate::waitlist` -- are checker scheduling
 // points, matching `signal.rs`'s `Signal` swap.
+#[cfg(not(feature = "shuttle"))]
+use core::sync::atomic::{AtomicBool, AtomicUsize};
 #[cfg(feature = "shuttle")]
 use shuttle::sync::atomic::{AtomicBool, AtomicUsize};
-#[cfg(not(feature = "shuttle"))]
-use std::sync::atomic::{AtomicBool, AtomicUsize};
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::flavors::RecvDeadline;
@@ -535,9 +535,9 @@ impl<T: 'static> Receiver<T> {
     ///
     /// Returns `None` when the channel is empty and all senders have been dropped.
     pub async fn recv_async(&self) -> Option<T> {
-        use std::future::Future;
-        use std::pin::Pin;
-        use std::task::{Context, Poll};
+        use core::future::Future;
+        use core::pin::Pin;
+        use core::task::{Context, Poll};
 
         struct RecvFuture<'a, T: 'static> {
             receiver: &'a Receiver<T>,

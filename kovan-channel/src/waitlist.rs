@@ -89,16 +89,19 @@
 //! `select!` takes it back.
 
 use crate::signal::{AsyncSignal, Notifier};
-use kovan::{Atomic, Guard, RetiredNode, Shared, alloc_node, drop_node, pin, retire_node};
-use std::ptr;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::task::Waker;
+use alloc::boxed::Box;
+use alloc::sync::Arc;
+use core::ptr;
+use core::sync::atomic::Ordering;
+use core::task::Waker;
+use kovan::{
+    Atomic, AtomicU64, Guard, RetiredNode, Shared, alloc_node, drop_node, pin, retire_node,
+};
 
+#[cfg(not(feature = "shuttle"))]
+use core::sync::atomic::{AtomicPtr, AtomicUsize};
 #[cfg(feature = "shuttle")]
 use shuttle::sync::atomic::{AtomicPtr, AtomicUsize};
-#[cfg(not(feature = "shuttle"))]
-use std::sync::atomic::{AtomicPtr, AtomicUsize};
 
 // Shuttle's own `fence` is (as of shuttle 0.9) a documented no-op under the
 // checker -- shuttle already treats every atomic operation as `SeqCst`, so
@@ -107,10 +110,10 @@ use std::sync::atomic::{AtomicPtr, AtomicUsize};
 // which are what actually make the register/publish race explorable.
 // Swapped anyway so this module consistently reaches for shuttle's atomic
 // API under the feature, matching every other call site.
+#[cfg(not(feature = "shuttle"))]
+use core::sync::atomic::fence;
 #[cfg(feature = "shuttle")]
 use shuttle::sync::atomic::fence;
-#[cfg(not(feature = "shuttle"))]
-use std::sync::atomic::fence;
 
 /// The `SeqCst` fence pairing registration with recheck, and publish with
 /// notify. Named (rather than inlined at each call site) so every use sites
@@ -143,7 +146,7 @@ struct Chunk {
 impl Chunk {
     fn new() -> Self {
         Self {
-            slots: std::array::from_fn(|_| Atomic::null()),
+            slots: core::array::from_fn(|_| Atomic::null()),
             next: AtomicPtr::new(ptr::null_mut()),
         }
     }
@@ -215,7 +218,7 @@ impl WaitList {
     /// Every slot, in order, chunk after chunk.
     fn slots(&self) -> impl Iterator<Item = &Atomic<Entry>> {
         let mut chunk = Some(&self.first);
-        std::iter::from_fn(move || {
+        core::iter::from_fn(move || {
             let current = chunk?;
             let next = current.next.load(Ordering::Acquire);
             // SAFETY: a linked chunk stays until the list drops.

@@ -4,14 +4,21 @@
 //! before then schedules nothing more. One test, in a file of its own: the
 //! timer is the process's.
 
-use kovan_channel::{after, set_timer, tick};
+#[cfg(not(feature = "std"))]
+#[path = "support/clock.rs"]
+mod clock;
+#[cfg(not(feature = "std"))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
+use kovan_channel::{Instant, after, set_timer, tick};
 use std::future::Future;
 use std::pin::pin;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Wake, Waker};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 static SCHEDULED: Mutex<Vec<Instant>> = Mutex::new(Vec::new());
 

@@ -111,6 +111,19 @@ Every crate goes to 0.2.7.
 - kovan-queue: `Disruptor::start_with(spawn)` runs each handler's processor on a task or thread
   that the program spawns. Dropping its `Producer` ends them without waiting. Test:
   `kovan-queue/tests/disruptor_start_with.rs`.
+- kovan-channel builds without the standard library (`default-features = false`), with every item
+  it has with `std`. A blocking call has no thread to park or to put to sleep: it looks, runs
+  `kovan::yield_now()` and looks again. `select!` works in a `no_std` caller, and its expansion
+  no longer brings `Arc`, `Ordering`, `fence` and `Signal` into the caller's arms. With `std`
+  nothing changes. Tests: `kovan-channel/tests/without_std.rs`, the crate's whole suite run with
+  `--no-default-features`, and `kovan-channel/tests/select_test.rs`
+  (`a_select_arm_keeps_its_callers_names`).
+- kovan-channel: `kovan_channel::Instant` and `kovan_channel::clock!(f)`, the time source of a
+  program without `std`: `f: fn() -> core::time::Duration` gives the time since a fixed point.
+  Only a program that uses `after`, `tick` or `Instant::now()` needs the line, and one without it
+  does not link (the symbol `_kovan_channel_clock` is missing). With `std`,
+  `kovan_channel::Instant` is `std::time::Instant` and the line defines nothing. Tests:
+  `kovan-channel/tests/without_std.rs`, `kovan-channel/examples/without_a_clock.rs`.
 
 ### Changed behaviour
 

@@ -1,3 +1,4 @@
+use crate::Instant;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::flavors::RecvDeadline;
 use crate::flavors::clock::Clock;
@@ -6,20 +7,22 @@ use crate::signal::Notifier;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::signal::Signal;
 use crate::waitlist::{AsyncWait, WaitList, wakeup_fence};
+use alloc::boxed::Box;
+use alloc::sync::Arc;
+use core::sync::atomic::Ordering;
 #[cfg(not(target_arch = "wasm32"))]
 use crossbeam_utils::Backoff;
-use std::sync::Arc;
-use std::sync::atomic::Ordering;
-use std::time::Instant;
 
 // Shuttle-instrumented so `len`/`sender_count`/`disconnected` -- raced by
 // a blocking `send`/`recv`'s register/recheck against the other side's
 // publish/notify, see `crate::waitlist` -- are checker scheduling points,
 // matching `signal.rs`'s `Signal` swap.
+#[cfg(not(feature = "shuttle"))]
+use core::sync::atomic::{AtomicBool, AtomicUsize};
+#[cfg(not(feature = "shuttle"))]
+use kovan::AtomicU64;
 #[cfg(feature = "shuttle")]
 use shuttle::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize};
-#[cfg(not(feature = "shuttle"))]
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize};
 
 struct Channel<T: 'static> {
     sender: unbounded::Sender<T>,
@@ -313,9 +316,9 @@ impl<T: 'static> Sender<T> {
 
     /// Sends a message into the channel asynchronously.
     pub async fn send_async(&self, t: T) {
-        use std::future::Future;
-        use std::pin::Pin;
-        use std::task::{Context, Poll};
+        use core::future::Future;
+        use core::pin::Pin;
+        use core::task::{Context, Poll};
 
         struct SendFuture<'a, T: 'static> {
             sender: &'a Sender<T>,
@@ -699,9 +702,9 @@ impl<T: 'static> Receiver<T> {
     ///
     /// Returns `None` when the channel is empty and all senders have been dropped.
     pub async fn recv_async(&self) -> Option<T> {
-        use std::future::Future;
-        use std::pin::Pin;
-        use std::task::{Context, Poll};
+        use core::future::Future;
+        use core::pin::Pin;
+        use core::task::{Context, Poll};
 
         struct RecvFuture<'a, T: 'static> {
             receiver: &'a Receiver<T>,

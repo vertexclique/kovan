@@ -1,10 +1,17 @@
+#[cfg(not(feature = "std"))]
+#[path = "support/clock.rs"]
+mod clock;
+#[cfg(not(feature = "std"))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 use futures::executor::block_on;
-use kovan_channel::{RecvDeadline, after, never, select, tick, unbounded};
+use kovan_channel::{Instant, RecvDeadline, after, never, select, tick, unbounded};
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 #[test]
 #[cfg_attr(miri, ignore)]
