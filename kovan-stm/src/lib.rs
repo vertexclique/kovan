@@ -176,8 +176,14 @@ impl Stm {
                         continue;
                     }
                     // A user error: rolled back (the transaction's drop runs
-                    // its rollback hooks), and answered.
-                    Err(e) => return Err(e),
+                    // its rollback hooks), and answered. Dropped by hand, with
+                    // the error still a local: a hook that panics then drops
+                    // it, where a panic under the `return` would leak it.
+                    Err(e) => {
+                        drop(tx);
+                        drop(guard);
+                        return Err(e);
+                    }
                 }
             };
             if let Some(result) = committed {

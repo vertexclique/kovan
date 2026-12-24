@@ -253,6 +253,9 @@ Every crate goes to 0.2.7.
 - kovan-stm: a commit or rollback hook that panicked dropped the hooks registered after it
   without running them. They run now, each once, and then the panic goes on; a second hook that
   panics aborts the process. Present in 0.2.6. Tests: `kovan-stm/tests/hooks.rs`.
+- kovan-stm: a rollback hook that panicked leaked the error the closure had answered. The
+  transaction is now rolled back before the error is returned, so the panic drops it. Present
+  in 0.2.6. Test: `rollback_hooks_after_one_that_panics_run` under the AddressSanitizer job.
 - kovan-stm: a variable used through two `Stm` engines (two `Stm::new()`, or one beside the
   global `STM` of the free functions) could lose a store, show a transaction a torn state, or
   keep a lone transaction from ever committing. Each engine had its own version clock and a
