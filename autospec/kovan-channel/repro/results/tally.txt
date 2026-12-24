@@ -1,0 +1,159 @@
+Reproduction runs of autospec/kovan-channel/repro (tally.sh), 20 runs a tree, each:
+    cargo test --release --no-fail-fast        in repro/ and in repro/shuttle/
+rustc 1.100.0 (0ef1bc386 2026-11-09), Linux 7.3.8-1-cachyos x86_64, 16 hardware threads that other
+jobs shared. A test here asserts what the crate documents, so on a defect it fails; the tests with
+`control` in their name, and `blocking_sends_with_room_return` and
+`async_sends_of_one_thread_with_room_complete`, are the controls and pass.
+The tests that wait for a race (the last list of each tree) have a limit of rounds and pass when they
+do not meet it: once in these runs, the select! test on 0.2.6 (1,000,000 rounds).
+The tests of shuttle/ ran side by side in one process, and share kovan's state there: each run took
+other schedules. With `--test-threads 1` every run takes the same.
+
+== this tree (db65b61, kovan-channel of pull request #53): number of runs with each result
+     20 test a_bounded_channel_drops_what_is_queued_with_its_last_receiver ... FAILED
+     20 test a_break_in_an_arm_leaves_the_callers_loop ... FAILED
+     20 test a_client_whose_server_is_gone_is_not_left_waiting ... FAILED
+     20 test a_clock_receive_polled_with_a_new_waker_wakes_it ... FAILED
+     20 test a_continue_in_an_arm_goes_on_with_the_callers_loop ... FAILED
+     20 test a_message_an_arm_does_not_match_is_not_lost ... FAILED
+     20 test an_arm_evaluates_its_channel_once ... FAILED
+     20 test an_async_send_does_not_wait_while_the_channel_has_room ... FAILED
+     20 test a_receive_polled_with_a_new_waker_is_woken_by_the_next_value ... FAILED
+     20 test a_recv_async_completes_once_another_receiver_took_the_message ... FAILED
+     20 test a_recv_returns_once_another_receiver_took_the_message ... FAILED
+     20 test a_rendezvous_send_returns_once_its_value_is_taken ... FAILED
+     20 test a_select_ends_once_another_receiver_took_the_message ... FAILED
+     20 test a_send_that_panicked_leaves_the_channel_its_room ... FAILED
+     20 test async_sends_of_one_thread_with_room_complete ... ok
+     20 test a_timeout_arm_made_in_place_fires ... FAILED
+     20 test blocking_sends_with_room_return ... ok
+     20 test control_a_clock_receive_polled_with_one_waker_wakes_it ... ok
+     20 test control_a_labelled_break_leaves_the_callers_loop ... ok
+     20 test control_an_arm_that_matches_everything_loses_nothing ... ok
+     20 test control_an_unbounded_channel_drops_what_is_queued_with_its_last_receiver ... ok
+     20 test control_an_unbounded_channel_is_as_it_was_after_a_send_that_panicked ... ok
+     20 test control_a_receive_alone_gets_the_message_and_then_the_end ... ok
+     20 test control_a_receive_polled_with_one_waker_is_woken_by_the_next_value ... ok
+     20 test control_a_timeout_made_before_the_select_fires ... ok
+     20 test control_sends_that_wait_in_the_order_of_their_values_return ... ok
+     20 test control_the_thread_that_has_an_id_sends_and_ends_the_channel ... ok
+     20 test every_rendezvous_send_returns_once_every_value_is_taken ... FAILED
+     20 test every_rendezvous_send_returns_once_its_value_is_taken ... ignored, runs for SECONDS seconds, 60 by default
+     20 test shuttle::a_receive_polled_with_a_new_waker_is_woken_by_the_next_value ... FAILED
+     20 test shuttle::control_a_receive_polled_with_one_waker_is_woken_by_the_next_value ... ok
+     20 test shuttle::control_the_sends_of_one_sender_return ... ok
+     20 test shuttle::every_async_rendezvous_send_completes_once_its_value_is_taken ... FAILED
+     20 test shuttle::every_rendezvous_send_of_three_returns_once_its_value_is_taken ... FAILED
+     20 test shuttle::every_rendezvous_send_returns_beside_a_sender_that_sends_twice ... FAILED
+     20 test shuttle::every_rendezvous_send_returns_once_its_value_is_taken ... FAILED
+     20 test src/lib.rs - (line 20) ... ok
+     20 test src/lib.rs - (line 6) ... FAILED
+     20 test the_end_of_a_channel_wakes_a_receiver_whoever_drops_the_last_sender ... FAILED
+
+== this tree (db65b61, kovan-channel of pull request #53): the messages of the failing tests, with the number of times each was printed
+     20 after: due after 30ms, the task that awaits it was not woken in 5s; the waker of the first poll was woken 1 time(s)
+     20 assertion `left == right` failed: both values were taken 5s ago: these are the senders whose send returned left: [1] right: [1, 2]
+     20 assertion `left == right` failed: evaluations of the arm's expression left: 4 right: 2
+     20 assertion `left == right` failed: in this round a value was sent to a receive that waits, and its waker was not woken left: Some(N) right: None
+     20 assertion `left == right` failed: select! with a timeout arm of 20ms had not returned after 5s left: None right: Some(true)
+     20 assertion `left == right` failed: the arm's `break` at 2 did not leave the caller's loop left: [0, 1, 3, 4] right: [0, 1]
+     20 assertion `left == right` failed: the arm's `continue` ran the select! again within the same round left: [(0, 0), (1, 2), (2, 3)] right: [(0, 0), (2, 2)]
+     20 assertion `left == right` failed: the server is gone and the client still waits for its answer after 5s left: None right: Some(None)
+     20 assertion `left == right` failed: two messages were sent and [Ok(7)] came out: the other is gone left: 1 right: 2
+     20 assertion `left == right` failed: value 1 was taken 5s ago: these are the senders whose send returned left: [] right: [1]
+     20 assertion `left == right` failed: values no receiver can take are kept while a sender lives left: 0 right: 3
+     20 bounded(1): nothing is queued, no send is under way, and the channel is full: every later send waits for good
+     32 deadlock! blocked tasks: [main-thread (task main-thread(0)), <unknown> (task main-thread(1))]
+     29 deadlock! blocked tasks: [main-thread (task main-thread(0)), <unknown> (task main-thread(1), pending future)]
+     24 deadlock! blocked tasks: [main-thread (task main-thread(0)), <unknown> (task main-thread(2))]
+     11 deadlock! blocked tasks: [main-thread (task main-thread(0)), <unknown> (task main-thread(2), pending future)]
+      4 deadlock! blocked tasks: [main-thread (task main-thread(0)), <unknown> (task main-thread(3))]
+     20 error[E0599]: no variant, associated function, or constant named `Less` found for enum `std::sync::atomic::Ordering` in the current scope
+     40 kovan: exceeded maximum thread count (65536)
+     60 round N: another receiver took the message, and 5s later the receive still waits (channel disconnected: true)
+     20 round N: N of 8 senders waited for room 5s with N of 16000 slots in use (channel full: false)
+     20 the channel is disconnected (true) and the receiver that waits was not woken
+
+== this tree (db65b61, kovan-channel of pull request #53): the round in which each run met the race, in ascending order
+     an_async_send_does_not_wait_while_the_channel_has_room: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 3 9
+     a_receive_polled_with_a_new_waker_is_woken_by_the_next_value: 18 28 46 54 54 54 54 54 63 63 63 63 63 64 72 72 74 81 81 82
+     a_recv_async_completes_once_another_receiver_took_the_message: 511 751 759 764 1101 1129 1136 1501 1760 1776 2155 2395 3556 6259 6770 12279 12898 13422 13822 24670
+     a_recv_returns_once_another_receiver_took_the_message: 46 48 51 51 51 52 54 55 58 60 62 64 183 323 439 454 820 834 1590 5964
+     a_select_ends_once_another_receiver_took_the_message: 632 1382 1768 1774 2151 2553 3566 3949 4213 7030 7656 10232 11118 12670 13435 15739 30845 31738 69988 111088
+
+== kovan 0.2.6 (7355dc8): number of runs with each result
+     20 test a_bounded_channel_drops_what_is_queued_with_its_last_receiver ... FAILED
+     20 test a_break_in_an_arm_leaves_the_callers_loop ... FAILED
+     20 test a_client_whose_server_is_gone_is_not_left_waiting ... FAILED
+     20 test a_clock_receive_polled_with_a_new_waker_wakes_it ... FAILED
+     20 test a_continue_in_an_arm_goes_on_with_the_callers_loop ... FAILED
+     20 test a_message_an_arm_does_not_match_is_not_lost ... FAILED
+     20 test an_arm_evaluates_its_channel_once ... FAILED
+     20 test an_async_send_does_not_wait_while_the_channel_has_room ... FAILED
+     20 test a_receive_polled_with_a_new_waker_is_woken_by_the_next_value ... FAILED
+     20 test a_recv_async_completes_once_another_receiver_took_the_message ... FAILED
+     20 test a_recv_returns_once_another_receiver_took_the_message ... FAILED
+     20 test a_rendezvous_send_returns_once_its_value_is_taken ... FAILED
+     19 test a_select_ends_once_another_receiver_took_the_message ... FAILED
+      1 test a_select_ends_once_another_receiver_took_the_message ... ok
+     20 test a_send_that_panicked_leaves_the_channel_its_room ... FAILED
+     20 test async_sends_of_one_thread_with_room_complete ... ok
+     20 test a_timeout_arm_made_in_place_fires ... FAILED
+     20 test blocking_sends_with_room_return ... ok
+     20 test control_a_clock_receive_polled_with_one_waker_wakes_it ... ok
+     20 test control_a_labelled_break_leaves_the_callers_loop ... ok
+     20 test control_an_arm_that_matches_everything_loses_nothing ... ok
+     20 test control_an_unbounded_channel_drops_what_is_queued_with_its_last_receiver ... ok
+     20 test control_an_unbounded_channel_is_as_it_was_after_a_send_that_panicked ... ok
+     20 test control_a_receive_alone_gets_the_message_and_then_the_end ... ok
+     20 test control_a_receive_polled_with_one_waker_is_woken_by_the_next_value ... ok
+     20 test control_a_timeout_made_before_the_select_fires ... ok
+     20 test control_sends_that_wait_in_the_order_of_their_values_return ... ok
+     20 test control_the_thread_that_has_an_id_sends_and_ends_the_channel ... ok
+     20 test every_rendezvous_send_returns_once_every_value_is_taken ... FAILED
+     20 test every_rendezvous_send_returns_once_its_value_is_taken ... ignored, runs for SECONDS seconds, 60 by default
+     20 test shuttle::a_receive_polled_with_a_new_waker_is_woken_by_the_next_value ... FAILED
+     20 test shuttle::control_a_receive_polled_with_one_waker_is_woken_by_the_next_value ... ok
+     20 test shuttle::control_the_sends_of_one_sender_return ... ok
+     20 test shuttle::every_async_rendezvous_send_completes_once_its_value_is_taken ... FAILED
+     20 test shuttle::every_rendezvous_send_of_three_returns_once_its_value_is_taken ... FAILED
+     20 test shuttle::every_rendezvous_send_returns_beside_a_sender_that_sends_twice ... FAILED
+     20 test shuttle::every_rendezvous_send_returns_once_its_value_is_taken ... FAILED
+     20 test src/lib.rs - (line 20) ... ok
+     20 test src/lib.rs - (line 6) ... FAILED
+     20 test the_end_of_a_channel_wakes_a_receiver_whoever_drops_the_last_sender ... FAILED
+
+== kovan 0.2.6 (7355dc8): the messages of the failing tests, with the number of times each was printed
+     20 after: due after 30ms, the task that awaits it was not woken in 5s; the waker of the first poll was woken 1 time(s)
+     20 assertion `left == right` failed: both values were taken 5s ago: these are the senders whose send returned left: [1] right: [1, 2]
+     20 assertion `left == right` failed: evaluations of the arm's expression left: 4 right: 2
+     20 assertion `left == right` failed: in this round a value was sent to a receive that waits, and its waker was not woken left: Some(N) right: None
+     20 assertion `left == right` failed: select! with a timeout arm of 20ms had not returned after 5s left: None right: Some(true)
+     20 assertion `left == right` failed: the arm's `break` at 2 did not leave the caller's loop left: [0, 1, 3, 4] right: [0, 1]
+     20 assertion `left == right` failed: the arm's `continue` ran the select! again within the same round left: [(0, 0), (1, 2), (2, 3)] right: [(0, 0), (2, 2)]
+     20 assertion `left == right` failed: the server is gone and the client still waits for its answer after 5s left: None right: Some(None)
+     20 assertion `left == right` failed: two messages were sent and [Ok(7)] came out: the other is gone left: 1 right: 2
+     20 assertion `left == right` failed: value 1 was taken 5s ago: these are the senders whose send returned left: [] right: [1]
+     20 assertion `left == right` failed: values no receiver can take are kept while a sender lives left: 0 right: 3
+     20 bounded(1): nothing is queued, no send is under way, and the channel is full: every later send waits for good
+     35 deadlock! blocked tasks: [main-thread (task main-thread(0)), <unknown> (task main-thread(1))]
+     31 deadlock! blocked tasks: [main-thread (task main-thread(0)), <unknown> (task main-thread(1), pending future)]
+     21 deadlock! blocked tasks: [main-thread (task main-thread(0)), <unknown> (task main-thread(2))]
+      9 deadlock! blocked tasks: [main-thread (task main-thread(0)), <unknown> (task main-thread(2), pending future)]
+      4 deadlock! blocked tasks: [main-thread (task main-thread(0)), <unknown> (task main-thread(3))]
+     20 error[E0599]: no variant, associated function, or constant named `Less` found for enum `std::sync::atomic::Ordering` in the current scope
+     40 kovan: exceeded maximum thread count (65536)
+     59 round N: another receiver took the message, and 5s later the receive still waits (channel disconnected: true)
+     20 round N: N of 8 senders waited for room 5s with N of 16000 slots in use (channel full: false)
+     20 the channel is disconnected (true) and the receiver that waits was not woken
+
+== kovan 0.2.6 (7355dc8): the round in which each run met the race, in ascending order
+     an_async_send_does_not_wait_while_the_channel_has_room: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 2 2
+     a_receive_polled_with_a_new_waker_is_woken_by_the_next_value: 38 45 45 54 54 54 63 63 72 72 72 72 72 73 81 82 90 90 234 819
+     a_recv_async_completes_once_another_receiver_took_the_message: 126 486 996 1870 2166 2668 3030 3168 4217 5591 5757 13391 19196 31970 32976 34379 54096 55159 457042 594918
+     a_recv_returns_once_another_receiver_took_the_message: 58 63 185 205 213 332 457 596 611 837 1088 1361 1720 1986 2169 2501 2618 3150 7749 12381
+     a_select_ends_once_another_receiver_took_the_message: 507 620 1121 2686 3194 3837 6125 15741 16504 19432 21628 47479 57716 60266 60901 65655 96895 161789 714222
+
+== this tree: the stress of CH-2, threads left to themselves (ignored in the runs above)
+    cargo test --release --test stress_bug2_rendezvous_on_real_threads -- --ignored --nocapture
+one run of 120 s, 32 groups of two senders and one receiver: 13,424,922 rounds, no send left parked

@@ -7,18 +7,25 @@
 
 mod common;
 
-use common::{DEADLINE, block_on};
+use common::block_on;
 use kovan_channel::bounded;
 use std::pin::pin;
 use std::sync::{Arc, Barrier};
 use std::thread;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 const SENDERS: usize = 8;
 const EACH: usize = 2_000;
+const ROUNDS: usize = 200;
+/// How long a send with room may take.
+const LIMIT: Duration = Duration::from_secs(5);
 
 #[test]
 fn an_async_send_does_not_wait_while_the_channel_has_room() {
+    (0..ROUNDS).for_each(round);
+}
+
+fn round(round: usize) {
     let (tx, rx) = bounded::<usize>(SENDERS * EACH);
     let start = Arc::new(Barrier::new(SENDERS));
     let threads: Vec<_> = (0..SENDERS)
@@ -26,7 +33,7 @@ fn an_async_send_does_not_wait_while_the_channel_has_room() {
             let (tx, start) = (tx.clone(), start.clone());
             thread::spawn(move || {
                 start.wait();
-                let deadline = Instant::now() + DEADLINE;
+                let deadline = Instant::now() + LIMIT;
                 for i in 0..EACH {
                     if block_on(pin!(tx.send_async(s * EACH + i)), deadline).is_none() {
                         return Some((i, tx.is_full()));
@@ -46,8 +53,8 @@ fn an_async_send_does_not_wait_while_the_channel_has_room() {
     }
     assert!(
         stuck.is_empty(),
-        "{} of {SENDERS} senders waited for room {DEADLINE:?} with {queued} of {} slots in use \
-         (channel full: {})",
+        "round {round}: {} of {SENDERS} senders waited for room {LIMIT:?} with {queued} of {} \
+         slots in use (channel full: {})",
         stuck.len(),
         SENDERS * EACH,
         stuck.iter().any(|&(_, full)| full),

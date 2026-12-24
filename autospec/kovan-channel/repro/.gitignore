@@ -1,5 +1,5 @@
 /target
 /Cargo.lock
-/.gated-work
 /shuttle/target
 /shuttle/Cargo.lock
+/.fixes-work

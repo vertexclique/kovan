@@ -11,5 +11,8 @@ description = "Reproductions of the defects the Specular check of kovan-channel 
 kovan = { path = "../../../kovan" }
 kovan-channel = { path = "../../../kovan-channel" }
 
+[target.'cfg(all(target_os = "linux", target_arch = "x86_64"))'.dev-dependencies]
+libc = "0.2"
+
 # Not a member of the kovan workspace.
 [workspace]

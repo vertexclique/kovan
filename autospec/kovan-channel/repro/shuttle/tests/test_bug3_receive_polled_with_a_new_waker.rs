@@ -3,15 +3,27 @@
 //! The future is polled once with a waker that wakes nobody (what a `now_or_never` does), then
 //! awaited. A send wakes the first waker between the second poll's look at its signal and
 //! its store of the new waker, another receiver takes the value, and the second poll answers
-//! `Pending` with nothing registered: the next value wakes nobody.
+//! `Pending` with nothing registered: the next value wakes nobody. The seed is fixed: with
+//! `--test-threads 1` every run takes the same schedules (side by side the tests share kovan's
+//! state, and each run takes others).
 
 use kovan_channel::unbounded;
-use shuttle::{future, thread};
+use shuttle::scheduler::PctScheduler;
+use shuttle::{Runner, future, thread};
 use std::future::Future;
 use std::sync::Arc;
 use std::task::{Context, Wake, Waker};
 
 const RUNS: usize = 200_000;
+const SEED: u64 = 1;
+
+fn check(case: fn()) {
+    Runner::new(
+        PctScheduler::new_from_seed(SEED, 5, RUNS),
+        Default::default(),
+    )
+    .run(case);
+}
 
 struct Nobody;
 
@@ -50,10 +62,10 @@ fn a_receive_beside_another(first_poll: bool) {
 
 #[test]
 fn a_receive_polled_with_a_new_waker_is_woken_by_the_next_value() {
-    shuttle::check_pct(|| a_receive_beside_another(true), RUNS, 5);
+    check(|| a_receive_beside_another(true));
 }
 
 #[test]
 fn control_a_receive_polled_with_one_waker_is_woken_by_the_next_value() {
-    shuttle::check_pct(|| a_receive_beside_another(false), RUNS, 5);
+    check(|| a_receive_beside_another(false));
 }

@@ -1,5 +1,6 @@
 //! What the reproductions share: a waker that counts its wakes, an executor that polls a
-//! future only when it was woken, and a call that is given up at a deadline.
+//! future only when it was woken, a call that is given up at a deadline, and a way to hand
+//! out thread IDs for good.
 
 #![allow(dead_code)]
 
@@ -98,5 +99,35 @@ pub fn within<R: Send + 'static>(
         Err(mpsc::RecvTimeoutError::Disconnected) => {
             std::panic::resume_unwind(t.join().expect_err("the call returned nothing"))
         }
+    }
+}
+
+/// The thread IDs kovan can hand out (`MAX_PAGES * SLOTS_PER_PAGE`, `kovan/src/slot.rs`).
+pub const MAX_IDS: usize = 65_536;
+
+struct PinsLast;
+
+impl Drop for PinsLast {
+    fn drop(&mut self) {
+        std::mem::forget(kovan::pin());
+    }
+}
+
+thread_local! {
+    static LAST: PinsLast = const { PinsLast };
+}
+
+/// Hands out `n` thread IDs for the rest of the process. Each goes to a thread whose last
+/// destructor pins after kovan's own exit and forgets the guard: such a section "keeps the
+/// reservation and the ID for the rest of the process" (`kovan::Guard`).
+pub fn keep_ids(n: usize) {
+    for _ in 0..n {
+        // Destructors run in the reverse order of their registration: LAST's after kovan's.
+        thread::spawn(|| {
+            LAST.with(|_| {});
+            drop(kovan::pin());
+        })
+        .join()
+        .expect("a thread that keeps its ID panicked");
     }
 }
