@@ -6,6 +6,10 @@
 //! the writer has flushed, only the current table's entries are live, plus
 //! at most one batch in flight.
 
+#[cfg(not(feature = "std"))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 use kovan_map::HopscotchMap;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Barrier};

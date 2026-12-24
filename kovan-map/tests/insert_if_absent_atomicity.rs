@@ -11,6 +11,10 @@
 //! caller's value (an `Arc<AtomicI64>` counter, a channel handle, ...) is
 //! silently shadowed.
 
+#[cfg(not(feature = "std"))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 use kovan_map::HopscotchMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};

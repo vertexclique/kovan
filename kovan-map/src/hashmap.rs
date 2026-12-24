@@ -90,6 +90,9 @@ impl Backoff {
         Self { step: 0 }
     }
 
+    /// Spins, longer at each call up to a limit. Without `std` the spins are followed by one
+    /// [`kovan::yield_now`]: on one core with task priorities, a waiter above the thread it
+    /// waits for must let it run.
     #[inline(always)]
     fn spin(&mut self) {
         // Under shuttle, one yield: a writer whose CAS failed on a held link waits for the
@@ -100,6 +103,8 @@ impl Backoff {
         for _ in 0..(1 << self.step.min(6)) {
             core::hint::spin_loop();
         }
+        #[cfg(not(feature = "std"))]
+        kovan::yield_now();
         if self.step <= 6 {
             self.step += 1;
         }
@@ -224,7 +229,6 @@ impl<K: 'static, V: 'static, S> HashMap<K, V, S> {
 
 // Construction with the built-in hasher never hashes either: the struct's own `'static` only,
 // as std's `HashMap::new`/`with_capacity` carry no bound.
-#[cfg(feature = "std")]
 impl<K: 'static, V: 'static> HashMap<K, V, FixedState> {
     /// Creates a new empty hash map with FoldHash (FixedState).
     pub fn new() -> Self {

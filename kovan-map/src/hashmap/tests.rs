@@ -131,3 +131,15 @@ fn test_concurrent_grow() {
 }
 
 mod conditional;
+
+#[cfg(not(feature = "std"))]
+#[test]
+fn a_backoff_runs_the_wait_hook_once() {
+    let mut backoff = Backoff::new();
+    // Past the step at which the spins stop growing.
+    for _ in 0..8 {
+        let before = crate::test_local::yields();
+        backoff.spin();
+        assert_eq!(crate::test_local::yields(), before + 1);
+    }
+}

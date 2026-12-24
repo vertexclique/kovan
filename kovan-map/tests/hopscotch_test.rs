@@ -1,4 +1,10 @@
+#[cfg(not(feature = "std"))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
+use foldhash::fast::FixedState;
 use kovan_map::HopscotchMap;
+use std::hash::BuildHasher;
 use std::sync::Arc;
 use std::thread;
 
@@ -393,4 +399,20 @@ fn test_concurrent_insert_resize_with_readers() {
 
     // The table must have grown well beyond the initial 16-bucket capacity.
     assert!(map.capacity() > 16);
+}
+
+#[test]
+fn the_built_in_hasher_is_fold_hash_with_its_fixed_seed() {
+    let fixed = FixedState::default();
+    let new: HopscotchMap<u64, u64> = HopscotchMap::new();
+    let sized: HopscotchMap<u64, u64> = HopscotchMap::with_capacity(128);
+    let given: HopscotchMap<u64, u64> =
+        HopscotchMap::with_capacity_and_hasher(128, FixedState::default());
+    assert_eq!(sized.capacity(), given.capacity());
+    for key in [0, 1, u64::MAX] {
+        assert_eq!(new.hasher().hash_one(key), fixed.hash_one(key));
+        assert_eq!(sized.hasher().hash_one(key), fixed.hash_one(key));
+    }
+    assert_eq!(sized.insert(1, 2), None);
+    assert_eq!(sized.get(&1), Some(2));
 }

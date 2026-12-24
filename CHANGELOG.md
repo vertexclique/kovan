@@ -90,6 +90,13 @@ Every crate goes to 0.2.7.
 - kovan: `kovan::AtomicU64` and `kovan::AtomicI64`, the standard library's types where the target
   has 64-bit atomics and `portable-atomic`'s elsewhere, so that kovan builds for 32-bit microcontrollers
   (`thumbv7em-none-eabihf` in CI). An operation takes a lock inside `portable-atomic` there.
+- kovan-map builds without the standard library (`default-features = false`), with an allocator.
+  `HashMap::new`/`with_capacity` and `HopscotchMap::new`/`with_capacity`, which needed `std`, are
+  there too, with the same hashing. A wait for another thread calls `kovan::yield_now()`, and the
+  program names each thread's state with `kovan::local!`. The `shuttle` and `recycle` features
+  turn `std` on. With `std` nothing changes. Tests: the crate's suite runs with
+  `--no-default-features`, and `a_pause_runs_the_wait_hook_once`,
+  `a_backoff_runs_the_wait_hook_once` and `the_built_in_hasher_is_fold_hash_with_its_fixed_seed`.
 
 ### Changed behaviour
 

@@ -275,6 +275,10 @@ CI builds `kovan` for `x86_64-unknown-none` and `thumbv7em-none-eabihf`, and
 runs the crate's whole test suite through the std-free paths
 (`.github/workflows/no-std.sh`).
 
+`kovan-map` builds the same way (`default-features = false`): both maps with
+all their constructors and the same hashing, and every wait for another thread
+goes through `yield:`.
+
 ### Per-crate wasm support
 
 There is **no `wasm` feature**. Everything is selected by

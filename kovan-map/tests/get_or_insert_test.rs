@@ -1,3 +1,7 @@
+#[cfg(not(feature = "std"))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 use kovan_map::HopscotchMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};

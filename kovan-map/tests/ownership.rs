@@ -7,6 +7,10 @@
 //! `tests/support/thread_exit.rs`), and every read is checked against that
 //! count: no read of a dropped value.
 
+#[cfg(not(feature = "std"))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 #[path = "../../kovan/tests/support/thread_exit.rs"]
 mod thread_exit;
 

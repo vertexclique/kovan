@@ -4,10 +4,13 @@
 //! Under the `shuttle` feature every one of them is shuttle's instrumented atomic, so shuttle's
 //! scheduler can preempt at each load, store and read-modify-write of them, as it can at every
 //! pointer operation of `kovan::Atomic` under the same feature. Nothing here costs anything in a
-//! build without the feature: the names are `core`'s atomics.
+//! build without the feature: the names are `core`'s atomics, and `kovan::AtomicU64` (`core`'s,
+//! or `portable-atomic`'s on a target that has no 64-bit atomics).
 
 #[cfg(not(feature = "shuttle"))]
-pub(crate) use core::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, AtomicUsize};
+pub(crate) use core::sync::atomic::{AtomicBool, AtomicIsize, AtomicUsize};
+#[cfg(not(feature = "shuttle"))]
+pub(crate) use kovan::AtomicU64;
 #[cfg(feature = "shuttle")]
 pub(crate) use shuttle::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, AtomicUsize};
 
@@ -22,16 +25,21 @@ pub(crate) use shuttle::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Atomi
 /// Every 64th pause of a thread yields it (with `std`): a waiter whose writer or resizer was
 /// preempted gives its core back instead of spinning out its time slice, while a short wait
 /// rarely reaches a yield.
+///
+/// Without `std` every pause is one [`kovan::yield_now`] (the function the program named in
+/// `kovan::local!`, or a spin hint): on one core with task priorities, a waiter above the thread
+/// it waits for must let it run.
 #[inline(always)]
 pub(crate) fn spin_hint() {
     #[cfg(feature = "shuttle")]
     {
         shuttle::hint::spin_loop();
     }
-    #[cfg(not(feature = "shuttle"))]
+    #[cfg(not(feature = "std"))]
+    kovan::yield_now();
+    #[cfg(all(feature = "std", not(feature = "shuttle")))]
     {
         core::hint::spin_loop();
-        #[cfg(feature = "std")]
         if PAUSES
             .try_with(|pauses| {
                 let n = pauses.get().wrapping_add(1);
@@ -49,4 +57,14 @@ pub(crate) fn spin_hint() {
 std::thread_local! {
     /// This thread's pauses, for `spin_hint`'s yield.
     static PAUSES: core::cell::Cell<u32> = const { core::cell::Cell::new(0) };
+}
+
+#[cfg(all(test, not(feature = "std")))]
+mod tests {
+    #[test]
+    fn a_pause_runs_the_wait_hook_once() {
+        let before = crate::test_local::yields();
+        super::spin_hint();
+        assert_eq!(crate::test_local::yields(), before + 1);
+    }
 }

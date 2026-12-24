@@ -21,19 +21,24 @@ path = "src/lib.rs"
 [features]
 # Takes the memory of nodes, entries and tables from kovan's magazine cache
 # (`kovan/recycle`): see kovan's crate docs.
-recycle = ["kovan/recycle"]
+recycle = ["std", "kovan/recycle"]
 default = ["std"]
-std = ["kovan/std"]
+std = ["kovan/std", "foldhash/std"]
 # See `kovan`'s `shuttle` feature doc. Cascades so `Atomic<T>` (the table and
 # node pointers) is shuttle-instrumented; also swaps this crate's own
 # `resizing` flag (see `hashmap.rs`), whose spin-wait would otherwise busy
 # loop forever under shuttle's cooperative scheduler (no yield point inside
-# it to let the resizing thread finish and clear the flag).
-shuttle = ["kovan/shuttle", "dep:shuttle"]
+# it to let the resizing thread finish and clear the flag). Needs `std`, as
+# shuttle does.
+shuttle = ["std", "kovan/shuttle", "dep:shuttle"]
+
+# The std-free tests include kovan's `tests/support/local.rs`, which names this feature of kovan's.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("single-thread"))'] }
 
 [dependencies]
 kovan = { workspace = true }
-foldhash = { version = "0.2" }
+foldhash = { version = "0.2", default-features = false }
 shuttle = { version = "0.9.1", optional = true }
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dev-dependencies]
