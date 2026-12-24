@@ -8,3 +8,4 @@ Start at a directory's `summary.md`.
 | Directory | Crate |
 |---|---|
 | `kovan/` | `kovan`, the core (reclamation, guards, thread IDs, the first use) |
+| `kovan-map/` | `kovan-map`, the chained `HashMap` and the `HopscotchMap` (writes, conditional operations, resizes, walks) |

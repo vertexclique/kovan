@@ -1,0 +1,20 @@
+Invariant CleanAtRest is violated
+  1  start: [cap: <2, 0>, ctl: <[0: [hop: {0}, g: FALSE, s: 0], 1: [hop: {0}, g: FALSE, s: 0]], <>>, slt: <[0: 1, 1: 2, 2: 0, 3: 0], <>>, nd: <[k: 2, v: <"init", 2>, t: 1], [k: 1, v: <"init", 1>, t: 1], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0]>, st: <"link", "link", "free", "free", "free", "free", "free", "free", "free", "free", "free", "free">, shk: <0, 0>, tst: <"live", "none">, cnt: 2, cur: 1, latch: FALSE]
+  2  w1:       idle -> w_wait     gh.saw.w1=[3: {NONE}]; op.o="insert"; op.k=3; op.v=<w1, 1>
+  3  w1:     w_wait -> h_table
+  4  w1:    h_table -> h_latch    t=1; h=1
+  5  w1:    h_latch -> h_ctl
+  6  w1:      h_ctl -> h_cas      cw.hop={0}
+  7  w1:      h_cas -> h_scan     mem.ctl.1.1.g=TRUE; cw.hop={}; hw.hop={0}; hw.g=TRUE
+  8  w1:     h_scan -> pl_look    mem.nd.3.k=3; mem.nd.3.v=<w1, 1>; mem.nd.3.t=1; mem.st.3="priv"; new=3
+  9  w1:    pl_look -> pl_look    i=1
+ 10  w1:    pl_look -> pl_bit
+ 11  w1:     pl_bit -> pl_cas     mem.ctl.1.1.hop={0, 1}; hw.hop={0, 1}
+ 12  w1:     pl_cas -> count_in   mem.slt.1.2=3; mem.st.3="link"; gh.saw.w1.3={<w1, 1>, NONE}; gh.abs=<<"init", 1>, <"init", 2>, <w1, 1>, NONE>; gh.did.w1=TRUE; e=3; new=0
+ 13  w1:   count_in -> h_rel      mem.cnt=3; want=4; fcap=2; then="done"
+ 14  w1:      h_rel -> z_latch    mem.ctl.1.1.g=FALSE; i=0; t=0; h=0; e=0; hw.hop={}; hw.g=FALSE; then=""
+ 15  w1:    z_latch -> z_table    mem.latch=TRUE
+ 16  w1:    z_table -> z_hold     t=1
+ 17  w1:     z_hold -> z_hold     mem.ctl.1.0.g=TRUE; i=1
+ 18  w1:     z_hold -> z_copy     mem.ctl.1.1.g=TRUE; i=0
+ 19  w1:     z_copy -> idle       gh.saw.w1=<>; gh.did.w1=FALSE; op.o="none"; op.k=0; op.v=NONE; t=0; want=0; fcap=0

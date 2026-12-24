@@ -1,0 +1,33 @@
+{
+  "id": "D-6",
+  "title": "A clear or a resize of HashMap runs destructors while it holds the latch: one that clears the map waits for its own thread",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "cause": "try_resize and clear of the chained map drop their guard, which may run destructors of retired values, in the line before they release the latch.",
+  "trigger": "A clear (or a resize) of the chained map whose guard drop reclaims a value; the destructor of that value clears the map.",
+  "consequence": "The thread waits for the latch it holds, for good. Every later clear waits too, and the map never resizes again.",
+  "sites": [
+    "kovan-map/src/hashmap/resize.rs:HashMap::clear",
+    "kovan-map/src/hashmap/resize.rs:HashMap::try_resize"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "A guard drop runs destructors of retired values (kovan's documentation).",
+    "A destructor may call the map: nothing in its documentation forbids it."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-map/src/hashmap/resize.rs",
+      "start": "    pub(super) fn try_resize(&self, new_capacity: usize) {",
+      "end": "    fn freeze(link: &Atomic<Node<K, V>>, guard: &Guard) -> *mut Node<K, V> {"
+    }
+  ],
+  "evidence": [
+    "confirmation/D-6/investigation.md",
+    "repro/results/tally.txt",
+    "repro/tests/common/mod.rs",
+    "repro/tests/test_bug6_chained_clear_from_a_destructor.rs"
+  ]
+}

@@ -1,0 +1,37 @@
+Temporal property WritersReturn was violated
+  1  start: [cap: <4, 0>, ctl: <[0: [hop: {0}, g: FALSE, s: 0], 1: [hop: {0}, g: FALSE, s: 0], 2: [hop: {}, g: FALSE, s: 0], 3: [hop: {}, g: FALSE, s: 0]], <>>, slt: <[0: 1, 1: 2, 2: 0, 3: 0, 4: 0, 5: 0], <>>, nd: <[k: 4, v: <"init", 4>, t: 1], [k: 1, v: <"init", 1>, t: 1], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0]>, st: <"link", "link", "free", "free", "free", "free", "free",
+  2  w1:       idle -> w_wait     gh.saw.w1=[8: {NONE}]; op.o="insert"; op.k=8; op.v=<w1, 1>
+  3  w1:     w_wait -> h_table
+  4  w1:    h_table -> h_latch    t=1
+  5  w1:    h_latch -> h_ctl
+  6  o1:       idle -> w_wait     gh.saw.o1=[2: {NONE}]; op.o="compute"; op.k=2; op.v=<o1, 1>
+  7  w1:      h_ctl -> h_cas      cw.hop={0}
+  8  w1:      h_cas -> h_scan     mem.ctl.1.0.g=TRUE; cw.hop={}; hw.hop={0}; hw.g=TRUE
+  9  o1:     w_wait -> h_table
+ 10  o1:    h_table -> h_latch    t=1; h=2
+ 11  o1:    h_latch -> h_ctl
+ 12  o1:      h_ctl -> h_cas
+ 13  w1:     h_scan -> pl_look    mem.nd.3.k=8; mem.nd.3.v=<w1, 1>; mem.nd.3.t=1; mem.st.3="priv"; new=3
+ 14  o1:      h_cas -> h_scan     mem.ctl.1.2.g=TRUE; hw.g=TRUE
+ 15  o1:     h_scan -> pl_look
+ 16  o1:    pl_look -> pl_bit
+ 17  o1:     pl_bit -> pl_cas     mem.ctl.1.2.hop={0}; hw.hop={0}
+ 18  o1:     pl_cas -> reserved   mem.slt.1.2=-1
+ 19  w1:    pl_look -> pl_look    i=1
+ 20  w1:    pl_look -> d_probe    i=2
+ 21  w1:    d_probe -> d_probe    i=3
+ 22  w1:    d_probe -> m_load     free=3; from=2
+ 23  w1:     m_load -> m_load     free=2; from=1
+ 24  w1:     m_load -> m_ctl      mw=2
+ 25  w1:      m_ctl -> m_gcas     cw.hop={0}
+ 26  w1:     m_gcas -> m_same     mem.ctl.1.1.g=TRUE; cw.hop={}; ow.hop={0}; ow.g=TRUE
+ 27  w1:     m_same -> m_link
+ 28  w1:     m_link -> m_rel      then="lost"
+ 29  w1:      m_rel -> h_rel      mem.ctl.1.1.g=FALSE; mw=0; ow.hop={}; ow.g=FALSE; then="again"
+ 30  w1:      h_rel -> w_wait     mem.ctl.1.0.g=FALSE; i=0; t=0; free=0; hw.hop={}; hw.g=FALSE; from=0; then=""
+ 31  w1:     w_wait -> h_table
+ 32  w1:    h_table -> h_latch    t=1
+ 33  w1:    h_latch -> h_ctl
+ 34  w1:      h_ctl -> h_cas      cw.hop={0}
+ 35  w1:      h_cas -> h_scan     mem.ctl.1.0.g=TRUE; cw.hop={}; hw.hop={0}; hw.g=TRUE
+     back to state 18

@@ -1,0 +1,79 @@
+{
+  "id": "D-2",
+  "title": "After a V::clone that panics in HashMap::get_or_insert, len and is_empty leave out an entry the map holds",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "get_or_insert clones the value for its caller after the entry is linked and before the entry is counted; a panic of the clone leaves by the line between the two.",
+  "trigger": "V::clone panics in a get_or_insert of an absent key on the chained map, and the caller catches the panic.",
+  "consequence": "The entry is in the map and len does not count it: len is one short and is_empty answers true for a map of one entry, until the next resize or clear of the table counts anew.",
+  "sites": [
+    "kovan-map/src/hashmap.rs:HashMap::claim"
+  ],
+  "actions": [
+    "Link",
+    "ReadOwn"
+  ],
+  "invariants": [
+    "CountExact"
+  ],
+  "premises": [
+    "V::clone is user code and may panic."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-map/src/hashmap.rs",
+      "start": "    fn claim<R>(&self, key: K, value: V, on_insert: impl FnOnce(&V) -> R) -> Claim<R, V> {",
+      "end": "    fn landed(&self, table: TableRef<K, V>, guard: Guard) {"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hashmap.rs",
+      "start": "    fn landed(&self, table: TableRef<K, V>, guard: Guard) {",
+      "end": "    fn unlink<Q>("
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/chained_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/chained_write.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/chained_read.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/chained_table.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/MC_hunt_clone_panic.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/MC_hunt_clone_undo.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/MC_fix_own_node.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmation/D-2/investigation.md",
+    "repro/results/tally.txt",
+    "repro/tests/common/mod.rs",
+    "repro/tests/test_bug2_len_after_a_clone_that_panics.rs",
+    "spec/counterexamples/chained-MC_hunt_clone_panic.txt"
+  ]
+}

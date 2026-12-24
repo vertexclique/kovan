@@ -1,0 +1,88 @@
+{
+  "id": "D-13",
+  "title": "During HopscotchMap::clear a walk yields a key that get no longer finds",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "clear empties slot i and then clears the hop bits of home i, whose entries can sit up to slot i + 31, which it has not emptied yet.",
+  "trigger": "A clear of the hopscotch map; between its step at a home and its step at that home's last entry, a get of that entry's key and then a walk.",
+  "consequence": "get answers that the key is absent, and a walk that starts after it yields the key.",
+  "sites": [
+    "kovan-map/src/hopscotch.rs:HopscotchMap::clear"
+  ],
+  "actions": [
+    "ClearSlot",
+    "ClearBits",
+    "IterSlot"
+  ],
+  "invariants": [
+    "WalkValues"
+  ],
+  "premises": [
+    "A clear of the hopscotch map is documented nowhere as atomic; the promise broken is the one of iter."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch.rs",
+      "start": "    pub fn clear(&self) {",
+      "end": "    pub fn contains_key<Q>(&self, key: &Q) -> bool"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/iter.rs",
+      "start": "    pub fn iter(&self) -> HopscotchIter<'_, K, V, S> {",
+      "end": "    pub fn keys(&self) -> HopscotchKeys<'_, K, V, S> {"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_write.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_move.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_read.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_table.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC_hunt_clear.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC_hunt_clear_walk.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC_fix_clear.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC_fix_clear_wide.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmation/D-13/investigation.md",
+    "repro/results/tally.txt",
+    "repro/tests/common/mod.rs",
+    "repro/tests/test_bug13_walk_finds_what_a_lookup_no_longer_does.rs",
+    "spec/counterexamples/hopscotch-MC_hunt_clear_walk.txt"
+  ]
+}

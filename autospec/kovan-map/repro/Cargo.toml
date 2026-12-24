@@ -1,0 +1,23 @@
+[package]
+name = "kovan-map-autospec-repro"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99"
+license = "Apache-2.0"
+publish = false
+description = "Reproductions of the defects the Specular run on kovan-map recorded (autospec/kovan-map/confirmed-bugs.md)"
+
+[features]
+# Builds the program of D-3, which a fix of D-3 makes a compile error.
+variance = []
+
+[dev-dependencies]
+kovan = { path = "../../../kovan" }
+kovan-map = { path = "../../../kovan-map" }
+
+[[test]]
+name = "test_bug3_value_type_narrowed_through_a_shared_map"
+required-features = ["variance"]
+
+# Not a member of the kovan workspace.
+[workspace]
