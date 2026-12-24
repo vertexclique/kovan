@@ -337,6 +337,9 @@ impl<'a> Transaction<'a> {
         }
 
         // 1. Acquire Locks
+        // The read entries of variables this commit also writes: each is checked under
+        // its lock here, so step 3 has only the others to look at.
+        let mut read_and_written = 0;
         for (id, entry) in &write_set {
             let lock_atomic = entry.lock();
             let mut current = lock_atomic.load(Ordering::Acquire);
@@ -368,6 +371,7 @@ impl<'a> Transaction<'a> {
                     unlock(write_set.range(..=*id).map(|(_, e)| e));
                     return false;
                 }
+                read_and_written += 1;
             }
         }
 
@@ -392,21 +396,25 @@ impl<'a> Transaction<'a> {
         // `ReadEntry` stores `lock_atomic: *const AtomicU64` - a direct pointer
         // to the `version_lock` field captured at read time. We load the atomic directly,
         // decode the (locked, version) pair, and validate without any TVar pointer cast.
+        // A transaction that wrote every variable it read (an update of each) has none
+        // left to validate, and skips the walk.
         let mut valid = true;
-        for (id, entry) in &self.read_set {
-            // If writing to this var, we have lock, no need to check
-            if write_set.contains_key(id) {
-                continue;
-            }
+        if read_and_written != self.read_set.len() {
+            for (id, entry) in &self.read_set {
+                // If writing to this var, we have lock, no need to check
+                if write_set.contains_key(id) {
+                    continue;
+                }
 
-            let (locked, ver) = unsafe {
-                let lock = &*entry.lock_atomic;
-                let val = lock.load(core::sync::atomic::Ordering::Acquire);
-                (val & 1 == 1, val & !1)
-            };
-            if locked || ver > entry.version {
-                valid = false;
-                break;
+                let (locked, ver) = unsafe {
+                    let lock = &*entry.lock_atomic;
+                    let val = lock.load(core::sync::atomic::Ordering::Acquire);
+                    (val & 1 == 1, val & !1)
+                };
+                if locked || ver > entry.version {
+                    valid = false;
+                    break;
+                }
             }
         }
 

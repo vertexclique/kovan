@@ -248,6 +248,12 @@ Every crate goes to 0.2.7.
 
 ### Changed
 
+- kovan-stm: a transaction that reads a variable and stores it runs 1,306 instructions where
+  0.2.6 runs 1,393 (`tools/perf-ab`, `stm`). A commit whose transaction wrote every variable it
+  read no longer walks its read set: each of those reads is checked under its variable's lock,
+  as before, and a read that was not written is still checked in the walk. The commit takes no
+  guard of its own to publish, and a transaction without hooks pays one length check for them.
+  Tests: `kovan-stm/tests/validation.rs`.
 - kovan: the first `pin()` of a process runs 17,641 instructions where it ran 58,685, and takes
   15 microseconds where it took 26 (the median of 2,001 runs of each); it takes 7 page faults
   fewer, and eight threads started one after the other 35 fewer. Every byte of a page of slot
