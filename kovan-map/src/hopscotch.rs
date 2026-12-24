@@ -75,6 +75,16 @@ const MIN_CAPACITY: usize = 64;
 const MAX_PROBE_DISTANCE: usize = 512;
 
 /// A concurrent, lock-free hash map based on Hopscotch Hashing.
+///
+/// # Keys of one hash
+///
+/// A key lives within 32 buckets of the bucket its hash names, so the map
+/// holds at most 32 keys that share one full 64-bit hash. An insert of a 33rd
+/// doubles the table until memory runs out, and does not return. A hasher that
+/// spreads its keys does not get there by chance. Where keys come from
+/// outside the program, give the map a hasher seeded at random
+/// ([`with_hasher`](Self::with_hasher)): the built-in one has a fixed seed.
+/// Or use [`HashMap`](crate::HashMap), whose chains have no such limit.
 pub struct HopscotchMap<K: 'static, V: 'static, S = FixedState> {
     table: Atomic<Table<K, V>>,
     /// The entries in the map, on a cache line of its own: every write that links or unlinks an
@@ -228,6 +238,9 @@ where
     ///
     /// Linearizable at the write under the key's home guard; the answer is
     /// exactly the value that write replaced.
+    ///
+    /// At most 32 keys may share one full hash ("Keys of one hash" on
+    /// [`HopscotchMap`]), for this and every other call that adds a key.
     pub fn insert(&self, key: K, value: V) -> Option<V> {
         let hash = self.hasher.hash_one(&key);
         match self.insert_impl(hash, key, value, false, |_| ()) {
@@ -380,6 +393,9 @@ where
                 InsertResult::Replaced(old) => return Outcome::Replaced(old),
                 InsertResult::Exists(existing) => return Outcome::Present(existing),
                 InsertResult::NeedResize(back) => {
+                    // vertexia: a 33rd key of one full hash finds its home full at every
+                    // size, so this doubles without end (stated on the type); an overflow
+                    // list for a full home lifts it, if it costs the other paths nothing.
                     pending = back;
                     let current_capacity = table.capacity;
                     drop(guard);

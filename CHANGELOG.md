@@ -267,6 +267,10 @@ Every crate goes to 0.2.7.
 
 ### Changed
 
+- kovan-map: the docs of `HopscotchMap` state its limit of 32 keys of one full hash, which the
+  crate did not mention: an insert of a 33rd doubles the table until memory runs out. They name
+  the two ways around it, a hasher seeded at random and the chained `HashMap`. The code is as
+  it was.
 - kovan-channel: a blocking `send` on a bounded channel pins once. It takes its guard before it
   reserves a place, keeps it over the reservations it loses to other senders, and lets it go
   before it waits on a full channel. Tests: `kovan-channel/tests/parked_receivers.rs`
