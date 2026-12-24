@@ -43,7 +43,8 @@ fi
 bin="$tool/target/release/perf-ab"
 
 workloads="none idle-threads pin-first pin-loop atom-load atom-store threads map-chained
-  map-hopscotch queue-array queue-seg channel-unbounded channel-bounded stm mvcc"
+  map-hopscotch queue-array queue-seg disruptor-publish disruptor-publish-multi
+  channel-unbounded channel-bounded stm mvcc"
 groups=(
   "instructions:u,cycles:u,page-faults,minor-faults,major-faults"
   "dTLB-load-misses:u,dTLB-store-misses:u,iTLB-load-misses:u,L1-icache-load-misses:u,branch-misses:u"

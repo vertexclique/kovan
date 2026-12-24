@@ -12,13 +12,14 @@ use kovan::Atom;
 use kovan_map::{HashMap, HopscotchMap};
 use kovan_mvcc::KovanMVCC;
 use kovan_queue::array_queue::ArrayQueue;
+use kovan_queue::disruptor::{Disruptor, DisruptorBuilder};
 use kovan_queue::seg_queue::SegQueue;
 use kovan_stm::Stm;
 
 /// Threads `idle-threads` and `threads` run, one after the other.
 const THREADS: usize = 64;
-/// Calls of `pin-loop`, `atom-load`, the gets of the maps and the pairs of the queues and
-/// channels.
+/// Calls of `pin-loop`, `atom-load`, the two `disruptor-publish` workloads, the gets of the maps
+/// and the pairs of the queues and channels.
 const OPS: u64 = 1_000_000;
 /// Stores of `atom-store`, keys of the maps and transactions of `stm`.
 const WRITES: u64 = 100_000;
@@ -88,6 +89,14 @@ fn queue_seg() {
     }
 }
 
+/// Publishes into a disruptor with no handler: nothing gates the producer, so it never waits.
+fn disruptor_publish(builder: DisruptorBuilder<u64, fn() -> u64>) {
+    let mut producer = builder.build().start();
+    for i in 0..OPS {
+        black_box(&mut producer).publish(|event| *event = black_box(i));
+    }
+}
+
 /// Send and receive pairs on one thread: the channel holds at most one value, so neither
 /// side waits. The two flavors have the same methods and no trait.
 macro_rules! channel_workload {
@@ -142,6 +151,10 @@ fn main() {
         "map-hopscotch" => map_workload!(HopscotchMap::<u64, u64>::new()),
         "queue-array" => queue_array(),
         "queue-seg" => queue_seg(),
+        "disruptor-publish" => disruptor_publish(Disruptor::builder(|| 0_u64)),
+        "disruptor-publish-multi" => {
+            disruptor_publish(Disruptor::builder((|| 0_u64) as fn() -> u64).multi_producer())
+        }
         "channel-unbounded" => channel_workload!(kovan_channel::unbounded::<u64>()),
         "channel-bounded" => channel_workload!(kovan_channel::bounded::<u64>(CAPACITY)),
         "stm" => stm(),

@@ -19,6 +19,8 @@ and `PERF` change the pinned CPU, the runs of a batch, the batches of a workload
 
 The workloads are in `src/main.rs`. `none` (the process alone) is taken from each of the
 others; `threads` has `idle-threads` (the same threads, doing nothing) taken instead.
+`disruptor-publish` is 1,000,000 publishes into a disruptor with no handler, and
+`disruptor-publish-multi` the same with the many-producer sequencer, on one thread.
 
 ## The numbers
 
