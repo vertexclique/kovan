@@ -20,6 +20,21 @@ std::thread_local! {
     static LOCAL: Local = const { Local::new() };
     /// Its destructor is the thread's exit.
     static EXIT: Exit = const { Exit };
+    /// This thread's waits: see [`yields`].
+    static YIELDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How often this thread ran the function named after `yield:`, for a test
+/// that checks that a wait of a kovan crate reaches it.
+#[allow(dead_code)]
+pub fn yields() -> usize {
+    YIELDS.with(std::cell::Cell::get)
+}
+
+fn wait() {
+    // An error means a wait during the thread's exit, which nothing counts.
+    let _ = YIELDS.try_with(|n| n.set(n.get() + 1));
+    std::thread::yield_now();
 }
 
 struct Exit;
@@ -39,5 +54,5 @@ kovan::local!(
         let _ = EXIT.try_with(|_| ());
         LOCAL.with(|local| &raw const *local)
     },
-    yield: std::thread::yield_now
+    yield: wait
 );

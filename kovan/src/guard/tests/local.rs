@@ -213,3 +213,19 @@ fn an_exit_called_by_a_destructor_of_the_exit_does_nothing() {
         assert!(slot_inactive(tid));
     });
 }
+
+/// The test support counts a thread's waits, which is what the other kovan
+/// crates' tests read to see that their waits reach the function named
+/// after `yield:`.
+#[test]
+fn the_test_support_counts_this_threads_waits() {
+    on_thread(|| {
+        assert_eq!(crate::test_local::yields(), 0);
+        crate::yield_now();
+        crate::yield_now();
+        assert_eq!(crate::test_local::yields(), 2);
+        thread::spawn(|| assert_eq!(crate::test_local::yields(), 0))
+            .join()
+            .expect("the other thread");
+    });
+}
