@@ -190,7 +190,7 @@ RPU ==
     /\ UNCHANGED <<sec, got, capR, cached, pend>>                 \* the reader's other state stays
     /\ UNCHANGED <<sloc, wloc, hloc, ghost>>                      \* the rest stays
 
-\* PUF. do_update: fence(SeqCst), guard.rs:700 (TransitionFence = FALSE: the mutation without it).
+\* PUF. do_update: fence(SeqCst), guard.rs:690 (TransitionFence = FALSE: the mutation without it).
 \* The epoch read after it is unchanged: the transition ends.
 RPUF ==
     /\ pcR = "PUF"                                                \* after the era store

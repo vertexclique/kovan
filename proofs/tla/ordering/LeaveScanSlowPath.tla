@@ -15,7 +15,7 @@
 (* the detach and the closing steps, whoever comes first. A scan skips a   *)
 (* slot while either sequence number is odd: a slot being handed over      *)
 (* takes no node. Answered, the pin publishes the answer's era, makes its  *)
-(* era's sequence number even, fences, and only then (`guard.rs:957`)      *)
+(* era's sequence number even, fences, and only then (`guard.rs:947`)      *)
 (* makes its list's sequence number even; its section's loads follow.      *)
 (*                                                                         *)
 (* A TINY EXAMPLE OF THE SUSPECTED BUG. The helper detaches: the list's    *)
@@ -194,7 +194,7 @@ SW2 ==
     /\ UNCHANGED <<sec, got, capR, cached, pend, myEra, cachedOk>> \* the reader's other state stays
     /\ UNCHANGED <<sloc, wloc, hloc, ghost>>                      \* the rest stays
 
-\* SY. fence(SeqCst), guard.rs:965: before 0.2.5 ahead of the store of the list's sequence number,
+\* SY. fence(SeqCst), guard.rs:955: before 0.2.5 ahead of the store of the list's sequence number,
 \* with HelpedFence = "AfterListSeqno" (the fix) after it.
 SY ==
     /\ pcR = "SY"                                                 \* the Dekker fence
@@ -203,7 +203,7 @@ SY ==
     /\ UNCHANGED <<sec, got, capR, cached, pend, myEra, cachedOk>> \* the reader's other state stays
     /\ UNCHANGED <<sloc, wloc, hloc, ghost>>                      \* the rest stays
 
-\* SW3. first[0].store_hi(seqno + 2, Release), guard.rs:957: the list's sequence number even, so
+\* SW3. first[0].store_hi(seqno + 2, Release), guard.rs:947: the list's sequence number even, so
 \* scans no longer skip the slot.
 SW3 ==
     /\ pcR = "SW3"                                                \* the list's sequence number
@@ -270,7 +270,7 @@ HH2 ==
     /\ UNCHANGED <<rloc, sloc, wloc, ghost>>                      \* the rest stays
 
 \* HF. do_update of the helper's own slot (hr_num + 1): its activation and era store, not modelled
-\* (the slot is not), then fence(SeqCst), guard.rs:700.
+\* (the slot is not), then fence(SeqCst), guard.rs:690.
 HHF ==
     /\ pcH = "HF"                                                 \* the helper's publication
     /\ Fence("H")                                                 \* the SC fence
