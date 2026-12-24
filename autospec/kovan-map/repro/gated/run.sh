@@ -12,6 +12,8 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 tree=$(cd "${TREE:-$here/../../../..}" && pwd)
 work=$here/../.gated-work
+logs=$here/../.gated-logs
+mkdir -p "$logs"
 seeds=${1:-100}
 # kovan does not run without the 16-byte compare-exchange (the repository's .cargo/config.toml).
 export RUSTFLAGS="-C target-feature=+cmpxchg16b"
@@ -33,14 +35,15 @@ open(out, "w").write(f'[workspace]\nresolver = "2"\nmembers = ["kovan-map"]\n\n{
 PY
 }
 
-# run <test>: under every seed. The seeds print at the same time, so a line of the tests may be cut up:
-# only Miri's own lines are counted.
+# run <test>: under every seed. The seeds print at the same time, so a line may be cut up, a
+# seed's number from Miri's own words before it too: those words are counted, not the numbers.
+# The output of each run is kept in ../.gated-logs.
 run() {
-  local log=$work/log rc=0 failed started
+  local log=$logs/$variant.$1.log rc=0 failed started
   taskset -c "${CPUS:-0-3}" timeout -k 10s 3000 cargo +nightly miri test -q --test '*' -- --exact "$1" \
     < /dev/null 2>&1 | sed 's/\x1b\[[0-9;]*m//g' > "$log" || rc=$?
-  failed=$({ grep -o 'FAILING SEED: [0-9]*' "$log" || true; } | sort -u | wc -l)
-  started=$({ grep -o 'Trying seed: [0-9]*' "$log" || true; } | sort -u | wc -l)
+  failed=$({ grep -o 'FAILING SEED:' "$log" || true; } | wc -l)
+  started=$({ grep -o 'Trying seed:' "$log" || true; } | wc -l)
   if [ $rc -ge 124 ]; then
     echo "  $1: $failed of $started seeds failed; NOT finished: $seeds asked for, stopped at 3000 s"
   elif [ "$started" -ne "$seeds" ] || { [ $rc -ne 0 ] && [ "$failed" -eq 0 ]; }; then
@@ -53,10 +56,12 @@ run() {
 }
 
 echo "the crate as it is, with the stop:"
+variant=fixed
 copy
 run a_lookup_finds_a_key_whose_old_slot_a_compute_took
 run control_an_insert_that_takes_the_slot_hides_nothing
 run control_flags_that_order_the_threads_hide_nothing
 echo "with a claim that only releases, as at the revision checked:"
+variant=release
 copy release
 run a_lookup_finds_a_key_whose_old_slot_a_compute_took

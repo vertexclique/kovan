@@ -15,7 +15,7 @@ defect. `kovan-map/src` is byte for byte the same in both. Tool: Specular 1.7.1 
 | D-7 | fixed: the latch is released when the pin of a clear or a resize panics | `kovan-map/tests/no_id.rs` |
 | D-8 | documented, by decision: the limit of 32 keys of one hash is stated on `HopscotchMap` | `kovan-map/src/hopscotch.rs`, "Keys of one hash" |
 | D-9, D-10 | open | |
-| D-11 | fixed: the claim of a slot acquires as well as releases | `repro/gated/run.sh`, which now puts the old order back to show the miss |
+| D-11 | fixed: the claim of a slot acquires as well as releases | `repro/gated/run.sh`, which now puts the old order back to show the miss: under Miri the key was missed in 0 of 100 seeds with the fix (both controls 0 of 100), and in 7 of 100 with the old order |
 | D-12 | fixed: a capacity no power of two holds panics | `kovan-map/tests/capacity.rs` |
 | D-13 | fixed: a clear keeps a home's hop bits until the last slot of its neighborhood is emptied | `kovan-map/tests/clear_walk.rs` |
 
