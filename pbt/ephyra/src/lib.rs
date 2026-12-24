@@ -24,6 +24,7 @@ pub mod hashers;
 pub mod heap;
 pub mod kinds;
 pub mod late;
+pub mod lin;
 pub mod nodes;
 pub mod panics;
 

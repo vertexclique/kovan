@@ -523,3 +523,83 @@ mod late {
         assert_eq!(said(raised.as_ref()), "over the exit");
     }
 }
+
+mod lin {
+    use kovan_pbt_ephyra::lin::{
+        Clock, Event, Line, Sequential, linearizable, overlapped, printed,
+    };
+    use kovan_pbt_ephyra::{serial, together};
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    /// A register that a call swaps.
+    #[derive(Clone, PartialEq, Eq, Hash)]
+    struct Register(u64);
+
+    impl Sequential for Register {
+        type Call = u64;
+        type Answer = u64;
+        fn apply(&mut self, call: &u64) -> u64 {
+            std::mem::replace(&mut self.0, *call)
+        }
+    }
+
+    fn event(call: u64, answer: u64, invoked: u64, answered: u64) -> Event<u64, u64> {
+        Event {
+            call,
+            answer,
+            invoked,
+            answered,
+        }
+    }
+
+    #[test]
+    fn a_history_is_refused_when_no_order_gives_its_answers() {
+        let right = [event(1, 0, 0, 1), event(2, 1, 2, 3)];
+        let wrong = [event(1, 0, 0, 1), event(2, 0, 2, 3)];
+        assert!(linearizable(&Register(0), &right));
+        assert!(!linearizable(&Register(0), &wrong));
+        // Two calls that overlap may swap, two that do not may not.
+        assert!(linearizable(
+            &Register(0),
+            &[event(1, 2, 0, 3), event(2, 0, 1, 2)]
+        ));
+        assert!(!linearizable(
+            &Register(0),
+            &[event(1, 2, 0, 1), event(2, 0, 2, 3)]
+        ));
+        assert!(linearizable(&Register(0), &[]));
+        assert_eq!(
+            printed(&[event(2, 1, 2, 3), event(1, 0, 0, 1)]),
+            "\n   0..1    1 -> 0\n   2..3    2 -> 1"
+        );
+    }
+
+    #[test]
+    fn the_threads_of_a_short_history_overlap() {
+        let _serial = serial();
+        const CASES: usize = 2000;
+        let mut overlapping = 0;
+        for _ in 0..CASES {
+            let (register, clock, line) = (AtomicU64::new(0), Clock::default(), Line::new(2));
+            let history: Vec<_> = together(vec![1u64, 3], |_, first| {
+                line.start();
+                [first, first + 1]
+                    .map(|call| clock.record(call, |call| register.swap(*call, Ordering::SeqCst)))
+            })
+            .into_iter()
+            .flatten()
+            .collect();
+            assert!(
+                linearizable(&Register(0), &history),
+                "{}",
+                printed(&history)
+            );
+            overlapping += usize::from(overlapped(&history));
+        }
+        println!("{overlapping} of {CASES} histories overlapped");
+        assert!(
+            overlapping >= CASES / 10,
+            "{overlapping} of {CASES} histories overlapped"
+        );
+    }
+}
