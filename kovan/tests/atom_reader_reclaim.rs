@@ -33,7 +33,7 @@
 //! allows, which miri explores with its weak memory emulation. Natively
 //! they run as stress tests at larger sizes.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "support/local.rs"]
 mod local;
 

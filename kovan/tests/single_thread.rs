@@ -6,8 +6,8 @@
 //! No test harness: the harness starts a thread a test, and this program has
 //! one. Run with
 //! `cargo test -p kovan --no-default-features --features single-thread --test single_thread`.
-//! With `std` on as well the feature has no effect, and the same run passes
-//! on the thread-local state.
+//! The feature turns `no-std` on. With `std` on as well it has no effect, and
+//! the same run passes on the thread-local state.
 
 use kovan::{Atom, Atomic, Local, RetiredNode, Shared, flush, pin, retire};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -96,7 +96,7 @@ fn main() {
     assert_eq!(drops(), 1000);
     Local::exit();
     // With `std` the exit waits for the thread's end, and a flush frees.
-    if cfg!(feature = "std") {
+    if cfg!(any(feature = "std", not(feature = "no-std"))) {
         flush();
     }
     assert_eq!(drops(), 1001, "the exit frees the batch");

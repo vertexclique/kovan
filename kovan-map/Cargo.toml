@@ -30,6 +30,10 @@ path = "src/lib.rs"
 recycle = ["std", "kovan/recycle"]
 default = ["std"]
 std = ["kovan/std", "foldhash/std"]
+# Builds without the standard library (with an allocator), with
+# `default-features = false, features = ["no-std"]`: see kovan's `no-std`.
+# `std` wins if both are on.
+no-std = ["kovan/no-std"]
 # See `kovan`'s `shuttle` feature doc. Cascades so `Atomic<T>` (the table and
 # node pointers) is shuttle-instrumented; also swaps this crate's own
 # `resizing` flag (see `hashmap.rs`), whose spin-wait would otherwise busy

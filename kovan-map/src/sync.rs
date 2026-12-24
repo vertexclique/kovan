@@ -46,9 +46,12 @@ pub(crate) fn spin_hint() {
     {
         shuttle::hint::spin_loop();
     }
-    #[cfg(not(feature = "std"))]
+    #[cfg(all(feature = "no-std", not(feature = "std")))]
     kovan::yield_now();
-    #[cfg(all(feature = "std", not(feature = "shuttle")))]
+    #[cfg(all(
+        any(feature = "std", not(feature = "no-std")),
+        not(feature = "shuttle")
+    ))]
     {
         core::hint::spin_loop();
         if PAUSES
@@ -64,13 +67,16 @@ pub(crate) fn spin_hint() {
     }
 }
 
-#[cfg(all(feature = "std", not(feature = "shuttle")))]
+#[cfg(all(
+    any(feature = "std", not(feature = "no-std")),
+    not(feature = "shuttle")
+))]
 std::thread_local! {
     /// This thread's pauses, for `spin_hint`'s yield.
     static PAUSES: core::cell::Cell<u32> = const { core::cell::Cell::new(0) };
 }
 
-#[cfg(all(test, not(feature = "std")))]
+#[cfg(all(test, feature = "no-std", not(feature = "std")))]
 mod tests {
     #[test]
     fn a_pause_runs_the_wait_hook_once() {

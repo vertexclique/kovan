@@ -4,7 +4,7 @@
 //! the rest are published and the barrier is alerted, so a consumer that
 //! stops at the alert with events left fails every time, not by chance.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 

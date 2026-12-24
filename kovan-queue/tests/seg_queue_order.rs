@@ -4,7 +4,7 @@
 //! Every pushed value is `producer << 32 | sequence`, so a consumer can tell
 //! whose value it got and where in that producer's sequence it was.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 

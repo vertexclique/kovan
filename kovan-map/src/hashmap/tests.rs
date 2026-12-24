@@ -132,7 +132,7 @@ fn test_concurrent_grow() {
 
 mod conditional;
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[test]
 fn a_backoff_runs_the_wait_hook_once() {
     let mut backoff = Backoff::new();

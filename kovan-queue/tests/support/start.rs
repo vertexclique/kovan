@@ -40,9 +40,9 @@ impl<T> DerefMut for Started<T> {
 }
 
 pub fn start<T: Send + Sync + 'static>(disruptor: Disruptor<T>) -> Started<T> {
-    #[cfg(feature = "std")]
+    #[cfg(any(feature = "std", not(feature = "no-std")))]
     let (producer, threads) = (disruptor.start(), Vec::new());
-    #[cfg(not(feature = "std"))]
+    #[cfg(all(feature = "no-std", not(feature = "std")))]
     let (producer, threads) = {
         let mut threads = Vec::new();
         let producer = disruptor.start_with(|run| threads.push(std::thread::spawn(run)));

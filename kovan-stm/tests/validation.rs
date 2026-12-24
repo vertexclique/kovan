@@ -2,7 +2,7 @@
 //! variable's lock, the others in a walk of the read set, which a transaction that wrote
 //! all it read skips. A variable another commit wrote since runs the transaction again.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 

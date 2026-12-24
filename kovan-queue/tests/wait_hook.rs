@@ -2,7 +2,7 @@
 //! `yield:`. This program names its own, which does the step the waiting
 //! thread is waiting for: a wait that does not call it never ends.
 
-#![cfg(not(feature = "std"))]
+#![cfg(all(feature = "no-std", not(feature = "std")))]
 
 use kovan::Local;
 use kovan_queue::disruptor::{

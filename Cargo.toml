@@ -19,8 +19,9 @@ repository = "https://github.com/vertexclique/kovan"
 readme = "README.md"
 
 [workspace.dependencies]
-# kovan and kovan-map without their default features, so that a member can be built without
-# `std`: each member turns `std` on through a feature of its own, or names it here.
+# kovan and kovan-map without their default features, so that a member's `no-std` feature can
+# build them without `std`: each member turns `std` on through a feature of its own, or names
+# it here.
 kovan = { version = "0.2.7", path = "kovan", default-features = false }
 kovan-channel = { version = "0.2.7", path = "kovan-channel" }
 kovan-map = { version = "0.2.7", path = "kovan-map", default-features = false }

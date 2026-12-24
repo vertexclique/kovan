@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The kovan crates without `std`.
+# The kovan crates without `std`: `--no-default-features --features no-std`.
 #
 #   .github/workflows/no-std.sh [crate ...]
 #
@@ -13,10 +13,13 @@
 #    built without it, and each thread's state is one the program keeps and names with
 #    `kovan::local!` (kovan/tests/support/local.rs).
 # 3. A crate without `std` on a kovan that has it passes clippy: another crate of a program
-#    can turn kovan's `std` on.
+#    can turn kovan's `std` on, and `std` wins.
 # 4. What a program without a line it needs does: kovan without `kovan::local!` does not
 #    link, and the linker names the symbol; kovan-channel without `kovan_channel::clock!`
 #    links while the program makes no timed call, and does not once it calls `after`.
+# 5. `--no-default-features` alone is the build with `std`, as it is for every manifest
+#    written before the `no-std` feature: the crate's whole test suite runs in it, and kovan's
+#    `first_use` example, which has no `kovan::local!` line, links.
 #
 # One cargo call a crate: crates built together share their features.
 #
@@ -51,17 +54,23 @@ must_miss() {
 for crate in "${crates[@]}"; do
     for target in "${bare[@]}"; do
         echo "== $crate: build and clippy for $target"
-        RUSTFLAGS="$(flags_of "$target")" cargo build -p "$crate" --no-default-features --target "$target"
-        RUSTFLAGS="$(flags_of "$target")" cargo clippy -p "$crate" --no-default-features --target "$target" -- -D warnings
+        RUSTFLAGS="$(flags_of "$target")" cargo build -p "$crate" --no-default-features --features no-std --target "$target"
+        RUSTFLAGS="$(flags_of "$target")" cargo clippy -p "$crate" --no-default-features --features no-std --target "$target" -- -D warnings
     done
 
     echo "== $crate: clippy of every target, without std"
-    RUSTFLAGS="$x86" cargo clippy -p "$crate" --no-default-features --all-targets -- -D warnings
+    RUSTFLAGS="$x86" cargo clippy -p "$crate" --no-default-features --features no-std --all-targets -- -D warnings
 
     echo "== $crate: tests through the std-free paths"
+    RUSTFLAGS="$x86" cargo test -p "$crate" --release --no-default-features --features no-std --lib --tests
+
+    echo "== $crate: default features off and no no-std is the std build"
     RUSTFLAGS="$x86" cargo test -p "$crate" --release --no-default-features --lib --tests
 
     if [ "$crate" = kovan ]; then
+        echo "== kovan: default features off, a program without a kovan::local! line links"
+        RUSTFLAGS="$x86" cargo build -p kovan --release --no-default-features --example first_use
+
         for target in "${bare[@]}"; do
             echo "== kovan: build and clippy for $target, single-thread"
             RUSTFLAGS="$(flags_of "$target")" cargo build -p kovan --no-default-features --features single-thread --target "$target"
@@ -73,19 +82,19 @@ for crate in "${crates[@]}"; do
 
         echo "== kovan: a program without a kovan::local! line does not link"
         RUSTFLAGS="$x86" must_miss _kovan_local \
-            cargo build -p kovan --release --no-default-features --example first_use
+            cargo build -p kovan --release --no-default-features --features no-std --example first_use
     else
         echo "== $crate: clippy without std on a kovan that has it"
-        RUSTFLAGS="$x86" cargo clippy -p "$crate" --no-default-features --features kovan/std -- -D warnings
+        RUSTFLAGS="$x86" cargo clippy -p "$crate" --no-default-features --features no-std,kovan/std -- -D warnings
     fi
 
     if [ "$crate" = kovan-channel ]; then
         echo "== kovan-channel: a program without timed calls links and runs without a clock! line"
-        RUSTFLAGS="$x86" cargo run -p kovan-channel --release --no-default-features --example without_a_clock
+        RUSTFLAGS="$x86" cargo run -p kovan-channel --release --no-default-features --features no-std --example without_a_clock
 
         echo "== kovan-channel: with a call of after it does not link"
         KOVAN_CHANNEL_USE_AFTER=1 RUSTFLAGS="$x86" must_miss _kovan_channel_clock \
-            cargo build -p kovan-channel --release --no-default-features --example without_a_clock
+            cargo build -p kovan-channel --release --no-default-features --features no-std --example without_a_clock
     fi
 done
 echo "no-std: ok"

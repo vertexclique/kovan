@@ -4,10 +4,10 @@
 //! after a thread's exit leave the bytes held at a quiet point where they
 //! were.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "support/clock.rs"]
 mod clock;
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 

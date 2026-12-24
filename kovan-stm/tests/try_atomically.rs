@@ -3,7 +3,7 @@
 //! `atomically` panics; a retry or a conflict runs it again, as `atomically`
 //! does.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 

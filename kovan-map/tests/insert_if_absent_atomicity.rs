@@ -11,7 +11,7 @@
 //! caller's value (an `Arc<AtomicI64>` counter, a channel handle, ...) is
 //! silently shadowed.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 

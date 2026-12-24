@@ -32,8 +32,8 @@
 //!
 //! # Without `std`
 //!
-//! With `default-features = false` the crate needs an allocator and no standard library; the
-//! program names each thread's state with `kovan::local!` (see kovan's crate docs). Both maps,
+//! With `default-features = false, features = ["no-std"]` the crate needs an allocator and no
+//! standard library (`std` is on by default, and wins if both are on); the program names each thread's state with `kovan::local!` (see kovan's crate docs). Both maps,
 //! `new` and `with_capacity` included, are there, with the same hashing. A thread that waits for
 //! another calls [`kovan::yield_now`].
 //!
@@ -83,7 +83,7 @@
 #![warn(missing_docs)]
 #![no_std]
 
-#[cfg(any(feature = "std", test))]
+#[cfg(any(feature = "std", not(feature = "no-std"), test))]
 extern crate std;
 
 mod hashmap;
@@ -93,7 +93,7 @@ mod sync;
 #[cfg(test)]
 mod test_support;
 // The std-free unit tests keep their threads' state in thread-locals of `std`, as kovan's do.
-#[cfg(all(test, not(feature = "std")))]
+#[cfg(all(test, feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod test_local;
 

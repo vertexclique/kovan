@@ -4,7 +4,7 @@
 
 #![cfg(not(miri))] // 65,536 threads, and a process of its own
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 

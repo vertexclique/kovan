@@ -4,10 +4,10 @@
 //! before then schedules nothing more. One test, in a file of its own: the
 //! timer is the process's.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "support/clock.rs"]
 mod clock;
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 

@@ -161,8 +161,11 @@ Every crate goes to 0.2.7.
 
 ### Added
 
-- kovan builds without the standard library (`default-features = false`), for targets that have
-  none. `std` gave kovan a place for each thread's state and the moment a thread ends; without it
+- kovan builds without the standard library, for targets that have none: the new feature
+  `no-std`, with the default features off (`default-features = false, features = ["no-std"]`).
+  `std` stays on by default and wins: a manifest that only turns the default features off, and
+  a program in which any crate turns `std` on, get the build with the standard library, so
+  every manifest written for 0.2.6 builds as it did. `std` gave kovan a place for each thread's state and the moment a thread ends; without it
   the program gives both: a `kovan::Local` a thread, named once with `kovan::local!(unsafe <an
   expression that gives the calling thread's Local>)`, and a call of `kovan::Local::exit()`
   before a thread ends. A program with one thread turns the new feature `single-thread` on and
@@ -193,33 +196,33 @@ Every crate goes to 0.2.7.
   with no pin of its own: for a caller that has to be inside its critical section before a step
   it cannot take back. Tests: its doc test, and `kovan/tests/atom.rs`
   (`atom_load_with_reads_under_the_callers_guard`).
-- kovan-map builds without the standard library (`default-features = false`), with an allocator.
+- kovan-map builds without the standard library (the new `no-std` feature, with the default
+  features off), with an allocator.
   `HashMap::new`/`with_capacity` and `HopscotchMap::new`/`with_capacity`, which needed `std`, are
   there too, with the same hashing. A wait for another thread calls `kovan::yield_now()`, and the
   program names each thread's state with `kovan::local!`. The `shuttle` and `recycle` features
   turn `std` on. With `std` nothing changes. Tests: the crate's suite runs with
-  `--no-default-features`, and `a_pause_runs_the_wait_hook_once`,
+  `--no-default-features --features no-std`, and `a_pause_runs_the_wait_hook_once`,
   `a_backoff_runs_the_wait_hook_once` and `the_built_in_hasher_is_fold_hash_with_its_fixed_seed`.
-- kovan-stm builds without the standard library (`default-features = false`, with `alloc`): the
-  new `std` feature, on by default, forwards to kovan and kovan-map, and `recycle` and `shuttle`
-  turn it on. Without it a transaction that waits to retry runs `kovan::yield_now()`; with it
-  nothing changes. Tests: `kovan-stm/src/lib.rs` and the crate's suite run with
-  `--no-default-features`.
-- kovan-queue builds without the standard library (`default-features = false`). `std` is a new
-  feature, on by default; `recycle` and `shuttle` turn it on. Without it everything is there but
-  `Disruptor::start`, a waiting thread calls `kovan::yield_now()`, and `BlockingWaitStrategy`
-  has no lock and no condition variable: it looks, yields and looks again. A program that
-  already set `default-features = false` now gets this build; `features = ["std"]` gives back
-  the old one. Tests: the crate's suite in both builds and `kovan-queue/tests/wait_hook.rs`.
+- kovan-stm builds without the standard library (the new `no-std` feature, with the default
+  features off and `alloc`). The new `std` feature, on by default, forwards to kovan and
+  kovan-map, and `recycle` and `shuttle` turn it on. Without `std` a transaction that waits to
+  retry runs `kovan::yield_now()`; with it nothing changes. Tests: `kovan-stm/src/lib.rs` and
+  the crate's suite run with `--no-default-features --features no-std`.
+- kovan-queue builds without the standard library (the new `no-std` feature, with the default
+  features off). `std` is a new feature, on by default; `recycle` and `shuttle` turn it on.
+  Without `std` everything is there but `Disruptor::start`, a waiting thread calls
+  `kovan::yield_now()`, and `BlockingWaitStrategy` has no lock and no condition variable: it
+  looks, yields and looks again. Tests: the crate's suite in both builds and `kovan-queue/tests/wait_hook.rs`.
 - kovan-queue: `Disruptor::start_with(spawn)` runs each handler's processor on a task or thread
   that the program spawns. Dropping its `Producer` ends them without waiting. Test:
   `kovan-queue/tests/disruptor_start_with.rs`.
-- kovan-channel builds without the standard library (`default-features = false`), with every item
-  it has with `std`. A blocking call has no thread to park or to put to sleep: it looks, runs
+- kovan-channel builds without the standard library (the new `no-std` feature, with the default
+  features off), with every item it has with `std`. A blocking call has no thread to park or to put to sleep: it looks, runs
   `kovan::yield_now()` and looks again. `select!` works in a `no_std` caller, and its expansion
   no longer brings `Arc`, `Ordering`, `fence` and `Signal` into the caller's arms. With `std`
   nothing else changes. Tests: `kovan-channel/tests/without_std.rs`, the crate's whole suite run with
-  `--no-default-features`, and `kovan-channel/tests/select_test.rs`
+  `--no-default-features --features no-std`, and `kovan-channel/tests/select_test.rs`
   (`a_select_arm_keeps_its_callers_names`).
 - kovan-channel: `kovan_channel::Instant` and `kovan_channel::clock!(f)`, the time source of a
   program without `std`: `f: fn() -> core::time::Duration` gives the time since a fixed point.
@@ -230,13 +233,15 @@ Every crate goes to 0.2.7.
 
 ### Changed behaviour
 
-- kovan: `default-features = false` now means a build without the standard library. Until now
-  kovan linked `std` with its default features off as well, so such a program built and ran. It
-  now fails to link, naming the symbol `_kovan_local`, until it turns `std` on
-  (`features = ["std"]`) or names its threads' state with `kovan::local!`.
-- kovan-map: `default-features = false` now builds kovan without the standard library too, so
-  such a program needs the `kovan::local!` line, or `features = ["std"]`. The other crates had
-  no `std` feature to turn off.
+- kovan, kovan-map: `default-features = false` alone is the whole build with the standard
+  library. In 0.2.6 it left out the catch around a destructor run by kovan's reclamation, and
+  `new` and `with_capacity` of both maps of kovan-map; they are there now. Nothing a 0.2.6
+  manifest could name is gone. Checked by CI: each crate's suite runs with
+  `--no-default-features` (`.github/workflows/no-std.sh`).
+- kovan-queue, kovan-channel: with `default-features = false` and nothing else turning their
+  `std` feature on, the back-off of a retry that keeps losing spins where it yielded
+  (`crossbeam-utils` is then built without its `std`). The crates had no default feature in
+  0.2.6, so a manifest had no reason to say so; one that does adds `features = ["std"]`.
 - kovan: a guard that is never dropped (`mem::forget`) keeps its thread ID and its reservation
   for the rest of the process, where its thread's exit used to end both. Such a guard holds
   what was born by the epoch of its `pin()`, as a guard held for good always did while its

@@ -333,7 +333,7 @@ pub(crate) unsafe fn free_batch_list(mut list: *mut RetiredNode) {
             if let Some(d) = destructor {
                 // If the destructor panics, continue freeing remaining nodes
                 // to prevent memory leaks. The panic payload is discarded.
-                #[cfg(feature = "std")]
+                #[cfg(any(feature = "std", not(feature = "no-std")))]
                 {
                     let _result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                         unsafe { d(curr) };
@@ -343,7 +343,7 @@ pub(crate) unsafe fn free_batch_list(mut list: *mut RetiredNode) {
                 // from here would leave the thread's handle mid-reclamation.
                 // The destructor runs behind a frame no panic passes: one that
                 // panics ends the program.
-                #[cfg(not(feature = "std"))]
+                #[cfg(all(feature = "no-std", not(feature = "std")))]
                 unsafe {
                     run_or_abort(d, curr)
                 };
@@ -360,7 +360,7 @@ pub(crate) unsafe fn free_batch_list(mut list: *mut RetiredNode) {
 /// # Safety
 ///
 /// As the destructor's own: `node` is its node, and the caller owns it alone.
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[allow(improper_ctypes_definitions)]
 #[inline]
 unsafe extern "C" fn run_or_abort(

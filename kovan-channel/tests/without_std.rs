@@ -2,7 +2,7 @@
 //! through `kovan::yield_now`, and `clock!`. Every test runs with `std` too;
 //! the checks that a wait reached the yield are for the build without it.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 // Not gated: with `std` its `clock!` line must build too, and define nothing.
@@ -18,10 +18,10 @@ use std::time::Duration;
 /// it waited for came only after it started, which a loaded machine can miss.
 fn waited(mut wait: impl FnMut() -> bool) {
     for _ in 0..100 {
-        #[cfg(not(feature = "std"))]
+        #[cfg(all(feature = "no-std", not(feature = "std")))]
         let before = local::yields();
         if wait() {
-            #[cfg(not(feature = "std"))]
+            #[cfg(all(feature = "no-std", not(feature = "std")))]
             assert!(local::yields() > before, "a wait did not yield");
             return;
         }
@@ -66,7 +66,7 @@ fn instants_are_ordered_and_add_up() {
 
 /// Without `std` no instant is before the clock's fixed point, and none is
 /// past the range of a `Duration`.
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[test]
 fn an_instant_stays_within_its_clocks_range() {
     let now = Instant::now();

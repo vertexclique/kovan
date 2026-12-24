@@ -45,8 +45,9 @@
 //!
 //! # Without `std`
 //!
-//! With `default-features = false` the crate is `no_std` (it needs `alloc`).
-//! Every item is there. The program supplies kovan's
+//! With `default-features = false, features = ["no-std"]` the crate is
+//! `no_std` (it needs `alloc`); `std` is on by default, and wins if both are
+//! on. Every item is there. The program supplies kovan's
 //! [`local!`](kovan::local) line, and one [`clock!`] line if it uses
 //! `after`, `tick` or [`Instant::now`].
 //!
@@ -75,18 +76,18 @@
 //! reclamation system. However, it exposes a safe API. Memory safety is guaranteed by Kovan's
 //! epoch-based reclamation, ensuring that nodes are only freed when no threads are accessing them.
 
-#![cfg_attr(not(any(feature = "std", test)), no_std)]
+#![cfg_attr(all(feature = "no-std", not(feature = "std"), not(test)), no_std)]
 #![warn(missing_docs)]
 
 extern crate alloc;
 // The std-free tests keep their threads' state and their clock in the standard
 // library (`tests/support`), which names these crates as a program does.
-#[cfg(all(test, not(feature = "std")))]
+#[cfg(all(test, feature = "no-std", not(feature = "std")))]
 extern crate self as kovan_channel;
-#[cfg(all(test, not(feature = "std")))]
+#[cfg(all(test, feature = "no-std", not(feature = "std")))]
 #[path = "../tests/support/clock.rs"]
 mod test_clock;
-#[cfg(all(test, not(feature = "std")))]
+#[cfg(all(test, feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod test_local;
 

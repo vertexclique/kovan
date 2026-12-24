@@ -29,8 +29,9 @@
 //!
 //! # Without `std`
 //!
-//! The `std` feature is on by default. With `default-features = false` the
-//! crate needs an allocator and the `kovan::local!` line that kovan needs (see
+//! The `std` feature is on by default, and wins if both are on. With
+//! `default-features = false, features = ["no-std"]` the crate is `no_std`: it
+//! needs an allocator and the `kovan::local!` line that kovan needs (see
 //! kovan's crate docs). Everything is there but
 //! `Disruptor::start`, which spawns threads:
 //! `Disruptor::start_with` runs the handlers on tasks or threads that the
@@ -38,11 +39,11 @@
 //! after `yield:` in that line, or spins when none is named. Where tasks of
 //! different priority share one core, name it.
 
-#![cfg_attr(not(any(feature = "std", test)), no_std)]
+#![cfg_attr(all(feature = "no-std", not(feature = "std"), not(test)), no_std)]
 
 extern crate alloc;
 // The std-free tests keep their threads' state in thread-locals of `std`.
-#[cfg(all(test, not(feature = "std")))]
+#[cfg(all(test, feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod test_local;
 
@@ -51,7 +52,7 @@ pub mod array_queue;
 /// Disruptor ring buffer.
 ///
 /// **Native targets only.** `Disruptor::start` spawns one OS thread per event
-/// processor (without the `std` feature, `Disruptor::start_with` runs them on
+/// processor (without `std`, `Disruptor::start_with` runs them on
 /// what the program spawns), and its wait strategies rely on a yield to hand
 /// off between the producer and its consumers. Neither has a working
 /// implementation on `wasm32-unknown-unknown` or `wasm32-wasip1`, both of
@@ -63,7 +64,7 @@ pub mod array_queue;
 /// available everywhere.
 ///
 /// ```rust
-/// # #[cfg(feature = "std")] {
+/// # #[cfg(any(feature = "std", not(feature = "no-std")))] {
 /// use kovan_queue::disruptor::{Disruptor, EventHandler};
 ///
 /// struct MyEvent { data: u64 }

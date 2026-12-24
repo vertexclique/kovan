@@ -6,7 +6,11 @@
 //! that a later thread takes over after an exit still works, and
 //! `kovan::yield_now` runs the function named after `yield:`.
 
-#![cfg(not(any(feature = "std", feature = "single-thread")))]
+#![cfg(all(
+    feature = "no-std",
+    not(feature = "std"),
+    not(feature = "single-thread")
+))]
 
 use kovan::{Atomic, Local, RetiredNode, flush, pin, retire};
 use std::cell::Cell;

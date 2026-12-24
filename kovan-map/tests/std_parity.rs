@@ -10,7 +10,7 @@
 //! last one checks each conditional write against the same decision taken through std's entry
 //! API.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 

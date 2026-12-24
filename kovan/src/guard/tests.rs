@@ -32,9 +32,9 @@ fn exit_over() -> bool {
 /// good; without it the handle has started over as a new one
 /// (`exit_finished`).
 fn exit_ended() -> bool {
-    #[cfg(feature = "std")]
+    #[cfg(any(feature = "std", not(feature = "no-std")))]
     return exit_over();
-    #[cfg(not(feature = "std"))]
+    #[cfg(all(feature = "no-std", not(feature = "std")))]
     return with_handle(|h| h.tid.get().is_none() && !h.exited.get() && !h.late.get());
 }
 
@@ -898,9 +898,9 @@ mod era;
 mod held;
 // Without `std` no section comes after an exit: the handle starts over
 // (`local`).
-#[cfg(feature = "std")]
+#[cfg(any(feature = "std", not(feature = "no-std")))]
 mod late;
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 mod local;
 mod nesting;
 mod progress;
@@ -918,7 +918,7 @@ mod tag;
 /// Without `std` a retire after an exit joins the batch of a handle that
 /// started over, which the thread's next exit submits (`local`).
 #[test]
-#[cfg(feature = "std")]
+#[cfg(any(feature = "std", not(feature = "no-std")))]
 #[cfg_attr(miri, ignore)] // multi-threaded: hits the intentional mixed-size DCAS, outside Miri's model
 fn a_retire_after_the_exit_is_freed() {
     struct Late {

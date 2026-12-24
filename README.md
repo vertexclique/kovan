@@ -231,13 +231,19 @@ everywhere, instead of a second implementation to keep in step.
 
 ### Without `std`
 
-`kovan` builds for targets that have no standard library, with
-`default-features = false`. It needs an allocator and atomics that compare and
-swap at pointer width (`thumbv6m` has none and is not supported).
+`kovan` builds for targets that have no standard library, with its `no-std`
+feature on and its default features off. It needs an allocator and atomics
+that compare and swap at pointer width (`thumbv6m` has none and is not
+supported).
 
 ```toml
-kovan = { version = "0.2.7", default-features = false }
+kovan = { version = "0.2.7", default-features = false, features = ["no-std"] }
 ```
+
+`std` is on by default, and it wins: a manifest that only turns the default
+features off, and a program in which any crate turns `std` on, get the build
+with the standard library. So a crate that builds on 0.2.6 builds on 0.2.7
+with no change.
 
 `std` gives kovan a place for each thread's state and the moment a thread
 ends. Without it the program gives both, in one line and one call:
@@ -274,7 +280,8 @@ fn task_main() {
   `unsafe-assume-single-core`), or a task that interrupts the holder of that
   lock waits for it for good.
 
-The crates on top build the same way, each with `default-features = false`:
+The crates on top build the same way, each with
+`default-features = false, features = ["no-std"]`:
 
 | Crate | Without `std` | The program adds |
 |-------|---------------|------------------|
@@ -318,7 +325,7 @@ why, rather than shipping a test that asserts nothing.
 | --- | --- | --- |
 | `x86_64` | Full workspace suite (native DCAS path) | 544 |
 | `i686` | Full workspace suite at 32-bit: real threads on the seqlock fallback | 544 |
-| `wasm32-unknown-unknown` | Build (incl. `--no-default-features`), clippy, **and runs** the wasm suites via `wasm-bindgen-test` | 213 |
+| `wasm32-unknown-unknown` | Build (incl. `--no-default-features --features no-std`), clippy, **and runs** the wasm suites via `wasm-bindgen-test` | 213 |
 | `wasm32-wasip1` | Build, clippy, **and runs** the wasm suites under `wasmtime` | 212 |
 
 The `i686` job is the strongest evidence for the width logic: it is the only

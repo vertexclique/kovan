@@ -11,13 +11,13 @@
     allow(unused_imports, dead_code)
 )]
 
-#[cfg(feature = "std")]
+#[cfg(any(feature = "std", not(feature = "no-std")))]
 pub(crate) use std::thread::{Thread, current, park, park_timeout, sleep};
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 pub(crate) use polling::{Thread, current, park, park_timeout, sleep};
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 mod polling {
     use core::time::Duration;
 

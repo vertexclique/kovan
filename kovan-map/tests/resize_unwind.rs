@@ -4,7 +4,7 @@
 //! guards) stayed taken, so every later write waited for good. One test, in a
 //! file of its own: it flips a switch every clone of `Brittle` reads.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 

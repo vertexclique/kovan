@@ -43,7 +43,7 @@
 //! or retire activity can perturb another's exact drop counts even though
 //! neither test spawns a thread itself.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../support/local.rs"]
 mod local;
 

@@ -15,11 +15,11 @@
 //!
 //! # Without `std`
 //!
-//! With `default-features = false` the crate is `no_std` and needs `alloc`. The
-//! program gives each thread's state as kovan's crate docs say, and a thread that
+//! With `default-features = false, features = ["no-std"]` the crate is `no_std`
+//! and needs `alloc`; `std` is on by default, and wins if both are on. The program gives each thread's state as kovan's crate docs say, and a thread that
 //! waits to retry a transaction runs [`kovan::yield_now`].
 
-#![cfg_attr(not(any(feature = "std", test)), no_std)]
+#![cfg_attr(all(feature = "no-std", not(feature = "std"), not(test)), no_std)]
 
 extern crate alloc;
 
@@ -30,7 +30,7 @@ mod var;
 
 // The unit tests of a build without `std` keep their threads' state in
 // thread-locals of `std`, which the test program has.
-#[cfg(all(test, not(feature = "std")))]
+#[cfg(all(test, feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod test_local;
 
@@ -255,9 +255,9 @@ mod tests {
 
     /// Without `std` the waits are counted: `test_local` names the wait hook.
     fn waits() -> Option<usize> {
-        #[cfg(not(feature = "std"))]
+        #[cfg(all(feature = "no-std", not(feature = "std")))]
         return Some(crate::test_local::yields());
-        #[cfg(feature = "std")]
+        #[cfg(any(feature = "std", not(feature = "no-std")))]
         None
     }
 

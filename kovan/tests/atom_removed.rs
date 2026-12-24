@@ -2,7 +2,7 @@
 //! readers that loaded it hold, not a copy: a value with interior mutability
 //! is one object to all of them, and it is dropped once, after they are gone.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "support/local.rs"]
 mod local;
 

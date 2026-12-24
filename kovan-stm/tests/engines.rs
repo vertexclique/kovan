@@ -1,7 +1,7 @@
 //! A variable used through two engines: no store is lost, a transaction reads one state,
 //! and a transaction that runs alone commits.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 

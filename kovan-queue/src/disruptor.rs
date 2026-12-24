@@ -6,7 +6,7 @@ use core::cell::UnsafeCell;
 use core::marker::PhantomData as marker;
 use core::sync::atomic::{AtomicBool, Ordering};
 use kovan::{Atom, AtomicI64};
-#[cfg(feature = "std")]
+#[cfg(any(feature = "std", not(feature = "no-std")))]
 use std::thread;
 
 /// A sequence number in the Disruptor.
@@ -366,15 +366,15 @@ impl WaitStrategy for YieldingWaitStrategy {
 ///
 /// Uses a lock and condition variable. Lowest CPU usage.
 ///
-/// Without the `std` feature there is neither: a waiter looks, runs
+/// Without `std` there is neither: a waiter looks, runs
 /// [`kovan::yield_now`] and looks again.
 pub struct BlockingWaitStrategy {
-    #[cfg(feature = "std")]
+    #[cfg(any(feature = "std", not(feature = "no-std")))]
     mutex: std::sync::Mutex<()>,
-    #[cfg(feature = "std")]
+    #[cfg(any(feature = "std", not(feature = "no-std")))]
     condvar: std::sync::Condvar,
     /// Keeps the type from being built with a literal, as with `std`.
-    #[cfg(not(feature = "std"))]
+    #[cfg(all(feature = "no-std", not(feature = "std")))]
     _private: (),
 }
 
@@ -388,18 +388,18 @@ impl BlockingWaitStrategy {
     /// Creates a new blocking wait strategy.
     pub fn new() -> Self {
         Self {
-            #[cfg(feature = "std")]
+            #[cfg(any(feature = "std", not(feature = "no-std")))]
             mutex: std::sync::Mutex::new(()),
-            #[cfg(feature = "std")]
+            #[cfg(any(feature = "std", not(feature = "no-std")))]
             condvar: std::sync::Condvar::new(),
-            #[cfg(not(feature = "std"))]
+            #[cfg(all(feature = "no-std", not(feature = "std")))]
             _private: (),
         }
     }
 }
 
 impl WaitStrategy for BlockingWaitStrategy {
-    #[cfg(feature = "std")]
+    #[cfg(any(feature = "std", not(feature = "no-std")))]
     fn wait_for(
         &self,
         sequence: i64,
@@ -433,7 +433,7 @@ impl WaitStrategy for BlockingWaitStrategy {
         Ok(available_sequence)
     }
 
-    #[cfg(not(feature = "std"))]
+    #[cfg(all(feature = "no-std", not(feature = "std")))]
     fn wait_for(
         &self,
         sequence: i64,
@@ -453,10 +453,10 @@ impl WaitStrategy for BlockingWaitStrategy {
         }
     }
 
-    #[cfg(not(feature = "std"))]
+    #[cfg(all(feature = "no-std", not(feature = "std")))]
     fn signal_all_when_blocking(&self) {}
 
-    #[cfg(feature = "std")]
+    #[cfg(any(feature = "std", not(feature = "no-std")))]
     fn signal_all_when_blocking(&self) {
         let _guard = self.mutex.lock().unwrap();
         self.condvar.notify_all();
@@ -643,7 +643,7 @@ pub struct Producer<T> {
     /// Barriers for each consumer - used to alert them on shutdown.
     barriers: Vec<Arc<ProcessingSequenceBarrier>>,
     /// Join handles for consumer threads, taken during drop.
-    #[cfg(feature = "std")]
+    #[cfg(any(feature = "std", not(feature = "no-std")))]
     join_handles: Vec<Option<thread::JoinHandle<()>>>,
 }
 
@@ -689,7 +689,7 @@ impl<T> Drop for Producer<T> {
             barrier.alert();
         }
         // Join all consumer threads to ensure clean shutdown.
-        #[cfg(feature = "std")]
+        #[cfg(any(feature = "std", not(feature = "no-std")))]
         for handle in &mut self.join_handles {
             if let Some(h) = handle.take() {
                 let _ = h.join();
@@ -884,7 +884,7 @@ impl<T: Send + Sync + 'static> Disruptor<T> {
     /// Consumer threads are spawned for each registered handler. When the
     /// returned `Producer` is dropped, it alerts all consumer barriers and
     /// joins the threads, ensuring a clean shutdown.
-    #[cfg(feature = "std")]
+    #[cfg(any(feature = "std", not(feature = "no-std")))]
     pub fn start(self) -> Producer<T> {
         let mut join_handles = Vec::new();
         let mut producer = self.launch(|p| {
@@ -935,7 +935,7 @@ impl<T: Send + Sync + 'static> Disruptor<T> {
         Producer {
             ring_buffer: self.ring_buffer,
             barriers,
-            #[cfg(feature = "std")]
+            #[cfg(any(feature = "std", not(feature = "no-std")))]
             join_handles: Vec::new(),
         }
     }

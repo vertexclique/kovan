@@ -6,7 +6,7 @@
 
 #![cfg(not(miri))] // threads and thread-local destructors after the exit
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "support/local.rs"]
 mod local;
 

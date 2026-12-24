@@ -5,7 +5,7 @@
 
 #![cfg(not(target_arch = "wasm32"))] // threads, and a process of its own
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "support/local.rs"]
 mod local;
 
@@ -48,7 +48,7 @@ fn retire_three(drops: &Arc<AtomicUsize>) {
     retire_new(drops, false);
 }
 
-#[cfg(feature = "std")]
+#[cfg(any(feature = "std", not(feature = "no-std")))]
 #[test]
 fn a_destructor_that_panics_stops_nothing() {
     let drops = Arc::new(AtomicUsize::new(0));
@@ -73,14 +73,14 @@ fn a_destructor_that_panics_stops_nothing() {
 }
 
 /// Set in the process that runs the flush.
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 const CHILD: &str = "KOVAN_DESTRUCTOR_PANIC_CHILD";
 
 /// Printed by that process if its flush returns.
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 const RETURNED: &str = "the flush returned";
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[test]
 #[cfg_attr(miri, ignore)] // a process of its own
 fn without_std_a_destructor_that_panics_ends_the_program() {

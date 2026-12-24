@@ -5,7 +5,7 @@
 //! [`replace_all`] makes a commit whose retires run destructors: kovan frees a batch every
 //! 64 retires, and the values replaced were born after the committer's guard.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 

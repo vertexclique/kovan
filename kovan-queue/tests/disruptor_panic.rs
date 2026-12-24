@@ -3,7 +3,7 @@
 //! sequence unpublished: a multi-producer consumer waited at it for good,
 //! and the drop that joins the consumers never returned.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 #[path = "support/start.rs"]

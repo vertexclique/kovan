@@ -147,8 +147,12 @@
 //! # Without `std`
 //!
 //! kovan builds for targets that have no standard library: turn its default
-//! features off. It then needs an allocator (`alloc`) and atomics that
-//! compare and swap at pointer width, and nothing else of the target.
+//! features off and its `no-std` feature on
+//! (`default-features = false, features = ["no-std"]`). It then needs an
+//! allocator (`alloc`) and atomics that compare and swap at pointer width,
+//! and nothing else of the target. `std` wins: with the default features off
+//! and no `no-std`, or with `std` turned on by any crate of the program,
+//! kovan is built with the standard library.
 //!
 //! What `std` gives kovan is a place for each thread's state and the moment
 //! a thread ends. Without it the program gives both:
@@ -207,8 +211,11 @@
 //! ```
 
 #![warn(missing_docs)]
-#![cfg_attr(not(any(feature = "std", test)), no_std)]
-#![cfg_attr(all(feature = "nightly", feature = "std"), feature(thread_local))]
+#![cfg_attr(all(feature = "no-std", not(feature = "std"), not(test)), no_std)]
+#![cfg_attr(
+    all(feature = "nightly", any(feature = "std", not(feature = "no-std"))),
+    feature(thread_local)
+)]
 
 // The DCAS slot protocol stores (pointer, seqno) pairs in the two 64-bit
 // halves of a 128-bit word. On a 32-bit target the pointer half is merely
@@ -246,7 +253,7 @@ mod retired;
 mod slot;
 #[cfg(test)]
 mod stall;
-#[cfg(all(test, not(feature = "std")))]
+#[cfg(all(test, feature = "no-std", not(feature = "std")))]
 #[path = "../tests/support/local.rs"]
 mod test_local;
 

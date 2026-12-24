@@ -15,7 +15,7 @@
 //! process decide which batches wait for which traversal, so a concurrent
 //! scenario would perturb the counts.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "support/local.rs"]
 mod local;
 

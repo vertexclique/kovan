@@ -4,7 +4,7 @@
 //! every operation returns what it returns anywhere else, nothing panics,
 //! and every value is freed in the end.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "support/local.rs"]
 mod local;
 

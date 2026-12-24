@@ -41,7 +41,7 @@
 
 extern crate alloc;
 
-#[cfg(feature = "std")]
+#[cfg(any(feature = "std", not(feature = "no-std")))]
 extern crate std;
 
 use crate::MaybeSend;
@@ -103,7 +103,7 @@ impl Backoff {
         for _ in 0..(1 << self.step.min(6)) {
             core::hint::spin_loop();
         }
-        #[cfg(not(feature = "std"))]
+        #[cfg(all(feature = "no-std", not(feature = "std")))]
         kovan::yield_now();
         if self.step <= 6 {
             self.step += 1;

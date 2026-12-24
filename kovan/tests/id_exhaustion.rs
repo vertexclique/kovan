@@ -5,7 +5,7 @@
 
 #![cfg(not(miri))] // 65,536 threads a case, and a process of its own
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "support/local.rs"]
 mod local;
 

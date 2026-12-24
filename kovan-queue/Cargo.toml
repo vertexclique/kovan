@@ -22,9 +22,11 @@ exclude = [
 
 [features]
 default = ["std"]
-# Off for a target without the standard library: `Disruptor::start`, which
-# spawns threads, is then absent (see the crate docs).
 std = ["kovan/std", "crossbeam-utils/std"]
+# Builds without the standard library, with `default-features = false,
+# features = ["no-std"]`: `Disruptor::start`, which spawns threads, is then
+# absent (see the crate docs). `std` wins if both are on.
+no-std = ["kovan/no-std"]
 # Takes the memory of `SegQueue`'s segments from kovan's magazine cache
 # (`kovan/recycle`): see kovan's crate docs.
 recycle = ["std", "kovan/recycle"]

@@ -6,7 +6,7 @@
 //! the writer has flushed, only the current table's entries are live, plus
 //! at most one batch in flight.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 

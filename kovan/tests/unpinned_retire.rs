@@ -19,7 +19,7 @@
 //! inserts a value into a slot, so a thread that went through one would have
 //! an ID and hide the defect.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "support/local.rs"]
 mod local;
 

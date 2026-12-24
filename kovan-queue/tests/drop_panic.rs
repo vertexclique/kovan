@@ -2,7 +2,7 @@
 //! nothing: every other value is dropped, once, and the panic continues. A
 //! leak of the container's memory fails under AddressSanitizer.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 

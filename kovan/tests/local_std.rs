@@ -4,7 +4,7 @@
 //! the operating system's yield. So one program builds with and without
 //! `std`.
 
-#![cfg(feature = "std")]
+#![cfg(any(feature = "std", not(feature = "no-std")))]
 
 use kovan::{Local, RetiredNode, flush, pin, retire};
 use std::sync::Arc;

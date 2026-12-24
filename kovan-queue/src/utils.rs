@@ -23,11 +23,14 @@ pub(crate) fn backoff_hint(backoff: &crossbeam_utils::Backoff) {
         let _ = backoff;
         shuttle::hint::spin_loop();
     }
-    #[cfg(all(feature = "std", not(feature = "shuttle")))]
+    #[cfg(all(
+        any(feature = "std", not(feature = "no-std")),
+        not(feature = "shuttle")
+    ))]
     {
         backoff.snooze();
     }
-    #[cfg(not(feature = "std"))]
+    #[cfg(all(feature = "no-std", not(feature = "std")))]
     {
         backoff.spin();
         kovan::yield_now();
@@ -83,7 +86,7 @@ impl<T> CacheAligned<T> {
     }
 }
 
-#[cfg(all(test, not(feature = "std")))]
+#[cfg(all(test, feature = "no-std", not(feature = "std")))]
 mod tests {
     #[test]
     fn a_queue_retry_waits_through_the_yield_hook() {

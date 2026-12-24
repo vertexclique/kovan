@@ -2,7 +2,7 @@
 //! event is handled before the tasks end, `spawn` is called once a handler,
 //! and dropping the producer ends the tasks.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 

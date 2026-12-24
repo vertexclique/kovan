@@ -5,7 +5,7 @@
 //! node of it, which the readers' drops traverse. Values are counted by id
 //! outside their memory (see `support/thread_exit.rs`).
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "support/local.rs"]
 mod local;
 

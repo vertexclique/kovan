@@ -1,6 +1,6 @@
 //! Integration tests for `Atom<T>`, `AtomOption<T>`, `AtomMap`, and `AtomGuard`.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "support/local.rs"]
 mod local;
 

@@ -6,7 +6,7 @@
 //! memory (see `support/thread_exit.rs`); after the flushes the count must
 //! come back to where it was, with no second drop seen.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "support/local.rs"]
 mod local;
 

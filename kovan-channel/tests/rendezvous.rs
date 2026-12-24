@@ -2,10 +2,10 @@
 //! value, or once every receiver is gone; values come out in the order their
 //! sends went in; async sends and receives and `select!` meet the same way.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "support/clock.rs"]
 mod clock;
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 

@@ -5,7 +5,7 @@
 //! exit as a call) on real threads.
 //!
 //! Included by every test program with
-//! `#[cfg(not(feature = "std"))] #[path = "support/local.rs"] mod local;`.
+//! `#[cfg(all(feature = "no-std", not(feature = "std")))] #[path = "support/local.rs"] mod local;`.
 
 // The other kovan crates include this file too, and have no `single-thread` feature.
 #![allow(unexpected_cfgs)]

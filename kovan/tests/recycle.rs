@@ -19,7 +19,7 @@
 //! at a time: a reader pinned by one would otherwise hold back the batches
 //! another waits on, and the allocation counts would depend on test order.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "support/local.rs"]
 mod local;
 

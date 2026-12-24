@@ -2,7 +2,7 @@
 //! is dropped: the others are still dropped, each once, the memory is freed, and the panic
 //! reaches the caller. AddressSanitizer's leak check sees the memory.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 

@@ -1,7 +1,7 @@
 //! A commit or rollback hook that panics does not stop the hooks after it: each runs once,
 //! and then the panic goes on.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 

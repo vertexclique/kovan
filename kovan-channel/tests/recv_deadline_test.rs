@@ -4,10 +4,10 @@
 //! receives a message that is already there, and wakes early (before the
 //! deadline) when a message arrives mid-wait.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "support/clock.rs"]
 mod clock;
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 

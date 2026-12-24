@@ -940,9 +940,12 @@ impl<T> SegQueue<T> {
 fn spin_hint() {
     #[cfg(feature = "shuttle")]
     shuttle::hint::spin_loop();
-    #[cfg(all(feature = "std", not(feature = "shuttle")))]
+    #[cfg(all(
+        any(feature = "std", not(feature = "no-std")),
+        not(feature = "shuttle")
+    ))]
     core::hint::spin_loop();
-    #[cfg(not(feature = "std"))]
+    #[cfg(all(feature = "no-std", not(feature = "std")))]
     kovan::yield_now();
 }
 
@@ -1014,10 +1017,10 @@ mod tests {
         let queue = SegQueue::<u32>::new();
         // What a push that has not written its value yet leaves behind.
         queue.tail.word.fetch_add(1, SeqCst);
-        #[cfg(not(feature = "std"))]
+        #[cfg(all(feature = "no-std", not(feature = "std")))]
         let before = crate::test_local::yields();
         assert_eq!(queue.pop(), None);
-        #[cfg(not(feature = "std"))]
+        #[cfg(all(feature = "no-std", not(feature = "std")))]
         assert_eq!(crate::test_local::yields() - before, PATIENCE);
     }
 }

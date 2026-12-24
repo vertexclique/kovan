@@ -2,7 +2,7 @@
 //! committing it in between, sees one value of it: the second load is
 //! validated like the first, so the attempt retries rather than commit two.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 

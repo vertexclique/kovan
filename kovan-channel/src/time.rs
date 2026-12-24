@@ -3,23 +3,23 @@
 //! and it keeps the way to read that clock again: only `Instant::now` names the
 //! program's symbol, so a program that never makes one needs no `clock!` line.
 
-#[cfg(feature = "std")]
+#[cfg(any(feature = "std", not(feature = "no-std")))]
 pub use std::time::Instant;
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 pub use without_std::Instant;
 
 /// The time now, on the clock `at` was read from: with `std` there is one.
-#[cfg(feature = "std")]
+#[cfg(any(feature = "std", not(feature = "no-std")))]
 #[inline]
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) fn now_for(_at: Instant) -> Instant {
     Instant::now()
 }
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 pub(crate) use without_std::now_for;
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 mod without_std {
     use core::cmp::Ordering;
     use core::fmt;
@@ -221,7 +221,7 @@ macro_rules! clock {
 }
 
 /// [`clock!`](crate::clock) where the crate reads the standard clock.
-#[cfg(feature = "std")]
+#[cfg(any(feature = "std", not(feature = "no-std")))]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __clock {
@@ -238,7 +238,7 @@ macro_rules! __clock {
 
 /// [`clock!`](crate::clock) where the program has the clock: the symbol the
 /// crate reads the time through.
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __clock {

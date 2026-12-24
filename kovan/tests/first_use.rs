@@ -11,7 +11,7 @@
 //! threads hold at once are every ID handed out: they fill two pages of slot groups and
 //! start a third, each page made by whichever of the threads got there first.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "support/local.rs"]
 mod local;
 

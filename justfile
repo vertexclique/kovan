@@ -36,8 +36,8 @@ clippy:
 # Lint kovan and kovan-map built without the standard library, warnings as errors (CI: test.yml, clippy)
 [group("lint")]
 clippy-no-std:
-    RUSTFLAGS="{{ cmpxchg }}" cargo clippy -p kovan --no-default-features --lib -- -D warnings
-    RUSTFLAGS="{{ cmpxchg }}" cargo clippy -p kovan-map --no-default-features --lib -- -D warnings
+    RUSTFLAGS="{{ cmpxchg }}" cargo clippy -p kovan --no-default-features --features no-std --lib -- -D warnings
+    RUSTFLAGS="{{ cmpxchg }}" cargo clippy -p kovan-map --no-default-features --features no-std --lib -- -D warnings
 
 # Build the API documentation with and without `recycle`, failing on any warning such as a broken link (CI: test.yml, doc)
 [group("lint")]
@@ -147,8 +147,8 @@ pbt-asan:
 [group("wasm")]
 wasm-build:
     cargo build --workspace --target wasm32-unknown-unknown
-    cargo build -p kovan --target wasm32-unknown-unknown --no-default-features
-    cargo build -p kovan-map --target wasm32-unknown-unknown --no-default-features
+    cargo build -p kovan --target wasm32-unknown-unknown --no-default-features --features no-std
+    cargo build -p kovan-map --target wasm32-unknown-unknown --no-default-features --features no-std
     cargo build --workspace --target wasm32-wasip1
 
 # Lint every library for both wasm targets, warnings as errors (CI: wasm.yml)

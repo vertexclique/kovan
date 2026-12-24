@@ -9,7 +9,7 @@
 //! the slots of every thread in the process decide which batches wait for
 //! which traversal.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "support/local.rs"]
 mod local;
 

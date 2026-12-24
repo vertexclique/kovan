@@ -3,7 +3,7 @@
 //! when its variable goes away, or when the transaction that would have
 //! stored it rolls back.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 

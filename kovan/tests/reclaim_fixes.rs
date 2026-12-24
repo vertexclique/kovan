@@ -6,7 +6,7 @@
 //! destructor chains, epoch-churn stress with payload validation, and
 //! liveness of pin() under a flush storm.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "support/local.rs"]
 mod local;
 

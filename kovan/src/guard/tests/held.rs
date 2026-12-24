@@ -312,7 +312,7 @@ fn with_an_exit_owed_to_the_stash<R: Send + 'static>(
     body: impl FnOnce() -> R + Send + 'static,
 ) -> R {
     let stash = || STASH.with(|stash| *stash.borrow_mut() = Some(pin()));
-    #[cfg(feature = "std")]
+    #[cfg(any(feature = "std", not(feature = "no-std")))]
     return after_exit_with_a_stash(
         || drop(pin()),
         move || {
@@ -320,7 +320,7 @@ fn with_an_exit_owed_to_the_stash<R: Send + 'static>(
             body()
         },
     );
-    #[cfg(not(feature = "std"))]
+    #[cfg(all(feature = "no-std", not(feature = "std")))]
     return join_within(
         thread::spawn(move || {
             stash();

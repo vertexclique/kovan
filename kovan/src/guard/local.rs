@@ -57,7 +57,7 @@ use shuttle::thread_local;
 /// type exists there so that the same program builds in both configurations,
 /// and is never used.
 pub struct Local {
-    #[cfg_attr(feature = "std", allow(dead_code))]
+    #[cfg_attr(any(feature = "std", not(feature = "no-std")), allow(dead_code))]
     handle: Handle,
 }
 
@@ -99,7 +99,7 @@ impl Local {
     /// With `std` the exit runs by itself when the thread ends, and this does
     /// nothing.
     pub fn exit() {
-        #[cfg(not(feature = "std"))]
+        #[cfg(all(feature = "no-std", not(feature = "std")))]
         with_handle(Handle::exit_once);
     }
 }
@@ -113,7 +113,7 @@ impl Default for Local {
 // No `Drop`: an exit run by a drop would hold the `Local` exclusively while
 // the destructors it runs reach the same `Local` through `local!`.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 impl Handle {
     /// The thread's exit as a call: once, and never inside a reclamation of
     /// this handle (a destructor kovan runs called it), where `cleanup` must
@@ -182,7 +182,7 @@ macro_rules! local {
 
 /// [`local!`](crate::local) where kovan keeps the state itself: the
 /// arguments are type-checked and define nothing.
-#[cfg(any(feature = "std", feature = "single-thread"))]
+#[cfg(any(feature = "std", not(feature = "no-std"), feature = "single-thread"))]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __local {
@@ -202,7 +202,11 @@ macro_rules! __local {
 
 /// [`local!`](crate::local) where the program keeps the state: the two
 /// symbols kovan calls.
-#[cfg(not(any(feature = "std", feature = "single-thread")))]
+#[cfg(all(
+    feature = "no-std",
+    not(feature = "std"),
+    not(feature = "single-thread")
+))]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __local {
@@ -232,11 +236,15 @@ macro_rules! __local {
 /// wherever they wait; kovan itself never waits.
 #[inline]
 pub fn yield_now() {
-    #[cfg(feature = "std")]
+    #[cfg(any(feature = "std", not(feature = "no-std")))]
     std::thread::yield_now();
-    #[cfg(all(not(feature = "std"), feature = "single-thread"))]
+    #[cfg(all(feature = "no-std", not(feature = "std"), feature = "single-thread"))]
     core::hint::spin_loop();
-    #[cfg(not(any(feature = "std", feature = "single-thread")))]
+    #[cfg(all(
+        feature = "no-std",
+        not(feature = "std"),
+        not(feature = "single-thread")
+    ))]
     // SAFETY: defined by the program's `local!` line, a function with no
     // arguments and no contract.
     unsafe {
@@ -248,20 +256,27 @@ pub fn yield_now() {
 /// On nightly a `#[thread_local]` static; elsewhere a `thread_local!` with
 /// a const initializer, which for a type with no destructor is one address
 /// too, with no state to check.
-#[cfg(all(feature = "std", feature = "nightly"))]
+#[cfg(all(any(feature = "std", not(feature = "no-std")), feature = "nightly"))]
 #[thread_local]
 static HANDLE: Handle = Handle::new();
 
-#[cfg(all(feature = "std", not(feature = "nightly")))]
+#[cfg(all(
+    any(feature = "std", not(feature = "no-std")),
+    not(feature = "nightly")
+))]
 thread_local! {
     static HANDLE: Handle = const { Handle::new() };
 }
 
 /// The only thread's state (`single-thread`).
-#[cfg(all(not(feature = "std"), feature = "single-thread"))]
+#[cfg(all(feature = "no-std", not(feature = "std"), feature = "single-thread"))]
 static LOCAL: Local = Local::new();
 
-#[cfg(not(any(feature = "std", feature = "single-thread")))]
+#[cfg(all(
+    feature = "no-std",
+    not(feature = "std"),
+    not(feature = "single-thread")
+))]
 unsafe extern "Rust" {
     /// The calling thread's `Local`: the program's `local!` line.
     fn _kovan_local() -> *const Local;
@@ -272,19 +287,26 @@ unsafe extern "Rust" {
 /// Run `f` on this thread's handle.
 #[inline(always)]
 pub(super) fn with_handle<R>(f: impl FnOnce(&Handle) -> R) -> R {
-    #[cfg(all(feature = "std", feature = "nightly"))]
+    #[cfg(all(any(feature = "std", not(feature = "no-std")), feature = "nightly"))]
     {
         f(&HANDLE)
     }
-    #[cfg(all(feature = "std", not(feature = "nightly")))]
+    #[cfg(all(
+        any(feature = "std", not(feature = "no-std")),
+        not(feature = "nightly")
+    ))]
     {
         HANDLE.with(f)
     }
-    #[cfg(all(not(feature = "std"), feature = "single-thread"))]
+    #[cfg(all(feature = "no-std", not(feature = "std"), feature = "single-thread"))]
     {
         f(&LOCAL.handle)
     }
-    #[cfg(not(any(feature = "std", feature = "single-thread")))]
+    #[cfg(all(
+        feature = "no-std",
+        not(feature = "std"),
+        not(feature = "single-thread")
+    ))]
     {
         // SAFETY: the program's `local!` line promises a `Local` that is
         // valid, is this thread's at every call, and is no other thread's.
@@ -296,17 +318,26 @@ pub(super) fn with_handle<R>(f: impl FnOnce(&Handle) -> R) -> R {
 /// (`Handle::cleanup`): `HANDLE` has none, so that it answers during every
 /// thread-local destructor, the exit's own included. Registered when the
 /// thread claims an ID or starts a batch (`exit_pending`).
-#[cfg(all(feature = "std", not(feature = "shuttle")))]
+#[cfg(all(
+    any(feature = "std", not(feature = "no-std")),
+    not(feature = "shuttle")
+))]
 struct HandleCleanupSentinel;
 
-#[cfg(all(feature = "std", not(feature = "shuttle")))]
+#[cfg(all(
+    any(feature = "std", not(feature = "no-std")),
+    not(feature = "shuttle")
+))]
 impl Drop for HandleCleanupSentinel {
     fn drop(&mut self) {
         with_handle(Handle::cleanup);
     }
 }
 
-#[cfg(all(feature = "std", not(feature = "shuttle")))]
+#[cfg(all(
+    any(feature = "std", not(feature = "no-std")),
+    not(feature = "shuttle")
+))]
 thread_local! {
     static HANDLE_CLEANUP_SENTINEL: HandleCleanupSentinel = const { HandleCleanupSentinel };
 }
@@ -315,7 +346,10 @@ thread_local! {
 /// destructor runs it is still registered (registered here if it never
 /// was). False once it has run, during the thread-local destructors that
 /// follow it.
-#[cfg(all(feature = "std", not(feature = "shuttle")))]
+#[cfg(all(
+    any(feature = "std", not(feature = "no-std")),
+    not(feature = "shuttle")
+))]
 #[inline]
 pub(super) fn exit_pending(_handle: &Handle) -> bool {
     HANDLE_CLEANUP_SENTINEL.try_with(|_| {}).is_ok()
@@ -342,7 +376,7 @@ pub(super) fn exit_pending(_handle: &Handle) -> bool {
 /// it is running, or owed to a guard still live, while the handle says so.
 /// The handle says so from the exit's first step, as the sentinel of the
 /// `std` build is gone from its destructor's first step.
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[inline]
 pub(super) fn exit_pending(handle: &Handle) -> bool {
     !handle.exited.get()
@@ -351,7 +385,7 @@ pub(super) fn exit_pending(handle: &Handle) -> bool {
 /// The exit is over: the handle holds no ID, no retired value, and owes
 /// nothing. With `std` the thread is ending, and what its last thread-local
 /// destructors do finds the exit run.
-#[cfg(feature = "std")]
+#[cfg(any(feature = "std", not(feature = "no-std")))]
 #[inline]
 pub(super) fn exit_finished(_handle: &Handle) {}
 
@@ -361,7 +395,7 @@ pub(super) fn exit_finished(_handle: &Handle) {}
 /// call claims an ID and keeps it, and the exit that gives it back is a call
 /// still to come. Left as after the exit, that task would claim and give back
 /// an ID at every pin, for good.
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[inline]
 pub(super) fn exit_finished(handle: &Handle) {
     handle.exited.set(false);

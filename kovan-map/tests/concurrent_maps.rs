@@ -6,7 +6,7 @@
 //! histories linearize. Resizes run in the middle of all of it (maps start at 64 buckets and
 //! grow and shrink under the writes). `KOVAN_STRESS_SCALE` multiplies the rounds.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 

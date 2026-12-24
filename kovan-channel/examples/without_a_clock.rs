@@ -3,7 +3,7 @@
 //! with `KOVAN_CHANNEL_USE_AFTER` set it also calls `after`, and then does not
 //! link: the symbol `_kovan_channel_clock` is missing.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 

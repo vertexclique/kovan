@@ -1,7 +1,7 @@
 //! `SegQueue`'s empty answers around a segment boundary: `is_empty`, `try_pop` and `pop` on a
 //! head segment whose cells were all popped while a later segment still holds values.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 

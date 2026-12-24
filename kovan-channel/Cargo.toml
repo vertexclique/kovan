@@ -27,9 +27,12 @@ path = "src/lib.rs"
 
 [features]
 default = ["std"]
-# Parks a waiting thread and reads the standard clock. Without it the crate is
-# `no_std`: see the crate docs, "Without `std`".
+# Parks a waiting thread and reads the standard clock.
 std = ["kovan/std", "crossbeam-utils/std"]
+# Builds without the standard library, with `default-features = false,
+# features = ["no-std"]`: see the crate docs, "Without `std`". `std` wins if
+# both are on.
+no-std = ["kovan/no-std"]
 # Takes the memory of the unbounded channel's nodes, and of its wait lists'
 # entries, from kovan's magazine cache (`kovan/recycle`): see kovan's crate
 # docs.

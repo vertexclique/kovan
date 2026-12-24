@@ -6,7 +6,7 @@
 //! never read as published, and the consumer and then the producer stalled
 //! for good; a size of 0 underflowed the mask.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(feature = "no-std", not(feature = "std")))]
 #[path = "../../kovan/tests/support/local.rs"]
 mod local;
 #[path = "support/start.rs"]
