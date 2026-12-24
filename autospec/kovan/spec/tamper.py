@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""tamper.py <trace.json> <directory>: copies of a trace that validates, each with one
+"""tamper.py <trace.json[.gz]> <directory>: copies of a trace that validates, each with one
 recorded observation changed, one event removed or repeated, or two events swapped.
 Negative controls: the validation has to refuse every one of them, or a check has no
 teeth. A trace in which a value was placed in a slot (the scenario kept_guard) gets the
 changes of the retirement, any other those of the first use."""
-import copy, json, sys
+import copy, gzip, json, sys
 from pathlib import Path
 
 src, out = Path(sys.argv[1]), Path(sys.argv[2])
-trace = json.loads(src.read_text())
+trace = json.loads(gzip.decompress(src.read_bytes()) if src.suffix == ".gz" else src.read_bytes())
+stem = src.name.split(".")[0]
 out.mkdir(parents=True, exist_ok=True)
 
 def first(events, name, pred=lambda e: True):
@@ -95,5 +96,5 @@ changes = retirement if any(e["event"] == "InsertLink" for es in trace["events"]
 for name, change in changes.items():
     t = copy.deepcopy(trace)
     change(t["events"])
-    (out / f"{src.stem}.{name}.json").write_text(json.dumps(t, separators=(",", ":")) + "\n")
-print(f"{len(changes)} tampered copies of {src.name} in {out}")
+    (out / f"{stem}.{name}.json").write_text(json.dumps(t, separators=(",", ":")) + "\n")
+print(f"{len(changes)} tampered copies of {stem} in {out}")

@@ -1,4 +1,4 @@
-//! Scenarios for the trace validation of kovan's first use (`autospec/kovan/`).
+//! Scenarios for the trace validation of kovan (`autospec/kovan/`).
 //!
 //! `kovan-autospec-harness <scenario> <directory>` runs one scenario against the
 //! instrumented copy of kovan and writes each thread's events to
@@ -10,7 +10,11 @@
 //! shows whether it wrote every byte.
 //!
 //! The harness records the start of each operation its threads make (`OpPin`, `OpLoad`,
-//! `OpDrop`, `OpExit`); the instrumented copy records every step inside them.
+//! `OpDrop`, `OpReplace`, `OpRetireOwn`, `OpRetireGiven`, `OpFlush`, `OpExit`) and what its
+//! code saw (`Loaded`, `Freed`, `Panicked`); the instrumented copy records every step inside
+//! the operations. The scenarios that retire are in `retire.rs`.
+
+mod retire;
 
 use kovan::autospec as trace;
 use kovan::{Atomic, pin};
@@ -256,14 +260,29 @@ fn main() {
         "id_reuse" => id_reuse(3),
         "second_page" => second_page(127, 4),
         "late_section" => late_section(2, 1),
+        "replace" => retire::replace(2),
+        "kept_guard" => retire::kept_guard(),
+        "kept_by_destructor" => retire::kept_by_destructor(),
+        "owed_exit" => retire::owed_exit(),
+        "no_id" => retire::no_id(),
+        "id_in_exit" => retire::id_in_exit(),
         _ => {
             eprintln!(
-                "unknown scenario {scenario}: first_use, id_reuse, second_page, late_section"
+                "unknown scenario {scenario}: first_use, id_reuse, second_page, late_section, \
+                 replace, kept_guard, kept_by_destructor, owed_exit, no_id, id_in_exit"
             );
             std::process::exit(2);
         }
     }
-    if let Err(e) = trace::dump(dir) {
+    // Which of the values its thread made has a destructor that calls kovan (0: none), and
+    // how many operations that destructor starts.
+    let (dtor, ops) = match scenario {
+        "kept_by_destructor" => (1, 1),
+        "owed_exit" => (2, 1),
+        "id_in_exit" => (1, 2),
+        _ => (0, 0),
+    };
+    if let Err(e) = trace::dump(dir, dtor, ops) {
         eprintln!("could not write the trace to {dir}: {e}");
         std::process::exit(1);
     }

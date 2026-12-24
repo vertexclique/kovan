@@ -1,35 +1,91 @@
-PASS first_use-1: all 845 events matched (894 distinct states found)
-PASS first_use-2: all 1239 events matched (2594 distinct states found)
-PASS first_use-3: all 1239 events matched (3304 distinct states found)
-PASS id_reuse-1: all 1316 events matched (3808 distinct states found)
-PASS id_reuse-2: all 1305 events matched (2458 distinct states found)
-PASS id_reuse-3: all 913 events matched (1525 distinct states found)
-PASS late_section-1: all 491 events matched (564 distinct states found)
-PASS late_section-2: all 1275 events matched (2188 distinct states found)
-PASS late_section-3: all 881 events matched (1223 distinct states found)
-PASS second_page-1: all 4383 events matched (8762 distinct states found)
-PASS second_page-2: all 4386 events matched (8719 distinct states found)
-PASS second_page-3: all 4389 events matched (9536 distinct states found)
+PASS first_use-1: all 1239 events matched (3872 distinct states found)
+PASS first_use-2: all 1239 events matched (3762 distinct states found)
+PASS first_use-3: all 1239 events matched (3823 distinct states found)
+PASS id_in_exit-1: all 3448 events matched (5882 distinct states found)
+PASS id_in_exit-2: all 3448 events matched (5882 distinct states found)
+PASS id_in_exit-3: all 3448 events matched (5882 distinct states found)
+PASS id_reuse-1: all 1320 events matched (5177 distinct states found)
+PASS id_reuse-2: all 1320 events matched (4744 distinct states found)
+PASS id_reuse-3: all 1320 events matched (4905 distinct states found)
+PASS kept_by_destructor-1: all 460 events matched (559 distinct states found)
+PASS kept_by_destructor-2: all 460 events matched (554 distinct states found)
+PASS kept_by_destructor-3: all 460 events matched (534 distinct states found)
+PASS kept_guard-1: all 527 events matched (703 distinct states found)
+PASS kept_guard-2: all 531 events matched (745 distinct states found)
+PASS kept_guard-3: all 531 events matched (729 distinct states found)
+PASS late_section-1: all 1275 events matched (3941 distinct states found)
+PASS late_section-2: all 1275 events matched (3796 distinct states found)
+PASS late_section-3: all 1275 events matched (4253 distinct states found)
+PASS no_id-1: all 4062 events matched (6566 distinct states found)
+PASS no_id-2: all 4086 events matched (6614 distinct states found)
+PASS no_id-3: all 4062 events matched (6566 distinct states found)
+PASS owed_exit-1: all 984 events matched (1956 distinct states found)
+PASS owed_exit-2: all 990 events matched (1918 distinct states found)
+PASS owed_exit-3: all 983 events matched (1819 distinct states found)
+PASS owed_exit-35: all 994 events matched (1946 distinct states found)
+PASS replace-1: all 1502 events matched (4342 distinct states found)
+PASS replace-2: all 1513 events matched (4631 distinct states found)
+PASS replace-3: all 1505 events matched (4318 distinct states found)
+PASS replace-175: all 1521 events matched (3751 distinct states found)
+PASS replace-419: all 1516 events matched (4730 distinct states found)
+PASS second_page-1: all 4389 events matched (9623 distinct states found)
+PASS second_page-2: all 4389 events matched (9900 distinct states found)
+PASS second_page-3: all 4386 events matched (10195 distinct states found)
+events in none of these traces: none
 validate rc=0
-14 tampered copies of first_use-1.json in ~/kovan-work/autospec-tlc/out/tampered
-refused  first_use-1.epoch-other: 641 of 845 events can be matched; there: << "reached",    641,    "of",    845,    [ t1 |-> <<396, "en_epoch", "EnterReadEpoch">>,      t2 |-> <<247, "pg_pairs", "GroupPairs">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
-refused  first_use-1.exchange-other: 640 of 845 events can be matched; there: << "reached",    640,    "of",    845,    [ t1 |-> <<395, "ac_xchg", "ActExchange">>,      t2 |-> <<247, "pg_pairs", "GroupPairs">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
-refused  first_use-1.group-help-missing: 281 of 844 events can be matched; there: << "reached",    281,    "of",    844,    [ t1 |-> <<36, "pg_help", "GroupZero">>,      t2 |-> <<247, "pg_pairs", "GroupPairs">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
-refused  first_use-1.group-not-zeroed: 267 of 845 events can be matched; there: << "reached",    267,    "of",    845,    [ t1 |-> <<22, "pg_zero", "GroupZero">>,      t2 |-> <<247, "pg_pairs", "GroupPairs">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
-refused  first_use-1.group-order: 252 of 845 events can be matched; there: << "reached",    252,    "of",    845,    [ t1 |-> <<7, "pg_zero", "GroupPairs">>,      t2 |-> <<247, "pg_pairs", "GroupPairs">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
-refused  first_use-1.handed-other: 248 of 845 events can be matched; there: << "reached",    248,    "of",    845,    [ t1 |-> <<3, "at_handed", "TidLoadHandedOut">>,      t2 |-> <<247, "pg_pairs", "GroupPairs">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
-refused  first_use-1.id-cas-flipped: 637 of 845 events can be matched; there: << "reached",    637,    "of",    845,    [ t1 |-> <<392, "at_cas", "TidFreshCas">>,      t2 |-> <<247, "pg_pairs", "GroupPairs">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
-refused  first_use-1.id-other: 638 of 845 events can be matched; there: << "reached",    638,    "of",    845,    [ t1 |-> <<393, "ct_done", "ClaimDone">>,      t2 |-> <<247, "pg_pairs", "GroupPairs">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
-refused  first_use-1.leave-order: 817 of 845 events can be matched; there: << "reached",    817,    "of",    845,    [ t1 |-> <<404, "lv_mark", "LeaveExchange">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
-refused  first_use-1.page-not-whole: 636 of 845 events can be matched; there: << "reached",    636,    "of",    845,    [ t1 |-> <<391, "pg_cas", "PagePublish">>,      t2 |-> <<247, "pg_pairs", "GroupPairs">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
-refused  first_use-1.page-won-flipped: 636 of 845 events can be matched; there: << "reached",    636,    "of",    845,    [ t1 |-> <<391, "pg_cas", "PagePublish">>,      t2 |-> <<247, "pg_pairs", "GroupPairs">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
-refused  first_use-1.release-other: 822 of 845 events can be matched; there: << "reached",    822,    "of",    845,    [ t1 |-> <<409, "cu_left", "CleanupRelease">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
-refused  first_use-1.table-not-zero: 2 of 845 events can be matched; there: << "reached",    2,    "of",    845,    [ t1 |-> <<1, "idle", "OpPin">>,      t2 |-> <<3, "gl_build", "TableBuild">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
-refused  first_use-1.table-won-flipped: 3 of 845 events can be matched; there: << "reached",    3,    "of",    845,    [ t1 |-> <<1, "idle", "OpPin">>,      t2 |-> <<4, "gl_cas", "TablePublish">>,      t3 |-> <<1, "idle", "OpPin">> ] >>  
-refused  id_before_page-first_use-1: 12 of 1234 events can be matched; there: << "reached",    12,    "of",    1234,    [ t1 |-> <<1, "idle", "OpPin">>,      t2 |-> <<7, "pg_load", "TidFreshCas">>,      t3 |-> <<7, "pg_load", "TidFreshCas">> ] >>  
-refused  id_before_page-first_use-2: 18 of 1237 events can be matched; there: << "reached",    18,    "of",    1237,    [ t1 |-> <<7, "pg_load", "TidFreshCas">>,      t2 |-> <<7, "pg_load", "TidFreshCas">>,      t3 |-> <<7, "pg_load", "TidFreshCas">> ] >>  
-refused  no_zero-first_use-1: 25 of 1239 events can be matched; there: << "reached",    25,    "of",    1239,    [ t1 |-> <<9, "pg_zero", "GroupZero">>,      t2 |-> <<9, "pg_zero", "GroupZero">>,      t3 |-> <<10, "pg_pairs", "GroupPairs">> ] >>  
-refused  no_zero-first_use-2: 16 of 1237 events can be matched; there: << "reached",    16,    "of",    1237,    [ t1 |-> <<9, "pg_zero", "GroupZero">>,      t2 |-> <<1, "idle", "OpPin">>,      t3 |-> <<9, "pg_zero", "GroupZero">> ] >>  
-refused  short_page-first_use-1: 737 of 1228 events can be matched; there: << "reached",    737,    "of",    1228,    [ t1 |-> <<390, "pg_zero", "PagePublish">>,      t2 |-> <<185, "pg_pairs", "GroupPairs">>,      t3 |-> <<165, "pg_zero", "GroupZero">> ] >>  
-refused  short_page-first_use-2: 389 of 454 events can be matched; there: << "reached",    389,    "of",    454,    [ t1 |-> <<1, "idle", "OpPin">>,      t2 |-> <<1, "idle", "OpPin">>,      t3 |-> <<390, "pg_zero", "PagePublish">> ] >>  
+14 tampered copies of first_use-1 in ~/kovan-agents/autospec-p1/out-gz-controls/tampered
+21 tampered copies of kept_guard-1 in ~/kovan-agents/autospec-p1/out-gz-controls/tampered
+refused  first_use-1.epoch-other: 1195 of 1239 events can be matched; there: << "reached",    1195,    "of",    1239,    [ t1 |-> <<401, "en_epoch", "EnterReadEpoch">>,      t2 |-> <<404, "ld_epoch", "LoadEpoch">>,      t3 |-> <<393, "pg_cas", "PagePublis
+refused  first_use-1.exchange-other: 1192 of 1239 events can be matched; there: << "reached",    1192,    "of",    1239,    [ t1 |-> <<400, "ac_xchg", "ActExchange">>,      t2 |-> <<402, "en_done", "OpLoad">>,      t3 |-> <<393, "pg_cas", "PagePublish">>
+refused  first_use-1.group-help-missing: 113 of 1238 events can be matched; there: << "reached",    113,    "of",    1238,    [ t1 |-> <<38, "pg_help", "GroupZero">>,      t2 |-> <<39, "pg_zero", "GroupZero">>,      t3 |-> <<39, "pg_zero", "GroupZero">> ]
+refused  first_use-1.group-not-zeroed: 69 of 1239 events can be matched; there: << "reached",    69,    "of",    1239,    [ t1 |-> <<24, "pg_zero", "GroupZero">>,      t2 |-> <<24, "pg_zero", "GroupZero">>,      t3 |-> <<24, "pg_zero", "GroupZero">> ] >>
+refused  first_use-1.group-order: 26 of 1239 events can be matched; there: << "reached",    26,    "of",    1239,    [ t1 |-> <<9, "pg_zero", "GroupPairs">>,      t2 |-> <<10, "pg_pairs", "GroupPairs">>,      t3 |-> <<10, "pg_pairs", "GroupPairs">> ] >>
+refused  first_use-1.handed-other: 14 of 1239 events can be matched; there: << "reached",    14,    "of",    1239,    [ t1 |-> <<5, "at_handed", "TidLoadHandedOut">>,      t2 |-> <<6, "at_fresh", "TidFreshLoad">>,      t3 |-> <<6, "at_word", "TidFreshLoad
+refused  first_use-1.id-cas-flipped: 1186 of 1239 events can be matched; there: << "reached",    1186,    "of",    1239,    [ t1 |-> <<397, "at_cas", "TidFreshCas">>,      t2 |-> <<399, "up_first", "UpdLoadFirst">>,      t3 |-> <<393, "pg_cas", "PagePubli
+refused  first_use-1.id-other: 1188 of 1239 events can be matched; there: << "reached",    1188,    "of",    1239,    [ t1 |-> <<398, "ct_done", "ClaimDone">>,      t2 |-> <<400, "up_store", "UpdStoreEra">>,      t3 |-> <<393, "pg_cas", "PagePublish">> ]
+refused  first_use-1.leave-order: 1216 of 1239 events can be matched; there: << "reached",    1216,    "of",    1239,    [ t1 |-> <<409, "lv_mark", "LeaveExchange">>,      t2 |-> <<410, "lv_xchg", "LeaveExchange">>,      t3 |-> <<400, "ac_xchg", "ActExcha
+refused  first_use-1.page-not-whole: 1178 of 1239 events can be matched; there: << "reached",    1178,    "of",    1239,    [ t1 |-> <<393, "pg_cas", "PagePublish">>,      t2 |-> <<396, "en_act", "ActClearTag">>,      t3 |-> <<392, "pg_help", "GroupHelp">
+refused  first_use-1.page-won-flipped: 1173 of 1239 events can be matched; there: << "reached",    1173,    "of",    1239,    [ t1 |-> <<393, "pg_cas", "PagePublish">>,      t2 |-> <<393, "pg_cas", "PagePublish">>,      t3 |-> <<390, "pg_zero", "GroupZero
+refused  first_use-1.release-other: 1230 of 1239 events can be matched; there: << "reached",    1230,    "of",    1239,    [ t1 |-> <<414, "cu_settle", "CleanupSettle">>,      t3 |-> <<407, "ld_epoch", "LoadEpoch">> ] >>
+refused  first_use-1.table-not-zero: 8 of 1239 events can be matched; there: << "reached",    8,    "of",    1239,    [ t1 |-> <<3, "gl_build", "TableBuild">>,      t2 |-> <<4, "gl_cas", "TablePublish">>,      t3 |-> <<4, "gl_cas", "TablePublish">> ] >>
+refused  first_use-1.table-won-flipped: 9 of 1239 events can be matched; there: << "reached",    9,    "of",    1239,    [ t1 |-> <<4, "gl_cas", "TablePublish">>,      t2 |-> <<4, "gl_cas", "TablePublish">>,      t3 |-> <<4, "gl_cas", "TablePublish">> ] >
+refused  kept_guard-1.adjust-missing: 465 of 526 events can be matched; there: << "reached",    465,    "of",    526,    [ t1 |-> <<407, "idle", "OpLoad">>,      t2 |-> <<35, "in_next", "EpochAdvance">> ] >>
+refused  kept_guard-1.advance-other: 448 of 527 events can be matched; there: << "reached",    448,    "of",    527,    [ t1 |-> <<407, "idle", "OpLoad">>,      t2 |-> <<21, "ed_adv", "EpochAdvance">>,      t3 |-> <<23, "cu_start", "LeaveMark">> ] >>
+refused  kept_guard-1.birth-other: 444 of 527 events can be matched; there: << "reached",    444,    "of",    527,    [ t1 |-> <<407, "idle", "OpLoad">>,      t2 |-> <<19, "rp_new", "NodeNew">>,      t3 |-> <<21, "lv_xchg", "LeaveExchange">> ] >>
+refused  kept_guard-1.count-other: 465 of 527 events can be matched; there: << "reached",    465,    "of",    527,    [ t1 |-> <<407, "idle", "OpLoad">>,      t2 |-> <<35, "in_next", "InsertAdjust">> ] >>
+refused  kept_guard-1.freed-early: 521 of 527 events can be matched; there: <<"reached", 521, "of", 527, [t1 |-> <<431, "tv_dec", "TravSwap">>]>>
+refused  kept_guard-1.freed-never: all 526 events can be matched, and then a thread has a step left that the code never made
+refused  kept_guard-1.freed-twice: 525 of 528 events can be matched; there: <<"reached", 525, "of", 528, [t1 |-> <<435, "cu_settle", "Freed">>]>>
+refused  kept_guard-1.free-flipped: 521 of 527 events can be matched; there: <<"reached", 521, "of", 527, [t1 |-> <<431, "tv_dec", "TravDec">>]>>
+refused  kept_guard-1.insert-missing: 463 of 526 events can be matched; there: << "reached",    463,    "of",    526,    [ t1 |-> <<407, "idle", "OpLoad">>,      t2 |-> <<33, "in_xchg", "InsertCheckTag">> ] >>
+refused  kept_guard-1.insert-other: 463 of 527 events can be matched; there: << "reached",    463,    "of",    527,    [ t1 |-> <<407, "idle", "OpLoad">>,      t2 |-> <<33, "in_xchg", "InsertExchange">> ] >>
+refused  kept_guard-1.link-flipped: 502 of 527 events can be matched; there: << "reached",    502,    "of",    527,    [t1 |-> <<420, "idle", "OpLoad">>, t2 |-> <<59, "in_link", "InsertLink">>] >>
+refused  kept_guard-1.loaded-other: 404 of 527 events can be matched; there: << "reached",    404,    "of",    527,    [ t1 |-> <<405, "idle", "Loaded">>,      t2 |-> <<1, "idle", "OpPin">>,      t3 |-> <<1, "idle", "OpPin">> ] >>
+refused  kept_guard-1.scan-era-flipped: 458 of 527 events can be matched; there: << "reached",    458,    "of",    527,    [t1 |-> <<407, "idle", "OpLoad">>, t2 |-> <<28, "sc_era", "ScanEra">>] >>
+refused  kept_guard-1.scan-min-other: 458 of 527 events can be matched; there: << "reached",    458,    "of",    527,    [t1 |-> <<407, "idle", "OpLoad">>, t2 |-> <<28, "sc_era", "ScanEra">>] >> << "reached",    458,    "of",    527,    [t1 |-> <<407, "id
+refused  kept_guard-1.scan-short: 455 of 527 events can be matched; there: << "reached",    455,    "of",    527,    [ t1 |-> <<407, "idle", "OpLoad">>,      t2 |-> <<26, "sc_max", "ScanReadMax">>,      t3 |-> <<25, "cu_left", "CleanupSettle">> ] >>
+refused  kept_guard-1.scan-word-other: 457 of 527 events can be matched; there: << "reached",    457,    "of",    527,    [t1 |-> <<407, "idle", "OpLoad">>, t2 |-> <<27, "sc_first", "ScanFirst">>] >>
+refused  kept_guard-1.slot-era-flipped: 462 of 527 events can be matched; there: << "reached",    462,    "of",    527,    [ t1 |-> <<407, "idle", "OpLoad">>,      t2 |-> <<32, "in_era", "InsertCheckEra">> ] >>
+refused  kept_guard-1.slot-left: 461 of 527 events can be matched; there: << "reached",    461,    "of",    527,    [ t1 |-> <<407, "idle", "OpLoad">>,      t2 |-> <<31, "sc_first", "InsertCheckFirst">> ] >>
+refused  kept_guard-1.slot-tagged: 464 of 527 events can be matched; there: << "reached",    464,    "of",    527,    [ t1 |-> <<407, "idle", "OpLoad">>,      t2 |-> <<34, "in_tag", "InsertCheckTag">> ] >>
+refused  kept_guard-1.swapped-other: 446 of 527 events can be matched; there: << "reached",    446,    "of",    527,    [ t1 |-> <<407, "idle", "OpLoad">>,      t2 |-> <<20, "rp_swap", "ReplaceSwap">>,      t3 |-> <<22, "dp_left", "OpExit">> ] >>
+refused  kept_guard-1.walk-ends-early: 520 of 527 events can be matched; there: <<"reached", 520, "of", 527, [t1 |-> <<430, "cu_left", "TravSwap">>]>>
+refused  exit_drops_kept-kept_by_destructor-1: 413 of 468 events can be matched; there: << "reached",    413,    "of",    468,    [t1 |-> <<414, "dr", "CleanupSettle">>, t2 |-> <<1, "idle", "OpPin">>] >>
+refused  exit_drops_kept-kept_by_destructor-2: 413 of 468 events can be matched; there: << "reached",    413,    "of",    468,    [t1 |-> <<414, "dr", "CleanupSettle">>, t2 |-> <<1, "idle", "OpPin">>] >>
+refused  exit_ends_section-kept_guard-1: 406 of 518 events can be matched; there: << "reached",    406,    "of",    518,    [ t1 |-> <<407, "cu_start", "LeaveMark">>,      t2 |-> <<1, "idle", "OpPin">>,      t3 |-> <<1, "idle", "OpPin">> ] >>
+refused  exit_ends_section-kept_guard-2: 406 of 518 events can be matched; there: << "reached",    406,    "of",    518,    [ t1 |-> <<407, "cu_start", "LeaveMark">>,      t2 |-> <<1, "idle", "OpPin">>,      t3 |-> <<1, "idle", "OpPin">> ] >>
+refused  exit_inside-owed_exit-1: 612 of 959 events can be matched; there: << "reached",    612,    "of",    959,    [ t1 |-> <<449, "dp_drain", "Freed">>,      t2 |-> <<165, "pg_zero", "GroupZero">> ] >>
+refused  exit_inside-owed_exit-2: 521 of 961 events can be matched; there: << "reached",    521,    "of",    961,    [t1 |-> <<451, "dt_op", "Freed">>, t2 |-> <<72, "pg_zero", "GroupZero">>] >>
+refused  exit_stays_owed-id_in_exit-1: all 3307 events can be matched, and then a thread has a step left that the code never made
+refused  exit_stays_owed-id_in_exit-2: all 3307 events can be matched, and then a thread has a step left that the code never made
+refused  id_before_page-first_use-1: 6 of 1231 events can be matched; there: << "reached",    6,    "of",    1231,    [ t1 |-> <<7, "pg_load", "TidFreshCas">>,      t2 |-> <<1, "idle", "OpPin">>,      t3 |-> <<1, "idle", "OpPin">> ] >>
+refused  id_before_page-first_use-2: 18 of 1239 events can be matched; there: << "reached",    18,    "of",    1239,    [ t1 |-> <<7, "pg_load", "TidFreshCas">>,      t2 |-> <<7, "pg_load", "TidFreshCas">>,      t3 |-> <<7, "pg_load", "TidFreshCas">> ] >>
+refused  noid_exit_skips-no_id-1: all 3906 events can be matched, and then a thread has a step left that the code never made
+refused  noid_exit_skips-no_id-2: all 3914 events can be matched, and then a thread has a step left that the code never made
+refused  no_zero-first_use-1: 26 of 1239 events can be matched; there: << "reached",    26,    "of",    1239,    [ t1 |-> <<9, "pg_zero", "GroupZero">>,      t2 |-> <<10, "pg_pairs", "GroupPairs">>,      t3 |-> <<10, "pg_pairs", "GroupPairs">> ] >>
+refused  no_zero-first_use-2: 17 of 1237 events can be matched; there: << "reached",    17,    "of",    1237,    [ t1 |-> <<9, "pg_zero", "GroupZero">>,      t2 |-> <<1, "idle", "OpPin">>,      t3 |-> <<10, "pg_pairs", "GroupPairs">> ] >>
+refused  pin_count_kept-no_id-1: 3301 of 3824 events can be matched; there: << "reached",    3301,    "of",    3824,    [ t1 |-> <<406, "idle", "OpDrop">>,      t129 |-> <<164, "ct_start", "OpDrop">>,      t10 |-> <<22, "idle", "OpExit">>,      t2 |-> <<2
+refused  pin_count_kept-no_id-2: 3301 of 3824 events can be matched; there: << "reached",    3301,    "of",    3824,    [ t1 |-> <<406, "idle", "OpDrop">>,      t129 |-> <<164, "ct_start", "OpDrop">>,      t10 |-> <<22, "idle", "OpExit">>,      t2 |-> <<2
+refused  short_page-first_use-1: 1008 of 1230 events can be matched; there: << "reached",    1008,    "of",    1230,    [ t1 |-> <<390, "pg_zero", "PagePublish">>,      t2 |-> <<270, "pg_zero", "GroupZero">>,      t3 |-> <<351, "pg_zero", "GroupZero">> ]
+refused  short_page-first_use-2: 761 of 1228 events can be matched; there: << "reached",    761,    "of",    1228,    [ t1 |-> <<390, "pg_zero", "PagePublish">>,      t2 |-> <<314, "pg_help", "GroupHelp">>,      t3 |-> <<60, "pg_help", "GroupHelp">> ] >>
 controls rc=0

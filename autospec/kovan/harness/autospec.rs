@@ -76,7 +76,12 @@ pub fn emit(event: &str, start: u64, end: u64, fields: fmt::Arguments<'_>) {
     );
 }
 
-/// Records the start of an operation of the thread's own code: an event with no width.
+/// How many thread IDs the copy has: `MAX_THREADS` of `slot.rs`, which `instrument.py`
+/// lowers for the scenarios of a thread that finds none left.
+pub const IDS: usize = crate::slot::MAX_THREADS;
+
+/// Records the start of an operation of the thread's own code, or what that code saw: an
+/// event with no width.
 pub fn op(event: &str, fields: fmt::Arguments<'_>) {
     let at = now();
     emit(event, at, at, fields);
@@ -165,10 +170,14 @@ pub unsafe fn bytes_eq<T>(a: *const T, b: *const T) -> bool {
     }
 }
 
-/// Writes every thread's events to `<dir>/<thread>.ndjson`. Call after the traced threads
-/// have ended.
-pub fn dump(dir: &str) -> std::io::Result<()> {
+/// Writes every thread's events to `<dir>/<thread>.ndjson`, and `<dir>/meta.json` with the
+/// number of thread IDs of this copy, `dtor`, the number (among the values of its thread) of
+/// the value whose destructor calls kovan, 0 for none, and `ops`, how many operations that
+/// destructor starts. Call after the traced threads have ended.
+pub fn dump(dir: &str, dtor: usize, ops: usize) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
+    let meta = format!("{{\"ids\":{IDS},\"dtor\":{dtor},\"ops\":{ops}}}\n");
+    std::fs::write(format!("{dir}/meta.json"), meta)?;
     for buf in BUFS.lock().unwrap_or_else(|e| e.into_inner()).iter() {
         // SAFETY: the thread that wrote the buffer has ended (the caller's contract).
         let text = unsafe { &*buf.text.get() };

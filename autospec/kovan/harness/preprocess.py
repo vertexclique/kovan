@@ -2,7 +2,9 @@
 """preprocess.py <directory of <thread>.ndjson> <out.json>: one trace for TLC.
 
 Every thread's events in the order the thread made them, with the clock readings of the
-whole run replaced by their ranks (the order of two readings is all the validation uses).
+whole run replaced by their ranks (the order of two readings is all the validation uses),
+and what the model takes for its constants: what meta.json says of the run (autospec.rs,
+dump), the most values one thread made and the most batches it placed.
 A run that took a path the model leaves out is refused, with the reason."""
 import json, sys
 from pathlib import Path
@@ -24,7 +26,9 @@ ranks = {t: i for i, t in enumerate(sorted({e[k] for es in events.values() for e
 for es in events.values():
     for e in es:
         e["start"], e["end"] = ranks[e["start"]], ranks[e["end"]]
-out.write_text(json.dumps({"events": events}, separators=(",", ":")) + "\n")
+most = lambda name: max(sum(e["event"] == name for e in es) for es in events.values())
+meta = {**json.loads((src / "meta.json").read_text()), "nodes": most("NodeNew"), "batches": most("ScanReadMax")}
+out.write_text(json.dumps({**meta, "events": events}, separators=(",", ":")) + "\n")
 kinds = {}
 for es in events.values():
     for e in es:

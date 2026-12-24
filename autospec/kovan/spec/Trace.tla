@@ -12,7 +12,7 @@
 (***************************************************************************)
 EXTENDS base, Json, IOUtils, FiniteSetsExt
 
-JsonFile == IF "JSON" \in DOMAIN IOEnv THEN IOEnv.JSON ELSE "../traces/first_use-1.json"
+JsonFile == IF "JSON" \in DOMAIN IOEnv THEN IOEnv.JSON ELSE "trace.json"
 
 \* As ../harness/preprocess.py writes it: events, [thread -> the sequence of its events];
 \* ids, the thread IDs of the copy that ran; dtor and ops, the number among its thread's values

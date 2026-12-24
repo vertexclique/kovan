@@ -1,13 +1,26 @@
 #!/usr/bin/env bash
-# validate.sh <trace.json> ...: is each trace a behaviour of base.tla? Prints PASS with the
+# validate.sh <trace.json[.gz]> ...: is each trace a behaviour of base.tla? Prints PASS with the
 # number of events matched, or FAIL with the largest number of events that can be matched
 # and, from one more run, what each thread was at there (QUICK=1: without that run). With
-# more than one trace it also names the events that none of them has.
+# more than one trace it also names the events that none of them has. Compressed traces are
+# unpacked into a temporary directory first.
 # Takes the environment of run.sh.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 out=${OUT:-$here/out}; mkdir -p "$out"
 status=0
+unpacked=$(mktemp -d) || exit 1
+trap 'rm -rf "$unpacked"' EXIT
+traces=()
+for trace in "$@"; do
+  if [[ $trace == *.gz ]]; then
+    plain=$unpacked/$(basename "$trace" .gz)
+    gzip -dc "$trace" > "$plain" || { echo "ERROR $trace: not unpacked"; exit 1; }
+    trace=$plain
+  fi
+  traces+=("$trace")
+done
+set -- "${traces[@]}"
 one() { # trace goal -> the "reached" line of the log, if the goal was reached
   NAME=trace-$(basename "$1" .json) MODULE=Trace TRACE=$1 GOAL=${2:-} \
     "$here/run.sh" Trace "${WORKERS:-4}" "${CAP:-1800}" > /dev/null
