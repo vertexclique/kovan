@@ -104,6 +104,13 @@ Every crate goes to 0.2.7.
   now, and the last handle to an unbounded channel drops what is queued along with the channel.
   A drop that has a waiter to wake, or empties a queue that senders still hold, still pins. Test:
   `kovan-channel/tests/no_id.rs` (`a_channel_needs_no_thread_id_to_be_dropped`).
+- kovan-channel: with every thread ID in use, a send on a thread that had none lost more than
+  the send. An unbounded send leaked its value, a bounded send and `send_async` kept their slot
+  reserved, so the channel held one value less for good (a rendezvous channel none at all), and
+  `register_signal` or a send that had to wait left an entry counted and never freed. They pin
+  before they take anything now: the value is dropped as the panic unwinds and the channel is as
+  it was. Test: `kovan-channel/tests/no_id.rs`
+  (`an_operation_with_no_thread_id_changes_nothing`).
 
 ### Added
 

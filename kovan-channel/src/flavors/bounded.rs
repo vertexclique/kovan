@@ -12,6 +12,7 @@ use alloc::sync::Arc;
 use core::sync::atomic::Ordering;
 #[cfg(not(target_arch = "wasm32"))]
 use crossbeam_utils::Backoff;
+use kovan::pin;
 
 // Shuttle-instrumented so `len`/`sender_count`/`disconnected` -- raced by
 // a blocking `send`/`recv`'s register/recheck against the other side's
@@ -209,7 +210,9 @@ impl<T: 'static> Sender<T> {
                 continue;
             }
 
-            // Try to reserve a slot
+            // Try to reserve a slot. Pinned first: a pin that finds no thread
+            // ID panics, and must leave no slot reserved and no ticket taken.
+            let guard = pin();
             if self
                 .inner
                 .len
@@ -220,7 +223,9 @@ impl<T: 'static> Sender<T> {
                 // ticket is its value's place in the order of the values.
                 let ticket = self.ticket();
                 // Success, send the message
-                self.inner.sender.send(t);
+                self.inner.sender.send_pinned(t, &guard);
+                // Nothing below may wait under it.
+                drop(guard);
 
                 // Notify one receiver
                 wakeup_fence();
@@ -232,6 +237,7 @@ impl<T: 'static> Sender<T> {
                 return;
             }
             // Failed to reserve, retry
+            drop(guard);
             backoff.snooze();
         }
     }
@@ -338,23 +344,27 @@ impl<T: 'static> Sender<T> {
             fn try_send(&mut self) -> bool {
                 let inner = &self.sender.inner;
                 let len = inner.len.load(Ordering::Acquire);
-                if len < inner.capacity
-                    && inner
-                        .len
-                        .compare_exchange(len, len + 1, Ordering::Acquire, Ordering::Relaxed)
-                        .is_ok()
-                {
-                    self.ticket = self.sender.ticket();
-                    if let Some(t) = self.t.take() {
-                        inner.sender.send(t);
-                    }
-                    // Notify one receiver
-                    wakeup_fence();
-                    inner.receivers.notify_one();
-                    true
-                } else {
-                    false
+                if len >= inner.capacity {
+                    return false;
                 }
+                // Pinned before the slot is reserved, as in `send`.
+                let guard = pin();
+                if inner
+                    .len
+                    .compare_exchange(len, len + 1, Ordering::Acquire, Ordering::Relaxed)
+                    .is_err()
+                {
+                    return false;
+                }
+                self.ticket = self.sender.ticket();
+                if let Some(t) = self.t.take() {
+                    inner.sender.send_pinned(t, &guard);
+                }
+                drop(guard);
+                // Notify one receiver
+                wakeup_fence();
+                inner.receivers.notify_one();
+                true
             }
         }
 

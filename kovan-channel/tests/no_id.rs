@@ -14,11 +14,15 @@ mod local;
 #[path = "../../kovan/tests/support/no_id.rs"]
 mod no_id;
 
+use futures::FutureExt;
+use futures::executor::block_on;
 use kovan_channel::signal::Signal;
-use kovan_channel::{after, bounded, never, tick, unbounded};
+use kovan_channel::{Instant, after, bounded, never, tick, unbounded};
 use no_id::thread_exit::{self, Val};
-use no_id::with_no_id;
-use no_id::{Holder, assert_no_id_left, hand_out_every_id, in_a_process_of_its_own, is_child};
+use no_id::{
+    Holder, assert_no_id_left, assert_said_no_id, hand_out_every_id, in_a_process_of_its_own,
+    is_child, with_no_id,
+};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -109,4 +113,191 @@ fn case_channels_dropped_with_no_id_left() {
 #[test]
 fn a_channel_needs_no_thread_id_to_be_dropped() {
     in_a_process_of_its_own("case_channels_dropped_with_no_id_left");
+}
+
+/// Calls `op` on a thread with no ID: it panics, and every value it was given
+/// is dropped.
+fn needs_an_id<R: Send + 'static>(what: &str, op: impl FnOnce() -> R + Send + 'static) {
+    let base = thread_exit::live();
+    assert_said_no_id(with_no_id(op), what);
+    assert_eq!(
+        thread_exit::live(),
+        base,
+        "{what} leaked the value it was given"
+    );
+}
+
+/// Calls each method of `$h.1` that reads the queue or a wait list.
+macro_rules! receiver_needs_an_id {
+    ($h:ident) => {{
+        let h = $h.clone();
+        needs_an_id("try_recv", move || {
+            let _ = h.1.try_recv();
+        });
+        let h = $h.clone();
+        needs_an_id("recv", move || {
+            let _ = h.1.recv();
+        });
+        let h = $h.clone();
+        needs_an_id("recv_deadline", move || {
+            h.1.recv_deadline(Instant::now() + Duration::from_secs(60));
+        });
+        let h = $h.clone();
+        needs_an_id("recv_async", move || {
+            let _ = block_on(h.1.recv_async());
+        });
+        let h = $h.clone();
+        needs_an_id("is_empty", move || h.1.is_empty());
+    }};
+}
+
+/// `register_signal` with no ID keeps nothing; with an entry registered,
+/// `unregister_signal` and `wake_one_waiter` with no ID leave it there, and
+/// `wake` (a send or a receive) still reaches it.
+macro_rules! waiters_need_an_id {
+    ($holder:expr, $h:ident, $side:tt, $wake:expr) => {{
+        let signal = Arc::new(Signal::new());
+        let (h, s) = ($h.clone(), signal.clone());
+        needs_an_id("register_signal", move || h.$side.register_signal(s));
+        assert_eq!(
+            Arc::strong_count(&signal),
+            1,
+            "a register_signal that found no thread ID kept its signal"
+        );
+        let (h, s) = ($h.clone(), signal.clone());
+        $holder.run(move || h.$side.register_signal(s));
+        let (h, s) = ($h.clone(), signal.clone());
+        needs_an_id("unregister_signal", move || h.$side.unregister_signal(&*s));
+        let h = $h.clone();
+        needs_an_id("wake_one_waiter", move || h.$side.wake_one_waiter());
+        assert!(!signal.is_notified());
+        let h = $h.clone();
+        $holder.run(move || $wake(&*h));
+        assert!(signal.is_notified(), "the registered waiter was lost");
+    }};
+}
+
+#[test]
+#[ignore = "run by the test below, in a process of its own"]
+fn case_operations_with_no_id_left() {
+    if !is_child() {
+        return;
+    }
+    let holders = hand_out_every_id(1);
+    assert_no_id_left();
+    let holder = &holders[0];
+    let base = thread_exit::live();
+
+    // Unbounded.
+    let h = Arc::new(unbounded::<Val>());
+    let c = h.clone();
+    needs_an_id("send", move || c.0.send(Val::new()));
+    let c = h.clone();
+    let first = holder.run(move || {
+        assert!(c.1.try_recv().is_none(), "a send that panicked sent");
+        let value = Val::new();
+        let first = value.id;
+        c.0.send(value);
+        first
+    });
+    receiver_needs_an_id!(h);
+    let c = h.clone();
+    holder.run(move || {
+        assert_eq!(c.1.try_recv().map(|v| v.id), Some(first));
+        assert!(c.1.is_empty());
+    });
+    waiters_need_an_id!(holder, h, 1, |h: &(
+        kovan_channel::unbounded::Sender<Val>,
+        kovan_channel::unbounded::Receiver<Val>
+    )| h.0.send(Val::new()));
+    let c = h.clone();
+    holder.run(move || assert!(c.1.try_recv().is_some()));
+
+    // Bounded, with room: no slot stays reserved.
+    let h = Arc::new(bounded::<Val>(1));
+    let c = h.clone();
+    needs_an_id("a bounded send", move || c.0.send(Val::new()));
+    assert!(!h.0.is_full(), "a send that panicked kept its slot");
+    let c = h.clone();
+    needs_an_id("a bounded send_async", move || {
+        block_on(c.0.send_async(Val::new()))
+    });
+    assert!(!h.0.is_full(), "a send_async that panicked kept its slot");
+    let c = h.clone();
+    holder.run(move || {
+        assert!(c.0.send_async(Val::new()).now_or_never().is_some());
+    });
+    // Full: the send registers to wait, and a receive still wakes a sender.
+    let c = h.clone();
+    needs_an_id("a send to a full channel", move || c.0.send(Val::new()));
+    let c = h.clone();
+    needs_an_id("a send_async to a full channel", move || {
+        block_on(c.0.send_async(Val::new()))
+    });
+    waiters_need_an_id!(holder, h, 0, |h: &(
+        kovan_channel::bounded::Sender<Val>,
+        kovan_channel::bounded::Receiver<Val>
+    )| assert!(h.1.try_recv().is_some()));
+    let c = h.clone();
+    holder.run(move || c.0.send(Val::new()));
+    receiver_needs_an_id!(h);
+    let c = h.clone();
+    holder.run(move || {
+        assert!(c.1.try_recv().is_some());
+        assert!(c.1.try_recv().is_none());
+    });
+    waiters_need_an_id!(holder, h, 1, |h: &(
+        kovan_channel::bounded::Sender<Val>,
+        kovan_channel::bounded::Receiver<Val>
+    )| h.0.send(Val::new()));
+    let c = h.clone();
+    holder.run(move || assert!(c.1.try_recv().is_some()));
+
+    // A rendezvous: no slot and no ticket is taken, so the next send's value
+    // goes in and its send ends once the value is taken.
+    let h = Arc::new(bounded::<Val>(0));
+    let c = h.clone();
+    needs_an_id("a rendezvous send", move || c.0.send(Val::new()));
+    let c = h.clone();
+    needs_an_id("a rendezvous send_async", move || {
+        block_on(c.0.send_async(Val::new()))
+    });
+    let c = h.clone();
+    holder.run(move || {
+        let mut send = Box::pin(c.0.send_async(Val::new()));
+        assert!((&mut send).now_or_never().is_none());
+        assert!(c.1.try_recv().is_some(), "the slot was still reserved");
+        assert!((&mut send).now_or_never().is_some(), "a ticket was lost");
+    });
+
+    // A clock channel: a receive that reads its empty queue first needs an
+    // ID and leaves the message; a task's receive reads the clock alone.
+    let due = Arc::new(after(Duration::ZERO));
+    let c = due.clone();
+    needs_an_id("try_recv of a clock", move || {
+        let _ = c.try_recv();
+    });
+    let c = due.clone();
+    needs_an_id("recv of a clock", move || {
+        let _ = c.recv();
+    });
+    let c = due.clone();
+    with_no_id(move || {
+        assert!(!c.is_empty(), "the message was taken");
+        assert!(block_on(c.recv_async()).is_some());
+    })
+    .expect("a task's receive from a clock needed a thread ID");
+
+    drop(h);
+    assert_eq!(thread_exit::live(), base);
+    assert_eq!(thread_exit::take_double_drops(), 0);
+    holders.into_iter().for_each(Holder::end);
+}
+
+/// No thread ID left: an operation that needs one panics before it takes a
+/// slot, a ticket, a place in a wait list or memory, the value it was given
+/// is dropped, and the channel goes on working.
+#[test]
+fn an_operation_with_no_thread_id_changes_nothing() {
+    in_a_process_of_its_own("case_operations_with_no_id_left");
 }

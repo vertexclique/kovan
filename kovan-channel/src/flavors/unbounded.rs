@@ -2,7 +2,7 @@ use crate::Instant;
 use alloc::sync::Arc;
 use core::ptr;
 use core::sync::atomic::Ordering;
-use kovan::{Atomic, RetiredNode, Shared, alloc_node, pin, retire_node};
+use kovan::{Atomic, Guard, RetiredNode, Shared, alloc_node, pin, retire_node};
 
 // Shuttle-instrumented so `sender_count`/`disconnected` -- raced by a
 // blocking `recv`'s register/recheck against `Sender::drop`'s
@@ -200,12 +200,20 @@ impl<T: 'static> Sender<T> {
             drop(t);
             return;
         }
+        // Pinned before the node is made: a pin that finds no thread ID
+        // panics, and `t` is then dropped, not left in a node nobody frees.
+        self.send_pinned(t, &pin());
+    }
+
+    /// Links `t` at the tail and wakes a receiver, under the caller's guard:
+    /// the bounded channel pins before it reserves a slot.
+    #[inline]
+    pub(crate) fn send_pinned(&self, t: T, guard: &Guard) {
         let node = Node::new(Some(t));
-        let guard = pin();
 
         loop {
-            let tail = self.inner.tail.load(Ordering::Acquire, &guard);
-            let next = unsafe { tail.deref().next.load(Ordering::Acquire, &guard) };
+            let tail = self.inner.tail.load(Ordering::Acquire, guard);
+            let next = unsafe { tail.deref().next.load(Ordering::Acquire, guard) };
 
             if next.is_null() {
                 // Tail is pointing to the last node
@@ -217,7 +225,7 @@ impl<T: 'static> Sender<T> {
                         node_shared,
                         Ordering::Release,
                         Ordering::Relaxed,
-                        &guard,
+                        guard,
                     )
                 } {
                     Ok(_) => {
@@ -227,7 +235,7 @@ impl<T: 'static> Sender<T> {
                             node_shared,
                             Ordering::Release,
                             Ordering::Relaxed,
-                            &guard,
+                            guard,
                         );
 
                         // Notify one receiver
@@ -245,7 +253,7 @@ impl<T: 'static> Sender<T> {
                     next,
                     Ordering::Release,
                     Ordering::Relaxed,
-                    &guard,
+                    guard,
                 );
             }
         }

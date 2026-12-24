@@ -245,6 +245,9 @@ impl WaitList {
     /// Must be paired with [`wakeup_fence`] and a recheck of the condition
     /// being waited on -- see the module docs.
     pub(crate) fn register(&self, notifier: Arc<dyn Notifier>) -> usize {
+        // Pinned before anything is counted or made: a pin that finds no
+        // thread ID panics, and leaves the list as it was.
+        let guard = pin();
         self.count.fetch_add(1, Ordering::SeqCst);
         let ticket = self.tickets.fetch_add(1, Ordering::Relaxed);
         // SAFETY: a fresh node, put in one slot below.
@@ -255,7 +258,6 @@ impl WaitList {
                 notifier,
             }))
         };
-        let guard = pin();
         let mut chunk = &self.first;
         let mut base = 0;
         loop {
