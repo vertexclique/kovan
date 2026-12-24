@@ -5,7 +5,7 @@ import Kovan.Ordering.PinFence
 # The thread count against a new thread's claim: read the count after the scan's fence
 
 `kovan/src/guard.rs` (the scan of `try_retire`, which reads `max_threads`) and `kovan/src/slot.rs`
-(`ASMRState::alloc_tid`, `ASMRState::max_threads`).
+(`ASMRState::try_alloc_tid`, `ASMRState::max_threads`).
 
 ## The story in plain words
 
@@ -72,8 +72,8 @@ P), proved here in both forms: `sc_after_fence_sees` and `fenced_after_fence_see
 
 One new thread, one writer, one pointer. The scan's visit of the slots is not modelled: a count
 that missed the claim stands for a scan that never visits the new thread's slot (a scan that
-visits it and reads it inactive is `PinFence.lean`'s case). The page `alloc_tid` allocates before
-the claim, the epoch and the slot's other word are not modelled. The activation is in the
+visits it and reads it inactive is `PinFence.lean`'s case). The page `try_alloc_tid` allocates
+before the claim, the epoch and the slot's other word are not modelled. The activation is in the
 executions, but the theorems do not need it: the claim is sequenced before the load either way.
 -/
 
