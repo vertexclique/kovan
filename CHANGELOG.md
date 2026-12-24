@@ -163,6 +163,13 @@ Every crate goes to 0.2.7.
   is published, and stops if it is not. In 0.2.6 as well. Tests:
   `kovan-queue/tests/disruptor_shutdown.rs`
   (`an_alerted_consumer_stops_behind_a_sequence_that_is_never_published`, and its control).
+- kovan-map: the claim of a slot in `HopscotchMap` acquires as well as releases. By the rules
+  of the language a `get` could miss a key that was in the map throughout, when the slot the
+  key had moved out of was taken by a `compute` during the lookup: the compute fills its slot
+  with a plain store, and its claim had not acquired the move that emptied the slot. By
+  reasoning on their memory models, not by a run, x86-64, ARMv8, RISC-V and POWER do not show
+  this for the instructions the old order compiled to; on x86-64 the instruction is the same.
+  In 0.2.6 as well. Shown under Miri by `autospec/kovan-map/repro/gated/run.sh`.
 - kovan-map: a map asked for more buckets than the largest power of two a `usize` holds
   panics, naming the capacity. In a release build the rounding wrapped to 0 and
   `with_capacity` returned a map of 64 buckets. In 0.2.6 as well. Test:

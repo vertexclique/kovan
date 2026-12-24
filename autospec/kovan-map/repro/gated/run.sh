@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # run.sh [seeds]: D-11 of ../../confirmed-bugs.md under Miri, against a private copy of kovan-map
-# with one stop added (patch.py), and against that copy with the suggested fix. Each test runs
+# with one stop added (patch.py), and against that copy with the claim's order of the revision
+# checked put back (the crate has the fix since pull request #54). Each test runs
 # under the seeds 0 to seeds-1 (default 100): each is another schedule and other choices among the
 # values an atomic load may return. Prints how many seeds failed. Needs a nightly toolchain with Miri.
 #
@@ -18,7 +19,7 @@ export MIRIFLAGS="-Zmiri-many-seeds=0..$seeds -Zmiri-many-seeds-keep-going -Zmir
 cargo +nightly miri --version
 cd "$here"
 
-# copy [acquire]: the crate under test, a workspace of its own with the repository's package fields.
+# copy [release]: the crate under test, a workspace of its own with the repository's package fields.
 copy() {
   rm -rf "$work" && mkdir -p "$work"
   python3 "$here/patch.py" "$tree/kovan-map" "$work/kovan-map" "$@"
@@ -56,6 +57,6 @@ copy
 run a_lookup_finds_a_key_whose_old_slot_a_compute_took
 run control_an_insert_that_takes_the_slot_hides_nothing
 run control_flags_that_order_the_threads_hide_nothing
-echo "with a claim that acquires as well:"
-copy acquire
+echo "with a claim that only releases, as at the revision checked:"
+copy release
 run a_lookup_finds_a_key_whose_old_slot_a_compute_took

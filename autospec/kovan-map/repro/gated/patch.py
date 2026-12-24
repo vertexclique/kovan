@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""patch.py <kovan-map crate> <copy> [acquire]: a private copy of kovan-map with one stop added to
+"""patch.py <kovan-map crate> <copy> [release]: a private copy of kovan-map with one stop added to
 the hopscotch map's `place`, between its finding a slot free and its claim of that slot: the
 interleaving of D-11 (../../confirmed-bugs.md) is a few instructions wide in an unmodified build.
-The stop is a function of the thread that runs it, so it orders no two threads. With `acquire`
-the claim's compare-exchange also acquires, which is the suggested fix. Each edit has to match
-once."""
+The stop is a function of the thread that runs it, so it orders no two threads. The claim's
+compare-exchange acquires as well as releases since the fix; with `release` it only releases,
+as at the revision checked. Each edit has to match once."""
 import shutil, sys
 
 src, dst = sys.argv[1], sys.argv[2]
@@ -21,13 +21,13 @@ def edit(name, old, new):
 
 FREE = "            if table.looks_free(home.idx + offset, guard)\n"
 edit("hopscotch/displace.rs", FREE, FREE + "                && crate::autospec_gate::between()\n")
-if sys.argv[3:] == ["acquire"]:
+if sys.argv[3:] == ["release"]:
     CLAIM = """        let linked = table.get_bucket(home.idx + offset).replace(
             Word::free(),
             word,
-            Ordering::Release,
+            Ordering::AcqRel,
 """
-    edit("hopscotch/displace.rs", CLAIM, CLAIM.replace("Ordering::Release", "Ordering::AcqRel"))
+    edit("hopscotch/displace.rs", CLAIM, CLAIM.replace("Ordering::AcqRel", "Ordering::Release"))
 elif sys.argv[3:]:
     sys.exit(__doc__)
 

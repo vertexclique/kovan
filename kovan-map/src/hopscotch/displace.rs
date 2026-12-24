@@ -107,12 +107,17 @@ where
         guard: &kovan::Guard,
     ) -> bool {
         home.publish_linked(offset);
-        // Release: a reader that acquires the slot sees the entry's fields. Relaxed on failure:
-        // the value read is not used.
+        // Release: a reader that acquires the slot sees the entry's fields. Acquire as well:
+        // the free word this claim replaces may be the one a move left when it emptied the
+        // slot, after it advanced its home's stamp. A compute's reservation is filled later by
+        // a plain store, which passes on only what its own thread has acquired; without the
+        // acquire here a lookup that finds the filled slot could re-read the old stamp and take
+        // its miss for final (see `Table::lookup`). Relaxed on failure: the value read is not
+        // used.
         let linked = table.get_bucket(home.idx + offset).replace(
             Word::free(),
             word,
-            Ordering::Release,
+            Ordering::AcqRel,
             Ordering::Relaxed,
             guard,
         );
