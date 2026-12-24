@@ -8,6 +8,9 @@
 (* thread to end (Join, the thread being spawned after it) and Idle (pin   *)
 (* and unpin forever). A program that ends parks its thread for good: no   *)
 (* step of it is enabled, so no fairness makes it pin, flush or exit again.*)
+(* A guard may have a name (Pg, Lg, Ug), so that another level of the      *)
+(* program, or an operation after the thread's exit, drops it; a pin that  *)
+(* may find no thread ID (Tp, Tpg) says where the program goes on then.    *)
 (* Nodes are allocated in id order, cells 1 .. NCells  *)
 (* holding nodes 1 .. NCells at first, so a configuration names the node   *)
 (* whose drop runs a program of its own (Dtor). With Recycle a node id     *)
@@ -16,9 +19,9 @@
 (***************************************************************************)
 EXTENDS Reclaim
 
-P == [k |-> "pin", c |-> 0]
-U == [k |-> "unpin", c |-> 0]
-Ld(c) == [k |-> "ld", c |-> c]
+P == [k |-> "pin", c |-> 0, g |-> 0]
+U == [k |-> "unpin", c |-> 0, g |-> 0]
+Ld(c) == [k |-> "ld", c |-> c, g |-> 0]
 Lu(c) == [k |-> "lu", c |-> c]
 Wr(c) == [k |-> "wr", c |-> c]
 Rt == [k |-> "rt", c |-> 0]
@@ -29,6 +32,18 @@ Join(t) == [k |-> "join", c |-> t]
 AwaitRel == [k |-> "awaitrel", c |-> 0]
 \* Go on once thread t is past its first n operations (a scenario's ordering).
 After(t, n) == [k |-> "after", c |-> t, n |-> n]
+\* A guard with a name g (10 and up, apart from the levels of the drops), kept where any code of the
+\* thread reaches it, as a thread-local keeps one: Pg pins and keeps the guard, Lg loads cell c
+\* under it, Ug drops it. On a thread that has no guard of that name Lg and Ug do nothing (the
+\* place is empty there).
+Pg(g) == [k |-> "pin", c |-> 0, g |-> g]
+Lg(c, g) == [k |-> "ld", c |-> c, g |-> g]
+Ug(g) == [k |-> "unpin", c |-> 0, g |-> g]
+\* A pin that may find no thread ID: the program catches its panic and goes on at its operation n; a
+\* drop does not catch it and ends there (n is not read). Any other pin that finds none is an error
+\* of the configuration, and TLC says so (the assertion at PNE).
+Tp(n) == [k |-> "trypin", c |-> 0, n |-> n, g |-> 0]
+Tpg(n, g) == [k |-> "trypin", c |-> 0, n |-> n, g |-> g]
 \* A scenario in parts. Where every interleaving of a scenario's threads is past the budget of one
 \* configuration, its programs put an order on the threads' starts and the scenario is checked in
 \* parts, each a program of its own (README.md, "Scenarios checked in parts", says what each part
@@ -171,11 +186,11 @@ P_exit_advance == [t \in {1, 2} |-> IF t = 1 THEN <<P, U, Idle>>
 \* only the first retire advances, and the batch waits in the reader's slot for good).
 P_retire_advance == [t \in {1, 2} |-> IF t = 1 THEN <<P, U, Idle>>
                                                ELSE <<After(1, 2), P, Rt, Rt, Rt, U, Ex>>]
-\* A retire after a thread's exit (a thread-local destructor that runs after the handle's), as the
-\* code makes it: through a handle of its own, whose drop runs the exit any thread runs (the
-\* thread's ops after its first exit are that handle's: no tid, an empty batch). Thread 1 pins,
-\* replaces cell 1's value, unpins and exits, then retires one value and exits again. Thread 2
-\* pins, loads cell 1, unpins and exits.
+\* A retire after a thread's exit (a thread-local destructor that runs after kovan's), as the code
+\* makes it: through a handle of its own, whose exit is run at once (the thread's ops after its
+\* first exit are that handle's: no tid, an empty batch). Thread 1 pins, replaces cell 1's value,
+\* unpins and exits, then retires one value and exits again. Thread 2 pins, loads cell 1, unpins
+\* and exits.
 P_late_retire == [t \in {1, 2} |-> IF t = 1 THEN <<P, Wr(1), U, Ex, Rt, Ex>>
                                           ELSE <<P, Ld(1), U, Ex>>]
 \* The same retire as the code made it before: into a handle no exit runs any more.
@@ -184,25 +199,22 @@ P_late_retire_dropped == [t \in {1, 2} |-> IF t = 1 THEN <<P, Wr(1), U, Ex, Rt>>
 \* Thread 1 as in P_late_retire; thread 2 waits until thread 1 has ended, then flushes and lives on.
 P_late_retire_live == [t \in {1, 2} |-> IF t = 1 THEN <<P, Wr(1), U, Ex, Rt, Ex>>
                                                ELSE <<Join(1), Fl>>]
-\* A pin after a thread's exit (a thread-local destructor that runs after the handle's), as the
-\* code makes it: a critical section of a handle of its own, which claims a tid and a reservation
-\* and whose end runs the exit any thread runs (the thread's ops after its first exit are that
-\* handle's). Thread 1 pins, replaces cell 1's value, unpins and exits, then pins, loads cell 1,
-\* unpins and exits again. Thread 2 replaces cell 1's value, retiring what thread 1 may hold, and
-\* flushes.
-P_late_pin == [t \in {1, 2} |-> IF t = 1 THEN <<P, Wr(1), U, Ex, P, Ld(1), U, Ex>>
+\* A pin after a thread's exit (a thread-local destructor that runs after kovan's), as the code
+\* makes it: a critical section of its own, which claims a tid and a reservation, and whose last
+\* guard's drop runs the exit the handle then owes. Thread 1 pins, replaces cell 1's value, unpins
+\* and exits, then pins, loads cell 1 and unpins. Thread 2 replaces cell 1's value, retiring what
+\* thread 1 may hold, and flushes.
+P_late_pin == [t \in {1, 2} |-> IF t = 1 THEN <<P, Wr(1), U, Ex, P, Ld(1), U>>
                                        ELSE <<P, Wr(1), U, Fl, Ex>>]
 \* The same load as the code made it before: the pin returned a guard that reserved nothing, so
 \* the load is a raw one, held with no reservation behind it.
 P_late_pin_unreserved == [t \in {1, 2} |-> IF t = 1 THEN <<P, Wr(1), U, Ex, Lu(1)>>
                                                   ELSE <<P, Wr(1), U, Fl, Ex>>]
-\* A section after the exit that replaces cell 1's value (retiring what it read) and never ends:
-\* no exit submits what it retired. Thread 2 waits until thread 1 has ended, then flushes.
-P_late_pin_kept == [t \in {1, 2} |-> IF t = 1 THEN <<P, Wr(1), U, Ex, P, Ld(1), Wr(1), U>>
-                                            ELSE <<Join(1), Fl>>]
-\* A section after the exit that replaces cell 1's value and ends; thread 2 waits until thread 1
-\* has ended, then flushes and lives on.
-P_late_pin_live == [t \in {1, 2} |-> IF t = 1 THEN <<P, Wr(1), U, Ex, P, Ld(1), Wr(1), U, Ex>>
+\* A section after the exit that replaces cell 1's value (retiring what it read) and ends; thread 2
+\* waits until thread 1 has ended, then flushes and lives on. The drop that ends the section runs
+\* the exit owed, which submits what the section retired (late_exit_lost: the drop only leaves the
+\* slot, and nothing submits it).
+P_late_pin_live == [t \in {1, 2} |-> IF t = 1 THEN <<P, Wr(1), U, Ex, P, Ld(1), Wr(1), U>>
                                             ELSE <<Join(1), Fl>>]
 \* Values retired by threads that never pin (README.md tells the story). With a batch of two
 \* (RetireFreq 2), one retire does not submit: the value waits in the thread's own batch, and the
@@ -216,11 +228,11 @@ P_late_pin_live == [t \in {1, 2} |-> IF t = 1 THEN <<P, Wr(1), U, Ex, P, Ld(1), 
 \* counted where the pair is small enough: thread 1 with thread 3 (P_wf_unpinned_flush), thread 2
 \* with thread 3 (P_wf_unpinned_exit, below), threads 1 and 2 (P_unpinned_claims).
 \* Thread 2 with thread 3, small enough to count every step (README.md). A thread's first retire
-\* claims a tid for its epoch advance, so a thread holds a batch and no tid only after its exit:
-\* thread 1 retires one value, exits, retires one more after its exit (the handle outlives the
-\* exit and its count is not at an advance: no claim) and exits again, and that exit claims a
-\* tid. Thread 2 pins, unpins and exits, so from its pin to its exit a one-value batch cannot be
-\* placed.
+\* claims a tid for its epoch advance, so with a tid free a thread holds a batch and no tid only
+\* after its exit: thread 1 retires one value, exits, retires one more after its exit (the count
+\* goes on across the exit and is not at an advance: no claim) and exits again, and that exit
+\* claims a tid. Thread 2 pins, unpins and exits, so from its pin to its exit a one-value batch
+\* cannot be placed.
 P_wf_unpinned_exit == [t \in {1, 2} |-> IF t = 1 THEN <<Rt, Ex, Rt, Ex>> ELSE <<P, U, Ex>>]
 \* Thread 1 retires one value without pinning (claiming a tid), flushes, then exits.
 P_wf_unpinned_flush == [t \in {1, 2} |-> IF t = 1 THEN <<Rt, Fl, Ex>> ELSE <<P, U, Ex>>]
@@ -229,6 +241,138 @@ P_unpinned_claims == [t \in {1, 2} |-> IF t = 1 THEN <<Rt, Fl, Ex>> ELSE <<Rt, E
 \* One thread that retires one value, flushes, then keeps pinning and unpinning forever without
 \* exiting: only its flush can submit the value while it lives.
 P_unpinned_flush_live == [t \in {1} |-> <<Rt, Fl, Idle>>]
+
+\* ------------------------------------------------------------ every thread ID in use
+\* MaxTid is below the number of threads that want an ID, so a claim may find none.
+
+\* A pin that finds no ID, then one that does. Threads 2 and 3 take the two IDs; thread 1's first pin
+\* finds none unless one of them has exited by then, and its program catches the panic and goes
+\* on; once thread 2 has exited it pins, loads cell 1 and drops, while thread 3 replaces the
+\* value, retires it and flushes. The second pin must enter a section of its own (pin_count_kept:
+\* the first left the count at 1, so the second is a nested one and enters nothing).
+P_noid_pin == [t \in {1, 2, 3} |->
+                 CASE t = 1 -> <<After(2, 1), After(3, 1), Tp(5), U, After(2, 3), P, Ld(1), U, Ex>>
+                   [] t = 2 -> <<P, U, Ex>>
+                   [] t = 3 -> <<P, U, Wr(1), Fl, Ex>>]
+\* A retire, a flush and an exit with no ID. Thread 1 has the only one, loads cell 1 and exits;
+\* thread 2, from thread 1's pin on, replaces the value and flushes, replaces it again and exits,
+\* each with no ID until thread 1's exit has given its own back.
+P_noid == [t \in {1, 2} |-> IF t = 1 THEN <<P, Ld(1), U, Ex>>
+                                   ELSE <<After(1, 1), Wr(1), Fl, Wr(1), Ex>>]
+\* The same, thread 1 parked with its ID for good: thread 2 never finds one.
+P_noid_live == [t \in {1, 2} |-> IF t = 1 THEN <<P, Ld(1), U>>
+                                        ELSE <<After(1, 1), Wr(1), Fl, Wr(1), Ex>>]
+\* Thread 2 flushes twice and lives on, with no exit to submit what a flush left
+\* (noid_flush_keeps_flag: the first flush panics with in_reclaim set, the second does nothing).
+P_noid_flush_live == [t \in {1, 2} |-> IF t = 1 THEN <<P, Ld(1), U>>
+                                              ELSE <<After(1, 1), Wr(1), Fl, Fl>>]
+\* An ID comes back during the exit of a thread with none, and a drop that exit runs claims it.
+\* Thread 1 has the only ID and exits at any moment after thread 2 starts. Thread 2 retires node 1
+\* and exits; node 1's drop retires a fresh node, whose epoch advance (every retire's, EpochFreq
+\* 1) claims the ID when it is back. The exit must then give it back (noid_exit_once: it keeps it;
+\* exit_keeps_late: it gives it back and leaves the handle owing an exit).
+P_noid_exit_claims == [t \in {1, 2} |-> IF t = 1 THEN <<P, U, Ex>>
+                                               ELSE <<After(1, 1), Wr(1), Ex>>]
+\* The same with a drop that pins, loads cell 1 and drops its guard: the section it claimed the ID
+\* for ends inside the exit's placement, where its drop only leaves the slot.
+DtorTryLoad1 == DtorOf(1, <<Tp(0), Ld(1), U>>)
+\* The same with a drop that pins and keeps its guard, loading cell 2 under it, while a third
+\* thread, with no ID either, replaces cell 2's value, flushes and exits. Whichever thread frees
+\* node 1 runs its drop and drops the guard at the end of its own program. An exit that placed
+\* with no ID finds the guard live and keeps the ID (exit_gives_kept_id: it gives it back, and
+\* the third thread's claim takes over the slot the guard's section is in).
+P_noid_exit_kept == [t \in {1, 2, 3} |-> CASE t = 1 -> <<P, U, Ex, Ug(10)>>
+                                           [] t = 2 -> <<After(1, 1), Wr(1), Ex, Ug(10)>>
+                                           [] t = 3 -> <<After(1, 1), Wr(2), Fl, Ex, Ug(10)>>]
+DtorTryKeep2 == DtorOf(1, <<Tpg(0, 10), Lg(2, 10)>>)
+\* A claim against other threads' claims and releases, two IDs and three threads. Threads 2 and 3
+\* take the IDs and exit, and thread 2 pins again after its exit; thread 1 claims meanwhile. Its
+\* pass may see the ID thread 2 released, lose it to thread 2's second claim, and the ID thread 3
+\* releases behind it is free.
+P_tid_rescan == [t \in {1, 2, 3} |-> CASE t = 1 -> <<After(2, 1), After(3, 1), Tp(5), U, Ex>>
+                                       [] t = 2 -> <<P, U, Ex, Tp(6), U, Ex>>
+                                       [] t = 3 -> <<P, U, Ex>>]
+\* The same with an ID free at every moment of thread 1's claim, so that its pin must find one:
+\* thread 1 starts once an ID was released, and thread 2 pins again once thread 3 has exited too
+\* (claim_one_pass: thread 1's pass sees the first ID released, the second one comes back behind
+\* it, thread 2 takes the first, and the claim gives up).
+P_tid_rescan_free ==
+    [t \in {1, 2, 3} |-> CASE t = 1 -> <<After(2, 1), After(3, 1), AwaitRel, P, U, Ex>>
+                           [] t = 2 -> <<P, U, Ex, After(3, 3), P, U, Ex>>
+                           [] t = 3 -> <<P, U, Ex>>]
+\* The births of a thread with no ID follow the epoch the other threads reached. Thread 1 pins at
+\* the first epoch and stays in its section for good; thread 2 takes the other ID. Thread 3, with
+\* none, retires one value at that epoch, and once thread 2's retire has moved the epoch on it
+\* retires three more: its second retire submits a batch born at the first epoch, which thread 1's
+\* section holds, and stamps the next births with the epoch as it is now. The last batch is born
+\* after thread 1's reservation, skips its slot and is freed (noid_stale_birth: thread 3 goes on
+\* stamping the first epoch, and the section holds every batch it ever retires).
+P_noid_birth == [t \in {1, 2, 3} |-> CASE t = 1 -> <<P>>
+                                       [] t = 2 -> <<After(1, 1), P, U, After(3, 2), Rt>>
+                                       [] t = 3 -> <<After(2, 2), Rt, After(2, 5), Rt, Rt, Rt>>]
+
+\* ------------------------------------------------------------ a guard that outlives the exit
+
+\* A guard live at its thread's exit (a thread-local destroyed after the handle's exit keeps it).
+\* Thread 1 pins, loads cell 1, exits, loads again under the same guard and drops it; thread 2
+\* replaces the value, retires it and flushes at any moment. The exit leaves the section as it is
+\* (exit_ends_section: it ends it, and thread 2 frees what the guard holds).
+P_exit_held == [t \in {1, 2} |-> IF t = 1 THEN <<P, Ld(1), Ex, Ld(1), U>>
+                                        ELSE <<P, Wr(1), U, Fl, Ex>>]
+\* The same with a pin after the exit, beside the guard that outlived it: the later guard loads
+\* cell 1, and the older one drops first. The later pin is nested in the kept section, which ends
+\* at the last drop (exit_ends_section: the later pin opens a section of its own, which the older
+\* guard's drop ends under it).
+P_exit_held_pin == [t \in {1, 2} |-> IF t = 1 THEN <<P, Ex, Pg(10), Lg(1, 10), U, Ug(10)>>
+                                            ELSE <<P, Wr(1), U, Fl, Ex>>]
+\* What a thread retires before its exit and after it, the guard live at both: the exit submits the
+\* first value, the drop of the guard (the owed exit) the second.
+P_exit_held_retire == [t \in {1, 2} |-> IF t = 1 THEN <<P, Rt, Ex, Wr(1), U>>
+                                               ELSE <<P, Ld(1), U, Ex>>]
+\* The flush of an exit that found a guard live runs a drop that drops that guard and keeps another.
+\* Thread 1's first retire and flush move the epoch on (node 2 and its filler, node 3, go to its own
+\* slot), so node 4 is born after its section's era and the exit's flush frees it at once, inside
+\* the exit: the drop leaves the slot and enters it again for guard 11, and the exit is owed to
+\* that guard's drop. Thread 2 starts once node 4 is retired; its own section may hold node 4,
+\* and then the drop runs on thread 2, which has no guard 10 and keeps a guard 11 of its own.
+P_exit_held_dtor == [t \in {1, 2} |-> IF t = 1 THEN <<Pg(10), Lg(1, 10), Rt, Fl, Rt, Ex, Ug(10), Ug(11)>>
+                                             ELSE <<After(1, 5), P, Wr(1), U, Fl, Ex, Ug(11)>>]
+DtorSwapGuard == DtorOf(4, <<Ug(10), Pg(11), Lg(1, 11)>>)
+\* A drop the exit runs pins and keeps its guard: node 1's drop loads cell 2 under it. Thread 1
+\* retires node 1 and exits, then drops the guard; thread 2 replaces cell 2's value, retires it
+\* and flushes. The exit keeps the ID with the section (exit_gives_kept_id: thread 2's claim may
+\* take it over, and its own section's end frees what the guard holds). Whichever thread frees
+\* node 1 drops the guard at the end of its program.
+P_exit_kept == [t \in {1, 2} |-> IF t = 1 THEN <<P, Wr(1), U, Ex, Lg(2, 10), Ug(10)>>
+                                        ELSE <<P, Wr(2), U, Fl, Ex, Ug(10)>>]
+DtorKeep2 == DtorOf(1, <<Pg(10), Lg(2, 10)>>)
+\* A drop that drops the thread's last guard inside a flush, in a section begun after the exit.
+\* Thread 1 exits, then pins (guard 10), retires and flushes: node 2 and its filler, node 3, go
+\* to its own slot and the epoch moves on. Node 4 is born after the section's era, so the second
+\* flush frees it at once and its drop drops guard 10: the slot is left there and the exit runs
+\* when the flush is done (late_exit_inside: inside the drop; owed_exit_lost: never). Thread 2
+\* starts once node 4 is retired, and may take over the ID.
+P_late_inside_flush == [t \in {1, 2} |-> IF t = 1 THEN <<P, U, Ex, Pg(10), Rt, Fl, Rt, Fl, Ug(10)>>
+                                                ELSE <<After(1, 7), P, Wr(1), U, Fl, Ex>>]
+DtorDropGuard4 == DtorOf(4, <<Ug(10)>>)
+\* The same inside a retire (RetireFreq 1). The first two retires fill a batch that thread 1's own
+\* slot takes, and move the epoch on; the third retire's node is born after the section's era: the
+\* retire submits it, frees it and runs its drop, then the exit. Thread 2 starts once the second
+\* retire is done and may allocate before the third, so every node from the fourth on has the drop.
+P_late_inside_retire == [t \in {1, 2} |-> IF t = 1 THEN <<P, U, Ex, Pg(10), Rt, Rt, Rt, Ug(10)>>
+                                                 ELSE <<After(1, 6), P, Wr(1), U, Fl, Ex>>]
+DtorDropGuardFrom4 == [n \in 1 .. MaxNodes |-> IF n >= 4 THEN <<Ug(10)>> ELSE <<>>]
+\* A retire after the exit that claims an ID for its epoch advance (every retire's, EpochFreq 1): no
+\* exit is registered for that claim, so the retire runs the one it owes, which submits the value
+\* and gives the ID back (owed_exit_lost: the thread keeps both). Thread 2 reads meanwhile.
+P_late_retire_owed == [t \in {1, 2} |-> IF t = 1 THEN <<P, Wr(1), U, Ex, Rt>>
+                                               ELSE <<P, Ld(1), U, Ex>>]
+\* A guard never dropped. Thread 1 pins at the first epoch, retires one value and flushes it (its own
+\* section holds it for good), retires another and exits with the guard live: the exit submits
+\* that one, born after the section's era, and it is freed (exit_held_no_flush: it stays in the
+\* thread's batch for good). Thread 2, once thread 1 has ended, retires one more, freed too.
+P_exit_forgotten == [t \in {1, 2} |-> IF t = 1 THEN <<P, Rt, Fl, Rt, Ex>>
+                                             ELSE <<Join(1), P, Rt, U, Fl>>]
 
 \* ------------------------------------------------------------ the leave
 
@@ -618,4 +762,7 @@ LastReleased == <>[](nst[nalloc] = "retired" => Released(nalloc))
 \* scenario that checks it has one thread retire a value without pinning, flush, and then live on
 \* without exiting: unless that flush submits the value, nothing ever frees it.
 RetiredFreed == <>[](\A n \in Nodes : nst[n] # "retired")
+\* A section that never ends holds what was born by its epoch, and nothing else: from some moment
+\* on, every node still retired was born at the first epoch, the one that section pinned at.
+YoungFreed == <>[](\A n \in Nodes : nst[n] = "retired" => nbe[n] = 1)
 =============================================================================
