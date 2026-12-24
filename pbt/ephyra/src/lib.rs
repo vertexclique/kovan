@@ -27,6 +27,7 @@ pub mod late;
 pub mod lin;
 pub mod nodes;
 pub mod panics;
+pub mod wakers;
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::any::Any;

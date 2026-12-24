@@ -603,3 +603,48 @@ mod lin {
         );
     }
 }
+
+mod wakers {
+    use kovan_pbt_ephyra::DEADLINE;
+    use kovan_pbt_ephyra::wakers::{CountingWaker, block_on, poll_once};
+    use std::future::poll_fn;
+    use std::pin::pin;
+    use std::task::{Poll, Waker};
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn a_future_is_polled_again_only_when_it_woke_its_waker() {
+        let mut polls = 0;
+        let never_woken = poll_fn(|_| {
+            polls += 1;
+            Poll::<()>::Pending
+        });
+        let answered = block_on(never_woken, Instant::now() + Duration::from_millis(20));
+        assert_eq!((answered, polls), (None, 1));
+
+        let mut polls = 0;
+        let woken_once = poll_fn(|context| {
+            polls += 1;
+            if polls == 1 {
+                context.waker().wake_by_ref();
+                Poll::Pending
+            } else {
+                Poll::Ready(polls)
+            }
+        });
+        assert_eq!(block_on(woken_once, Instant::now() + DEADLINE), Some(2));
+    }
+
+    #[test]
+    fn the_counting_waker_counts_its_wakes() {
+        let counting = CountingWaker::new();
+        let waker = Waker::from(counting.clone());
+        let future = pin!(poll_fn(|context| {
+            context.waker().wake_by_ref();
+            context.waker().wake_by_ref();
+            Poll::Ready(())
+        }));
+        assert_eq!(poll_once(future, &waker), Poll::Ready(()));
+        assert_eq!(counting.wakes(), 2);
+    }
+}
