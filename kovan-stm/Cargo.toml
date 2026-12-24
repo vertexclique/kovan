@@ -32,11 +32,6 @@ recycle = ["std", "kovan/recycle", "kovan-map/recycle"]
 # the commit-time lock CAS these tests target.
 shuttle = ["std", "kovan/shuttle", "kovan-map/shuttle", "dep:shuttle"]
 
-# kovan's test support, which the std-free test programs include by path, checks
-# for kovan's `single-thread` feature.
-[lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("single-thread"))'] }
-
 [dependencies]
 kovan = { workspace = true }
 kovan-map = { workspace = true }

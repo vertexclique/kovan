@@ -28,11 +28,6 @@ recycle = ["std", "kovan/recycle"]
 # which are self-contained (no kovan dependency) and need their own swap.
 shuttle = ["std", "kovan/shuttle", "dep:shuttle"]
 
-# The std-free tests include kovan's `tests/support/local.rs`, which names
-# kovan's `single-thread` feature.
-[lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("single-thread"))'] }
-
 [dependencies]
 crossbeam-utils = { version = "0.8", default-features = false }
 kovan = { workspace = true }

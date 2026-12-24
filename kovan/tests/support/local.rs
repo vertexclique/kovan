@@ -7,6 +7,9 @@
 //! Included by every test program with
 //! `#[cfg(not(feature = "std"))] #[path = "support/local.rs"] mod local;`.
 
+// The other kovan crates include this file too, and have no `single-thread` feature.
+#![allow(unexpected_cfgs)]
+
 extern crate std;
 
 #[cfg(feature = "single-thread")]
@@ -31,6 +34,8 @@ pub fn yields() -> usize {
     YIELDS.with(std::cell::Cell::get)
 }
 
+// Not reached where kovan has `std` and the crate that includes this file has not.
+#[allow(dead_code)]
 fn wait() {
     // An error means a wait during the thread's exit, which nothing counts.
     let _ = YIELDS.try_with(|n| n.set(n.get() + 1));

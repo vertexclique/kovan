@@ -19,9 +19,6 @@ name = "kovan_channel"
 path = "src/lib.rs"
 
 [lints.rust]
-# The std-free tests include `kovan/tests/support/local.rs`, which names a
-# feature of kovan's that this crate does not have.
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("single-thread"))'] }
 
 [features]
 default = ["std"]
