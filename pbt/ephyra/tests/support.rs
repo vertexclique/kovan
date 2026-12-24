@@ -468,3 +468,58 @@ mod hashers {
         assert_eq!(Hashing::Left(10).most_keys(Maps::Hopscotch), 1024);
     }
 }
+
+mod late {
+    use kovan_pbt_ephyra::late::{Destroyed, over_the_exit};
+    use kovan_pbt_ephyra::{said, serial};
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    use std::thread;
+
+    /// What the destructor sees of a thread-local that `before` set: gone, when the exit of
+    /// the thread runs it.
+    struct Early;
+
+    impl Drop for Early {
+        fn drop(&mut self) {}
+    }
+
+    thread_local! {
+        static EARLY: Early = const { Early };
+    }
+
+    #[test]
+    fn the_code_runs_over_the_exit_with_what_the_thread_answered() {
+        let _serial = serial();
+        for order in [Destroyed::AfterKovans, Destroyed::BeforeKovans] {
+            let ((here, kept, gone), reached) = over_the_exit(
+                order,
+                || {
+                    EARLY.with(|_| {});
+                    (thread::current().id(), 9)
+                },
+                |(before, kept)| {
+                    let here = thread::current().id();
+                    (here == before, kept, EARLY.try_with(|_| {}).is_err())
+                },
+            );
+            assert!(here, "{order:?}: another thread");
+            assert_eq!(kept, 9);
+            // The orders are the platform's; where Linux keeps them they are checked.
+            if cfg!(target_os = "linux") {
+                assert!(reached, "{order:?} was not reached");
+                assert!(gone, "{order:?}: the code did not run at the exit");
+            }
+        }
+    }
+
+    #[test]
+    fn a_panic_over_the_exit_is_raised_by_the_caller() {
+        let _serial = serial();
+        let raised = catch_unwind(AssertUnwindSafe(|| {
+            over_the_exit(Destroyed::AfterKovans, || (), |()| panic!("over the exit"))
+        }))
+        .map(|((), _)| ())
+        .expect_err("the panic was lost");
+        assert_eq!(said(raised.as_ref()), "over the exit");
+    }
+}

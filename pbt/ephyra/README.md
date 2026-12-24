@@ -105,6 +105,7 @@ checks each of them, that it reports what it is there to catch included.
 | `heap` | The blocks and bytes the threads of a case hold, and a check that rounds of calls do not grow them |
 | `kinds` | Values of every shape: 16 bytes, zero-sized, 4 KiB, aligned to 128 |
 | `hashers` | A hashing chosen by the case, with the bound on the keys it can give one hash |
+| `late` | Code run while a thread exits, before or after kovan's own thread-local destructors |
 
 ## Adding a property
 
