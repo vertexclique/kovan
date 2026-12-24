@@ -7,7 +7,9 @@
 //! Each test keeps the guard in a thread-local set before the thread's first
 //! pin, whose destructor runs after kovan's own, then checks from inside it.
 
-use super::{Counted, DEADLINE, exit_over, join_within, lock, slot_inactive, with_handle};
+use super::{
+    Counted, DEADLINE, exit_ended, exit_over, join_within, lock, slot_inactive, with_handle,
+};
 use crate::guard::{Guard, flush, pin, retire};
 use crate::retired::RetiredNode;
 use std::boxed::Box;
@@ -114,7 +116,7 @@ fn the_exit_leaves_the_section_of_a_live_guard_in_place() {
             let held = section();
             let over_while_held = exit_over();
             drop(guard);
-            (held, over_while_held, section(), exit_over())
+            (held, over_while_held, section(), exit_ended())
         },
     );
     let before = before_rx.recv_timeout(DEADLINE).expect("no first pin");
@@ -301,6 +303,34 @@ fn after_exit_with_a_stash<R: Send + 'static>(
         .expect("the destructor after the exit reported nothing")
 }
 
+/// Runs `body` on a fresh thread whose handle owes its exit to a guard kept
+/// in `STASH`, and returns what it returns. With `std` the guard is of a
+/// section taken after the thread's exit. Without it no section comes after
+/// an exit (the handle starts over), and the guard is one that was live when
+/// the thread called its exit.
+fn with_an_exit_owed_to_the_stash<R: Send + 'static>(
+    body: impl FnOnce() -> R + Send + 'static,
+) -> R {
+    let stash = || STASH.with(|stash| *stash.borrow_mut() = Some(pin()));
+    #[cfg(feature = "std")]
+    return after_exit_with_a_stash(
+        || drop(pin()),
+        move || {
+            stash();
+            body()
+        },
+    );
+    #[cfg(not(feature = "std"))]
+    return join_within(
+        thread::spawn(move || {
+            stash();
+            crate::Local::exit();
+            body()
+        }),
+        "a thread whose guard holds its exit up",
+    );
+}
+
 /// A destructor the exit runs pins and keeps its guard: the exit gives no
 /// ID back under it. The section stays as that pin made it, and the drop
 /// of the guard runs the exit.
@@ -323,7 +353,7 @@ fn a_guard_a_destructor_of_the_exit_keeps_holds_its_section() {
         || {
             let kept = section();
             drop(STASH.with(|stash| stash.borrow_mut().take()));
-            (kept, section(), exit_over())
+            (kept, section(), exit_ended())
         },
     );
     assert!(
@@ -348,30 +378,26 @@ fn a_last_guard_dropped_inside_a_flush_leaves_the_exit_to_its_end() {
     let _l = lock();
     let saw = Arc::new(Mutex::new(None));
     let s = Arc::clone(&saw);
-    let (held, after) = after_exit_with_a_stash(
-        || drop(pin()),
-        move || {
-            // A section after the exit, its guard where a destructor
-            // reaches it.
-            STASH.with(|stash| *stash.borrow_mut() = Some(pin()));
-            let held = section();
-            // The thread's first retire moves the epoch on, and its flush
-            // puts it in the section's own slot. The value made after that
-            // is born after the section's era, no slot holds it, and the
-            // second flush frees it at once.
-            let live = Arc::new(AtomicUsize::new(0));
-            Counted::retire_one(&live);
-            flush();
-            let value = Box::into_raw(Box::new(DropsTheGuard {
-                retired: RetiredNode::new(),
-                saw: s,
-            }));
-            // SAFETY: never shared, a `RetiredNode` first, retired once.
-            unsafe { retire(value) };
-            flush();
-            (held, section())
-        },
-    );
+    // The section that holds the exit up has its guard where a destructor
+    // reaches it.
+    let (held, after) = with_an_exit_owed_to_the_stash(move || {
+        let held = section();
+        // The thread's first retire moves the epoch on, and its flush
+        // puts it in the section's own slot. The value made after that
+        // is born after the section's era, no slot holds it, and the
+        // second flush frees it at once.
+        let live = Arc::new(AtomicUsize::new(0));
+        Counted::retire_one(&live);
+        flush();
+        let value = Box::into_raw(Box::new(DropsTheGuard {
+            retired: RetiredNode::new(),
+            saw: s,
+        }));
+        // SAFETY: never shared, a `RetiredNode` first, retired once.
+        unsafe { retire(value) };
+        flush();
+        (held, section())
+    });
     let inside = saw
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -404,27 +430,23 @@ fn a_last_guard_dropped_inside_a_retire_leaves_the_exit_to_its_end() {
     let s = Arc::clone(&saw);
     let live = Arc::new(AtomicUsize::new(0));
     let l = Arc::clone(&live);
-    let (held, after) = after_exit_with_a_stash(
-        || drop(pin()),
-        move || {
-            STASH.with(|stash| *stash.borrow_mut() = Some(pin()));
-            let held = section();
-            // As above: the epoch moves on, so what is made from here is
-            // born after the section's era.
+    let (held, after) = with_an_exit_owed_to_the_stash(move || {
+        let held = section();
+        // As above: the epoch moves on, so what is made from here is
+        // born after the section's era.
+        Counted::retire_one(&l);
+        flush();
+        let value = Box::into_raw(Box::new(DropsTheGuard {
+            retired: RetiredNode::new(),
+            saw: s,
+        }));
+        // SAFETY: never shared, a `RetiredNode` first, retired once.
+        unsafe { retire(value) };
+        for _ in 1..crate::slot::RETIRE_FREQ {
             Counted::retire_one(&l);
-            flush();
-            let value = Box::into_raw(Box::new(DropsTheGuard {
-                retired: RetiredNode::new(),
-                saw: s,
-            }));
-            // SAFETY: never shared, a `RetiredNode` first, retired once.
-            unsafe { retire(value) };
-            for _ in 1..crate::slot::RETIRE_FREQ {
-                Counted::retire_one(&l);
-            }
-            (held, section())
-        },
-    );
+        }
+        (held, section())
+    });
     let inside = saw
         .lock()
         .unwrap_or_else(|e| e.into_inner())

@@ -85,8 +85,11 @@ Every crate goes to 0.2.7.
   before a thread ends. A program with one thread turns the new feature `single-thread` on and
   writes neither. With `std` the same lines build and name nothing, and `Local::exit()` does
   nothing, so one source serves both. A program without the line does not link (the symbol
-  `_kovan_local` is missing). Without `std` a destructor that panics while kovan frees its value
-  ends the program, and the `recycle` feature is not available. A process's first `pin()` takes
+  `_kovan_local` is missing). Once `Local::exit()` has ended, the `Local` is as a new one and
+  may serve the next thread (a kernel that reuses a task's slot); a thread that calls kovan
+  again after its exit calls `Local::exit()` again before it ends. Without `std` a destructor
+  that panics while kovan frees its value ends the program, and the `recycle` feature is not
+  available. A process's first `pin()` takes
   17,213 instructions in the `single-thread` build and 17,659 in the `std` build (the whole
   process, the C library's part included, counted by callgrind on x86-64 Linux); the `std`
   build's own counts are unchanged. Tests: the crate's whole suite runs through the

@@ -261,6 +261,9 @@ fn task_main() {
 - A program that has no `kovan::local!` line does not link: the symbol
   `_kovan_local` is missing.
 - With `std` the same lines build and name nothing, so one source serves both.
+- After `kovan::Local::exit()` a `Local` is as a new one, so a kernel that
+  reuses a task's slot gives the same `Local` to the next task. A thread that
+  calls kovan again after its exit calls `Local::exit()` again before it ends.
 - `yield:` is what a thread runs while it waits for another one; without it a
   wait is a spin hint.
 - A destructor that panics while kovan frees its value ends the program.

@@ -50,7 +50,8 @@ use shuttle::thread_local;
 /// A thread ends its use of kovan with [`Local::exit`]. A `Local` holds
 /// nothing until its thread first calls kovan, and has no destructor: one
 /// that goes away without that call leaves its thread ID taken and the last
-/// values it retired unfreed.
+/// values it retired unfreed. After that call a `Local` holds nothing again,
+/// and may serve the next thread.
 ///
 /// With `std` kovan keeps a thread's state in a thread-local of its own. The
 /// type exists there so that the same program builds in both configurations,
@@ -81,17 +82,19 @@ impl Local {
     /// to reclamation, and its thread ID goes back for another thread.
     ///
     /// Without `std` kovan cannot see a thread end, so a thread calls this
-    /// once before it does. A thread that ends without it keeps its ID, and
-    /// the values of its last, unfilled batch stay unfreed, for the life of
-    /// the process. A second call does nothing, and neither does a call made
-    /// by the destructor of a value while kovan frees it.
+    /// before it does. A thread that ends without it keeps its ID, and the
+    /// values of its last, unfilled batch stay unfreed, for the life of the
+    /// process. A call made by the destructor of a value while kovan frees
+    /// it does nothing.
     ///
-    /// The thread may go on calling kovan afterwards, as a `std` thread does
-    /// while its thread-locals are destroyed: each outermost
-    /// [`pin()`](crate::pin) then claims an ID and gives it back at its drop,
-    /// and each retire is submitted alone. A guard that is live during the
-    /// call keeps its section, and the exit ends with the drop of the
-    /// thread's last guard.
+    /// A guard that is live during the call keeps its section, and the exit
+    /// ends with the drop of the thread's last guard.
+    ///
+    /// Once the exit has ended the `Local` is as a new one: it may be given
+    /// to another thread, and a kovan call through it starts over (it claims
+    /// an ID and keeps it), so a thread that calls kovan after its exit calls
+    /// this again before it ends. A call that finds nothing to give back
+    /// costs a few instructions.
     ///
     /// With `std` the exit runs by itself when the thread ends, and this does
     /// nothing.
@@ -335,12 +338,31 @@ pub(super) fn exit_pending(_handle: &Handle) -> bool {
 }
 
 /// Whether this thread's exit is still to run. Without `std` nothing has to
-/// be registered: the exit is a call the thread makes (`Local::exit`, or the
-/// drop of its `Local`), and it has run once the handle says so. The handle
-/// says so from the exit's first step, as the sentinel of the `std` build is
-/// gone from its destructor's first step.
+/// be registered: the exit is a call the thread makes (`Local::exit`), and
+/// it is running, or owed to a guard still live, while the handle says so.
+/// The handle says so from the exit's first step, as the sentinel of the
+/// `std` build is gone from its destructor's first step.
 #[cfg(not(feature = "std"))]
 #[inline]
 pub(super) fn exit_pending(handle: &Handle) -> bool {
     !handle.exited.get()
+}
+
+/// The exit is over: the handle holds no ID, no retired value, and owes
+/// nothing. With `std` the thread is ending, and what its last thread-local
+/// destructors do finds the exit run.
+#[cfg(feature = "std")]
+#[inline]
+pub(super) fn exit_finished(_handle: &Handle) {}
+
+/// The exit is over: the handle holds no ID, no retired value, and owes
+/// nothing. Without `std` its `Local` may serve another task next (a kernel
+/// that reuses a task's slot), so it starts over as a new one does: the next
+/// call claims an ID and keeps it, and the exit that gives it back is a call
+/// still to come. Left as after the exit, that task would claim and give back
+/// an ID at every pin, for good.
+#[cfg(not(feature = "std"))]
+#[inline]
+pub(super) fn exit_finished(handle: &Handle) {
+    handle.exited.set(false);
 }

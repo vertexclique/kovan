@@ -23,7 +23,7 @@ use core::sync::atomic::fence;
 mod local;
 
 pub use local::{Local, yield_now};
-use local::{exit_pending, with_handle};
+use local::{exit_finished, exit_pending, with_handle};
 
 /// Bounded convergence attempts in `protect_load` before escalating to the
 /// unconditional reservation (mirrors the reference algorithm's 16-attempt
@@ -186,7 +186,8 @@ struct Handle {
     /// This thread's exit (`cleanup`) has run: a retire from now on, outside
     /// a late section and the exit's own destructors, goes to a handle of
     /// its own, whose exit places it (`retire_after_exit`), since no exit
-    /// would submit this handle's batch any more.
+    /// would submit this handle's batch any more. Without `std` the flag is
+    /// cleared where the exit ends (`exit_finished`): the handle starts over.
     exited: Cell<bool>,
 }
 
@@ -1934,7 +1935,7 @@ impl Handle {
     ///
     /// It ends in one of two states. A guard of the thread is live: the
     /// exit is owed, the ID and the section kept. Or none is: the thread
-    /// holds no ID, no retired value, and owes nothing.
+    /// holds no ID, no retired value, and owes nothing (`exit_finished`).
     fn cleanup(&self) {
         self.exited.set(true);
         if self.pin_count.get() > 0 {
@@ -2002,6 +2003,7 @@ impl Handle {
         // The exit is done and none is owed, whatever a destructor's claim
         // marked meanwhile (`try_claim`).
         self.late.set(false);
+        exit_finished(self);
     }
 
     /// [ExitHeld] The exit found a guard of this thread still live: kept
@@ -2045,6 +2047,7 @@ impl Handle {
         }
         // No exit is owed without an ID (see `late`).
         debug_assert!(!self.late.get(), "kovan: an exit owed with no ID");
+        exit_finished(self);
     }
 }
 

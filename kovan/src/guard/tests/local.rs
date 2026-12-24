@@ -1,14 +1,13 @@
 //! Without `std` a thread's exit is a call the thread makes (`Local::exit`):
 //! it gives the thread's ID back and frees what the thread retired, leaves a
-//! live guard's section in place, runs once, and is left alone inside a
-//! reclamation. The thread goes on afterwards as a `std` thread does after
-//! its exit.
+//! live guard's section in place, and is left alone inside a reclamation.
+//! Once it has ended the handle is as a new one: the `Local` may serve the
+//! next thread.
 //!
-//! Each test runs on a fresh thread and leaves before that thread's own exit
-//! (the thread-local of `tests/support/local.rs`), which then finds the exit
-//! done.
+//! Each test runs on a fresh thread, whose own exit (the thread-local of
+//! `tests/support/local.rs`) gives back what the test left.
 
-use super::{Counted, exit_over, lock, slot_inactive, with_handle};
+use super::{Counted, lock, slot_inactive, with_handle};
 use crate::guard::{Local, flush, pin, retire};
 use crate::retired::RetiredNode;
 use std::boxed::Box;
@@ -67,37 +66,65 @@ fn an_exit_gives_the_id_back_and_frees_what_the_thread_retired() {
                 tid: None,
                 pins: 0,
                 late: false,
-                exited: true,
+                exited: false,
                 batch: 0,
                 claims: 1
             }
         );
         assert!(slot_inactive(tid));
-        assert!(exit_over());
     });
 }
 
+/// A `Local` after its exit is as a new one: the next pin claims an ID and
+/// keeps it, a retire joins the thread's batch, and the next exit gives both
+/// back. Left as after an exit (as a `std` thread's handle is while its
+/// thread-locals are destroyed), a task given this `Local` would claim an ID
+/// at every pin and submit every retire alone.
 #[test]
-fn a_thread_goes_on_after_its_exit() {
+fn a_local_starts_over_after_its_exit() {
     on_thread(|| {
         let live = live();
         drop(pin());
         Local::exit();
 
-        // A section after the exit claims an ID for itself and gives it back.
-        let guard = pin();
-        let entered = state();
-        assert!(entered.tid.is_some() && entered.late && entered.pins == 1);
-        assert_eq!(entered.claims, 2);
-        drop(guard);
-        let left = state();
-        assert!(left.tid.is_none() && !left.late && left.pins == 0);
+        drop(pin());
+        let again = state();
+        let tid = again
+            .tid
+            .expect("a pin after the exit claims an ID and keeps it");
+        assert_eq!(
+            again,
+            State {
+                tid: Some(tid),
+                pins: 0,
+                late: false,
+                exited: false,
+                batch: 0,
+                claims: 2
+            }
+        );
+        drop(pin());
+        assert_eq!(state(), again, "a second pin claimed again");
 
-        // A retire after the exit is submitted alone, and so is freed here.
         Counted::retire_one(&live);
-        assert_eq!(live.load(Ordering::SeqCst), 0);
-        assert_eq!(state().batch, 0);
-        assert!(state().tid.is_none());
+        assert_eq!(live.load(Ordering::SeqCst), 1, "one retire fills no batch");
+        assert_eq!(state().batch, 1);
+
+        Local::exit();
+
+        assert_eq!(live.load(Ordering::SeqCst), 0, "the exit frees the batch");
+        assert_eq!(
+            state(),
+            State {
+                tid: None,
+                pins: 0,
+                late: false,
+                exited: false,
+                batch: 0,
+                claims: 2
+            }
+        );
+        assert!(slot_inactive(tid));
     });
 }
 
@@ -117,33 +144,55 @@ fn a_guard_live_at_the_exit_keeps_its_section() {
         drop(guard);
 
         let over = state();
-        assert!(over.tid.is_none() && !over.late && over.pins == 0);
+        assert!(over.tid.is_none() && !over.late && !over.exited && over.pins == 0);
         assert!(slot_inactive(tid));
     });
 }
 
 #[test]
-fn a_second_exit_does_nothing() {
+fn an_exit_with_nothing_to_give_back_changes_nothing() {
     on_thread(|| {
-        let live = live();
+        // Before the thread's first kovan call.
+        Local::exit();
+        let new = State {
+            tid: None,
+            pins: 0,
+            late: false,
+            exited: false,
+            batch: 0,
+            claims: 0,
+        };
+        assert_eq!(state(), new);
+
+        // After an exit.
         drop(pin());
         Local::exit();
         let after_first = state();
         Local::exit();
         assert_eq!(state(), after_first);
+    });
+}
 
-        // Nor under a section taken after the exit, whose retire waits for
-        // the section's end: a second exit that ran would submit it.
+/// While a live guard holds the exit up, a second call does nothing: a retire
+/// under that guard waits for the guard's drop, where the exit ends.
+#[test]
+fn a_second_exit_under_the_guard_that_holds_the_first_up_does_nothing() {
+    on_thread(|| {
+        let live = live();
         let guard = pin();
+        Local::exit();
         Counted::retire_one(&live);
         let under = state();
-        assert_eq!(under.batch, 1);
+        assert!(under.late && under.exited && under.batch == 1, "{under:?}");
+
         Local::exit();
+
         assert_eq!(state(), under);
         assert_eq!(live.load(Ordering::SeqCst), 1);
         drop(guard);
         assert_eq!(live.load(Ordering::SeqCst), 0);
-        assert!(state().tid.is_none());
+        let over = state();
+        assert!(over.tid.is_none() && !over.late && !over.exited, "{over:?}");
     });
 }
 
@@ -191,7 +240,8 @@ fn an_exit_called_while_kovan_frees_a_value_does_nothing() {
 
         // The thread's own call still runs the exit.
         Local::exit();
-        assert!(state().exited && state().tid.is_none());
+        assert!(state().tid.is_none() && state().batch == 0);
+        assert!(tid.is_some_and(slot_inactive));
     });
 }
 

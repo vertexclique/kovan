@@ -42,6 +42,10 @@ impl Drop for Late {
         if let Some(body) = self.body.take() {
             body(self.kept.take());
         }
+        // Without `std` the body's calls began the thread's `Local` anew
+        // (`kovan::Local::exit`), and a thread exits before it ends. With
+        // `std` this does nothing.
+        kovan::Local::exit();
     }
 }
 
