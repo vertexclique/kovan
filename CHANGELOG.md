@@ -75,6 +75,9 @@ Every crate goes to 0.2.7.
   the atom alone, and so panicked there: it reads without a pin, as the drops of `Atom` and
   `AtomOption` do, and needs no thread ID. Test: `kovan/tests/id_exhaustion.rs`
   (`an_atom_needs_a_thread_id_only_to_enter_a_section`).
+- kovan-stm: dropping a transactional variable on a thread with no thread ID left panicked. The
+  drop pinned to read the variable's value, which it owns alone; it reads through its exclusive
+  access now (`Atomic::load_mut`) and needs no thread ID. Test: `kovan-stm/tests/no_id.rs`.
 
 ### Added
 

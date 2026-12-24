@@ -55,12 +55,13 @@ impl<T: Send + Sync + 'static> TVarInner<T> {
 /// that loaded the pointer while holding a pin remain safe.
 impl<T: Send + Sync + 'static> Drop for TVarInner<T> {
     fn drop(&mut self) {
-        let guard = kovan::pin();
-        let node = self.data.load(Ordering::Acquire, &guard);
+        // `&mut self`: no other handle of the variable is left, so the read
+        // needs no pin, and the drop no thread ID.
+        let node = self.data.load_mut();
         if !node.is_null() {
             // SAFETY: every node of `data` comes from `alloc_node`; StmNode is
             // #[repr(C)] with RetiredNode at offset 0, as retire_node requires.
-            unsafe { kovan::retire_node(node.as_raw()) };
+            unsafe { kovan::retire_node(node) };
         }
     }
 }
