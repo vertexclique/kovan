@@ -37,6 +37,27 @@ pub(crate) fn backoff_hint(backoff: &crossbeam_utils::Backoff) {
     }
 }
 
+/// The number of slots a ring or an array queue of `size` has: `size` rounded
+/// up to a power of two, at least one. Every place that sizes or masks one
+/// asks here, so they agree on every slot.
+///
+/// # Panics
+///
+/// When no power of two holds `size`. An unchecked rounding wraps to 0 there:
+/// a ring with no slot and a mask of all ones, which no index check stops.
+pub(crate) fn slots_for(size: usize) -> usize {
+    match size.max(1).checked_next_power_of_two() {
+        Some(slots) => slots,
+        None => too_large(size),
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn too_large(size: usize) -> ! {
+    panic!("a size of {size} slots is too large: no power of two holds it")
+}
+
 // Cache line sizes per architecture.
 // x86/x86_64: 64B, aarch64: 128B (Apple M-series / Neoverse), s390x: 256B.
 // Fallback: 64B (most common).

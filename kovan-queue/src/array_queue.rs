@@ -4,7 +4,7 @@ use core::cell::UnsafeCell;
 use core::mem::MaybeUninit;
 use core::sync::atomic::Ordering;
 
-use crate::utils::{CacheAligned, backoff_hint};
+use crate::utils::{CacheAligned, backoff_hint, slots_for};
 
 // vertexia: head/tail/stamp are this queue's entire concurrency surface
 // (push/pop is a closed CAS protocol over just these three, no kovan
@@ -71,8 +71,12 @@ impl<T> ArrayQueue<T> {
     /// Creates a new bounded queue with the given capacity.
     ///
     /// The capacity will be rounded up to the next power of two.
+    ///
+    /// # Panics
+    ///
+    /// When `cap` is above the largest power of two a `usize` holds.
     pub fn new(cap: usize) -> ArrayQueue<T> {
-        let capacity = if cap < 1 { 1 } else { cap.next_power_of_two() };
+        let capacity = slots_for(cap);
         let mut buffer = Vec::with_capacity(capacity);
 
         for i in 0..capacity {

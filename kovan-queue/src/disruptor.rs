@@ -1,4 +1,4 @@
-use crate::utils::CacheAligned;
+use crate::utils::{CacheAligned, slots_for};
 use alloc::boxed::Box;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
@@ -123,18 +123,15 @@ pub struct SingleProducerSequencer {
 // AtomicI64/usize are Send+Sync, Arc<dyn WaitStrategy> is Send+Sync.
 // All fields' auto-trait impls make these bounds satisfied without unsafe overrides.
 
-/// The capacity a ring of `size` slots has: rounded up to a power of two,
-/// at least one, as [`RingBuffer::new`] rounds it, so the sequencer and the
-/// ring agree on every slot.
-fn ring_capacity(size: usize) -> usize {
-    size.max(1).next_power_of_two()
-}
-
 impl SingleProducerSequencer {
     /// A sequencer for a ring of `buffer_size` slots (rounded up as the
     /// ring rounds them, see [`RingBuffer::new`]).
+    ///
+    /// # Panics
+    ///
+    /// When `buffer_size` is above the largest power of two a `usize` holds.
     pub fn new(buffer_size: usize, wait_strategy: Arc<dyn WaitStrategy>) -> Self {
-        let buffer_size = ring_capacity(buffer_size);
+        let buffer_size = slots_for(buffer_size);
         Self {
             cursor: Arc::new(Sequence::new(-1)),
             next_sequence: Sequence::new(-1),
@@ -222,8 +219,12 @@ impl MultiProducerSequencer {
     /// A sequencer for a ring of `buffer_size` slots (rounded up as the
     /// ring rounds them, see [`RingBuffer::new`]): its availability record
     /// has one entry per slot, indexed by the same mask.
+    ///
+    /// # Panics
+    ///
+    /// When `buffer_size` is above the largest power of two a `usize` holds.
     pub fn new(buffer_size: usize, wait_strategy: Arc<dyn WaitStrategy>) -> Self {
-        let buffer_size = ring_capacity(buffer_size);
+        let buffer_size = slots_for(buffer_size);
         let mut available_buffer = Vec::with_capacity(buffer_size);
         for _ in 0..buffer_size {
             available_buffer.push(AtomicI64::new(-1));
@@ -396,11 +397,15 @@ impl<T> RingBuffer<T> {
     /// The size is rounded up to a power of two, at least one; the sequencer
     /// must be made for the same size (both sequencers round it the same
     /// way).
+    ///
+    /// # Panics
+    ///
+    /// When `size` is above the largest power of two a `usize` holds.
     pub fn new<F>(factory: F, size: usize, sequencer: Arc<dyn Sequencer>) -> Self
     where
         F: Fn() -> T,
     {
-        let capacity = ring_capacity(size);
+        let capacity = slots_for(size);
         let mut buffer = Vec::with_capacity(capacity);
         for _ in 0..capacity {
             buffer.push(UnsafeCell::new(factory()));
@@ -710,6 +715,8 @@ where
     }
 
     /// Sets the buffer size, rounded up to a power of two (at least one).
+    /// [`build`](Self::build) panics for a size above the largest power of
+    /// two a `usize` holds.
     pub fn buffer_size(mut self, size: usize) -> Self {
         self.buffer_size = size;
         self

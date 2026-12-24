@@ -128,6 +128,12 @@ Every crate goes to 0.2.7.
   (`a_channel_whose_value_panics_on_drop_drops_the_rest`,
   `a_waiter_that_panics_on_drop_leaves_the_others_dropped`,
   `a_rendezvous_drops_a_parked_value_that_panics`).
+- kovan-queue: a ring, a sequencer or an `ArrayQueue` asked for more slots than the largest
+  power of two a `usize` holds panics where it is made, naming the size. In a release build
+  the rounding wrapped to 0: a ring with no slot whose first publish never returned or wrote
+  outside of the ring, and an array queue whose push panicked. In 0.2.6 as well. Test:
+  `kovan-queue/tests/disruptor_sizes.rs`
+  (`a_size_no_power_of_two_holds_is_refused_where_it_is_given`).
 - kovan-queue: `ArrayQueue::is_full` no longer answers `true` for a queue that was not full at
   any moment of the call. It read the head before the tail, and a pop and a push between the
   two reads put the tail one lap ahead of the head it had read. It reads the tail first: the
