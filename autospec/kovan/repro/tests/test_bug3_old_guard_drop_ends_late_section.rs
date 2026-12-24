@@ -1,4 +1,4 @@
-//! D-3: the drop of a guard that outlived the thread's exit ends the critical section of
+//! D-3: the drop of a guard that outlived the thread's exit ended the critical section of
 //! another guard, taken after the exit and still live.
 //!
 //! `kovan::Guard`: a pin after the thread's exit: "its guard protects what it loads as any

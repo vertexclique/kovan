@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """patch.py <kovan crate> <copy>: a private copy of the kovan crate with one stop added to
-alloc_tid, between its load of a word of released IDs and its claim of a bit of that word.
+the claim of a thread ID, between its load of a word of released IDs and its claim of a bit
+of that word.
 A test arms the stop to hold one claim there while other threads release and claim IDs:
 the interleaving of entry 6 of ../../confirmed-bugs.md, which is a few instructions wide
 in an unmodified build. Nothing else of the crate changes. Each edit has to match once."""
@@ -21,8 +22,9 @@ edit("slot.rs", LOAD, LOAD + "            crate::autospec_gate::after_load(seen)
 
 lib = open(f"{dst}/src/lib.rs").read()
 open(f"{dst}/src/lib.rs", "w").write(lib + '''
-/// A stop in `alloc_tid`, between its load of a word of released IDs and its claim of a
-/// bit of that word, for one reproduction of the Specular run (`autospec/kovan/repro/gated`).
+/// A stop in the claim of a thread ID, between its load of a word of released IDs and its
+/// claim of a bit of that word, for one reproduction of the Specular run
+/// (`autospec/kovan/repro/gated`).
 /// Not part of kovan.
 #[doc(hidden)]
 pub mod autospec_gate {

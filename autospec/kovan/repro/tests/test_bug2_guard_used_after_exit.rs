@@ -1,5 +1,5 @@
 //! D-2: a guard taken before the thread's exit and kept in a thread-local that is destroyed
-//! after kovan's own still loads there, and reserves nothing.
+//! after kovan's own still loaded there, and reserved nothing.
 //!
 //! `kovan::Guard`: "While a Guard exists, the thread's reservation slot is active and
 //! publishes an epoch, protecting any `Shared<'g, T>` pointer loaded during this critical

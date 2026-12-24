@@ -1,9 +1,9 @@
-//! D-6: once every thread ID has been handed out, a claim panics while an ID is free.
+//! D-6: once every thread ID had been handed out, a claim could panic while an ID was free.
 //!
-//! `alloc_tid` makes one pass over the released IDs and tries only the bits its own loads
-//! saw (`kovan/src/slot.rs`). A claim that saw one released ID and loses it to another
-//! thread never looks at an ID released after its load: with no ID left that was never
-//! handed out, it panics, "exceeded maximum thread count", with an ID free.
+//! A claim made one pass over the released IDs and tried only the bits its own loads saw
+//! (`kovan/src/slot.rs`). One that saw one released ID and lost it to another thread never
+//! looked at an ID released after its load: with no ID left that was never handed out, it
+//! panicked, "exceeded maximum thread count", with an ID free.
 //!
 //! The claim is held between its load and its `fetch_and` by the stop that `patch.py`
 //! adds to a private copy of the crate; nothing else of kovan is changed.

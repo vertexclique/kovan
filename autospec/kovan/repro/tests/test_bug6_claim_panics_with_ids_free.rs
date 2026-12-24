@@ -1,14 +1,14 @@
-//! D-6 through the public API, with no change to kovan: once every thread ID has been
-//! handed out, a claim can panic while IDs are free.
+//! D-6 through the public API, with no change to kovan: once every thread ID had been
+//! handed out, a claim could panic while IDs were free.
 //!
 //! Two IDs are free and at most two threads use kovan at any moment, so every pin has an
-//! ID to take. `alloc_tid` makes one pass over the released IDs and tries only the bits
-//! its own loads saw: a claim that saw one released ID, and loses it to a thread that
-//! started after the other ID was released, panics with that other ID free. The window is
-//! the few instructions between a load and a `fetch_and`, so this is a stress test: it
-//! pins from short-lived threads for `SECONDS` and fails at the first panic. Run it on one
-//! CPU (`taskset -c 0`), where a thread is descheduled inside the window often enough.
-//! `gated/` has the same interleaving made on purpose.
+//! ID to take. A claim made one pass over the released IDs and tried only the bits its own
+//! loads saw: one that saw one released ID, and lost it to a thread that started after the
+//! other ID was released, panicked with that other ID free. The window is the few
+//! instructions between a load and a `fetch_and`, so this is a stress test: it pins from
+//! short-lived threads for `SECONDS` and fails at the first panic. Run it on one CPU
+//! (`taskset -c 0`), where a thread is descheduled inside the window often enough. `gated/`
+//! has the same interleaving made on purpose.
 
 mod common;
 

@@ -1,5 +1,5 @@
 //! D-1: a thread whose first `pin()` panicked for want of a thread ID, and whose caller
-//! caught the panic, gets guards that reserve nothing once IDs are free again.
+//! caught the panic, got guards from its later pins that reserved nothing.
 //!
 //! `kovan::Guard`: "While a Guard exists, the thread's reservation slot is active and
 //! publishes an epoch, protecting any `Shared<'g, T>` pointer loaded during this critical

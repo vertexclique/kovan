@@ -5,6 +5,7 @@
 
 use kovan::{Atomic, Guard, RetiredNode, Shared, flush, pin, retire};
 use std::cell::{Cell, RefCell};
+use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, mpsc};
 use std::thread;
@@ -213,6 +214,31 @@ pub fn hand_out_every_id(held: usize) -> Holders {
     keep_ids(MAX_IDS - held);
     holders.advance_epoch();
     holders
+}
+
+const CHILD: &str = "KOVAN_AUTOSPEC_CHILD";
+
+/// Whether this process is the one [`in_a_process_of_its_own`] started.
+pub fn is_child() -> bool {
+    std::env::var_os(CHILD).is_some()
+}
+
+/// Runs the ignored test `name` of this file in a process of its own, which a panic inside a
+/// thread-local destructor may end, and fails with what it printed when it does not succeed.
+pub fn in_a_process_of_its_own(name: &str) {
+    let out = Command::new(std::env::current_exe().expect("the test's own path"))
+        .args(["--exact", name, "--ignored", "--nocapture"])
+        .env(CHILD, "1")
+        .output()
+        .expect("the child process did not start");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    let tail: Vec<&str> = stderr.lines().rev().take(8).collect();
+    assert!(
+        out.status.success(),
+        "the process ended with {:?}; the end of its stderr, last line first: {:#?}",
+        out.status,
+        tail
+    );
 }
 
 /// The message of a caught panic.
