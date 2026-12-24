@@ -200,9 +200,17 @@ impl<T> ArrayQueue<T> {
     }
 
     /// Returns `true` if the queue is full.
+    ///
+    /// A `true` says the queue was full at one moment of the call, a `false`
+    /// that it was not full at one.
     pub fn is_full(&self) -> bool {
-        let head = self.head.load(Ordering::SeqCst);
+        // The tail first. The head only grows and the tail is never more than
+        // a lap ahead of it, so a tail one lap ahead of a head read after it
+        // had not moved when that head was read: the queue was full then. In
+        // the other order a pop and a push between the two loads make the
+        // same difference in a queue that never was full.
         let tail = self.tail.load(Ordering::SeqCst);
+        let head = self.head.load(Ordering::SeqCst);
         // Full when tail is exactly one lap ahead of head.
         tail == head.wrapping_add(self.one_lap)
     }

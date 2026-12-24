@@ -134,3 +134,53 @@ fn shuttle_array_queue_mpmc_no_loss_no_duplication() {
 fn shuttle_array_queue_capacity_one_no_loss_no_duplication() {
     shuttle::check_pct(|| mpmc_no_loss_no_duplication(1), 5000, 5);
 }
+
+/// A queue of two places that holds one value, a pop and then a push beside
+/// a call of `is_full`: the queue never holds two values, so the call
+/// answers `false` in every schedule. With the head loaded before the tail
+/// the pop and the push between the two loads made the answer `true`.
+fn is_full_answers_no_for_a_queue_that_never_was() {
+    let queue = Arc::new(ArrayQueue::<u64>::new(2));
+    queue.push(1).unwrap();
+    let other = {
+        let queue = Arc::clone(&queue);
+        shuttle::thread::spawn(move || {
+            assert_eq!(queue.pop(), Some(1));
+            queue.push(2).unwrap();
+        })
+    };
+    assert!(
+        !queue.is_full(),
+        "is_full answered yes for a queue that never held two values"
+    );
+    other.join().unwrap();
+}
+
+#[test]
+fn shuttle_array_queue_is_full_answers_no_for_a_queue_that_never_was() {
+    shuttle::check_random(is_full_answers_no_for_a_queue_that_never_was, 20_000);
+}
+
+/// The other answer: a full queue and a push beside the call, which finds no
+/// place and changes nothing. The queue is full at every moment, so the call
+/// answers `true` in every schedule.
+#[test]
+fn shuttle_array_queue_is_full_answers_yes_for_a_queue_that_stays_full() {
+    shuttle::check_random(
+        || {
+            let queue = Arc::new(ArrayQueue::<u64>::new(2));
+            queue.push(1).unwrap();
+            queue.push(2).unwrap();
+            let other = {
+                let queue = Arc::clone(&queue);
+                shuttle::thread::spawn(move || queue.push(3))
+            };
+            assert!(
+                queue.is_full(),
+                "is_full answered no for a queue that was full throughout"
+            );
+            assert_eq!(other.join().unwrap(), Err(3));
+        },
+        5_000,
+    );
+}
