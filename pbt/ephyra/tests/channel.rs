@@ -19,7 +19,8 @@
 //!   once and each receiver gets a sender's messages in the order they were sent.
 
 use ephyra::prelude::*;
-use kovan_channel::{RecvDeadline, bounded, unbounded};
+use kovan_channel::RecvDeadline;
+use kovan_pbt_ephyra::channels::{Rx, Tx, channel};
 use kovan_pbt_ephyra::{Ledger, Tracked, serial, together};
 use std::collections::VecDeque;
 use std::time::Instant;
@@ -28,95 +29,6 @@ type Value = (u64, u64);
 
 fn value(tracked: &Tracked) -> Value {
     (tracked.id(), tracked.tag())
-}
-
-/// A sender of either flavor.
-#[derive(Clone)]
-enum Tx {
-    Unbounded(unbounded::Sender<Tracked>),
-    Bounded(bounded::Sender<Tracked>),
-}
-
-/// A receiver of either flavor.
-#[derive(Clone)]
-enum Rx {
-    Unbounded(unbounded::Receiver<Tracked>),
-    Bounded(bounded::Receiver<Tracked>),
-}
-
-/// A channel of the capacity asked, unbounded for `None`.
-fn channel(capacity: Option<usize>) -> (Tx, Rx) {
-    match capacity {
-        None => {
-            let (tx, rx) = unbounded();
-            (Tx::Unbounded(tx), Rx::Unbounded(rx))
-        }
-        Some(capacity) => {
-            let (tx, rx) = bounded(capacity);
-            (Tx::Bounded(tx), Rx::Bounded(rx))
-        }
-    }
-}
-
-impl Tx {
-    fn send(&self, message: Tracked) {
-        match self {
-            Tx::Unbounded(tx) => tx.send(message),
-            Tx::Bounded(tx) => tx.send(message),
-        }
-    }
-
-    fn is_disconnected(&self) -> bool {
-        match self {
-            Tx::Unbounded(tx) => tx.is_disconnected(),
-            Tx::Bounded(tx) => tx.is_disconnected(),
-        }
-    }
-
-    /// Whether the channel is full, for the flavor that can be.
-    fn is_full(&self) -> Option<bool> {
-        match self {
-            Tx::Unbounded(_) => None,
-            Tx::Bounded(tx) => Some(tx.is_full()),
-        }
-    }
-}
-
-impl Rx {
-    fn try_recv(&self) -> Option<Tracked> {
-        match self {
-            Rx::Unbounded(rx) => rx.try_recv(),
-            Rx::Bounded(rx) => rx.try_recv(),
-        }
-    }
-
-    fn recv(&self) -> Option<Tracked> {
-        match self {
-            Rx::Unbounded(rx) => rx.recv(),
-            Rx::Bounded(rx) => rx.recv(),
-        }
-    }
-
-    fn recv_deadline(&self, deadline: Instant) -> RecvDeadline<Tracked> {
-        match self {
-            Rx::Unbounded(rx) => rx.recv_deadline(deadline),
-            Rx::Bounded(rx) => rx.recv_deadline(deadline),
-        }
-    }
-
-    fn is_empty(&self) -> bool {
-        match self {
-            Rx::Unbounded(rx) => rx.is_empty(),
-            Rx::Bounded(rx) => rx.is_empty(),
-        }
-    }
-
-    fn is_disconnected(&self) -> bool {
-        match self {
-            Rx::Unbounded(rx) => rx.is_disconnected(),
-            Rx::Bounded(rx) => rx.is_disconnected(),
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, Arbitrary)]
@@ -291,8 +203,8 @@ struct Traffic {
 
 /// One thread's end of the channel.
 enum End {
-    Sends(u64, Tx),
-    Receives(Rx),
+    Sends(u64, Tx<Tracked>),
+    Receives(Rx<Tracked>),
 }
 
 #[ephyra::test(config = kovan_pbt_ephyra::config(), tests = 1000)]

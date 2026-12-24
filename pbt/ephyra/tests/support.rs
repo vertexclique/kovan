@@ -676,3 +676,39 @@ mod maps {
         a_map_answers_through_the_subject::<HopscotchMap<u64, u64, Chosen>>();
     }
 }
+
+mod channels {
+    use kovan_pbt_ephyra::channels::{Micros, ReceiveBy, SendBy, channel};
+    use kovan_pbt_ephyra::{serial, together};
+
+    #[test]
+    fn every_way_to_receive_gets_what_every_way_to_send_sent() {
+        let _serial = serial();
+        let receives = [
+            ReceiveBy::Recv,
+            ReceiveBy::TryRecv,
+            ReceiveBy::Within(Micros(1)),
+            ReceiveBy::Async,
+            ReceiveBy::Select,
+        ];
+        for capacity in [None, Some(1)] {
+            for how in receives {
+                for send in [SendBy::Send, SendBy::Async] {
+                    let (tx, rx) = channel::<u64>(capacity);
+                    let got = together(vec![Some(tx), None], |_, tx| match tx {
+                        Some(tx) => {
+                            (0..8).for_each(|n| tx.send_by(send, n));
+                            Vec::new()
+                        }
+                        None => std::iter::from_fn(|| rx.next(how)).collect(),
+                    });
+                    assert_eq!(
+                        got[1],
+                        (0..8).collect::<Vec<_>>(),
+                        "{capacity:?} {send:?} {how:?}"
+                    );
+                }
+            }
+        }
+    }
+}
