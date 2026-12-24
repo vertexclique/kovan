@@ -13,7 +13,9 @@ use core::ops::{Deref, DerefMut};
 /// `seg_queue.rs`, the two callers). `shuttle::hint::spin_loop` (which
 /// calls `shuttle::thread::yield_now`) is the explicit signal PCT/random
 /// need to guarantee the other side a turn. Without `std`, `snooze` only
-/// spins, so the step is [`kovan::yield_now`] instead.
+/// spins, so the step is the backoff's bounded spin and then
+/// [`kovan::yield_now`]: a retry that lost to another thread still backs
+/// off, and one that waits for a thread of lower priority lets it run.
 #[inline(always)]
 pub(crate) fn backoff_hint(backoff: &crossbeam_utils::Backoff) {
     #[cfg(feature = "shuttle")]
@@ -27,7 +29,7 @@ pub(crate) fn backoff_hint(backoff: &crossbeam_utils::Backoff) {
     }
     #[cfg(not(feature = "std"))]
     {
-        let _ = backoff;
+        backoff.spin();
         kovan::yield_now();
     }
 }
