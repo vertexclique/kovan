@@ -35,8 +35,10 @@ Category B (concurrent / lock-free): the code is atomic operations on shared wor
 - The project's ledger of past defects (`docs/REGRESSIONS.md`, 18 entries): R4, R6, R7, R8, R9,
   R12 and R14 are about this crate, read in full. The rule R12 leaves ("both flavors of a structure
   share one contract; a test runs each against it") is what CH-8 is measured against.
-- GitHub: 4 issues, none about channels. Pull requests by title: #15, #20, #21, #35, #41 and #47
-  touch channels. Their discussions were not read.
+- GitHub: 4 issues (#12, #23, #26, #50), none about channels. Pull requests by title: #15, #20,
+  #21, #35, #41 and #47 touch channels. Their texts, comments and reviews, those of #44, #46,
+  #48, #49, #52, #53 and #54, and the 4 issues were searched by keyword: nothing on any entry
+  of the ledger. Review threads on lines of code were not read.
 - `CHANGELOG.md`: the entries of 0.2.1 about channels, read in full.
 - The hand-written models `proofs/tla/channel` and `proofs/tla/waitslots`: their READMEs read, to
   learn what they cover and what they leave out. Their modules were not used for the model here.
@@ -47,19 +49,23 @@ Category B (concurrent / lock-free): the code is atomic operations on shared wor
   - a task is always polled with the same waker;
   - the clock flavors, the expansion of `select!`, panics.
 
-  CH-1 to CH-7, CH-9 and CH-10 are each in one of those places. CH-8 is outside for another
+  CH-1 to CH-7 and CH-9 to CH-11 are each in one of those places. CH-8 is outside for another
   reason: their property about values kept for no receiver (`NoneKeptForNoReceiver`) is stated
   for the unbounded flavor only.
 
 ## Findings
 
-Ten suspected defects, CH-1 to CH-10: the brief's scenarios have the details and the lines.
+Eleven suspected defects: the brief's scenarios have the details and the lines. CH-1 to CH-10
+come from this reading. CH-11 was missed by it (the wait of a clock was read and judged right)
+and found by the model of the clock, whose first configuration, expected to pass, did not.
 
 - CH-1, CH-2, CH-3: a thread or a task that waits for good in the wait list protocol.
 - CH-4: the same consequence in the clock flavors.
 - CH-5, CH-6, CH-7, CH-10: `select!` as a macro.
 - CH-8: what a bounded channel keeps after its last receiver.
-- CH-9: a reservation that survives a caught panic.
+- CH-9: shared state changed before a step that can panic.
+- CH-11: a receive of an `after` channel that waits for good after another receiver took the
+  message.
 
 Each was checked for a mechanism that makes up for it before it was recorded:
 
@@ -67,13 +73,16 @@ Each was checked for a mechanism that makes up for it before it was recorded:
   senders and finds the entry. One lost to another *sender* is followed by no notify.
 - CH-2: a woken sender that passes nothing on is right on the other two lists, whose waiters all
   wait for the same thing: what it did not find, nobody would. On `acks` each waits for its own
-  ticket. The next receive, or the end of the receivers, does repair it.
+  ticket. The next receive repairs it for the send left behind, and can leave the other one
+  behind; the end of the receivers repairs it for all.
 - CH-3: the look at the queue that follows the registration takes a value that is still there.
   It does not help when another receiver has taken it, and the entry is gone either way.
 - CH-4: none; the timer has only the first waker.
 - CH-8: the unbounded channel inside a bounded one does drain when its receiver goes, but that
   receiver is a field of the channel and goes with its last handle.
 - CH-9: no unwind guard around the inner send.
+- CH-11: none in `recv`, `recv_async` and `select!`, which wait with no time to wake at. A
+  `recv_deadline` ends at its deadline. A `tick` is never over, so its next message ends the wait.
 
 ## Checked by reading, no defect
 
@@ -88,7 +97,7 @@ Each was checked for a mechanism that makes up for it before it was recorded:
 - A scan that read the end of the chunks before another was linked: the same argument.
 - `count` is raised before an entry goes in and lowered after one is taken out, so 0 means none.
 - `select!`: the wakeup passed on, the same channel in two arms, a clock beside a live channel.
-- `Clock::take`: once per due time; `wait` against a receiver that took the message first.
+- `Clock::take`: once per due time.
 - An async wait polled with one waker throughout.
 
 ## Noted, not recorded as defects

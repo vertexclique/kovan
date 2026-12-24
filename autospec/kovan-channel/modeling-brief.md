@@ -74,8 +74,12 @@ on, or the waiter it was meant for sleeps on.
 **Evidence**:
 - Code analysis:
   - The senders of a rendezvous wait on `acks` for *their own* ticket, and `try_recv` wakes one
-    of them, the oldest registration (`bounded.rs:514-521`). A sender woken for another's ticket
-    registers again and passes nothing on (`bounded.rs:244-257`, `359-375`). (CH-2)
+    of them, the oldest registration it saw (`bounded.rs:509-521`). A sender woken for another's
+    ticket registers again and passes nothing on (`bounded.rs:244-257`, `359-375`). The later
+    sender can be the first on the list, since the slot is given back before the value is
+    counted; and the scan can pass the older entry over, since it stops after as many entries
+    as the count said, which is argued for an event that any waiter can take
+    (`waitlist.rs:292-297`). (CH-2)
   - An async operation polled again with another waker stores it in its signal
     (`waitlist.rs:450-454`) without looking whether a notifier has woken that signal since the
     poll began (`waitlist.rs:442-446`). The notifier then woke the old waker, the entry is gone,
@@ -181,7 +185,12 @@ about expansion, not interleaving: code review and tests.
 exchange. A task waits for it through the runtime's timer.
 
 **Evidence**:
-- `Clock::take`, `is_disconnected`, `wait` (`clock.rs:94-165`): no defect suspected.
+- `Clock::take` (`clock.rs:94-119`): one exchange a due time, no defect suspected.
+- What a receive asks before it waits is several loads of the due word: whether the channel is over
+  (`clock.rs:133-135`, `150`), then when the message is due (`157`; `bounded.rs:729`;
+  `select.rs:181`). An `after` whose message another receiver takes in between is not over by the
+  first and due never by the second, and the receive waits with nothing to end it. (CH-11: missed
+  when this brief was written, found by the model.)
 - `recv_async` remembers the due time it gave to the timer and not the waker
   (`bounded.rs:709-711`, `732-737`): a second poll before that time with another waker schedules
   nothing, and the timer wakes the first one. (CH-4)
@@ -191,10 +200,10 @@ exchange. A task waits for it through the runtime's timer.
 
 **Suggested modeling approach**: a specification of its own: a clock that advances, the due word
 with its two special values, receivers that take, sleep, or are woken by a timer that holds the
-waker it was given.
+waker it was given. Each load of the word and each reading of the clock is a step.
 
 **Priority**: Medium
-**Rationale**: one shared word; the defect is about wakers and is a sequence of two polls.
+**Rationale**: one shared word; two defects, one about wakers and one about the word read twice.
 
 ### Scenario 7: shared state raised before a step that can panic
 
@@ -206,6 +215,9 @@ inside operations that have already changed shared state.
   pins (`bounded.rs:207-218`, `338-348`; `unbounded.rs:201`). A caught panic there leaves the slot
   reserved for good; in a rendezvous the tickets stay one ahead of the count of values taken, so
   every later send waits for good. (CH-9)
+- The drop of the last sender (or receiver) sets its flag and then pins to wake the waiters
+  (`unbounded.rs:126-134`, `153-164`; `bounded.rs:93-102`, `122-135`; `waitlist.rs:381-385`). A panic
+  there leaves them waiting beside the end of the channel. (CH-9)
 - `WaitList::register` raises the count and then pins (`waitlist.rs:245-255`): the count stays
   one too high, which costs later notifies a full scan and breaks nothing.
 
@@ -214,7 +226,7 @@ inside operations that have already changed shared state.
 **Suggested modeling approach**: none (sequential, one thread); code review and a test.
 
 **Priority**: Low
-**Rationale**: needs 65,536 thread IDs handed out and the panic caught.
+**Rationale**: needs 65,536 thread IDs handed out, and a program that lives on after the panic.
 
 ## 3. Modeling recommendations
 
@@ -297,12 +309,13 @@ inside operations that have already changed shared state.
 | NoneIsSound | Safety | `try_recv` answers `None` only if the queue was empty at some step of it; a receive answers "disconnected" only when no value is left or can come | Scenario 4 |
 | CountCovers | Safety | a list's count is never below the entries in its slots | Scenario 1 |
 | OneEntry | Safety | a signal has at most one entry on a list per registration, and a finished wait has none | Scenario 1 |
-| WakerNotLost | Safety | a waker cell is never written by two parties, and a wake that meets a registration is delivered | Scenario 1 |
+| CellExclusive | Safety | a waker cell is never written by two parties (that a wake that meets a registration is delivered shows in NoLostWakeup) | Scenario 1 |
+| NothingKept | Safety (at rest) | no value is left in a channel whose receivers are gone | Scenario 4 |
 | AckedOnlyIfTaken | Safety | a rendezvous send returns only once its value was taken or the receivers are gone | Scenario 2 |
 | SelectTakesOne | Safety | a `select!` returns with the value of exactly one arm and leaves no entry | Scenario 5 |
 | NoLostWakeup | Safety (at rest) | when no step is left to take, no waiting party has its condition true: no receiver waits beside a value, no sender beside room, no rendezvous send whose value was taken, no one beside a disconnection | Scenarios 1, 2, 3 |
 | AllDone | Liveness | under weak fairness every operation that can complete completes; a small configuration, to show that the safety form means the same | Scenarios 1, 2 |
-| ClockOnce, NeverEarly | Safety | an `after` delivers once, a due time of a `tick` is delivered to one receiver, none before it is due | Scenario 6 |
+| ClockOnce, NeverEarly, EndIsSound | Safety | an `after` delivers once, a due time of a `tick` is delivered to one receiver, none before it is due; a receive answers "over" only after the message was taken | Scenario 6 |
 
 ## 6. Findings pending verification
 
@@ -315,25 +328,27 @@ inside operations that have already changed shared state.
 | MC-3 | Can an async operation polled with a new waker wait for good while its condition holds (CH-3)? | NoLostWakeup | 2 |
 | MC-4 | Can a task awaiting a clock be left asleep past the due time (CH-4)? | NoLostWakeup of the clock specification | 6 |
 | MC-5 | Can the scan of `notify_one`, which stops at the count, pass over a waiter that needed the wakeup, on lists whose waiters all wait for one thing? | NoLostWakeup | 1 |
-| MC-6 | Can the waker cell lose a wake or be written by two parties? | WakerNotLost | 1 |
+| MC-6 | Can the waker cell lose a wake or be written by two parties? | CellExclusive, NoLostWakeup | 1 |
 | MC-7 | Can a value be lost, taken twice or out of order, also at disconnection? | TakenOnce, FifoPerSender, NoLoss, NoneIsSound | 4 |
 | MC-8 | Can a `select!` leave a wakeup unused beside a waiter, or an entry on a list? | NoLostWakeup, OneEntry, SelectTakesOne | 5 |
-| MC-9 | Does a bounded channel keep values nobody can take after its last receiver is gone (CH-8)? | NoLoss in its strict form | 4 |
+| MC-9 | Does a bounded channel keep values nobody can take after its last receiver is gone (CH-8)? | NothingKept | 4 |
+| MC-10 | Can a receive of a clock wait for good once another took its message (CH-11)? Added after the model answered it. | NoLostWakeup of the clock specification | 6 |
 
 ### 6.2 Defect ledger
 
 | ID | Location | Trigger | Wrong behavior | Evidence | Category | Verification | Scenario | Known |
 |----|----------|---------|----------------|----------|----------|--------------|----------|-------|
 | CH-1 | `bounded.rs:333-353`, `388-411` | Several `send_async` on one bounded channel at once | A send that loses the exchange of `len` twice in one poll answers `Pending` with room free, and only a later receive wakes it | The blocking `send` retries at `229-230`; `try_send` answers one `false` for two causes | concurrency | MC | 3 | none |
-| CH-2 | `bounded.rs:244-257`, `359-375`, `514-521` | Two sends under way on `bounded(0)` | The wakeup for one send's value goes to another send, which waits again and passes nothing on; the send whose value was taken stays parked until another receive or a disconnection | The wait is for `taken > ticket`, a condition of one sender; `notify_one` wakes the oldest entry (`waitlist.rs:284-336`) | concurrency | MC | 2 | none |
+| CH-2 | `bounded.rs:244-257`, `359-375`, `509-521`, `waitlist.rs:287-336` | Two sends under way on `bounded(0)`, and one receive: the second send waits for its value to be taken before the first does, or the scan of `notify_one` passes the first's entry over | The wakeup for one send's value goes to another send, which waits again and passes nothing on; the send whose value was taken stays parked until another receive or a disconnection | The wait is for `taken > ticket`, a condition of one sender; `notify_one` wakes one entry, the oldest it saw | concurrency | MC | 2 | none |
 | CH-3 | `waitlist.rs:442-454` | A pending `recv_async` or `send_async` is polled again with another waker while a notifier wakes it | The old waker is woken, the entry is gone, the poll answers `Pending`: nothing ever wakes the new waker | `begin_poll` looks at the signal before `register` stores the waker, and nothing looks after | concurrency | MC | 2 | none |
 | CH-4 | `bounded.rs:709-711`, `732-737` | `recv_async` on `after` or `tick`, a timer installed, polled twice before the due time with different wakers | The timer wakes the first waker only | `scheduled` holds the time and not the waker | concurrency | MC | 6 | none |
 | CH-5 | `select.rs:96`, `134-135`, `181` and every other `$rx` | An arm whose channel expression makes a channel, as `after(limit)` | Each use makes a new channel: a timeout arm never fires and the `select!` waits for good | macro expansion | control flow | CR | 5 | none |
 | CH-6 | `select.rs:45-56`, `93-197` | An unlabelled `break` or `continue` in an arm's body | It acts on the macro's own `loop`: the caller's loop goes on, or the `select!` runs again | macro expansion | control flow | CR | 5 | none |
 | CH-7 | `select.rs:48`, `96`, `110` | An arm with a pattern that can fail to match | A message that does not match is received and dropped | `if let Some($name) = $rx.try_recv()` | data loss | CR | 5 | none |
 | CH-8 | `bounded.rs:122-135` | The last receiver of a bounded channel goes while values are queued and a sender lives | The values are kept until the last sender goes, not dropped as in the unbounded flavor; a queued request that holds the sender of its answer keeps its client waiting | `unbounded.rs:153-164`; the rule of R12 | resource | MC | 4 | none |
-| CH-9 | `bounded.rs:207-218`, `333-348`; `unbounded.rs:201` | `pin()` panics inside a bounded send (every thread ID handed out) and the panic is caught | The slot stays reserved for good; on a rendezvous every later send waits for good | `len` and `sent` are raised before the inner send pins | low-level | CR | 7 | none |
+| CH-9 | `bounded.rs:207-218`, `333-348`; `unbounded.rs:201`; `waitlist.rs:381-385` | `pin()` panics (every thread ID handed out) inside a bounded send, or inside the drop of the last sender or receiver, and the program lives on | The slot stays reserved for good, so an empty channel is full; the waiters are not woken by the end of the channel | `len`, `sent` and the flags are changed before the pin | low-level | CR | 7 | none |
 | CH-10 | `select.rs:77-79` | An arm's body uses its own `Arc`, `Ordering`, `fence` or `Signal` | The macro's imports shadow them: `Ordering::Less` in a body does not compile | `use` items are not hygienic | low-level | CR | 5 | none |
+| CH-11 | `clock.rs:145-166`, `133-135`; `bounded.rs:726-743`; `select.rs:162`, `179-190` | Two receivers of one `after` channel: one takes the message between the other's look for the end and its look for the due time | The other's `recv`, `recv_async` or `select!` waits for good, on a channel that is disconnected | the due word is loaded once for each question, and `due()` answers `None` both for "never" and for "taken" | concurrency | MC | 6 | none |
 
 ## 7. Reference pointers
 

@@ -19,11 +19,12 @@
       "location": [
         "kovan-channel/src/flavors/bounded.rs:244-257",
         "kovan-channel/src/flavors/bounded.rs:359-375",
-        "kovan-channel/src/flavors/bounded.rs:514-521"
+        "kovan-channel/src/flavors/bounded.rs:509-521",
+        "kovan-channel/src/waitlist.rs:287-336"
       ],
-      "trigger": "Two sends under way on bounded(0)",
+      "trigger": "Two sends under way on bounded(0), and one receive: the second send waits for its value to be taken before the first does (the slot is given back before the value is counted), or notify_one's scan ends at the second send's entry and passes the first's over",
       "wrong_behavior": "The wakeup for one send's value goes to another send, which waits again and passes nothing on; the send whose value was taken stays parked until another receive or a disconnection",
-      "evidence": "the wait is for taken > ticket, a condition of one sender; notify_one wakes the oldest entry (waitlist.rs:284-336)",
+      "evidence": "the wait is for taken > ticket, a condition of one sender; notify_one wakes one entry, the oldest it saw (waitlist.rs:287-336), and the argument for its early stop (292-297) needs an event that any waiter can take",
       "category": "concurrency",
       "verification": "MC",
       "scenario": "2",
@@ -118,11 +119,12 @@
       "location": [
         "kovan-channel/src/flavors/bounded.rs:207-218",
         "kovan-channel/src/flavors/bounded.rs:333-348",
-        "kovan-channel/src/flavors/unbounded.rs:201"
+        "kovan-channel/src/flavors/unbounded.rs:201",
+        "kovan-channel/src/waitlist.rs:381-385"
       ],
-      "trigger": "pin() panics inside a bounded send (every thread ID handed out) and the panic is caught",
-      "wrong_behavior": "The slot stays reserved for good; on a rendezvous every later send waits for good",
-      "evidence": "len and sent are raised before the inner send pins",
+      "trigger": "pin() panics (every thread ID handed out) inside a bounded send, or inside the drop of the last sender or receiver, and the program lives on",
+      "wrong_behavior": "The slot stays reserved for good, so an empty channel is full; the waiters are not woken by the end of the channel",
+      "evidence": "len, sent and the flags are changed before the pin",
       "category": "low-level",
       "verification": "CR",
       "scenario": "7",
@@ -139,6 +141,23 @@
       "category": "low-level",
       "verification": "CR",
       "scenario": "5",
+      "known": null
+    },
+    {
+      "id": "CH-11",
+      "location": [
+        "kovan-channel/src/flavors/clock.rs:145-166",
+        "kovan-channel/src/flavors/clock.rs:133-135",
+        "kovan-channel/src/flavors/bounded.rs:726-743",
+        "kovan-channel/src/select.rs:162",
+        "kovan-channel/src/select.rs:179-190"
+      ],
+      "trigger": "Two receivers of one after channel: one takes the message between the other's look for the end and its look for the due time",
+      "wrong_behavior": "The other's recv, recv_async or select! waits for good, on a channel that is disconnected",
+      "evidence": "the due word is loaded once for each question, and due() answers None both for never and for taken",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "6",
       "known": null
     }
   ]
