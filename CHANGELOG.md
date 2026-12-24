@@ -128,6 +128,13 @@ Every crate goes to 0.2.7.
   (`a_channel_whose_value_panics_on_drop_drops_the_rest`,
   `a_waiter_that_panics_on_drop_leaves_the_others_dropped`,
   `a_rendezvous_drops_a_parked_value_that_panics`).
+- kovan-queue: with the many-producer sequencer, an alerted consumer stops behind a sequence
+  that was claimed and never published. It was told that events were left, found none it could
+  read and asked again for good, so the drop of a `Producer` that joins its consumers did not
+  return. An alerted consumer that is given nothing to read now looks whether the next sequence
+  is published, and stops if it is not. In 0.2.6 as well. Tests:
+  `kovan-queue/tests/disruptor_shutdown.rs`
+  (`an_alerted_consumer_stops_behind_a_sequence_that_is_never_published`, and its control).
 - kovan-map: the chained `HashMap` is invariant in its key and value types. It was covariant
   although a value goes in through `&self`, so safe code could take a
   `&HashMap<K, for<'a> fn(&'a str)>` for a `&HashMap<K, fn(&'static str)>`, put a function of

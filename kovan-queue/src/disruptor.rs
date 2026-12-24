@@ -311,6 +311,13 @@ impl ProcessingSequenceBarrier {
             .get_highest_published_sequence(sequence, available))
     }
 
+    /// Whether the ring's sequencer has `sequence` published.
+    fn is_published(&self, sequence: i64) -> bool {
+        self.cursor_sequencer
+            .get_highest_published_sequence(sequence, sequence)
+            >= sequence
+    }
+
     /// Returns true if the barrier has been alerted.
     pub fn is_alerted(&self) -> bool {
         self.alerted.load(Ordering::Acquire)
@@ -542,6 +549,16 @@ impl<T> BatchEventProcessor<T> {
         loop {
             match self.barrier.wait_for(next_sequence) {
                 Ok(available_sequence) => {
+                    if next_sequence > available_sequence {
+                        // Nothing to read: with many producers, a sequence that is
+                        // claimed and not published yet. Once alerted, one that is
+                        // still not published was not published before the alert,
+                        // and never may be: the consumer stops here.
+                        if self.barrier.is_alerted() && !self.barrier.is_published(next_sequence) {
+                            break;
+                        }
+                        continue;
+                    }
                     while next_sequence <= available_sequence {
                         // SAFETY: The barrier guarantees that the sequence is available for reading.
                         let event = unsafe { self.ring_buffer.get_unchecked(next_sequence) };
