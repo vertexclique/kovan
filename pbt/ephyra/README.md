@@ -108,6 +108,7 @@ checks each of them, that it reports what it is there to catch included.
 | `late` | Code run while a thread exits, before or after kovan's own thread-local destructors |
 | `lin` | A history of calls on several threads, checked against a sequential model; in 2,000 cases of 2 threads with 2 calls each, 1,034 overlapped on the machine that measured it |
 | `wakers` | A waker that counts its wakes, and an executor with a deadline |
+| `maps` | Both maps behind one trait |
 
 ## Adding a property
 

@@ -25,6 +25,7 @@ pub mod heap;
 pub mod kinds;
 pub mod late;
 pub mod lin;
+pub mod maps;
 pub mod nodes;
 pub mod panics;
 pub mod wakers;

@@ -648,3 +648,31 @@ mod wakers {
         assert_eq!(counting.wakes(), 2);
     }
 }
+
+mod maps {
+    use kovan_map::{HashMap, HopscotchMap};
+    use kovan_pbt_ephyra::hashers::{Chosen, Hashing};
+    use kovan_pbt_ephyra::maps::Subject;
+    use kovan_pbt_ephyra::serial;
+
+    fn a_map_answers_through_the_subject<M: Subject<u64, u64>>() {
+        let name = M::NAME;
+        let map = M::made(128, Hashing::Constant);
+        assert!(map.capacity() >= M::floor_of(128), "{name}");
+        assert_eq!(map.insert(1, 10), None, "{name}");
+        assert_eq!(map.insert(2, 20), None, "{name}");
+        assert_eq!(map.remove(&1), Some(10), "{name}");
+        assert_eq!(map.clone().into_entries(), [(2, 20)], "{name}");
+        map.clear();
+        assert!(map.is_empty(), "{name}: a clear left {:?}", map.entries());
+    }
+
+    #[test]
+    fn every_map_is_a_subject_and_its_clear_empties_it() {
+        let _serial = serial();
+        a_map_answers_through_the_subject::<HashMap<u64, u64>>();
+        a_map_answers_through_the_subject::<HashMap<u64, u64, Chosen>>();
+        a_map_answers_through_the_subject::<HopscotchMap<u64, u64>>();
+        a_map_answers_through_the_subject::<HopscotchMap<u64, u64, Chosen>>();
+    }
+}

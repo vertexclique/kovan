@@ -20,159 +20,11 @@
 
 use ephyra::prelude::*;
 use kovan_map::{HashMap, HopscotchMap};
+use kovan_pbt_ephyra::hashers::Hashing;
+use kovan_pbt_ephyra::maps::{Subject, sorted_entries, sorted_tags, tag, tags};
 use kovan_pbt_ephyra::{Ledger, Tracked, serial, together};
 use std::cell::Cell;
 use std::collections::BTreeMap;
-
-/// The operations the two maps share, on tracked keys and values.
-trait Subject: Sized + Clone + PartialEq + Sync {
-    const NAME: &'static str;
-    fn with_capacity(capacity: usize) -> Self;
-    fn capacity(&self) -> usize;
-    /// Whether the capacity is one the map's documentation allows, `first` being the one it
-    /// was made with.
-    fn capacity_holds(&self, first: usize) -> bool;
-    fn len(&self) -> usize;
-    fn is_empty(&self) -> bool;
-    fn get(&self, key: &Tracked) -> Option<Tracked>;
-    fn contains_key(&self, key: &Tracked) -> bool;
-    fn insert(&self, key: Tracked, value: Tracked) -> Option<Tracked>;
-    fn insert_if_absent(&self, key: Tracked, value: Tracked) -> Option<Tracked>;
-    fn get_or_insert(&self, key: Tracked, value: Tracked) -> Tracked;
-    fn remove(&self, key: &Tracked) -> Option<Tracked>;
-    fn force_remove(&self, key: &Tracked) -> Option<Tracked>;
-    fn remove_if(&self, key: &Tracked, pred: impl FnOnce(&Tracked) -> bool) -> Option<Tracked>;
-    fn compare_and_remove(&self, key: &Tracked, expected: &Tracked) -> Option<Tracked>;
-    fn replace_if(
-        &self,
-        key: Tracked,
-        value: Tracked,
-        pred: impl FnOnce(&Tracked) -> bool,
-    ) -> Result<Tracked, Option<Tracked>>;
-    fn compare_and_swap(
-        &self,
-        key: Tracked,
-        expected: &Tracked,
-        value: Tracked,
-    ) -> Result<Tracked, Option<Tracked>>;
-    fn compute(
-        &self,
-        key: Tracked,
-        f: impl FnOnce(Option<&Tracked>) -> Option<Tracked>,
-    ) -> Option<Tracked>;
-    fn extend(&self, entries: Vec<(Tracked, Tracked)>);
-    fn entries(&self) -> Vec<(Tracked, Tracked)>;
-    fn keys(&self) -> Vec<Tracked>;
-    fn values(&self) -> Vec<Tracked>;
-    /// Empties the map; whether the map has the operation.
-    fn clear(&self) -> bool;
-}
-
-macro_rules! subject {
-    ($map:ident, |$of:ident, $first:ident| $capacity_holds:expr, |$cleared:ident| $clear:expr) => {
-        impl Subject for $map<Tracked, Tracked> {
-            const NAME: &'static str = stringify!($map);
-            fn with_capacity(capacity: usize) -> Self {
-                $map::with_capacity(capacity)
-            }
-            fn capacity(&self) -> usize {
-                $map::capacity(self)
-            }
-            fn capacity_holds(&self, $first: usize) -> bool {
-                let $of = self;
-                $capacity_holds
-            }
-            fn len(&self) -> usize {
-                $map::len(self)
-            }
-            fn is_empty(&self) -> bool {
-                $map::is_empty(self)
-            }
-            fn get(&self, key: &Tracked) -> Option<Tracked> {
-                $map::get(self, key)
-            }
-            fn contains_key(&self, key: &Tracked) -> bool {
-                $map::contains_key(self, key)
-            }
-            fn insert(&self, key: Tracked, value: Tracked) -> Option<Tracked> {
-                $map::insert(self, key, value)
-            }
-            fn insert_if_absent(&self, key: Tracked, value: Tracked) -> Option<Tracked> {
-                $map::insert_if_absent(self, key, value)
-            }
-            fn get_or_insert(&self, key: Tracked, value: Tracked) -> Tracked {
-                $map::get_or_insert(self, key, value)
-            }
-            fn remove(&self, key: &Tracked) -> Option<Tracked> {
-                $map::remove(self, key)
-            }
-            fn force_remove(&self, key: &Tracked) -> Option<Tracked> {
-                $map::force_remove(self, key)
-            }
-            fn remove_if(
-                &self,
-                key: &Tracked,
-                pred: impl FnOnce(&Tracked) -> bool,
-            ) -> Option<Tracked> {
-                $map::remove_if(self, key, pred)
-            }
-            fn compare_and_remove(&self, key: &Tracked, expected: &Tracked) -> Option<Tracked> {
-                $map::compare_and_remove(self, key, expected)
-            }
-            fn replace_if(
-                &self,
-                key: Tracked,
-                value: Tracked,
-                pred: impl FnOnce(&Tracked) -> bool,
-            ) -> Result<Tracked, Option<Tracked>> {
-                $map::replace_if(self, key, value, pred)
-            }
-            fn compare_and_swap(
-                &self,
-                key: Tracked,
-                expected: &Tracked,
-                value: Tracked,
-            ) -> Result<Tracked, Option<Tracked>> {
-                $map::compare_and_swap(self, key, expected, value)
-            }
-            fn compute(
-                &self,
-                key: Tracked,
-                f: impl FnOnce(Option<&Tracked>) -> Option<Tracked>,
-            ) -> Option<Tracked> {
-                $map::compute(self, key, f)
-            }
-            fn extend(&self, entries: Vec<(Tracked, Tracked)>) {
-                $map::extend(self, entries)
-            }
-            fn entries(&self) -> Vec<(Tracked, Tracked)> {
-                self.iter().collect()
-            }
-            fn keys(&self) -> Vec<Tracked> {
-                $map::keys(self).collect()
-            }
-            fn values(&self) -> Vec<Tracked> {
-                $map::values(self).collect()
-            }
-            fn clear(&self) -> bool {
-                let $cleared = self;
-                $clear
-            }
-        }
-    };
-}
-
-// "It grows when its load passes 3/4 and shrinks below 1/4, never under its initial capacity."
-subject!(HashMap, |map, first| map.capacity() >= first, |_map| false);
-// Open addressing: an entry has a slot.
-subject!(
-    HopscotchMap,
-    |map, _first| map.capacity() >= map.len(),
-    |map| {
-        HopscotchMap::clear(map);
-        true
-    }
-);
 
 #[derive(Debug, Clone, Copy, Arbitrary)]
 struct Key(#[ephyra(gen = gens::int(0u16..=1023))] u16);
@@ -238,29 +90,6 @@ struct Case {
     ops: Vec<Op>,
 }
 
-fn tag(value: Option<Tracked>) -> Option<u64> {
-    value.map(|value| value.tag())
-}
-
-fn tags(result: Result<Tracked, Option<Tracked>>) -> Result<u64, Option<u64>> {
-    result.map(|value| value.tag()).map_err(tag)
-}
-
-fn sorted_tags(values: Vec<Tracked>) -> Vec<u64> {
-    let mut tags: Vec<u64> = values.iter().map(Tracked::tag).collect();
-    tags.sort_unstable();
-    tags
-}
-
-fn sorted_entries(entries: Vec<(Tracked, Tracked)>) -> Vec<(u64, u64)> {
-    let mut tags: Vec<(u64, u64)> = entries
-        .iter()
-        .map(|(key, value)| (key.tag(), value.tag()))
-        .collect();
-    tags.sort_unstable();
-    tags
-}
-
 /// What a run of a case reached: the generator is checked against it.
 #[derive(Default)]
 struct Reached {
@@ -273,12 +102,12 @@ struct Reached {
     computed_on_an_absent_key: bool,
 }
 
-fn follows_a_std_map<M: Subject>(case: &Case) -> Reached {
+fn follows_a_std_map<M: Subject<Tracked, Tracked>>(case: &Case) -> Reached {
     let _serial = serial();
     let ledger = Ledger::new();
     let make = |tag: u64| ledger.make(tag);
     let key_of = |Key(key): Key| u64::from(key % case.keys);
-    let map = M::with_capacity(case.capacity);
+    let map = M::made(case.capacity, Hashing::Identity);
     let first_capacity = map.capacity();
     let mut model: BTreeMap<u64, u64> = BTreeMap::new();
     let mut reached = Reached::default();
@@ -468,9 +297,8 @@ fn follows_a_std_map<M: Subject>(case: &Case) -> Reached {
                 );
             }
             Op::ClearMap => {
-                if map.clear() {
-                    model.clear();
-                }
+                map.clear();
+                model.clear();
             }
             Op::RemoveAll => {
                 for (key, value) in std::mem::take(&mut model) {
@@ -518,7 +346,7 @@ fn a_hopscotch_map_follows_a_std_map(case: Case) {
 
 /// The cases are worth running only if they reach what the properties are about: tables
 /// that grow and shrink, conditions that hold and that refuse, both sides of `compute`.
-fn the_cases_reach<M: Subject>() {
+fn the_cases_reach<M: Subject<Tracked, Tracked>>() {
     let mut reached = Reached::default();
     let cases = any::<Case>();
     let mut source = Source::new(7, 100);
@@ -581,11 +409,15 @@ struct Crowd {
     threads: Vec<Vec<Own>>,
 }
 
-fn threads_on_keys_of_their_own_each_see_the_map_they_would_see_alone<M: Subject>(crowd: Crowd) {
+fn threads_on_keys_of_their_own_each_see_the_map_they_would_see_alone<
+    M: Subject<Tracked, Tracked>,
+>(
+    crowd: Crowd,
+) {
     let _serial = serial();
     let ledger = Ledger::new();
     let make = |tag: u64| ledger.make(tag);
-    let map = M::with_capacity(crowd.capacity);
+    let map = M::made(crowd.capacity, Hashing::Identity);
     let name = M::NAME;
 
     let models = together(crowd.threads, |thread, ops| {
@@ -677,12 +509,12 @@ fn threads_on_keys_of_their_own_each_see_the_hopscotch_map_they_would_see_alone(
 
 const SHARED_KEYS: u16 = 4;
 
-fn every_increment_of_a_shared_key_is_counted<M: Subject>(bumps: Vec<Vec<Key>>) {
+fn every_increment_of_a_shared_key_is_counted<M: Subject<Tracked, Tracked>>(bumps: Vec<Vec<Key>>) {
     let _serial = serial();
     let ledger = Ledger::new();
     let make = |tag: u64| ledger.make(tag);
     let key_of = |Key(key): Key| u64::from(key % SHARED_KEYS);
-    let map = M::with_capacity(1);
+    let map = M::made(1, Hashing::Identity);
     let name = M::NAME;
     let mut expected: BTreeMap<u64, u64> = BTreeMap::new();
     for key in bumps.iter().flatten() {
@@ -725,11 +557,14 @@ fn every_increment_of_a_shared_key_of_a_hopscotch_map_is_counted(
     every_increment_of_a_shared_key_is_counted::<HopscotchMap<Tracked, Tracked>>(bumps);
 }
 
-fn one_of_the_threads_racing_for_an_absent_key_inserts_it<M: Subject>(threads: usize, keys: u64) {
+fn one_of_the_threads_racing_for_an_absent_key_inserts_it<M: Subject<Tracked, Tracked>>(
+    threads: usize,
+    keys: u64,
+) {
     let _serial = serial();
     let ledger = Ledger::new();
     let make = |tag: u64| ledger.make(tag);
-    let map = M::with_capacity(1);
+    let map = M::made(1, Hashing::Identity);
     let name = M::NAME;
 
     // What each thread got for each key: `None` when it inserted, the value it found otherwise.
