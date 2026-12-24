@@ -102,7 +102,8 @@ Every crate goes to 0.2.7.
   lists pinned, and so did the drop of the last receiver when it emptied the queue, so with every
   thread ID in use a channel dropped on a thread that had none panicked. They read without a pin
   now, and the last handle to an unbounded channel drops what is queued along with the channel.
-  A drop that has a waiter to wake, or empties a queue that senders still hold, still pins. Test:
+  A drop that has a waiter to wake, or empties a queue that senders still hold, still pins, and
+  the crate docs name these drops ("Drops and thread IDs"). Test:
   `kovan-channel/tests/no_id.rs` (`a_channel_needs_no_thread_id_to_be_dropped`).
 - kovan-channel: with every thread ID in use, a send on a thread that had none lost more than
   the send. An unbounded send leaked its value, a bounded send and `send_async` kept their slot

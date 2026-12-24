@@ -58,6 +58,17 @@
 //! that needs an exact wakeup awaits `recv_async` or `send_async` with a
 //! waker of its own.
 //!
+//! # Drops and thread IDs
+//!
+//! kovan hands out 65,536 thread IDs, and a thread takes one the first time
+//! it enters a critical section. With every one in use, on a thread that
+//! holds none, these drops panic, as any operation that enters a critical
+//! section does: the last receiver of an unbounded channel while a sender
+//! lives; the last sender, or the last receiver of a bounded channel, while
+//! a thread or task is registered to wait; and a send or receive future
+//! dropped while it is registered to wait. A channel whose last handle goes
+//! with no waiter registered is dropped without a thread ID.
+//!
 //! # Safety
 //!
 //! This crate uses `unsafe` code internally for performance and to interface with the Kovan memory

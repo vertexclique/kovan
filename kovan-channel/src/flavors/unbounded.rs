@@ -132,6 +132,8 @@ impl<T: 'static> Clone for Sender<T> {
     }
 }
 
+/// May need a thread ID: the drop of the last sender while receivers wait
+/// ("Drops and thread IDs" in the crate docs).
 impl<T: 'static> Drop for Sender<T> {
     fn drop(&mut self) {
         if self.inner.sender_count.fetch_sub(1, Ordering::AcqRel) == 1 {
@@ -159,6 +161,8 @@ impl<T: 'static> Clone for Receiver<T> {
     }
 }
 
+/// May need a thread ID: the drop of the last receiver while a sender lives
+/// ("Drops and thread IDs" in the crate docs).
 impl<T: 'static> Drop for Receiver<T> {
     fn drop(&mut self) {
         if self.inner.receiver_count.fetch_sub(1, Ordering::AcqRel) == 1 {
@@ -608,7 +612,8 @@ impl<T: 'static> Receiver<T> {
         }
 
         // Dropped while pending: its entry must not take a wakeup meant for
-        // a receiver that waits.
+        // a receiver that waits. May need a thread ID ("Drops and thread IDs"
+        // in the crate docs).
         impl<'a, T: 'static> Drop for RecvFuture<'a, T> {
             fn drop(&mut self) {
                 self.wait.finish(&self.receiver.inner.receivers);
