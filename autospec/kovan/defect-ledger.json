@@ -11,7 +11,21 @@
       "category": "concurrency",
       "verification": "MC",
       "scenario": "1",
-      "known": null
+      "known": null,
+      "fixed": {
+        "commit": "1d063ea",
+        "tests": [
+          "kovan/tests/id_exhaustion.rs: a_pin_that_found_no_id_leaves_the_thread_as_it_was"
+        ],
+        "holds_in": [
+          "MC_hunt_guard_exhaustion",
+          "MC_hunt_guard_exhaustion_free"
+        ],
+        "found_before_the_fix_by": [
+          "MC_seeded_pin_count_kept",
+          "MC_seeded_pin_count_kept_free"
+        ]
+      }
     },
     {
       "id": "D-2",
@@ -25,7 +39,25 @@
       "category": "concurrency",
       "verification": "MC",
       "scenario": "1",
-      "known": null
+      "known": null,
+      "fixed": {
+        "commit": "1d063ea",
+        "tests": [
+          "kovan/tests/guard_outlives_exit.rs: a_guard_kept_past_the_exit_holds_the_value_it_loads_there",
+          "kovan/tests/guard_outlives_exit.rs: a_value_loaded_before_the_exit_stays_allocated_after_it",
+          "kovan/tests/guard_outlives_exit.rs: the_exit_submits_what_a_thread_with_a_live_guard_retired",
+          "kovan/src/guard/tests/held.rs: the_exit_leaves_the_section_of_a_live_guard_in_place",
+          "kovan/src/guard/tests/held.rs: the_exit_submits_the_batch_of_a_thread_whose_guard_is_live"
+        ],
+        "holds_in": [
+          "MC_hunt_guard_exit",
+          "MC_hunt_guard_exit_retire"
+        ],
+        "found_before_the_fix_by": [
+          "MC_seeded_exit_ends_section",
+          "MC_seeded_exit_ends_section_free"
+        ]
+      }
     },
     {
       "id": "D-3",
@@ -39,7 +71,22 @@
       "category": "concurrency",
       "verification": "MC",
       "scenario": "1",
-      "known": null
+      "known": null,
+      "fixed": {
+        "commit": "1d063ea",
+        "tests": [
+          "kovan/tests/guard_outlives_exit.rs: a_pin_after_the_exit_outlives_the_drop_of_a_guard_from_before_it",
+          "kovan/src/guard/tests/held.rs: a_pin_beside_a_guard_that_outlived_the_exit_shares_its_section"
+        ],
+        "holds_in": [
+          "MC_hunt_guard_exit_late",
+          "MC_hunt_guard_exit"
+        ],
+        "found_before_the_fix_by": [
+          "MC_seeded_exit_ends_section_late",
+          "MC_seeded_exit_ends_section_late_free"
+        ]
+      }
     },
     {
       "id": "D-4",
@@ -52,7 +99,22 @@
       "category": "low-level",
       "verification": "CR",
       "scenario": null,
-      "known": null
+      "known": null,
+      "fixed": {
+        "commit": "1d063ea",
+        "tests": [
+          "kovan/tests/id_exhaustion.rs: a_retire_and_a_flush_need_no_thread_id",
+          "kovan/tests/id_exhaustion.rs: a_thread_with_no_id_stamps_births_with_the_epoch_others_reached"
+        ],
+        "holds_in": [
+          "MC_noid",
+          "MC_noid_late"
+        ],
+        "found_before_the_fix_by": [
+          "MC_seeded_retire_claim_panics",
+          "MC_seeded_flush_claim_panics"
+        ]
+      }
     },
     {
       "id": "D-5",
@@ -66,7 +128,138 @@
       "category": "low-level",
       "verification": "CR",
       "scenario": null,
-      "known": null
+      "known": null,
+      "fixed": {
+        "commit": "1d063ea",
+        "tests": [
+          "kovan/tests/id_exhaustion.rs: a_thread_that_retired_exits_with_no_id_left",
+          "kovan/tests/id_exhaustion.rs: a_retire_after_the_exit_needs_no_thread_id"
+        ],
+        "holds_in": [
+          "MC_hunt_exit_exhaustion",
+          "MC_noid",
+          "MC_noid_late"
+        ],
+        "found_before_the_fix_by": [
+          "MC_seeded_exit_claim_panics"
+        ]
+      }
+    },
+    {
+      "id": "D-6",
+      "location": [
+        "kovan/src/slot.rs:789-813"
+      ],
+      "trigger": "Every thread ID has been handed out; a claim sees one released ID in a word and, before it takes it, another ID is released and a third thread takes the one it saw",
+      "wrong_behavior": "The claim's one pass takes nothing, no ID is left that was never handed out, and it panics \"exceeded maximum thread count\" with an ID free",
+      "evidence": "slot.rs:789-813: the loads of the pass at 792, the fetch_and at 799, the panic at 809-813",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "4",
+      "known": null,
+      "fixed": {
+        "commit": "a4fc2de",
+        "tests": [
+          "kovan/src/slot/tests/claim.rs: an_id_released_while_the_pass_lost_the_one_it_saw_is_claimed",
+          "kovan/src/slot/tests/claim.rs: a_pass_over_a_part_of_the_ids_does_not_end_the_claim",
+          "kovan/src/slot/tests/claim.rs: the_pass_repeats_while_other_threads_take_what_it_saw",
+          "kovan/src/slot/tests/claim.rs: a_claim_finds_an_id_whenever_one_is_free_in_its_word",
+          "kovan/src/slot/tests/claim.rs: with_every_id_in_use_the_claim_finds_none",
+          "kovan/src/slot/tests/claim.rs: released_ids_are_claimed_once_each"
+        ],
+        "holds_in": [
+          "MC_hunt_id_stale",
+          "MC_hunt_id_shared",
+          "MC_hunt_id_apart"
+        ],
+        "found_before_the_fix_by": [
+          "MC_seeded_one_pass_claim"
+        ]
+      }
+    },
+    {
+      "id": "D-7",
+      "location": [
+        "the first form of the fix of D-5, never released: Handle::cleanup"
+      ],
+      "trigger": "A thread with no ID exits with every ID in use; a destructor that its exit runs claims an ID given back meanwhile; the thread retires a value in a later thread-local destructor",
+      "wrong_behavior": "The exit gave that ID back and left the handle marked as owing an exit (late), so the value goes into a batch that nothing submits: it is never freed",
+      "evidence": "confirmed-bugs.md, entry 7, which quotes the code",
+      "category": "low-level",
+      "verification": "MC",
+      "scenario": "2",
+      "known": null,
+      "fixed": {
+        "commit": "1d063ea",
+        "tests": [
+          "kovan/tests/id_exhaustion.rs: an_id_claimed_inside_the_exit_is_given_back_by_it"
+        ],
+        "holds_in": [
+          "MC_hunt_exit_noid_late"
+        ],
+        "found_before_the_fix_by": [
+          "MC_seeded_exit_stays_owed"
+        ]
+      }
+    },
+    {
+      "id": "D-8",
+      "location": [
+        "kovan/src/guard.rs:1846-1870"
+      ],
+      "trigger": "A destructor that the thread's exit runs pins and its guard is not dropped before the exit ends; the thread pins again in a later thread-local destructor",
+      "wrong_behavior": "The exit gives the ID back with the slot active and the pin count raised: every later pin of the thread is a nested one that enters nothing, so what its guards load can be freed under them",
+      "evidence": "guard.rs:1846-1870 (the release does not look at the pin count), 632-638 (a nested pin enters nothing)",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "5",
+      "known": null,
+      "fixed": {
+        "commit": "1d063ea",
+        "tests": [
+          "kovan/tests/guard_outlives_exit.rs: a_guard_a_destructor_of_the_exit_never_dropped_keeps_the_threads_id",
+          "kovan/tests/id_exhaustion.rs: a_guard_forgotten_inside_the_exit_of_a_thread_with_no_id_keeps_its_section",
+          "kovan/src/guard/tests/held.rs: a_guard_a_destructor_of_the_exit_keeps_holds_its_section"
+        ],
+        "holds_in": [
+          "MC_hunt_exit_forgotten",
+          "MC_hunt_exit_forgotten_free"
+        ],
+        "found_before_the_fix_by": [
+          "MC_seeded_exit_drops_kept",
+          "MC_seeded_exit_drops_kept_id",
+          "MC_seeded_exit_drops_kept_free"
+        ]
+      }
+    },
+    {
+      "id": "D-9",
+      "location": [
+        "kovan/src/guard.rs:482-487",
+        "kovan/src/guard.rs:1792-1809"
+      ],
+      "trigger": "In a section that began after the thread's exit, a destructor that a flush or a retire of that thread runs drops the section's last guard",
+      "wrong_behavior": "The drop runs the exit there and then: the ID is given back while the flush goes on with it, and another thread can have it by then; the flush uses it for the helper slots of an epoch advance. No visible effect was produced",
+      "evidence": "guard.rs:482-487 (leave runs cleanup wherever the drop happens), 1785-1786 and 1792-1809 (place_all goes on with the ID it was given)",
+      "category": "concurrency",
+      "verification": "CR",
+      "scenario": "5",
+      "known": null,
+      "fixed": {
+        "commit": "1d063ea",
+        "tests": [
+          "kovan/src/guard/tests/held.rs: a_last_guard_dropped_inside_a_flush_leaves_the_exit_to_its_end",
+          "kovan/src/guard/tests/held.rs: a_last_guard_dropped_inside_a_retire_leaves_the_exit_to_its_end"
+        ],
+        "holds_in": [
+          "MC_owed_exit",
+          "MC_owed_exit_beside"
+        ],
+        "found_before_the_fix_by": [
+          "MC_seeded_exit_inside",
+          "MC_seeded_exit_inside_id"
+        ]
+      }
     }
   ]
 }

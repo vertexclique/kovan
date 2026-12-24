@@ -4,6 +4,10 @@ Status: REPRODUCED, with one stop added to a private copy of the crate. The full
 entry 6 of `../../confirmed-bugs.md`; the machine-readable record is `issue.json` beside
 this file.
 
+Fixed in `a4fc2de`. What follows is the record of how it was found and confirmed, on
+`8eba37a`. `MC_hunt_id_stale` holds on the code as it is; `MC_seeded_one_pass_claim` finds
+the defect in the model of the code before.
+
 ## How it was found
 
 Not by reading the code. A configuration of the model that was expected to pass (two

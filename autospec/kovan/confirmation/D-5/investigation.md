@@ -3,6 +3,10 @@
 Status: REPRODUCED. The full record is entry 5 of `../../confirmed-bugs.md`; the machine-readable
 record is `issue.json` beside this file.
 
+Fixed in `1d063ea`. What follows is the record of how it was found and confirmed, on
+`8eba37a`. `MC_hunt_exit_exhaustion` holds on the code as it is;
+`MC_seeded_exit_claim_panics` finds the defect in the model of the code before.
+
 ## Novelty
 
 Prior reports: the repository's 4 issues (#50, #26, #23, #12), its 49 pull requests by keyword, the regression ledger docs/REGRESSIONS.md (R1, R2, R16, R17), and the comments and tests of kovan/. Titles, bodies and the ledger were searched, not review threads. Keywords: abort, panicked on drop, exit. Nothing found.
