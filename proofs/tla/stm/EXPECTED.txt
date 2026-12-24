@@ -21,6 +21,7 @@ ST_mut_version_before_swap         MC_Stm             violated:AllOrNone
 ST_mut_read_only_not_committed     MC_Stm             violated:HooksRight
 ST_mut_keep_locks_live             MC_Stm             violated:Termination
 ST_mut_stale_read_version          MC_Stm             violated:SoloEnds
+ST_mut_retire_in_publish           MC_Stm             violated:RetireUnlocked
 ST_wit_lock_abort                  MC_Stm             violated:NoLockAbortW
 ST_wit_version_abort               MC_Stm             violated:NoVersionAbortW
 ST_wit_validate_abort              MC_Stm             violated:NoValidateAbortW

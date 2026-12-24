@@ -22,6 +22,11 @@ AllOrNone == "torn" \notin errs
 \* The rollback hooks never run for a transaction that committed, and the commit hooks run
 \* after every lock is released.
 HooksRight == "hooks" \notin errs
+\* A commit drops its write entries, each retiring the node it replaced and releasing its
+\* reference to the variable, only once it holds no lock: kovan runs the destructors of retired
+\* values inside a retire, and one that runs a transaction on a variable this commit still held
+\* locked would retry for good, on the thread that would release the lock.
+RetireUnlocked == "retire_locked" \notin errs
 \* A variable's lock bit is set exactly while one committer holds it.
 LockOwned ==
     /\ \A x \in Vars : lk[x] <=> \E t \in Threads : x \in lkd[t]

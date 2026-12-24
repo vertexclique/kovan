@@ -141,6 +141,14 @@ Every crate goes to 0.2.7.
   apart, so with every thread ID in use on a thread that held none it panicked and left the map's
   entries and table allocated. The owning iterators read through exclusive access now and hold no
   guard. Test: `kovan-map/tests/no_id.rs`.
+- kovan-stm: a destructor that ran a transaction could hang its thread and every transaction on
+  the variables of a commit. A commit retired the value it replaced before it unlocked the
+  variable, with the variables after it locked too; kovan may run destructors inside that
+  retire, and a transaction of a destructor on one of them retried for good. A commit now
+  publishes and unlocks every variable first, and retires what it replaced after. Present in
+  0.2.6. Tests: `kovan-stm/tests/commit_order.rs`
+  (`a_destructor_that_runs_a_transaction_ends`,
+  `a_retire_of_a_commit_finds_every_variable_published_and_unlocked`).
 
 ### Added
 

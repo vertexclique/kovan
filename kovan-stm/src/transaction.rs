@@ -6,6 +6,7 @@ use alloc::collections::BTreeMap;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::any::Any;
+use core::mem::ManuallyDrop;
 use core::sync::atomic::Ordering;
 use kovan::{Guard, Shared, alloc_node, retire_node};
 
@@ -39,48 +40,74 @@ struct ReadEntry {
 /// Type erasure lets one write set hold the writes of variables of different types. The
 /// entry owns the value until commit moves it into the node it publishes, or until the
 /// transaction rolls back and drops it: either way the value is dropped exactly once.
+/// After the commit it owns the node the value replaced, and retires it when dropped:
+/// the commit drops its write set only once every variable is published and unlocked,
+/// since the retire may run destructors, which may run transactions.
 trait PendingWrite: Send {
-    /// The value, for the transaction's own reads of the variable.
+    /// The value, for the transaction's own reads of the variable. Not after `publish`.
     fn value(&self) -> &dyn Any;
     /// The variable's version lock.
     fn lock(&self) -> &AtomicU64;
-    /// Publishes the value in a new node, retires the node it replaces, and releases the
-    /// variable's lock with `version`.
-    fn commit(self: Box<Self>, version: u64);
+    /// Publishes the value in a new node and releases the variable's lock with `version`.
+    /// The node it replaces is kept until the entry is dropped. Runs no code of the
+    /// program.
+    fn publish(&mut self, version: u64, guard: &Guard);
 }
 
 /// The [`PendingWrite`] of a variable of `T`. Holding the variable's `Arc` keeps its
 /// `version_lock` and `data` alive until the commit, even if every `TVar` handle is gone.
 struct Write<T: Send + Sync + 'static> {
     var: Arc<TVarInner<T>>,
-    value: T,
+    /// Moved out by `publish`, which sets `published` first.
+    value: ManuallyDrop<T>,
+    published: bool,
+    /// The node `publish` replaced; null until then.
+    old: *mut StmNode<T>,
 }
+
+// SAFETY: `old` is null or the node this entry's `publish` unlinked, which the entry alone
+// owns; `T: Send + Sync`.
+unsafe impl<T: Send + Sync + 'static> Send for Write<T> {}
 
 impl<T: Any + Send + Sync + 'static> PendingWrite for Write<T> {
     fn value(&self) -> &dyn Any {
-        &self.value
+        // Called only before `publish`, so the value is here: no check on the read path.
+        &*self.value
     }
 
     fn lock(&self) -> &AtomicU64 {
         &self.var.version_lock
     }
 
-    fn commit(self: Box<Self>, version: u64) {
-        let Write { var, value } = *self;
+    fn publish(&mut self, version: u64, guard: &Guard) {
+        // First, so that the drop never drops a value moved out, whatever unwinds.
+        self.published = true;
+        // SAFETY: with `published` set the entry does not touch the value again, and a
+        // commit publishes an entry once.
+        let value = unsafe { ManuallyDrop::take(&mut self.value) };
         let node = alloc_node(StmNode::new(value));
-        let guard = kovan::pin();
         // SAFETY: a fresh node, published here once.
-        let old = var
+        let old = self
+            .var
             .data
-            .swap(unsafe { Shared::from_raw(node) }, Ordering::AcqRel, &guard);
-        if !old.is_null() {
-            // SAFETY: unlinked by the swap, which only this committer (holding the
-            // variable's lock) makes; every node of `data` comes from `alloc_node`, and
-            // `StmNode` is #[repr(C)] with its RetiredNode at offset 0.
-            unsafe { retire_node(old.as_raw()) };
-        }
+            .swap(unsafe { Shared::from_raw(node) }, Ordering::AcqRel, guard);
+        self.old = old.as_raw();
         // Release: a reader that sees the new version sees the new node.
-        var.version_lock.store(version, Ordering::Release);
+        self.var.version_lock.store(version, Ordering::Release);
+    }
+}
+
+impl<T: Send + Sync + 'static> Drop for Write<T> {
+    fn drop(&mut self) {
+        if !self.published {
+            // SAFETY: not published, so the value was never moved out.
+            unsafe { ManuallyDrop::drop(&mut self.value) };
+        } else if !self.old.is_null() {
+            // SAFETY: unlinked by the swap of `publish`, which only a committer holding
+            // the variable's lock makes; every node of `data` comes from `alloc_node`,
+            // and `StmNode` is #[repr(C)] with its RetiredNode at offset 0.
+            unsafe { retire_node(self.old) };
+        }
     }
 }
 
@@ -140,7 +167,8 @@ impl<'a> Transaction<'a> {
 
     /// Schedule a side-effect (I/O) to run ONLY if the transaction commits successfully.
     ///
-    /// This closure will run *after* all locks are released.
+    /// This closure will run *after* all locks are released and the replaced values are
+    /// retired.
     pub fn on_commit<F>(&mut self, f: F)
     where
         F: FnOnce() + Send + 'static,
@@ -249,7 +277,9 @@ impl<'a> Transaction<'a> {
         // A second store to the variable replaces (and drops) the first one's value.
         let entry: WriteEntry = Box::new(Write {
             var: Arc::clone(&tvar.0),
-            value: val,
+            value: ManuallyDrop::new(val),
+            published: false,
+            old: core::ptr::null_mut(),
         });
         self.write_set.insert(id, entry);
         Ok(())
@@ -260,7 +290,7 @@ impl<'a> Transaction<'a> {
     pub(crate) fn commit(mut self) -> bool {
         // Because we implement Drop, we cannot move fields out of self directly.
         // We use core::mem::take to ownership of the sets.
-        let write_set = core::mem::take(&mut self.write_set);
+        let mut write_set = core::mem::take(&mut self.write_set);
         let post_commit_hooks = core::mem::take(&mut self.post_commit_hooks);
 
         // 0. Read-only optimization
@@ -354,15 +384,20 @@ impl<'a> Transaction<'a> {
             return false;
         }
 
-        // 4. Commit Writes
-        for (_, entry) in write_set {
-            entry.commit(write_version);
+        // 4. Publish and unlock every variable. No code of the program runs while one
+        // is still locked.
+        for entry in write_set.values_mut() {
+            entry.publish(write_version, self.guard);
         }
 
         // 5. Success
         self.committed = true; // Disable rollback hooks in Drop
 
-        // Run post-commit hooks
+        // 6. With no lock held: retire the replaced values and let go of the variables.
+        // Their destructors may run here, and may run transactions.
+        drop(write_set);
+
+        // 7. Run post-commit hooks
         for hook in post_commit_hooks {
             hook();
         }
