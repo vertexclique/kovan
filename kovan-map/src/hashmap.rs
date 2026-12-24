@@ -181,6 +181,14 @@ impl<K, V> Pending<K, V> {
         }
     }
 
+    #[inline(always)]
+    fn value(&self) -> &V {
+        match self {
+            Self::Parts { value, .. } => value,
+            Self::Built(node) => &node.value,
+        }
+    }
+
     /// The node, allocated the first time an attempt needs it, its `next` set to `next`.
     #[inline]
     fn into_node(self, hash: u64, next: *mut Node<K, V>) -> *mut Node<K, V> {
@@ -401,7 +409,10 @@ where
     /// Linearizable and exact: of the callers racing for an absent key, the
     /// one whose CAS links the key's node gets its own value back, and every
     /// other gets the value it found live (the winner's, unless a later
-    /// write already replaced it). One clone of the value either way.
+    /// write already replaced it). One clone of the value, made before the
+    /// key's node is linked: a call that then loses the key to another call
+    /// drops it and clones the value it finds, and a clone that panics leaves
+    /// the key absent.
     pub fn get_or_insert(&self, key: K, value: V) -> V {
         match self.claim(key, value, V::clone) {
             Claim::Inserted(own) | Claim::Present(own) => own,
@@ -410,10 +421,20 @@ where
 
     /// The conditional insert both `insert_if_absent` and `get_or_insert`
     /// are: link the key's node unless the key is present. `on_insert` reads
-    /// the value this call linked, under its guard.
+    /// the value this call is about to link, before its first attempt. Not
+    /// after: once the node is linked another thread may remove and retire
+    /// it, and this call's guard covers only the nodes born by the epoch it
+    /// published, which a node allocated after a retire of its own walk is
+    /// not.
     fn claim<R>(&self, key: K, value: V, on_insert: impl FnOnce(&V) -> R) -> Claim<R, V> {
+        /// The answer of a claim that links its node, made once.
+        enum Answer<F, R> {
+            Unmade(F),
+            Made(R),
+        }
         let hash = self.hasher.hash_one(&key);
         let mut pending = Pending::Parts { key, value };
+        let mut answer = Answer::Unmade(on_insert);
         let mut backoff = Backoff::new();
         loop {
             let guard = pin();
@@ -426,6 +447,10 @@ where
                 // Present: the node was not deleted when the walk read its `next`.
                 Found::Hit { node, .. } => return Claim::Present(node.value.clone()),
                 Found::Miss { tail } => {
+                    let own = match answer {
+                        Answer::Unmade(on_insert) => on_insert(pending.value()),
+                        Answer::Made(own) => own,
+                    };
                     let node = pending.into_node(hash, core::ptr::null_mut());
                     // Release: a reader that acquires the link sees the node's fields.
                     match tail.compare_exchange(
@@ -436,14 +461,12 @@ where
                         &guard,
                     ) {
                         Ok(_) => {
-                            // SAFETY: this call allocated and linked it under `guard`, which
-                            // keeps it from being freed.
-                            let answer = on_insert(unsafe { &(*node).value });
                             self.landed(table, guard);
-                            return Claim::Inserted(answer);
+                            return Claim::Inserted(own);
                         }
                         Err(_) => {
                             pending = Pending::back(node);
+                            answer = Answer::Made(own);
                             backoff.spin();
                         }
                     }

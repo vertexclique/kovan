@@ -152,6 +152,16 @@ Every crate goes to 0.2.7.
   is published, and stops if it is not. In 0.2.6 as well. Tests:
   `kovan-queue/tests/disruptor_shutdown.rs`
   (`an_alerted_consumer_stops_behind_a_sequence_that_is_never_published`, and its control).
+- kovan-map: `get_or_insert` of the chained `HashMap` clones the value before it links the
+  value's node. It cloned out of the node after the link, when another thread may already have
+  removed and retired the node, and the guard of the call that linked it did not always cover
+  it (a node allocated after a retire of the same walk is born later than the guard's epoch).
+  A clone that panicked there also left an entry in the map that `len` and `is_empty` did not
+  count. Now the node is not read once it is linked, and a clone that panics leaves the key
+  absent. A call that loses the key to another call after its clone drops that clone and
+  clones the value it finds. In 0.2.6 as well. Tests: `kovan-map/tests/get_or_insert_test.rs`
+  (`the_chained_map_clones_its_answer_before_the_key_is_there`,
+  `a_clone_that_panics_in_the_chained_map_leaves_the_key_absent`).
 - kovan-map: the chained `HashMap` is invariant in its key and value types. It was covariant
   although a value goes in through `&self`, so safe code could take a
   `&HashMap<K, for<'a> fn(&'a str)>` for a `&HashMap<K, fn(&'static str)>`, put a function of
