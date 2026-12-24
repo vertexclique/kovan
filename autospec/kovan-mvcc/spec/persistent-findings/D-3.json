@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "id": "D-3",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-mvcc-db65b61",
+  "source_revision": "a1aa601c2fa44ac73de4c68e1274a179233c03f0",
+  "reusable": true,
+  "title": "A Serializable commit misses a weaker-level commit whose record comes after its validation",
+  "cause": "Only Serializable transactions take the commit mutex, and validation looks at commit records, not at locks: a ReadCommitted or RepeatableRead writer that holds a key's lock and already has its commit_ts is invisible to it, and so is one that commits between the validation and the validator's own commit_ts.",
+  "trigger": "A ReadCommitted or RepeatableRead transaction writes a key a Serializable transaction read, and takes its commit_ts before that one's while its record is written after that one's validation.",
+  "consequence": "The Serializable transaction commits over a stale read. A third Serializable transaction can see the writer's version and not the validator's: no serial order explains the three.",
+  "sites": [
+    "kovan-mvcc/src/percolator.rs:Txn::commit_registered"
+  ],
+  "actions": [
+    "CmTs",
+    "SsLock",
+    "SsVal",
+    "CpPut",
+    "BgTs"
+  ],
+  "invariants": [
+    "SerialOrder"
+  ],
+  "premises": [
+    "Serializable is documented as SI plus the detection of serialization anomalies, with no word on the level of the other transactions.",
+    "The crate's own tests expect the writes of default-level transactions to be detected."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    pub fn commit(mut self) -> Result<u64, MvccError> {",
+      "end": "    fn prewrite(&mut self, primary_key: &[u8]) -> Result<(), MvccError> {",
+      "sha256": "5f4698283af34c5cbd285addc5b8fe2cc2141f76d271c98867774efd39b56c1d"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    fn commit_primary(&self, primary_key: &[u8], commit_ts: u64) -> Result<(), MvccError> {",
+      "end": "    fn rollback(&self) {",
+      "sha256": "6dd77893d4e49aeb5030fb3669cd223bfd710e6893303d0686765a241f5f8301"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_state.tla",
+      "sha256": "05c473c0c49d6e1110f308a2444f3813795062bf9aed491a7995d926f519c7d3"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_txn.tla",
+      "sha256": "1e111b5325b5902e1e0f28196639b367c45415b23366cbb4854b7e44a5388288"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_env.tla",
+      "sha256": "7eee3d5a938a57af1b3948d05c7ab8c104ca36106d4b312552842fb24529975c"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla",
+      "sha256": "36b72a766f2783147273fd3583d905b21f54bfa7d7f26677d78389d727b971e5"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla",
+      "sha256": "d390ffdc5763d943a7c498f5d1282c2c33e9718a2c515afa1b1fd46b3c88aa01"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_mixed.cfg",
+      "sha256": "41a3948965908d49a48817937266e1caf918bfb5b18d1caf05244ed7827fa08f"
+    },
+    {
+      "root": "work",
+      "path": "spec/counterexamples/MC_hunt_mixed.txt",
+      "sha256": "af522d817aa1b3ca01e27db07a8e92d30e6d0045db6f9181d0a8426c794a5b93"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmed-bugs.md",
+      "path": "spec/persistent-findings/evidence/D-3/confirmed-bugs.md",
+      "sha256": "c58bb937a41c0e5e511244b96eb8db522f89fadb874eac325663881663b2b471"
+    },
+    {
+      "original": "repro/src/lib.rs",
+      "path": "spec/persistent-findings/evidence/D-3/repro/src/lib.rs",
+      "sha256": "fceb0ee941751af833fad074df9ee536c1ffc35b6cb5a9a5922b34076fdcaf95"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-3/repro/tests/common/mod.rs",
+      "sha256": "c740851dd985df86af93dccc15ef83db57dbd4b35d71b227c746a924241e7945"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-3/repro/results/tally.txt",
+      "sha256": "bc36c61a8b58e84b8332a7c3a5db7ffc3c8ad06453479319214ce10f909b42f5"
+    },
+    {
+      "original": "repro/tests/test_bug3_stale_read_commits.rs",
+      "path": "spec/persistent-findings/evidence/D-3/repro/tests/test_bug3_stale_read_commits.rs",
+      "sha256": "f70b843c9a3045c2bafdb316e4ab0862771e6598b75080480ae31691d7d3ab44"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-3/repro/tests/common/mod.rs",
+      "sha256": "c740851dd985df86af93dccc15ef83db57dbd4b35d71b227c746a924241e7945"
+    },
+    {
+      "original": "repro/tests/controls.rs",
+      "path": "spec/persistent-findings/evidence/D-3/repro/tests/controls.rs",
+      "sha256": "6629337f5da59d6d9b28a684f7f804b8407d9ed31811174e69fc60af8c65aab6"
+    }
+  ]
+}

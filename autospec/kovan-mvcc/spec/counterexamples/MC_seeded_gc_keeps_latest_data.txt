@@ -1,0 +1,45 @@
+Invariant DataPresent is violated
+  1  init
+  2  a1:   off -> bg_reg1           tx.a1.lvl=RR
+  3  a1:   bg_reg1 -> bg_ts         active.a1=0
+  4  a1:   bg_ts -> bg_max          oracle=1; tx.a1.start=1
+  5  a1:   bg_max -> bg_reg2        issued=1
+  6  a1:   bg_reg2 -> run           active.a1=1
+  7  a1:   run -> run               tx.a1.prim=1; tx.a1.buf.1=put
+  8  a1:   run -> pw_lock           tx.a1.flag=TRUE
+  9  a1:   pw_lock -> pw_check      locks.1.t=a1; locks.1.kind=put; locks.1.start=1
+ 10  a1:   pw_check -> pw_data
+ 11  a1:   pw_data -> cm_ts         data.1={1}
+ 12  a1:   cm_ts -> cm_max          oracle=2; tx.a1.commit=2
+ 13  a1:   cm_max -> cp_get         issued=2
+ 14  a1:   cp_get -> cp_put
+ 15  a1:   cp_put -> cp_del         recs.1={[kind=put ts=2 start=1]}; tx.a1.pt=TRUE
+ 16  a1:   cp_del -> cm_inflight    locks.1.t=NULL; locks.1.kind=none; locks.1.start=0
+ 17  a1:   cm_inflight -> cm_unreg
+ 18  a1:   cm_unreg -> done         active.a1=-1
+ 19  a2:   off -> bg_reg1           tx.a2.lvl=RR; tx.a2.tmp=2
+ 20  a2:   bg_reg1 -> bg_ts         active.a2=2
+ 21  a2:   bg_ts -> bg_max          oracle=3; tx.a2.start=3; tx.a2.tmp=0
+ 22  a2:   bg_max -> bg_reg2        issued=3
+ 23  gc:   idle -> walk             gc.bound=3
+ 24  a2:   bg_reg2 -> run           active.a2=3
+ 25  a2:   run -> run               tx.a2.prim=1; tx.a2.buf.1=put
+ 26  a2:   run -> pw_lock           tx.a2.flag=TRUE
+ 27  b1:   off -> bg_reg1           tx.b1.lvl=RR; tx.b1.tmp=3
+ 28  b1:   bg_reg1 -> bg_ts         active.b1=3
+ 29  b1:   bg_ts -> bg_max          oracle=4; tx.b1.start=4; tx.b1.tmp=0
+ 30  b1:   bg_max -> bg_reg2        issued=4
+ 31  b1:   bg_reg2 -> run           active.b1=4
+ 32  b1:   run -> rd_lock           tx.b1.k=1; tx.b1.tmp=4
+ 33  b1:   rd_lock -> rd_rec
+ 34  a2:   pw_lock -> pw_check      locks.1.t=a2; locks.1.kind=put; locks.1.start=3
+ 35  gc:   walk -> walk             gc.seen={a1}
+ 36  a2:   pw_check -> pw_data
+ 37  a2:   pw_data -> cm_ts         data.1={1, 3}
+ 38  gc:   walk -> walk             gc.min=3; gc.seen={a1, a2}
+ 39  gc:   walk -> mark             gc.seen={a1, a2, b1}
+ 40  gc:   mark -> run              gc.top=3; gc.bound=0; gc.min=-1; gc.seen={}; gc.w=3
+ 41  b1:   rd_rec -> rd_data        tx.b1.rec.kind=put; tx.b1.rec.ts=2; tx.b1.rec.start=1
+ 42  gc:   run -> data              gc.k=1; gc.keep=3
+ 43  gc:   data -> run              gc.k=0; gc.keep=0; data.1={3}
+ 44  b1:   rd_data -> run           reads.b1={[k=1 ts=4 val=-1 ver=2]}; tx.b1.k=0; tx.b1.err=StorageError; tx.b1.tmp=0; tx.b1.rec.kind=none; tx.b1.rec.ts=0; tx.b1.rec.start=0

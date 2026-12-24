@@ -1,0 +1,87 @@
+PASS aged-1: all 79 events matched (83 distinct states found)
+PASS aged-2: all 79 events matched (83 distinct states found)
+PASS collect-1: all 542 events matched (986 distinct states found)
+PASS collect-2: all 523 events matched (798 distinct states found)
+PASS external-1: all 853 events matched (3839 distinct states found)
+PASS external-2: all 669 events matched (2197 distinct states found)
+PASS late-1: all 61 events matched (64 distinct states found)
+PASS late-2: all 61 events matched (64 distinct states found)
+PASS levels-1: all 529 events matched (646 distinct states found)
+PASS levels-2: all 527 events matched (544 distinct states found)
+PASS locks-1: all 499 events matched (545 distinct states found)
+PASS locks-2: all 473 events matched (545 distinct states found)
+PASS pinned-1: all 190 events matched (275 distinct states found)
+PASS pinned-2: all 190 events matched (275 distinct states found)
+PASS queued-1: all 50 events matched (55 distinct states found)
+PASS queued-2: all 50 events matched (56 distinct states found)
+PASS skew-1: all 595 events matched (783 distinct states found)
+PASS skew-2: all 585 events matched (813 distinct states found)
+PASS transfer-1: all 719 events matched (866 distinct states found)
+PASS transfer-2: all 724 events matched (1114 distinct states found)
+PASS unwind-1: all 273 events matched (283 distinct states found)
+PASS unwind-2: all 244 events matched (245 distinct states found)
+validate rc=0
+D-1  unwind-1 breaks NoOrphanLock
+D-2  unwind-1 breaks NoOrphanActive
+D-3  late-1 breaks SerialOrder
+D-4  pinned-1 breaks HorizonKept
+D-5  levels-1 breaks NoOrphanInflight
+D-6  locks-1 breaks OneHolder
+D-8  aged-1 breaks SnapshotRead
+findings rc=0
+34 tampered copies in ~/kovan-agents/spec-mvcc-out/tampered
+refused  collect-1.data-removed-other: 75 of 542 events can be matched; there: << "reached",    75,    "of",    542,    [ gc |->          << 8,             [ k |-> 1,               start |-> 128,               event |-> "GcDataCut",               removed |-> 1
+refused  collect-1.keep-other: 57 of 542 events can be matched; there: << "reached",    57,    "of",    542,    [ gc |->          << 7,             [ k |-> 1,               start |-> 96,               event |-> "GcDataKeep",               keep |-> 1,          
+refused  collect-1.removed-other: 56 of 542 events can be matched; there: << "reached",    56,    "of",    542,    [ gc |->          << 6,             [ k |-> 1,               start |-> 94,               event |-> "GcWrites",               removed |-> 1,      
+refused  collect-1.walk-misses-one: 50 of 541 events can be matched; there: << "reached",    50,    "of",    541,    [ gc |-> <<4, [start |-> 85, event |-> "GcMark", w |-> 0, end |-> 85]>>,      old |->          << 10,             [ k |-> 2,               star
+refused  collect-1.watermark-other: 51 of 542 events can be matched; there: << "reached",    51,    "of",    542,    [ gc |-> <<5, [start |-> 85, event |-> "GcMark", w |-> 1, end |-> 85]>>,      old |->          << 10,             [ k |-> 2,               star
+refused  external-1.epoch-other: 33 of 853 events can be matched; there: << "reached",    33,    "of",    853,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1609,               ts |-> 26,               recs |->      
+refused  external-1.horizon-other: 140 of 853 events can be matched; there: << "reached",    140,    "of",    853,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1609,               ts |-> 26,               recs |->  
+refused  external-1.mark-missing: 98 of 852 events can be matched; there: << "reached",    98,    "of",    852,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1609,               ts |-> 26,               recs |->     
+refused  locks-1.claim-was-free: 3 of 499 events can be matched; there: << "reached",    3,    "of",    499,    [ l1 |->          << 1,             [ k |-> 1,               event |-> "Claim",               holder |-> 0,               x |-> 1,               end
+refused  locks-1.insert-over-other: 202 of 499 events can be matched; there: << "reached",    202,    "of",    499,    [ l1 |->          << 74,             [ k |-> 1,               event |-> "Claim",               holder |-> 0,               x |-> 1,          
+refused  locks-1.unlock-other: 8 of 499 events can be matched; there: << "reached",    8,    "of",    499,    [ l1 |->          << 4,             [ k |-> 1,               event |-> "Unlock",               holder |-> 2,               end |-> 11,               s
+refused  skew-1.level-other: 20 of 595 events can be matched; there: << "reached",    20,    "of",    595,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 894,               ts |-> 33,               recs |->           
+refused  skew-1.mutex-kept: 51 of 594 events can be matched; there: << "reached",    51,    "of",    594,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 894,               ts |-> 33,               recs |->            
+refused  skew-1.validation-passed: 144 of 595 events can be matched; there: << "reached",    144,    "of",    595,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 894,               ts |-> 33,               recs |->   
+refused  transfer-1.answer-other: 56 of 719 events can be matched; there: << "reached",    56,    "of",    719,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1126,               ts |-> 34,               recs |->     
+refused  transfer-1.bound-other: 3 of 719 events can be matched; there: << "reached",    3,    "of",    719,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1126,               ts |-> 34,               recs |->        
+refused  transfer-1.commit-ts-other: 270 of 719 events can be matched; there: << "reached",    270,    "of",    719,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1126,               ts |-> 34,               recs |->
+refused  transfer-1.data-missing: 214 of 719 events can be matched; there: << "reached",    214,    "of",    719,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1126,               ts |-> 34,               recs |->   
+refused  transfer-1.final-data-left: 718 of 719 events can be matched; there: << "reached",    718,    "of",    719,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1126,               ts |-> 34,               recs |->
+refused  transfer-1.final-lock: 718 of 719 events can be matched; there: << "reached",    718,    "of",    719,    [ main |->          << 1,             [ locks |-> <<1, 0, 0>>,               start |-> 1126,               ts |-> 34,               recs |->     
+refused  transfer-1.final-record-gone: 718 of 719 events can be matched; there: << "reached",    718,    "of",    719,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1126,               ts |-> 34,               recs |
+refused  transfer-1.final-still-active: 718 of 719 events can be matched; there: << "reached",    718,    "of",    719,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1126,               ts |-> 34,               recs 
+refused  transfer-1.final-still-in-flight: 718 of 719 events can be matched; there: << "reached",    718,    "of",    719,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1126,               ts |-> 34,               re
+refused  transfer-1.issued-other: 24 of 719 events can be matched; there: << "reached",    24,    "of",    719,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1126,               ts |-> 34,               recs |->     
+refused  transfer-1.lock-was-free: 51 of 719 events can be matched; there: << "reached",    51,    "of",    719,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1126,               ts |-> 34,               recs |->    
+refused  transfer-1.lock-was-held: 142 of 719 events can be matched; there: <<"reached", 142, "of", 719, [main |-> <<1, [locks |-> <<0, 0, 0>>, start |-> 1126, ts |-> 34, recs |-> <<<<<<33, 32, "put">>, <<29, 26, "put">>, <<24, 22, "put">>, <<21, 20, "put">>, 
+refused  transfer-1.read-older: 212 of 719 events can be matched; there: << "reached",    212,    "of",    719,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1126,               ts |-> 34,               recs |->     
+refused  transfer-1.read-past-lock: 85 of 719 events can be matched; there: << "reached",    85,    "of",    719,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1126,               ts |-> 34,               recs |->   
+refused  transfer-1.record-missed: 151 of 719 events can be matched; there: << "reached",    151,    "of",    719,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1126,               ts |-> 34,               recs |->  
+refused  transfer-1.secondary-stays-locked: 274 of 718 events can be matched; there: << "reached",    274,    "of",    718,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1126,               ts |-> 34,               r
+refused  transfer-1.timestamp-other: 23 of 719 events can be matched; there: << "reached",    23,    "of",    719,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1126,               ts |-> 34,               recs |->  
+refused  transfer-1.unlock-before-record: 270 of 719 events can be matched; there: << "reached",    270,    "of",    719,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1126,               ts |-> 34,               rec
+refused  transfer-1.value-other: 215 of 719 events can be matched; there: << "reached",    215,    "of",    719,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1126,               ts |-> 34,               recs |->    
+refused  unwind-1.no-unwinding: 271 of 272 events can be matched; there: << "reached",    271,    "of",    272,    [ main |->          << 1,             [ locks |-> <<10, 10, 0>>,               start |-> 467,               ts |-> 18,               recs |->    
+refused  blind_prewrite-transfer-1: 171 of 751 events can be matched; there: << "reached",    171,    "of",    751,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1183,               ts |-> 38,               recs |-> 
+refused  blind_prewrite-transfer-2: 135 of 756 events can be matched; there: << "reached",    135,    "of",    756,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1174,               ts |-> 39,               recs |-> 
+refused  cap_answers_now-external-1: 703 of 830 events can be matched; there: << "reached",    703,    "of",    830,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1299,               ts |-> 27,               recs |->
+refused  cap_answers_now-external-2: 400 of 464 events can be matched; there: << "reached",    400,    "of",    464,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 814,               ts |-> 27,               recs |-> 
+refused  cuts_one_more-collect-1: 207 of 510 events can be matched; there: <<"reached", 207, "of", 510, [gc |-> <<58, [k |-> 1, start |-> 306, event |-> "GcWrites", removed |-> 2, end |-> 307]>>, old |-> <<31, [k |-> 1, holder |-> 0, lstart |-> 0, start |-> 32
+refused  cuts_one_more-collect-2: 179 of 523 events can be matched; there: << "reached",    179,    "of",    523,    [ gc |->          << 43,             [ k |-> 1,               start |-> 242,               event |-> "GcWrites",               removed |-> 2,  
+refused  late_register-transfer-1: 3 of 694 events can be matched; there: << "reached",    3,    "of",    694,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1027,               ts |-> 32,               recs |->      
+refused  late_register-transfer-2: 3 of 726 events can be matched; there: << "reached",    3,    "of",    726,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1059,               ts |-> 34,               recs |->      
+refused  no_mutex-queued-1: 31 of 51 events can be matched; there: << "reached",    31,    "of",    51,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 90,               ts |-> 5,               recs |-> <<<<>>, <<<<3, 
+refused  no_mutex-queued-2: 31 of 51 events can be matched; there: << "reached",    31,    "of",    51,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 84,               ts |-> 5,               recs |-> <<<<>>, <<<<3, 
+refused  read_past_lock-transfer-1: 195 of 703 events can be matched; there: << "reached",    195,    "of",    703,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1069,               ts |-> 35,               recs |-> 
+refused  read_past_lock-transfer-2: 123 of 713 events can be matched; there: << "reached",    123,    "of",    713,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1114,               ts |-> 34,               recs |-> 
+refused  rollback_keeps_data-queued-1: 49 of 50 events can be matched; there: << "reached",    49,    "of",    50,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 83,               ts |-> 4,               recs |-> <<<<
+refused  rollback_keeps_data-queued-2: 49 of 50 events can be matched; there: << "reached",    49,    "of",    50,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 82,               ts |-> 4,               recs |-> <<<<
+refused  secondaries_first-transfer-1: 51 of 729 events can be matched; there: << "reached",    51,    "of",    729,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1100,               ts |-> 34,               recs |->
+refused  secondaries_first-transfer-2: 56 of 727 events can be matched; there: << "reached",    56,    "of",    727,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1115,               ts |-> 34,               recs |->
+refused  split_claim-locks-1: 3 of 250 events can be matched; there: << "reached",    3,    "of",    250,    [ l1 |->          << 2,             [ k |-> 2,               event |-> "Claim",               holder |-> 3,               x |-> 1,               end |-
+refused  split_claim-locks-2: 3 of 257 events can be matched; there: << "reached",    3,    "of",    257,    [ l1 |->          << 2,             [ k |-> 2,               event |-> "Claim",               holder |-> 2,               x |-> 1,               end |-
+refused  ts_repeats-transfer-1: 8 of 722 events can be matched; there: <<"reached", 8, "of", 722, [main |-> <<1, [locks |-> <<0, 0, 0>>, start |-> 1090, ts |-> 17, recs |-> <<<<<<16, 16, "put">>, <<15, 13, "put">>, <<12, 11, "put">>, <<6, 5, "put">>>>, <<<<16,
+refused  ts_repeats-transfer-2: 12 of 727 events can be matched; there: << "reached",    12,    "of",    727,    [ main |->          << 1,             [ locks |-> <<0, 0, 0>>,               start |-> 1145,               ts |-> 17,               recs |->       
+controls rc=0

@@ -1,0 +1,102 @@
+{
+  "id": "D-1",
+  "title": "A panic inside commit() leaves the transaction's locks, data and registrations for good",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "commit() sets `committed` before its first step, and Drop, the only cleanup when a call unwinds, does nothing for a committed transaction.",
+  "trigger": "The timestamp oracle or a storage of the program's own panics inside commit() (or, for the registration alone, inside the rollback of Drop), and the panic is caught or ends only its thread.",
+  "consequence": "The locks stay: every later read of those keys answers LockConflict and every later write of them fails. The active registration stays: gc_watermark never passes its start_ts again. After the commit point, half of the transaction can be read and the other half is locked.",
+  "sites": [
+    "kovan-mvcc/src/percolator.rs:Txn::commit",
+    "kovan-mvcc/src/percolator.rs:Txn::commit_registered",
+    "kovan-mvcc/src/percolator.rs:Txn::drop"
+  ],
+  "actions": [
+    "OpCommit",
+    "PwLock",
+    "CmTs",
+    "CpPut",
+    "CsPut",
+    "Unwind"
+  ],
+  "invariants": [
+    "NoOrphanLock",
+    "NoOrphanActive",
+    "NoOrphanData",
+    "NoOrphanInflight"
+  ],
+  "premises": [
+    "TimestampOracle::get_timestamp answers a plain u64 and Storage::put_write nothing, so an implementation can report a failure only by a panic.",
+    "No lock has a lifetime and the crate has no resolver."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    pub fn commit(mut self) -> Result<u64, MvccError> {",
+      "end": "    fn prewrite(&mut self, primary_key: &[u8]) -> Result<(), MvccError> {"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    fn prewrite(&mut self, primary_key: &[u8]) -> Result<(), MvccError> {",
+      "end": "    fn commit_primary(&self, primary_key: &[u8], commit_ts: u64) -> Result<(), MvccError> {"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    fn commit_primary(&self, primary_key: &[u8], commit_ts: u64) -> Result<(), MvccError> {",
+      "end": "    fn rollback(&self) {"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    fn rollback(&self) {",
+      "end": "            self.active_txns.unregister(self.txn_id);"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_txn.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_env.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_panic_commit.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/counterexamples/MC_hunt_panic_commit.txt"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_panic_drop.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/counterexamples/MC_hunt_panic_drop.txt"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt",
+    "repro/tests/test_bug1_commit_unwinds.rs",
+    "repro/tests/controls.rs"
+  ]
+}

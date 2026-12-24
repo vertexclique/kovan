@@ -1,0 +1,77 @@
+{
+  "id": "D-3",
+  "title": "A Serializable commit misses a weaker-level commit whose record comes after its validation",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "Only Serializable transactions take the commit mutex, and validation looks at commit records, not at locks: a ReadCommitted or RepeatableRead writer that holds a key's lock and already has its commit_ts is invisible to it, and so is one that commits between the validation and the validator's own commit_ts.",
+  "trigger": "A ReadCommitted or RepeatableRead transaction writes a key a Serializable transaction read, and takes its commit_ts before that one's while its record is written after that one's validation.",
+  "consequence": "The Serializable transaction commits over a stale read. A third Serializable transaction can see the writer's version and not the validator's: no serial order explains the three.",
+  "sites": [
+    "kovan-mvcc/src/percolator.rs:Txn::commit_registered"
+  ],
+  "actions": [
+    "CmTs",
+    "SsLock",
+    "SsVal",
+    "CpPut",
+    "BgTs"
+  ],
+  "invariants": [
+    "SerialOrder"
+  ],
+  "premises": [
+    "Serializable is documented as SI plus the detection of serialization anomalies, with no word on the level of the other transactions.",
+    "The crate's own tests expect the writes of default-level transactions to be detected."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    pub fn commit(mut self) -> Result<u64, MvccError> {",
+      "end": "    fn prewrite(&mut self, primary_key: &[u8]) -> Result<(), MvccError> {"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    fn commit_primary(&self, primary_key: &[u8], commit_ts: u64) -> Result<(), MvccError> {",
+      "end": "    fn rollback(&self) {"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_txn.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_env.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_mixed.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/counterexamples/MC_hunt_mixed.txt"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt",
+    "repro/tests/test_bug3_stale_read_commits.rs",
+    "repro/tests/common/mod.rs",
+    "repro/tests/controls.rs"
+  ]
+}

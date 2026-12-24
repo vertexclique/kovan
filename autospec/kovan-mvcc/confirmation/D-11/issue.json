@@ -1,0 +1,54 @@
+{
+  "id": "D-11",
+  "title": "A transaction that ends on a thread without a kovan thread ID ends the process, or stays registered for good",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "cause": "The first map operation of commit() or of Drop panics in kovan's pin; the transaction's own maps (its write buffer, its read set) are then dropped while unwinding, and the drop of a HopscotchMap pins again. Without such a map the panic reaches the caller and nothing has unregistered the transaction.",
+  "trigger": "A transaction begun on one thread is committed or dropped on another that never used kovan, while all 65,536 thread IDs are in use.",
+  "consequence": "With a buffered write, or at the Serializable level, the process aborts. Without, the registration stays and gc_watermark never passes its start_ts again.",
+  "sites": [
+    "kovan-mvcc/src/percolator.rs:Txn::commit",
+    "kovan-mvcc/src/percolator.rs:Txn::drop",
+    "kovan-map/src/hopscotch.rs:HopscotchMap::drop"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "The panic of a claim without an ID is meant to be caught (the comment at kovan/src/slot.rs:804-805), and is one at every other use of kovan.",
+    "Txn is Send, so it can end on a thread that never used kovan."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    pub fn commit(mut self) -> Result<u64, MvccError> {",
+      "end": "    fn prewrite(&mut self, primary_key: &[u8]) -> Result<(), MvccError> {"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    fn rollback(&self) {",
+      "end": "            self.active_txns.unregister(self.txn_id);"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch.rs",
+      "start": "impl<K, V, S> Drop for HopscotchMap<K, V, S> {",
+      "end": "        kovan::flush_pending();"
+    },
+    {
+      "root": "source",
+      "path": "kovan/src/slot.rs",
+      "start": "        // CAS loop: only increment on success so the counter stays valid",
+      "end": "                \"kovan: exceeded maximum thread count ({})\","
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt",
+    "repro/tests/test_bug11_ends_without_a_thread_id.rs",
+    "repro/tests/controls.rs"
+  ]
+}

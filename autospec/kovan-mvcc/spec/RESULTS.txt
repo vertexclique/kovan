@@ -1,0 +1,115 @@
+# check.sh 4 on 2026-12-24, TLC 2026.11.26 (rev 1138302), 16 threads with other work on the machine. Run in
+# parts. After the first part three things of the model were corrected (changelog.md, round 6): the resolver of
+# dead transactions, what the suggested fix of D-1 does after a panic, and two invariants for the states only
+# that fix reaches. Every configuration with a resolver or with that fix was run after its last correction. 41
+# of the 99 lines are from the first part: MC_hunt_panic_commit, MC_hunt_panic_begin, MC_hunt_mixed,
+# MC_hunt_horizon, MC_hunt_empty_commit, MC_hunt_max_age, MC_hunt_relock, MC_seeded_oracle_load_store,
+# MC_seeded_read_prewritten, MC_seeded_read_ignores_lock, MC_seeded_no_newer_check, MC_seeded_check_before_lock,
+# MC_seeded_no_ssi_lock, MC_seeded_ssi_order, MC_seeded_secondaries_first, MC_seeded_validate_late,
+# MC_seeded_unlock_before_record, MC_seeded_lock_get_then_insert, MC_seeded_gc_keeps_latest_data,
+# MC_seeded_gc_keeps_latest_record, MC_seeded_begin_registers_late, MC_seeded_bound_after_walk,
+# MC_seeded_cap_answers_now, MC_seeded_rollback_keeps_data, MC_seeded_rollback_keeps_lock,
+# MC_seeded_fail_keeps_mutex, MC_seeded_mutex_kept_live, MC_seeded_claim_in_two, MC, MC_ser, MC_any, MC_steps,
+# MC_steps_gc, MC_gc, MC_gc_fresh, MC_gc_keys, MC_standalone, MC_no_epoch, MC_live_mutex, MC_live_premise,
+# MC_locktable. None of these has either. 5 others of the first part were run again at the end, with the same
+# number of distinct states: MC_rivals 360,425, MC_steps_external 9,648, MC_external 1,616,690, MC_fault
+# 1,093,198, MC_live 33,535.
+MC_hunt_panic_commit             as-expected  violated NoOrphanLock; expected NoOrphanLock; 260 distinct states found; 5s
+MC_hunt_panic_drop               as-expected  violated NoOrphanActive; expected NoOrphanActive; 132 distinct states found; 3s
+MC_hunt_panic_begin              as-expected  violated NoOrphanActive; expected NoOrphanActive; 131 distinct states found; 4s
+MC_hunt_mixed                    as-expected  violated SerialOrder; expected SerialOrder; 28300 distinct states found; 9s
+MC_hunt_horizon                  as-expected  violated HorizonKept; expected HorizonKept; 348192 distinct states found; 33s
+MC_hunt_empty_commit             as-expected  violated NoOrphanInflight; expected NoOrphanInflight; 471 distinct states found; 3s
+MC_hunt_max_age                  as-expected  violated SnapshotRead; expected SnapshotRead; 2462534 distinct states found; 128s
+MC_hunt_resolver_live            as-expected  violated HalfCommitLocked; expected HalfCommitLocked; 8918 distinct states found; 6s
+MC_hunt_relock                   as-expected  violated OneHolder; expected OneHolder; 319 distinct states found; 4s
+MC_seeded_oracle_load_store      as-expected  violated TsUnique; expected TsUnique; 185 distinct states found; 3s
+MC_seeded_read_prewritten        as-expected  violated NoDirtyRead; expected NoDirtyRead; 255 distinct states found; 4s
+MC_seeded_read_ignores_lock      as-expected  violated SnapshotRead; expected SnapshotRead; 776 distinct states found; 4s
+MC_seeded_no_newer_check         as-expected  violated FirstCommitterWins; expected FirstCommitterWins; 159 distinct states found; 3s
+MC_seeded_check_before_lock      as-expected  violated NoLostUpdate; expected NoLostUpdate; 6388 distinct states found; 5s
+MC_seeded_no_ssi_lock            as-expected  violated SerialOrder; expected SerialOrder; 520532 distinct states found; 18s
+MC_seeded_ssi_order              as-expected  violated SerialAtCommit; expected SerialAtCommit; 11056 distinct states found; 3s
+MC_seeded_secondaries_first      as-expected  violated PrimaryDecides; expected PrimaryDecides; 589 distinct states found; 3s
+MC_seeded_validate_late          as-expected  violated AllOrNothing; expected AllOrNothing; 6754 distinct states found; 3s
+MC_seeded_unlock_before_record   as-expected  violated HalfCommitLocked; expected HalfCommitLocked; 856 distinct states found; 3s
+MC_seeded_lock_get_then_insert   as-expected  violated LockHeld; expected LockHeld; 103 distinct states found; 2s
+MC_seeded_gc_keeps_latest_data   as-expected  violated DataPresent; expected DataPresent; 64046 distinct states found; 7s
+MC_seeded_gc_keeps_latest_record as-expected  violated KeptAbove; expected KeptAbove; 1205732 distinct states found; 65s
+MC_seeded_begin_registers_late   as-expected  violated WatermarkSound; expected WatermarkSound; 786 distinct states found; 4s
+MC_seeded_bound_after_walk       as-expected  violated WatermarkSound; expected WatermarkSound; 1156 distinct states found; 4s
+MC_seeded_cap_answers_now        as-expected  violated HorizonSettled; expected HorizonSettled; 1756 distinct states found; 5s
+MC_seeded_rollback_keeps_data    as-expected  violated NoOrphanData; expected NoOrphanData; 15568 distinct states found; 5s
+MC_seeded_rollback_keeps_lock    as-expected  violated NoOrphanLock; expected NoOrphanLock; 15383 distinct states found; 5s
+MC_seeded_undo_lock_first        as-expected  violated NoOrphanData; expected NoOrphanData; 55763 distinct states found; 6s
+MC_seeded_undo_by_flag           as-expected  violated HalfCommitLocked; expected HalfCommitLocked; 1388 distinct states found; 4s
+MC_seeded_fail_keeps_mutex       as-expected  violated Deadlock; expected Deadlock; 1218413 distinct states found; 52s
+MC_seeded_mutex_kept_live        as-expected  violated Ends; expected Ends; 39506 distinct states found; 22s
+MC_seeded_resolver_never_looks   as-expected  violated ResolvedWhole; expected ResolvedWhole; 3205 distinct states found; 4s
+MC_seeded_resolver_by_lock       as-expected  violated HalfCommitLocked; expected HalfCommitLocked; 3461 distinct states found; 4s
+MC_seeded_resolver_keeps_data    as-expected  violated ResolvedData; expected ResolvedData; 1587 distinct states found; 4s
+MC_seeded_claim_in_two           as-expected  violated OneHolder; expected OneHolder; 23 distinct states found; 3s
+MC                               as-expected  no violation, search complete; expected none; 3104340 distinct states found; 149s
+MC_rivals                        as-expected  no violation, search complete; expected none; 360425 distinct states found; 22s
+MC_ser                           as-expected  no violation, search complete; expected none; 1644305 distinct states found; 68s
+MC_any                           as-expected  no violation, search complete; expected none; 2411581 distinct states found; 58s
+MC_steps                         as-expected  no violation, search complete; expected none; 4679928 distinct states found; 196s
+MC_steps_gc                      as-expected  no violation, search complete; expected none; 54746 distinct states found; 8s
+MC_steps_external                as-expected  no violation, search complete; expected none; 9648 distinct states found; 5s
+MC_gc                            as-expected  no violation, search complete; expected none; 7185519 distinct states found; 348s
+MC_gc_rewrite                    as-expected  no violation, search complete; expected none; 2662035 distinct states found; 131s
+MC_gc_fresh                      as-expected  no violation, search complete; expected none; 4556728 distinct states found; 261s
+MC_gc_keys                       as-expected  no violation, search complete; expected none; 8604123 distinct states found; 447s
+MC_external                      as-expected  no violation, search complete; expected none; 1616690 distinct states found; 97s
+MC_standalone                    as-expected  no violation, search complete; expected none; 1130986 distinct states found; 54s
+MC_no_epoch                      as-expected  no violation, search complete; expected none; 960752 distinct states found; 45s
+MC_fault                         as-expected  no violation, search complete; expected none; 1093198 distinct states found; 52s
+MC_resolver                      as-expected  no violation, search complete; expected none; 2040352 distinct states found; 120s
+MC_live                          as-expected  no violation, search complete; expected none; 33535 distinct states found; 13s
+MC_live_mutex                    as-expected  no violation, search complete; expected none; 39614 distinct states found; 22s
+MC_live_premise                  as-expected  violated NeverEnds; expected NeverEnds; 1816 distinct states found; 4s
+MC_locktable                     as-expected  no violation, search complete; expected none; 592 distinct states found; 3s
+MC_fixed_panic                   as-expected  no violation, search complete; expected none; 3731128 distinct states found; 137s
+MC_fixed_panic_drop              as-expected  no violation, search complete; expected none; 1947476 distinct states found; 72s
+MC_fixed_mixed                   as-expected  no violation, search complete; expected none; 303123 distinct states found; 23s
+MC_fixed_ser                     as-expected  no violation, search complete; expected none; 3270172 distinct states found; 150s
+MC_fixed_empty_commit            as-expected  no violation, search complete; expected none; 1248 distinct states found; 3s
+MC_fixed_no_rollback_records     as-expected  no violation, search complete; expected none; 1631999 distinct states found; 83s
+MC_fixed_relock                  as-expected  no violation, search complete; expected none; 3897 distinct states found; 2s
+MC_one_commits                   as-expected  no violation, search complete; expected none; 326295 distinct states found; 17s
+MC_next_ser                      as-expected  no violation, search complete; expected none; 3287780 distinct states found; 158s
+MC_next_mixed                    as-expected  no violation, search complete; expected none; 302052 distinct states found; 18s
+MC_next_waits                    as-expected  no violation, search complete; expected none; 1284822 distinct states found; 63s
+MC_next_fault                    as-expected  no violation, search complete; expected none; 2772218 distinct states found; 116s
+MC_next_gc                       as-expected  no violation, search complete; expected none; 6581346 distinct states found; 380s
+MC_next_external                 as-expected  no violation, search complete; expected none; 1599942 distinct states found; 86s
+MC_next_steps                    as-expected  no violation, search complete; expected none; 59188 distinct states found; 15s
+MC_next_live                     as-expected  no violation, search complete; expected none; 13917 distinct states found; 12s
+MC_next_one_commits              as-expected  no violation, search complete; expected none; 1475 distinct states found; 5s
+MC_next_tangled                  as-expected  violated OneCommits; expected OneCommits; 6645 distinct states found; 6s
+MC_next_tangled_age              as-expected  violated OneCommits; expected OneCommits; 6155 distinct states found; 3s
+MC_next_tangled_no_rb            as-expected  violated OneCommits; expected OneCommits; 6821 distinct states found; 3s
+MC_next_tangled_both             as-expected  no violation, search complete; expected none; 293492 distinct states found; 19s
+MC_next_age_waits                as-expected  no violation, search complete; expected none; 135228 distinct states found; 11s
+MC_max_age_ser                   as-expected  no violation, search complete; expected none; 5343252 distinct states found; 244s
+MC_next_max_age                  as-expected  violated SerialOrder; expected SerialOrder; 785680 distinct states found; 51s
+MC_next_max_age_any              as-expected  no violation, search complete; expected none; 9653206 distinct states found; 542s
+MC_next_lists                    as-expected  no violation, search complete; expected none; 2869046 distinct states found; 405s
+MC_next_lists_mixed              as-expected  no violation, search complete; expected none; 285688 distinct states found; 19s
+MC_next_middle                   as-expected  violated AddsNewest; expected AddsNewest; 1561521 distinct states found; 59s
+MC_next_other_writer             as-expected  violated HolderWrites; expected HolderWrites; 444608 distinct states found; 17s
+MC_next_all_ser                  as-expected  no violation, search complete; expected none; 2697706 distinct states found; 141s
+MC_next_all_mixed                as-expected  no violation, search complete; expected none; 291147 distinct states found; 18s
+MC_next_all_commits              as-expected  no violation, search complete; expected none; 293253 distinct states found; 20s
+MC_next_all_fault                as-expected  no violation, search complete; expected none; 3946031 distinct states found; 175s
+MC_next_all_gc                   as-expected  no violation, search complete; expected none; 6501460 distinct states found; 480s
+MC_next_all_external             as-expected  no violation, search complete; expected none; 1345350 distinct states found; 93s
+MC_seeded_next_looks_early       as-expected  violated SerialOrder; expected SerialOrder; 27362 distinct states found; 6s
+MC_seeded_next_records_first     as-expected  violated SerialOrder; expected SerialOrder; 2474 distinct states found; 3s
+MC_seeded_next_passes_younger    as-expected  violated SerialOrder; expected SerialOrder; 2067 distinct states found; 4s
+MC_seeded_next_own_lock          as-expected  violated OneCommits; expected OneCommits; 23 distinct states found; 3s
+MC_seeded_next_no_age            as-expected  violated OneCommits; expected OneCommits; 1667 distinct states found; 3s
+MC_seeded_next_waits_older       as-expected  violated Deadlock; expected Deadlock; 1147 distinct states found; 4s
+MC_sim                           as-expected  no violation found, search NOT finished (stopped at 240s); expected walks; Progress: 4415413 states checked, 3381 traces generated; 241s
+MC_sim_external                  as-expected  no violation found, search NOT finished (stopped at 240s); expected walks; Progress: 3050438 states checked, 1176 traces generated; 241s
+MC_sim_fault                     as-expected  no violation found, search NOT finished (stopped at 240s); expected walks; Progress: 4147292 states checked, 8000 traces generated; 241s

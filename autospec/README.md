@@ -11,3 +11,4 @@ Start at a directory's `summary.md`.
 | `kovan-map/` | `kovan-map`, the chained `HashMap` and the `HopscotchMap` (writes, conditional operations, resizes, walks) |
 | `kovan-stm/` | `kovan-stm`, the software transactional memory (variables, transactions, the commit) |
 | `kovan-queue/` | `kovan-queue`: the bounded and the unbounded queue, the disruptor |
+| `kovan-mvcc/` | `kovan-mvcc` (transactions: commit, rollback, the Serializable validation, the lock table, collection, external apply) |

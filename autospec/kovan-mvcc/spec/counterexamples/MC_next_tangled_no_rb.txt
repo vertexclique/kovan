@@ -1,0 +1,41 @@
+Invariant OneCommits is violated
+  1  init
+  2  a1:   off -> bg_reg1           tx.a1.lvl=SER
+  3  a1:   bg_reg1 -> bg_ts         active.a1=0
+  4  a1:   bg_ts -> bg_max          oracle=1; tx.a1.start=1
+  5  a1:   bg_max -> bg_reg2        issued=1
+  6  a1:   bg_reg2 -> run           active.a1=1
+  7  a1:   run -> rd_lock           tx.a1.k=2; tx.a1.tmp=1
+  8  a1:   rd_lock -> rd_rec
+  9  a1:   rd_rec -> run            reads.a1={[k=2 ts=1 val=0 ver=0]}; tx.a1.k=0; tx.a1.tmp=0
+ 10  a1:   run -> run               tx.a1.prim=1; tx.a1.buf.1=put
+ 11  a1:   run -> run               tx.a1.buf.2=put
+ 12  a1:   run -> pw_lock           tx.a1.flag=TRUE
+ 13  a2:   off -> bg_reg1           tx.a2.lvl=SER; tx.a2.tmp=1
+ 14  a2:   bg_reg1 -> bg_ts         active.a2=1
+ 15  a2:   bg_ts -> bg_max          oracle=2; tx.a2.start=2; tx.a2.tmp=0
+ 16  a2:   bg_max -> bg_reg2        issued=2
+ 17  a2:   bg_reg2 -> run           active.a2=2
+ 18  a2:   run -> rd_lock           tx.a2.k=1; tx.a2.tmp=2
+ 19  a2:   rd_lock -> rd_rec
+ 20  a2:   rd_rec -> run            reads.a2={[k=1 ts=2 val=0 ver=0]}; tx.a2.k=0; tx.a2.tmp=0
+ 21  a2:   run -> run               tx.a2.prim=2; tx.a2.buf.2=put
+ 22  a2:   run -> pw_lock           tx.a2.flag=TRUE
+ 23  a1:   pw_lock -> pw_lock       locks.1.t=a1; locks.1.kind=put; locks.1.start=1
+ 24  a2:   pw_lock -> pw_check      locks.2.t=a2; locks.2.kind=put; locks.2.start=2
+ 25  a2:   pw_check -> pw_data
+ 26  a2:   pw_data -> cm_ts         data.2={2}
+ 27  a2:   cm_ts -> cm_max          oracle=3; tx.a2.commit=3
+ 28  a2:   cm_max -> nx_lock        issued=3
+ 29  a2:   nx_lock -> rb_inflight   tx.a2.err=LockConflict
+ 30  a2:   rb_inflight -> rb_get
+ 31  a2:   rb_get -> rb_dlock       tx.a2.k=2
+ 32  a1:   pw_lock -> pw_rel        tx.a1.err=LockConflict
+ 33  a1:   pw_rel -> rb_inflight    locks.1.t=NULL; locks.1.kind=none; locks.1.start=0
+ 34  a1:   rb_inflight -> rb_get
+ 35  a1:   rb_get -> rb_get
+ 36  a1:   rb_get -> cm_unreg
+ 37  a1:   cm_unreg -> done         active.a1=-1
+ 38  a2:   rb_dlock -> rb_ddata     locks.2.t=NULL; locks.2.kind=none; locks.2.start=0
+ 39  a2:   rb_ddata -> cm_unreg     data.2={}; tx.a2.k=0
+ 40  a2:   cm_unreg -> done         active.a2=-1

@@ -1,0 +1,59 @@
+Invariant AddsNewest is violated
+  1  init
+  2  a1:   off -> bg_reg1           tx.a1.lvl=SER
+  3  a1:   bg_reg1 -> bg_ts         active.a1=0
+  4  a1:   bg_ts -> bg_max          oracle=1; tx.a1.start=1
+  5  a1:   bg_max -> bg_reg2        issued=1
+  6  a1:   bg_reg2 -> run           active.a1=1
+  7  a1:   run -> run               tx.a1.prim=1; tx.a1.buf.1=del
+  8  a1:   run -> pw_lock           tx.a1.flag=TRUE
+  9  a1:   pw_lock -> pw_check      locks.1.t=a1; locks.1.kind=del; locks.1.start=1
+ 10  a1:   pw_check -> ss_lock
+ 11  a1:   ss_lock -> cm_ts         ssi=a1
+ 12  a2:   off -> bg_reg1           tx.a2.lvl=SER; tx.a2.tmp=1
+ 13  a2:   bg_reg1 -> bg_ts         active.a2=1
+ 14  a2:   bg_ts -> bg_max          oracle=2; tx.a2.start=2; tx.a2.tmp=0
+ 15  a2:   bg_max -> bg_reg2        issued=2
+ 16  a2:   bg_reg2 -> run           active.a2=2
+ 17  a2:   run -> rd_lock           tx.a2.k=1; tx.a2.tmp=2
+ 18  a2:   rd_lock -> run           tx.a2.k=0; tx.a2.err=LockConflict; tx.a2.tmp=0
+ 19  a2:   run -> run               tx.a2.err=; tx.a2.prim=2; tx.a2.buf.2=put
+ 20  a2:   run -> pw_lock           tx.a2.flag=TRUE
+ 21  a3:   off -> bg_reg1           tx.a3.lvl=SER; tx.a3.tmp=2
+ 22  a3:   bg_reg1 -> bg_ts         active.a3=2
+ 23  a3:   bg_ts -> bg_max          oracle=3; tx.a3.start=3; tx.a3.tmp=0
+ 24  a3:   bg_max -> bg_reg2        issued=3
+ 25  a3:   bg_reg2 -> run           active.a3=3
+ 26  a3:   run -> rd_lock           tx.a3.k=1; tx.a3.tmp=3
+ 27  a1:   cm_ts -> cm_max          oracle=4; tx.a1.commit=4
+ 28  a1:   cm_max -> cp_get         issued=4
+ 29  a1:   cp_get -> cp_put
+ 30  a1:   cp_put -> cp_del         recs.1={[kind=del ts=4 start=1]}; tx.a1.pt=TRUE
+ 31  a3:   rd_lock -> run           tx.a3.k=0; tx.a3.err=LockConflict; tx.a3.tmp=0
+ 32  a3:   run -> run               tx.a3.err=; tx.a3.prim=2; tx.a3.buf.2=put
+ 33  a3:   run -> pw_lock           tx.a3.flag=TRUE
+ 34  a1:   cp_del -> cm_inflight    locks.1.t=NULL; locks.1.kind=none; locks.1.start=0
+ 35  a1:   cm_inflight -> cm_sunlock
+ 36  a1:   cm_sunlock -> cm_unreg   ssi=NULL
+ 37  a1:   cm_unreg -> done         active.a1=-1
+ 38  a3:   pw_lock -> pw_check      locks.2.t=a3; locks.2.kind=put; locks.2.start=3
+ 39  a3:   pw_check -> pw_data
+ 40  a3:   pw_data -> ss_lock       data.2={3}
+ 41  a3:   ss_lock -> ss_val        ssi=a3
+ 42  a3:   ss_val -> rb_inflight    tx.a3.err=SerializationFailure
+ 43  a3:   rb_inflight -> rb_get
+ 44  a3:   rb_get -> rb_dlock       tx.a3.k=2
+ 45  a3:   rb_dlock -> rb_ddata     locks.2.t=NULL; locks.2.kind=none; locks.2.start=0
+ 46  a3:   rb_ddata -> rb_rec       data.2={}
+ 47  a2:   pw_lock -> pw_check      locks.2.t=a2; locks.2.kind=put; locks.2.start=2
+ 48  a2:   pw_check -> pw_data
+ 49  a2:   pw_data -> ss_lock       data.2={2}
+ 50  a3:   rb_rec -> cm_sunlock     recs.2={[kind=rb ts=3 start=3]}; tx.a3.k=0
+ 51  a3:   cm_sunlock -> cm_unreg   ssi=NULL
+ 52  a3:   cm_unreg -> done         active.a3=-1
+ 53  a2:   ss_lock -> ss_val        ssi=a2
+ 54  a2:   ss_val -> rb_inflight    tx.a2.err=SerializationFailure
+ 55  a2:   rb_inflight -> rb_get
+ 56  a2:   rb_get -> rb_dlock       tx.a2.k=2
+ 57  a2:   rb_dlock -> rb_ddata     locks.2.t=NULL; locks.2.kind=none; locks.2.start=0
+ 58  a2:   rb_ddata -> rb_rec       data.2={}

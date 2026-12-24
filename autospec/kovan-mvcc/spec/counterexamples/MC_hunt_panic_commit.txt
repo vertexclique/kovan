@@ -1,0 +1,17 @@
+Invariant NoOrphanLock is violated
+  1  init
+  2  a1:   off -> bg_reg1           tx.a1.lvl=RR
+  3  a1:   bg_reg1 -> bg_ts         active.a1=0
+  4  a1:   bg_ts -> bg_max          oracle=1; tx.a1.start=1
+  5  a1:   bg_max -> bg_reg2        issued=1
+  6  a1:   bg_reg2 -> run           active.a1=1
+  7  a1:   run -> run               tx.a1.prim=1; tx.a1.buf.1=put
+  8  a1:   run -> run               tx.a1.buf.2=put
+  9  a1:   run -> pw_lock           tx.a1.flag=TRUE
+ 10  a1:   pw_lock -> pw_lock       locks.1.t=a1; locks.1.kind=put; locks.1.start=1
+ 11  a1:   pw_lock -> pw_check      locks.2.t=a1; locks.2.kind=put; locks.2.start=1
+ 12  a1:   pw_check -> pw_check
+ 13  a1:   pw_check -> pw_data
+ 14  a1:   pw_data -> pw_data       data.1={1}
+ 15  a1:   pw_data -> cm_ts         data.2={1}
+ 16  a1:   cm_ts -> dead            tx.a1.err=panic
