@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "id": "D-5",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-pr54-db65b61",
+  "source_revision": "db65b61517116346f1f7228f3c3d55dd06b8d04f",
+  "reusable": true,
+  "title": "With the blocking wait strategy, a consumer that waits for another consumer sleeps on with its event ready",
+  "cause": "BlockingWaitStrategy sleeps until the dependent sequencer moves, and the step of a consumer signals nobody.",
+  "trigger": "A barrier whose dependent sequencer is the progress of another consumer, with the blocking strategy.",
+  "consequence": "The consumer behind sleeps until the next publish; with the ring full there is none, and the pipeline stands still for good.",
+  "sites": [
+    "kovan-queue/src/disruptor.rs:BlockingWaitStrategy::wait_for",
+    "kovan-queue/src/disruptor.rs:BatchEventProcessor::run"
+  ],
+  "actions": [
+    "BlockCondition",
+    "BlockSleep",
+    "StoreSequence"
+  ],
+  "invariants": [
+    "NoLostWakeup",
+    "AllDone"
+  ],
+  "premises": [
+    "The user writes the Sequencer that shows the progress of a consumer; the crate has none."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl WaitStrategy for BlockingWaitStrategy {",
+      "end": "/// Coordination barrier for tracking dependencies.",
+      "sha256": "6df99e79954d3f8e5b275e67ed2558114f115f940912596c88e2eb404d3cc3ef"
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "/// Coordination barrier for tracking dependencies.",
+      "end": "/// Event Handler trait.",
+      "sha256": "d1a73a0d02f5241fe30620b9fd6d42fe6352b6f1d900acab865c5e9aa3ebb161"
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "    /// Runs the processor loop.",
+      "end": "/// Disruptor Facade.",
+      "sha256": "c093310e1ca4802b1a6ccf979d5f5be6cd806721c0dc14523ea971a2cfcf0326"
+    },
+    {
+      "root": "work",
+      "path": "spec/disruptor.tla",
+      "sha256": "7e9214975e3f8c5d82b0bb4f0dde24896126b380d54945a5dc8b6eb8c940845f"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_disruptor.tla",
+      "sha256": "dbe24b3f600a975576809eb932075191e40b9d63b4dda54ab5cc30ebd03cb9a0"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_chain_block.cfg",
+      "sha256": "fa216bfeae2872ab7031f65ceb2ef510b71cea86fd93a408499d6cbfefe0c3a7"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_live_chain_block.cfg",
+      "sha256": "d50953c404b9fe367c71f43106afb6a72be12bc27e991cc6dcbe18799ea77fde"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_chain_block.cfg",
+      "sha256": "93b9d7db37b11de1670d919dc5d3732a8b754c3d07702055f435381b696eca4a"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_live_fixed_chain.cfg",
+      "sha256": "6960d64c660ab03c8ab767662c7d956c12c461433c1217ed3eb810762ef18a44"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmation/D-5/investigation.md",
+      "path": "spec/persistent-findings/evidence/D-5/confirmation/D-5/investigation.md",
+      "sha256": "28942e1bf62662271341536488f32eecfa04a5e9201125ee2bb5fbbf7d61407e"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-5/repro/results/tally.txt",
+      "sha256": "af9144b5c95fb78d0198f6792b8d6d7e98604db7d97fa848ba211d66cb6777c6"
+    },
+    {
+      "original": "repro/tests/test_bug5_consumer_behind_consumer_blocking.rs",
+      "path": "spec/persistent-findings/evidence/D-5/repro/tests/test_bug5_consumer_behind_consumer_blocking.rs",
+      "sha256": "1072727ceaa8191e3b9adc49309e3392d86ccc24a210ba83c7ac34c147fe54be"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-5/repro/tests/common/mod.rs",
+      "sha256": "f2c8d0a9f1164c63ceab30ad729d2f0f3f9f565c0fde67535eaa111f802905c2"
+    },
+    {
+      "original": "spec/counterexamples/DR_hunt_chain_block.txt",
+      "path": "spec/persistent-findings/evidence/D-5/spec/counterexamples/DR_hunt_chain_block.txt",
+      "sha256": "7a7b30f587641fc1471572bb175fa56f830ea411e85f8296b30bcc31f9a37698"
+    },
+    {
+      "original": "spec/counterexamples/DR_hunt_live_chain_block.txt",
+      "path": "spec/persistent-findings/evidence/D-5/spec/counterexamples/DR_hunt_live_chain_block.txt",
+      "sha256": "ea054b60ecec78e20c676877204d9af7f190c08c2d0d89ce67b4b36854ae9506"
+    }
+  ]
+}

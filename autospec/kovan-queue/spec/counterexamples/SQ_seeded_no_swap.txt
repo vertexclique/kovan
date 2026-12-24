@@ -1,0 +1,18 @@
+Invariant NothingLost is violated
+  1  init
+  2  t1:      idle -> pu_tseg   op:=push
+  3  t1:   pu_tseg -> pu_claim  prot[t1]={1}; tail:=1
+  4  t1:  pu_claim -> pu_write  tw[i]=1; tail:=NULL; seg:=1
+  5  t1:  pu_write -> pu_land   nval[1]=[0:TRUE]
+  6  t3:      idle -> po_v1     saw[t3]={empty}; op:=pop
+  7  t3:     po_v1 -> po_v2     s:=0
+  8  t3:     po_v2 -> pp_hseg   s:=-1
+  9  t3:   pp_hseg -> pp_v1     prot[t3]={1}; seg:=1
+ 10  t3:     pp_v1 -> pp_v2     s:=0
+ 11  t3:     pp_v2 -> pp_claim
+ 12  t3:  pp_claim -> pp_take   hw[i]=1; s:=-1
+ 13  t3:   pp_take -> pp_hseg   prot[t3]={}; seg:=NULL
+ 14  t1:   pu_land -> idle      ncell[1]=[0:F]; bal=1; prot[t1]={}; maxdone=0
+ 15  t3:   pp_hseg -> pp_v1     prot[t3]={1}; seg:=1
+ 16  t3:     pp_v1 -> pp_v2     i:=1; s:=0
+ 17  t3:     pp_v2 -> idle      prot[t3]={}; saw[t3]={}

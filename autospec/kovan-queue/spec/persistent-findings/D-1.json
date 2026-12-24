@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "id": "D-1",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-pr54-db65b61",
+  "source_revision": "db65b61517116346f1f7228f3c3d55dd06b8d04f",
+  "reusable": true,
+  "title": "ArrayQueue::is_full answers yes for a queue that was not full at any moment of the call",
+  "cause": "is_full loads the head before the tail. The comparison of the two holds for one moment only in the other order.",
+  "trigger": "is_full runs beside a thread that pushes and pops, and the tail advances by the number of free slots between the two loads.",
+  "consequence": "The caller is told that the queue is full although it had room at every moment of the call.",
+  "sites": [
+    "kovan-queue/src/array_queue.rs:ArrayQueue::is_full"
+  ],
+  "actions": [
+    "IsFullFirst",
+    "IsFullSecond"
+  ],
+  "invariants": [
+    "IsFullTruthful"
+  ],
+  "premises": [
+    "The head only grows, and the tail is never more than one ring ahead of it."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-queue/src/array_queue.rs",
+      "start": "    /// Returns `true` if the queue is full.",
+      "end": "/// Drop all remaining values in the queue when it is dropped.",
+      "sha256": "4e1c975ddf23214fcc7b264c20627ffae4beed94a32cc0df9a63c33b1bb4d2fe"
+    },
+    {
+      "root": "work",
+      "path": "spec/array_queue.tla",
+      "sha256": "09692e7444de90e266048d6eea62a7694c83b0d70f5e87dd437130de6b343b09"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_array.tla",
+      "sha256": "4d5e43e3e0166fb0fe86cac52a19009c957dfd54578631d5c5db341a7b818c55"
+    },
+    {
+      "root": "work",
+      "path": "spec/AQ_hunt_is_full.cfg",
+      "sha256": "c4831e83bfc4cddeb9d944ddb08357010b76709cd0ac49d8c8ad827cdabdfe07"
+    },
+    {
+      "root": "work",
+      "path": "spec/AQ_fixed_is_full.cfg",
+      "sha256": "5664abffa4c6ae37677f54588c0a7e38e06b134f8966570d62ca10e29f86abdf"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmation/D-1/investigation.md",
+      "path": "spec/persistent-findings/evidence/D-1/confirmation/D-1/investigation.md",
+      "sha256": "c270fab29132331456216fb5a680acddd8735610de003356fdd519bab8a211f3"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-1/repro/results/tally.txt",
+      "sha256": "af9144b5c95fb78d0198f6792b8d6d7e98604db7d97fa848ba211d66cb6777c6"
+    },
+    {
+      "original": "repro/shuttle/tests/test_bug1_every_schedule.rs",
+      "path": "spec/persistent-findings/evidence/D-1/repro/shuttle/tests/test_bug1_every_schedule.rs",
+      "sha256": "8efc6fc0fbac588351aa308794319fdb79fdca8a7fe7209efe8aa7c90515b2ff"
+    },
+    {
+      "original": "repro/tests/test_bug1_is_full.rs",
+      "path": "spec/persistent-findings/evidence/D-1/repro/tests/test_bug1_is_full.rs",
+      "sha256": "faa75aa2b159ccd2fa873f02a110caa2ec9d6d6989b36bf577e651e4eebe59ac"
+    },
+    {
+      "original": "spec/counterexamples/AQ_hunt_is_full.txt",
+      "path": "spec/persistent-findings/evidence/D-1/spec/counterexamples/AQ_hunt_is_full.txt",
+      "sha256": "4d8ae06ab3666ddd1e23d3455d84d7b1024cbc7c141e2268b15c1d20f5e36bd8"
+    }
+  ]
+}

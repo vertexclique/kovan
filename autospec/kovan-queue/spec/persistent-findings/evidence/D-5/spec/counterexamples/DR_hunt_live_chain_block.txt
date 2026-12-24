@@ -1,0 +1,42 @@
+Temporal property AllDone was violated
+  1  init
+  2  p1:      idle -> pn_claim
+  3  p1:  pn_claim -> pn_list   claim=0
+  4  p1:   pn_list -> pn_gate
+  5  p1:   pn_gate -> pn_gate   k:=2; min:=-1
+  6  c2:  wb_first -> wb_lock
+  7  p1:   pn_gate -> pn_write  k:=1; min:=1000
+  8  p1:  pn_write -> pn_pub    slot[0]=0
+  9  p1:    pn_pub -> sg_lock   cursor=0; published={0}
+ 10  p1:   sg_lock -> sg_notify mutex=p1
+ 11  p1: sg_notify -> sg_unlock
+ 12  p1: sg_unlock -> idle      mutex=NONE
+ 13  p1:      idle -> pn_claim
+ 14  p1:  pn_claim -> pn_list   claim=1; seq:=1
+ 15  p1:   pn_list -> pn_gate
+ 16  p1:   pn_gate -> pn_gate   k:=2; min:=-1
+ 17  p1:   pn_gate -> pn_write  k:=1; min:=1000
+ 18  p1:  pn_write -> pn_pub    slot[1]=1
+ 19  p1:    pn_pub -> sg_lock   cursor=1; published={0, 1}
+ 20  p1:   sg_lock -> sg_notify mutex=p1
+ 21  c1:  wb_first -> cr_read   a:=1
+ 22  c1:   cr_read -> cr_read   handled[c1]=1; next:=1
+ 23  c1:   cr_read -> cr_set    handled[c1]=2; next:=2
+ 24  p1: sg_notify -> sg_unlock
+ 25  p1: sg_unlock -> idle      mutex=NONE
+ 26  p1:      idle -> pn_claim
+ 27  p1:  pn_claim -> pn_list   claim=2; seq:=2
+ 28  p1:   pn_list -> pn_gate
+ 29  c2:   wb_lock -> wb_cond   mutex=c2
+ 30  c2:   wb_cond -> wb_alert
+ 31  c1:    cr_set -> wb_first  cseq[c1]=1; a:=0
+ 32  c1:  wb_first -> wb_lock
+ 33  p1:   pn_gate -> pn_gate   k:=2; min:=1
+ 34  c2:  wb_alert -> wb_sleep
+ 35  c2:  wb_sleep -> wb_asleep asleep={c2}; mutex=NONE
+ 36  c1:   wb_lock -> wb_cond   mutex=c1
+ 37  c1:   wb_cond -> wb_alert
+ 38  c1:  wb_alert -> wb_sleep
+ 39  c1:  wb_sleep -> wb_asleep asleep={c1, c2}; mutex=NONE
+ 40  p1:   pn_gate -> pn_gate   k:=1; min:=1000
+     Back to state 39: <Produce(p1) line 18, col 8 to line 18, col 39 of module MC_disruptor>

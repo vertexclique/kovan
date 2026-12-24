@@ -1,0 +1,34 @@
+Invariant NoSlotRace is violated
+  1  init
+  2  p1:      idle -> pn_claim
+  3  p1:  pn_claim -> pn_list   claim=0
+  4  p1:   pn_list -> pn_gate
+  5  p1:   pn_gate -> pn_gate   k:=2; min:=-1
+  6  p1:   pn_gate -> pn_write  k:=1; min:=1000
+  7  p1:  pn_write -> pn_pub    slot[0]=0
+  8  p1:    pn_pub -> idle      published={0}; avail[0]=0
+  9  p1:      idle -> pn_claim
+ 10  p2:      idle -> pn_claim
+ 11  c1:  ws_alert -> ws_cursor
+ 12  c2:  ws_alert -> ws_cursor
+ 13  c1: ws_cursor -> cb_check
+ 14  c1:  cb_check -> cr_read
+ 15  c2: ws_cursor -> cb_check
+ 16  p1:  pn_claim -> pn_list   claim=1; seq:=1
+ 17  p2:  pn_claim -> pn_list   claim=2; seq:=2
+ 18  p2:   pn_list -> pn_gate
+ 19  p1:   pn_list -> pn_gate
+ 20  p1:   pn_gate -> pn_gate   k:=2; min:=-1
+ 21  p1:   pn_gate -> pn_write  k:=1; min:=1000
+ 22  c1:   cr_read -> dead      dead={c1}
+ 23  p2:   pn_gate -> pn_gate   k:=2
+ 24  c2:  cb_check -> cr_read
+ 25  c2:   cr_read -> dead      dead={c1, c2}
+ 26  p2:   pn_gate -> pn_write  k:=1
+ 27  p2:  pn_write -> pn_pub    slot[0]=2
+ 28  p2:    pn_pub -> idle      published={0, 2}; avail[0]=2
+ 29  p2:      idle -> pn_claim
+ 30  p2:  pn_claim -> pn_list   claim=3; seq:=3
+ 31  p2:   pn_list -> pn_gate
+ 32  p2:   pn_gate -> pn_gate   k:=2
+ 33  p2:   pn_gate -> pn_write  k:=1

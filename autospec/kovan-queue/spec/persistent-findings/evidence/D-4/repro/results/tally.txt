@@ -1,0 +1,295 @@
+Reproduction runs of autospec/kovan-queue/repro, 20 runs a tree, each: cargo test --release --no-fail-fast
+rustc 1.99.1 (58cf8f9c3 2026-10-13), Linux 6.18.56-125.164.amzn2023.x86_64, AMD EPYC 7R13
+
+== db65b61, the base of pull request #54 (kovan 0.2.7)
+number of runs with each result
+     20 test a_claim_waits_while_another_producer_holds_the_slot ... FAILED
+     20 test a_consumer_behind_a_quick_one_handles_each_event_blocking ... FAILED
+     20 test a_consumer_behind_a_working_one_handles_each_event_blocking ... FAILED
+     20 test a_consumer_of_the_blocking_strategy_sleeps_while_an_event_is_written_many_producers ... FAILED
+     20 test a_handler_gets_only_the_events_that_were_published ... FAILED
+     20 test a_handler_panic_is_reported_by_publish_or_the_drop ... FAILED
+     20 test a_pipeline_with_a_full_ring_goes_on_blocking ... FAILED
+     20 test a_queue_dropped_on_a_thread_without_an_id_drops_its_values ... FAILED
+     20 test a_ring_of_a_size_that_cannot_be_had_is_refused_no_handler ... FAILED
+     20 test a_ring_of_a_size_that_cannot_be_had_is_refused_one_handler ... FAILED
+     20 test a_start_that_is_refused_a_thread_leaves_no_consumer_behind ... FAILED
+     20 test a_start_without_a_thread_id_leaves_no_consumer_behind ... FAILED
+     20 test a_strategy_in_safe_code_cannot_show_a_handler_half_an_event ... FAILED
+     20 test an_alerted_consumer_stops_although_a_claimed_sequence_was_given_up ... FAILED
+     20 test an_array_queue_of_a_size_that_cannot_be_had_is_refused ... FAILED
+     20 test array_queue_an_answer_is_not_older_than_the_question ... ok
+     20 test array_queue_every_value_once_in_order ... ok
+     20 test control_a_consumer_behind_another_one_handles_each_event_yielding ... ok
+     20 test control_a_consumer_of_the_blocking_strategy_sleeps_while_an_event_is_written_one_producer ... ok
+     20 test control_a_pipeline_with_a_full_ring_goes_on_yielding ... ok
+     20 test control_a_size_is_rounded_up_to_a_power_of_two ... ok
+     20 test control_a_strategy_that_answers_right_shows_whole_events ... ok
+     20 test control_an_alerted_consumer_of_the_single_producer_sequencer_stops ... ok
+     20 test control_an_alerted_consumer_stops_when_every_claim_was_published ... ok
+     20 test control_every_schedule_is_empty_of_a_queue_that_holds_one_element_at_least ... ok
+     20 test control_every_schedule_seg_queue_is_empty_of_a_queue_that_holds_one_element_at_least ... ok
+     20 test control_is_empty_says_no_for_a_queue_that_holds_one_element_at_least ... ok
+     20 test control_is_full_says_both_of_a_queue_that_is_full_at_some_moments ... ok
+     20 test control_is_full_says_yes_for_a_full_queue_and_no_for_one_with_room ... ok
+     20 test control_publish_returns_when_no_handler_panics ... ok
+     20 test control_the_drop_of_the_producer_ends_every_consumer ... ok
+     20 test control_with_a_consumer_events_that_own_memory ... ok
+     20 test control_with_a_consumer_every_event_has_one_writer ... ok
+     20 test control_with_a_gating_sequence_the_claim_waits ... ok
+     20 test disruptor_every_event_once_in_order ... ok
+     20 test events_are_handled_and_the_drop_returns_after_a_caught_panic ... FAILED
+     20 test every_schedule_is_full_of_a_queue_that_holds_one_element_of_two_at_most ... FAILED
+     20 test every_schedule_seg_queue_len_of_a_queue_that_holds_one_element_at_most ... ok
+     20 test is_full_says_no_for_a_queue_that_holds_one_element_of_two_at_most ... FAILED
+     20 test publish_returns_after_a_handler_panicked ... FAILED
+     20 test raw_ring_every_event_once_in_order ... ok
+     20 test seg_queue_an_answer_is_not_older_than_the_question ... ok
+     20 test seg_queue_every_value_once_in_order ... ok
+     20 test two_producers_do_not_write_one_event_at_once ... FAILED
+     20 test two_producers_of_events_that_own_memory ... FAILED
+what the failing tests said, and how often
+     60 kovan: exceeded maximum thread count (65536)
+     20 the drop panicked: "kovan: exceeded maximum thread count (65536)"; 0 of 3 values were dropped
+     20 assertion `left == right` failed: the values left in the queue were not dropped
+     20 sequences 0 and 2 are claimed at once, in a ring of 2 slots
+     20 one slot, two owners
+     20 2..2239 of 2e+06 events were overwritten by the other producer before their publish
+     20 assertion `left == right` failed: two producers wrote one event at once
+     20 the process ended with signal: 6 (SIGABRT): free(): unaligned chunk detected in tcache 2
+     20 timeout: the monitored command dumped core
+     20 the two producers ended the process
+     20 is_full answered yes 279..110191 times in 2e+08 calls
+     20 assertion `left == right` failed: is_full answered yes for a queue that never was full
+     40 assertion `left != right` failed: the handler's own failure
+     20 the other handler got 3 of 3 events
+     20 a handler panicked, and neither publish nor the drop said so
+     20 in the next 3s the publisher used 2.947682586..3.000612562s of processor time and 0 calls returned
+     20 4..6 of 100 publishes returned, the other handler got 4..6 events
+     20 publish did not return after a handler panicked
+     20 published: [1, 2, 3]; the handler got: [1, 2, 3]; the drop returned: true
+     20 published: [1, 3]; the handler got: [1]; the drop returned: false
+     20 assertion `left == right` failed: an event was not handled, or the producer's drop did not return
+     20 published: [1, 3]; the handler got: [1, 0, 3]
+     20 assertion `left == right` failed: the handler got an event that nobody published
+     20 the alerted consumer runs on: it used 2.991937798..3.004378198s of processor time in the next 3s
+     20 stopped: false; it handled 1 of 1 published events
+     20 the alerted consumer did not stop
+     20 slept over 7..37 of 50 events behind a handler that returns at once
+     40 assertion `left == right` failed: it slept though its event was ready
+     20 slept over 10 of 10 events behind a handler that takes 1 ms
+     20 handled 0 of 100 events, then none in 3s; done by the consumer in front: 4
+     20 assertion `left == right` failed: the pipeline stood still with its ring full
+     20 start: failed to spawn thread: Os { code: 11, kind: WouldBlock, message: "Resource temporarily unavailable" }
+     40 consumers left: 2..32; ended: false
+     40 consumers run on after a start that failed
+     20 start: kovan: exceeded maximum thread count (65536)
+     20 78671..582155 of 2e+06 events were read while they were written
+     20 assertion `left == right` failed: a handler read an event while it was written
+     20 the ring was made: true; the process ended by signal Some(11), code None
+     20 a ring with no slot was made, and a publish wrote outside of it
+     20 with a handler: the ring was made: true; the first publish returned: false
+     20 a ring with no slot was made
+     40 index out of bounds: the len is 0 but the index is 0
+     20 a queue of capacity 0 was made; push panicked: true
+     20 its drop panicked: true
+     20 a queue that cannot hold anything was made
+     20 many-producer sequencer: 339.524499..350.095133ms of processor time in a wait of 350 ms
+     20 the consumer used the processor for 339.524499..350.095133ms while it waited
+     20 answers and the number of schedules that gave them: {false: 47, true: 8}
+     20 is_full answered yes for a queue that never was full: {false: 47, true: 8}
+
+== kovan 0.2.6 (7355dc8)
+number of runs with each result
+     20 test a_claim_waits_while_another_producer_holds_the_slot ... FAILED
+     20 test a_consumer_behind_a_quick_one_handles_each_event_blocking ... FAILED
+     20 test a_consumer_behind_a_working_one_handles_each_event_blocking ... FAILED
+     20 test a_consumer_of_the_blocking_strategy_sleeps_while_an_event_is_written_many_producers ... FAILED
+     20 test a_handler_gets_only_the_events_that_were_published ... FAILED
+     20 test a_handler_panic_is_reported_by_publish_or_the_drop ... FAILED
+     20 test a_pipeline_with_a_full_ring_goes_on_blocking ... FAILED
+     20 test a_queue_dropped_on_a_thread_without_an_id_drops_its_values ... FAILED
+     20 test a_ring_of_a_size_that_cannot_be_had_is_refused_no_handler ... FAILED
+     20 test a_ring_of_a_size_that_cannot_be_had_is_refused_one_handler ... FAILED
+     20 test a_start_that_is_refused_a_thread_leaves_no_consumer_behind ... FAILED
+     20 test a_start_without_a_thread_id_leaves_no_consumer_behind ... FAILED
+     20 test a_strategy_in_safe_code_cannot_show_a_handler_half_an_event ... FAILED
+     20 test an_alerted_consumer_stops_although_a_claimed_sequence_was_given_up ... FAILED
+     20 test an_array_queue_of_a_size_that_cannot_be_had_is_refused ... FAILED
+     20 test array_queue_an_answer_is_not_older_than_the_question ... ok
+     20 test array_queue_every_value_once_in_order ... ok
+     20 test control_a_consumer_behind_another_one_handles_each_event_yielding ... ok
+     20 test control_a_consumer_of_the_blocking_strategy_sleeps_while_an_event_is_written_one_producer ... ok
+     20 test control_a_pipeline_with_a_full_ring_goes_on_yielding ... ok
+     20 test control_a_size_is_rounded_up_to_a_power_of_two ... ok
+     20 test control_a_strategy_that_answers_right_shows_whole_events ... ok
+     20 test control_an_alerted_consumer_of_the_single_producer_sequencer_stops ... ok
+     20 test control_an_alerted_consumer_stops_when_every_claim_was_published ... ok
+     20 test control_every_schedule_is_empty_of_a_queue_that_holds_one_element_at_least ... ok
+     20 test control_every_schedule_seg_queue_is_empty_of_a_queue_that_holds_one_element_at_least ... ok
+     20 test control_is_empty_says_no_for_a_queue_that_holds_one_element_at_least ... ok
+     20 test control_is_full_says_both_of_a_queue_that_is_full_at_some_moments ... ok
+     20 test control_is_full_says_yes_for_a_full_queue_and_no_for_one_with_room ... ok
+     20 test control_publish_returns_when_no_handler_panics ... ok
+     20 test control_the_drop_of_the_producer_ends_every_consumer ... ok
+     20 test control_with_a_consumer_events_that_own_memory ... ok
+     20 test control_with_a_consumer_every_event_has_one_writer ... ok
+     20 test control_with_a_gating_sequence_the_claim_waits ... ok
+     20 test disruptor_every_event_once_in_order ... ok
+     20 test events_are_handled_and_the_drop_returns_after_a_caught_panic ... FAILED
+     20 test every_schedule_is_full_of_a_queue_that_holds_one_element_of_two_at_most ... FAILED
+     20 test every_schedule_seg_queue_len_of_a_queue_that_holds_one_element_at_most ... ok
+     20 test is_full_says_no_for_a_queue_that_holds_one_element_of_two_at_most ... FAILED
+     20 test publish_returns_after_a_handler_panicked ... FAILED
+     20 test raw_ring_every_event_once_in_order ... ok
+     20 test seg_queue_an_answer_is_not_older_than_the_question ... ok
+     20 test seg_queue_every_value_once_in_order ... ok
+     19 test two_producers_do_not_write_one_event_at_once ... FAILED
+      1 test two_producers_do_not_write_one_event_at_once ... ok
+     20 test two_producers_of_events_that_own_memory ... FAILED
+what the failing tests said, and how often
+     60 kovan: exceeded maximum thread count (65536)
+     20 the drop panicked: "kovan: exceeded maximum thread count (65536)"; 0 of 3 values were dropped
+     20 assertion `left == right` failed: the values left in the queue were not dropped
+     20 sequences 0 and 2 are claimed at once, in a ring of 2 slots
+     20 one slot, two owners
+     19 2..884 of 2e+06 events were overwritten by the other producer before their publish
+     19 assertion `left == right` failed: two producers wrote one event at once
+     19 the process ended with signal: 6 (SIGABRT): free(): unaligned chunk detected in tcache 2
+     19 timeout: the monitored command dumped core
+     20 the two producers ended the process
+     20 is_full answered yes 175..101327 times in 2e+08 calls
+     20 assertion `left == right` failed: is_full answered yes for a queue that never was full
+     40 assertion `left != right` failed: the handler's own failure
+     20 the other handler got 3 of 3 events
+     20 a handler panicked, and neither publish nor the drop said so
+     20 in the next 3s the publisher used 2.936760126..3.000021773s of processor time and 0 calls returned
+     20 4..5 of 100 publishes returned, the other handler got 4..5 events
+     20 publish did not return after a handler panicked
+     20 published: [1, 2, 3]; the handler got: [1, 2, 3]; the drop returned: true
+     20 published: [1, 3]; the handler got: [1]; the drop returned: false
+     20 assertion `left == right` failed: an event was not handled, or the producer's drop did not return
+     20 published: [1, 3]; the handler got: [1, 0, 3]
+     20 assertion `left == right` failed: the handler got an event that nobody published
+     20 the alerted consumer runs on: it used 2.990961851..3.009343743s of processor time in the next 3s
+     20 stopped: false; it handled 1 of 1 published events
+     20 the alerted consumer did not stop
+     20 slept over 4..34 of 50 events behind a handler that returns at once
+     40 assertion `left == right` failed: it slept though its event was ready
+     20 slept over 8..10 of 10 events behind a handler that takes 1 ms
+     20 handled 0 of 100 events, then none in 3s; done by the consumer in front: 4
+     20 assertion `left == right` failed: the pipeline stood still with its ring full
+     20 start: failed to spawn thread: Os { code: 11, kind: WouldBlock, message: "Resource temporarily unavailable" }
+     40 consumers left: 2..32; ended: false
+     40 consumers run on after a start that failed
+     20 start: kovan: exceeded maximum thread count (65536)
+     20 124486..860237 of 2e+06 events were read while they were written
+     20 assertion `left == right` failed: a handler read an event while it was written
+     20 the ring was made: true; the process ended by signal Some(11), code None
+     20 a ring with no slot was made, and a publish wrote outside of it
+     20 with a handler: the ring was made: true; the first publish returned: false
+     20 a ring with no slot was made
+     40 index out of bounds: the len is 0 but the index is 0
+     20 a queue of capacity 0 was made; push panicked: true
+     20 its drop panicked: true
+     20 a queue that cannot hold anything was made
+     20 many-producer sequencer: 329.762462..358.452526ms of processor time in a wait of 350 ms
+     20 the consumer used the processor for 329.762462..358.452526ms while it waited
+     20 answers and the number of schedules that gave them: {false: 47, true: 8}
+     20 is_full answered yes for a queue that never was full: {false: 47, true: 8}
+      1 the process ended with signal: 11 (SIGSEGV): timeout: the monitored command dumped core
+
+== the tests of entries 2 and 4 once more, after a change to them: a publish that panics is one that
+   has ended, and the number of events handled is compared too. db65b61, 20 runs
+number of runs with each result
+     20 test a_handler_panic_is_reported_by_publish_or_the_drop ... FAILED
+     20 test an_alerted_consumer_stops_although_a_claimed_sequence_was_given_up ... FAILED
+     20 test control_an_alerted_consumer_of_the_single_producer_sequencer_stops ... ok
+     20 test control_an_alerted_consumer_stops_when_every_claim_was_published ... ok
+     20 test control_publish_returns_when_no_handler_panics ... ok
+     20 test publish_returns_after_a_handler_panicked ... FAILED
+what the failing tests said, and how often
+     40 assertion `left != right` failed: the handler's own failure
+     20 the other handler got 3 of 3 events
+     20 a handler panicked, and neither publish nor the drop said so
+     20 in the next 3s the publisher used 2.989438607..3.000037061s of processor time and 0 calls returned
+     20 4..5 of 100 publishes returned, the other handler got 4..5 events
+     20 publish did not return after a handler panicked
+     20 the alerted consumer runs on: it used 2.989861029..3.008661232s of processor time in the next 3s
+     20 stopped: false; it handled 1 of 1 published events
+     20 the alerted consumer did not stop
+
+== the same on kovan 0.2.6, 20 runs
+number of runs with each result
+     20 test a_handler_panic_is_reported_by_publish_or_the_drop ... FAILED
+     20 test an_alerted_consumer_stops_although_a_claimed_sequence_was_given_up ... FAILED
+     20 test control_an_alerted_consumer_of_the_single_producer_sequencer_stops ... ok
+     20 test control_an_alerted_consumer_stops_when_every_claim_was_published ... ok
+     20 test control_publish_returns_when_no_handler_panics ... ok
+     20 test publish_returns_after_a_handler_panicked ... FAILED
+what the failing tests said, and how often
+     40 assertion `left != right` failed: the handler's own failure
+     20 the other handler got 3 of 3 events
+     20 a handler panicked, and neither publish nor the drop said so
+     20 in the next 3s the publisher used 2.956612139..3.007484343s of processor time and 0 calls returned
+     20 4..5 of 100 publishes returned, the other handler got 4..5 events
+     20 publish did not return after a handler panicked
+     20 the alerted consumer runs on: it used 2.972814414..3.009893984s of processor time in the next 3s
+     20 stopped: false; it handled 1 of 1 published events
+     20 the alerted consumer did not stop
+
+== a private copy of db65b61 with every suggested fix in it (confirmed-bugs.md, at the top), 20 runs
+number of runs with each result
+     20 test a_claim_waits_while_another_producer_holds_the_slot ... ok
+     20 test a_consumer_behind_a_quick_one_handles_each_event_blocking ... ok
+     20 test a_consumer_behind_a_working_one_handles_each_event_blocking ... ok
+     20 test a_consumer_of_the_blocking_strategy_sleeps_while_an_event_is_written_many_producers ... ok
+     20 test a_handler_gets_only_the_events_that_were_published ... ok
+     20 test a_handler_panic_is_reported_by_publish_or_the_drop ... ok
+     20 test a_pipeline_with_a_full_ring_goes_on_blocking ... ok
+     20 test a_queue_dropped_on_a_thread_without_an_id_drops_its_values ... ok
+     20 test a_ring_of_a_size_that_cannot_be_had_is_refused_no_handler ... ok
+     20 test a_ring_of_a_size_that_cannot_be_had_is_refused_one_handler ... ok
+     20 test a_start_that_is_refused_a_thread_leaves_no_consumer_behind ... ok
+     20 test a_start_without_a_thread_id_leaves_no_consumer_behind ... ok
+     20 test a_strategy_in_safe_code_cannot_show_a_handler_half_an_event ... ok
+     20 test an_alerted_consumer_stops_although_a_claimed_sequence_was_given_up ... ok
+     20 test an_array_queue_of_a_size_that_cannot_be_had_is_refused ... ok
+     20 test array_queue_an_answer_is_not_older_than_the_question ... ok
+     20 test array_queue_every_value_once_in_order ... ok
+     20 test control_a_consumer_behind_another_one_handles_each_event_yielding ... ok
+     20 test control_a_consumer_of_the_blocking_strategy_sleeps_while_an_event_is_written_one_producer ... ok
+     20 test control_a_pipeline_with_a_full_ring_goes_on_yielding ... ok
+     20 test control_a_size_is_rounded_up_to_a_power_of_two ... ok
+     20 test control_a_strategy_that_answers_right_shows_whole_events ... ok
+     20 test control_an_alerted_consumer_of_the_single_producer_sequencer_stops ... ok
+     20 test control_an_alerted_consumer_stops_when_every_claim_was_published ... ok
+     20 test control_every_schedule_is_empty_of_a_queue_that_holds_one_element_at_least ... ok
+     20 test control_every_schedule_seg_queue_is_empty_of_a_queue_that_holds_one_element_at_least ... ok
+     20 test control_is_empty_says_no_for_a_queue_that_holds_one_element_at_least ... ok
+     20 test control_is_full_says_both_of_a_queue_that_is_full_at_some_moments ... ok
+     20 test control_is_full_says_yes_for_a_full_queue_and_no_for_one_with_room ... ok
+     20 test control_publish_returns_when_no_handler_panics ... ok
+     20 test control_the_drop_of_the_producer_ends_every_consumer ... ok
+     20 test control_with_a_consumer_events_that_own_memory ... ok
+     20 test control_with_a_consumer_every_event_has_one_writer ... ok
+     20 test control_with_a_gating_sequence_the_claim_waits ... ok
+     20 test disruptor_every_event_once_in_order ... ok
+     20 test events_are_handled_and_the_drop_returns_after_a_caught_panic ... ok
+     20 test every_schedule_is_full_of_a_queue_that_holds_one_element_of_two_at_most ... ok
+     20 test every_schedule_seg_queue_len_of_a_queue_that_holds_one_element_at_most ... ok
+     20 test is_full_says_no_for_a_queue_that_holds_one_element_of_two_at_most ... ok
+     20 test publish_returns_after_a_handler_panicked ... ok
+     20 test raw_ring_every_event_once_in_order ... ok
+     20 test seg_queue_an_answer_is_not_older_than_the_question ... ok
+     20 test seg_queue_every_value_once_in_order ... ok
+     20 test two_producers_do_not_write_one_event_at_once ... ok
+     20 test two_producers_of_events_that_own_memory ... ok
+what the failing tests said, and how often
+the crate's own tests in that copy, release build, one run: 66 ok, 0 failed
+the crate's own tests in that copy, debug build, one run: 66 ok, 0 failed
+the crate's own tests in that copy, with the shuttle feature, one run: 9 ok, 0 failed
+
+== the control of D-9 with its output shown (test_bug9_blocking_strategy_spins control --nocapture)
+db65b61, 40 runs: single-producer sequencer: 54..156us of processor time in a wait of 350 ms
+kovan 0.2.6, 20 runs: single-producer sequencer: 51..100us of processor time in a wait of 350 ms

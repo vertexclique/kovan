@@ -1,0 +1,14 @@
+Invariant SuccessorThere is violated
+  1  init
+  2  t1:      idle -> pu_tseg   op:=push
+  3  t1:   pu_tseg -> pu_claim  prot[t1]={1}; tail:=1
+  4  t1:  pu_claim -> pu_write  tw[i]=1; tail:=NULL; seg:=1
+  5  t1:  pu_write -> pu_land   nval[1]=[0:TRUE]
+  6  t1:   pu_land -> idle      ncell[1]=[0:F]; bal=1; prot[t1]={}; maxdone=0
+  7  t1:      idle -> pu_tseg   op:=push; floor:=0
+  8  t1:   pu_tseg -> pu_claim  prot[t1]={1}; tail:=1
+  9  t1:  pu_claim -> pu_next   tw[i]=2; s:=0; seg:=1
+ 10  t1:   pu_next -> pu_link   ncell[2]=[0:F]; nval[2]=[0:TRUE]; nst[2]=priv; tw[a]=1; tw[i]=1; nid[2]=1; spare:=2
+ 11  t2:      idle -> pu_tseg   op:=push; floor:=0
+ 12  t2:   pu_tseg -> pu_claim  prot[t2]={1}; tail:=1
+ 13  t2:  pu_claim -> lo_next   tw[i]=2; i:=1; s:=1; seg:=1; to:=full

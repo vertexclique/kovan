@@ -1,0 +1,49 @@
+Invariant DropTakesAll is violated
+  1  init
+  2  t1:      idle -> pu_tail
+  3  t1:   pu_tail -> pu_stamp  pos:=28
+  4  t1:  pu_stamp -> pu_cas
+  5  t1:    pu_cas -> pu_val    tail=29; np=1
+  6  t1:    pu_val -> pu_set    val[0]=0
+  7  t1:    pu_set -> idle      stamp[0]=29
+  8  t1:      idle -> pu_tail
+  9  t1:   pu_tail -> pu_stamp  pos:=29
+ 10  t1:  pu_stamp -> pu_cas
+ 11  t1:    pu_cas -> pu_val    tail=0; np=2; saw[t1]={full}; n:=1
+ 12  t1:    pu_val -> pu_set    val[1]=1
+ 13  t1:    pu_set -> idle      saw[t1]={}; stamp[1]=30
+ 14  t1:      idle -> pu_tail   saw[t1]={full}
+ 15  t1:   pu_tail -> pu_stamp
+ 16  t1:  pu_stamp -> pu_head
+ 17  t2:      idle -> pu_tail   saw[t2]={full}
+ 18  t2:   pu_tail -> pu_stamp
+ 19  t1:   pu_head -> idle      saw[t1]={}
+ 20  t3:      idle -> pu_tail   saw[t3]={full}
+ 21  t2:  pu_stamp -> pu_head
+ 22  t2:   pu_head -> idle      saw[t2]={}
+ 23  t2:      idle -> pu_tail   saw[t2]={full}
+ 24  t2:   pu_tail -> pu_stamp
+ 25  t2:  pu_stamp -> pu_head
+ 26  t2:   pu_head -> idle      saw[t2]={}
+ 27  t2:      idle -> pu_tail   saw[t2]={full}
+ 28  t2:   pu_tail -> pu_stamp
+ 29  t2:  pu_stamp -> pu_head
+ 30  t2:   pu_head -> idle      saw[t2]={}
+ 31  t3:   pu_tail -> pu_stamp
+ 32  t3:  pu_stamp -> pu_head
+ 33  t3:   pu_head -> idle      saw[t3]={}
+ 34  t3:      idle -> pu_tail   saw[t3]={full}
+ 35  t3:   pu_tail -> pu_stamp
+ 36  t3:  pu_stamp -> pu_head
+ 37  t3:   pu_head -> idle      saw[t3]={}
+ 38  t3:      idle -> pu_tail   saw[t3]={full}
+ 39  t3:   pu_tail -> pu_stamp
+ 40  t3:  pu_stamp -> pu_head
+ 41  t3:   pu_head -> idle      saw[t3]={}
+ 42  t1:      idle -> po_head   dropping[st]=run
+ 43  t1:   po_head -> po_stamp  pos:=28
+ 44  t1:  po_stamp -> po_cas
+ 45  t1:    po_cas -> po_val    nq=1; head=29
+ 46  t1:    po_val -> po_set    val[0]=-1
+ 47  t1:    po_set -> idle      stamp[0]=0
+ 48  -:           ->           dropping[st]=done

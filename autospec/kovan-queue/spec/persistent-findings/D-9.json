@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "id": "D-9",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-pr54-db65b61",
+  "source_revision": "db65b61517116346f1f7228f3c3d55dd06b8d04f",
+  "reusable": true,
+  "title": "With many producers, a consumer of the blocking wait strategy uses a whole processor while an event is written",
+  "cause": "The strategy waits for get_cursor, which for many producers is the highest claimed sequence; the barrier then finds nothing published and run asks again at once.",
+  "trigger": "multi_producer() with BlockingWaitStrategy, while an event is claimed and not yet published.",
+  "consequence": "Each waiting consumer uses one whole processor for that time. No event is lost, late or wrong.",
+  "sites": [
+    "kovan-queue/src/disruptor.rs:MultiProducerSequencer::get_cursor",
+    "kovan-queue/src/disruptor.rs:BlockingWaitStrategy::wait_for",
+    "kovan-queue/src/disruptor.rs:ProcessingSequenceBarrier::wait_for"
+  ],
+  "actions": [
+    "BlockFirst",
+    "BarrierCheck"
+  ],
+  "invariants": [
+    "BlockingSleeps"
+  ],
+  "premises": [
+    "The closure of publish takes time, or its thread is held up."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl Sequencer for MultiProducerSequencer {",
+      "end": "/// Strategy for waiting for a sequence to be available.",
+      "sha256": "e6f2ead6ca7169a1054a5981c09cb00a2451d136cadbb8837ccdc5e5786fe693"
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl WaitStrategy for BlockingWaitStrategy {",
+      "end": "/// Coordination barrier for tracking dependencies.",
+      "sha256": "6df99e79954d3f8e5b275e67ed2558114f115f940912596c88e2eb404d3cc3ef"
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "/// Coordination barrier for tracking dependencies.",
+      "end": "/// Event Handler trait.",
+      "sha256": "d1a73a0d02f5241fe30620b9fd6d42fe6352b6f1d900acab865c5e9aa3ebb161"
+    },
+    {
+      "root": "work",
+      "path": "spec/disruptor.tla",
+      "sha256": "7e9214975e3f8c5d82b0bb4f0dde24896126b380d54945a5dc8b6eb8c940845f"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_disruptor.tla",
+      "sha256": "dbe24b3f600a975576809eb932075191e40b9d63b4dda54ab5cc30ebd03cb9a0"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_block_spins.cfg",
+      "sha256": "90df9dd09a22dee4450465e2430ea2ed6b7397dbd7961c121c82a969585d8975"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_block_sleeps.cfg",
+      "sha256": "e912dea7ea5300751f4f9ddc6d061e35871cf39e24dfc649c145c7ea01b02698"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_live_fixed_sleeps.cfg",
+      "sha256": "541369a11ee48fec0711f35c67444e239c5f6741f2fdfebbcc7df5c25492d421"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmation/D-9/investigation.md",
+      "path": "spec/persistent-findings/evidence/D-9/confirmation/D-9/investigation.md",
+      "sha256": "dcd28e469035d5bfa365b3fee42446e3685ece5440e26948daac885a133fc2b2"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-9/repro/results/tally.txt",
+      "sha256": "af9144b5c95fb78d0198f6792b8d6d7e98604db7d97fa848ba211d66cb6777c6"
+    },
+    {
+      "original": "repro/tests/test_bug9_blocking_strategy_spins.rs",
+      "path": "spec/persistent-findings/evidence/D-9/repro/tests/test_bug9_blocking_strategy_spins.rs",
+      "sha256": "e82911e1bffdbe46e275b0bc27ec900b7fb16b80299268172bef5f86c94b1f3e"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-9/repro/tests/common/mod.rs",
+      "sha256": "f2c8d0a9f1164c63ceab30ad729d2f0f3f9f565c0fde67535eaa111f802905c2"
+    },
+    {
+      "original": "spec/counterexamples/DR_hunt_block_spins.txt",
+      "path": "spec/persistent-findings/evidence/D-9/spec/counterexamples/DR_hunt_block_spins.txt",
+      "sha256": "59deee52ba4b51a8faf8ae76d4e2991c8eaeb0652aea55eb7f3ad91059440f3e"
+    }
+  ]
+}

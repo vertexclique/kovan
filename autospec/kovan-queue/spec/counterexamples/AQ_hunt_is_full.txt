@@ -1,0 +1,19 @@
+Invariant IsFullTruthful is violated
+  1  init
+  2  t1:      idle -> pu_tail
+  3  t1:   pu_tail -> pu_stamp  pos:=28
+  4  t1:  pu_stamp -> pu_cas
+  5  t1:    pu_cas -> pu_val    tail=29; np=1
+  6  t1:    pu_val -> pu_set    val[0]=0
+  7  t1:    pu_set -> idle      stamp[0]=29
+  8  t1:      idle -> pu_tail
+  9  t1:   pu_tail -> pu_stamp  pos:=29
+ 10  t1:  pu_stamp -> pu_cas
+ 11  t2:      idle -> po_head
+ 12  t2:   po_head -> po_stamp  pos:=28
+ 13  t2:  po_stamp -> po_cas
+ 14  t3:      idle -> if_1      saw[t3]={room}
+ 15  t3:      if_1 -> if_2      pos:=28
+ 16  t2:    po_cas -> po_val    nq=1; saw[t2]={empty}; head=29
+ 17  t1:    pu_cas -> pu_val    tail=0; np=2; n:=1
+ 18  t3:      if_2 -> idle      bad={is_full}; saw[t3]={}

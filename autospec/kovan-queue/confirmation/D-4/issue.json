@@ -1,0 +1,79 @@
+{
+  "id": "D-4",
+  "title": "With the many-producer sequencer, an alerted consumer never stops behind a sequence that is never published",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "after_alert takes the highest claimed sequence, which is what get_cursor of the many-producer sequencer answers, for events that are left.",
+  "trigger": "A sequence is claimed and never published, and the barrier of a consumer that waits for it is alerted.",
+  "consequence": "The consumer asks again and again at full speed, for good, and a join of its thread never returns.",
+  "sites": [
+    "kovan-queue/src/disruptor.rs:MultiProducerSequencer::get_cursor",
+    "kovan-queue/src/disruptor.rs:after_alert"
+  ],
+  "actions": [
+    "AfterAlert",
+    "BarrierCheck",
+    "Abandon"
+  ],
+  "invariants": [
+    "AlertStops",
+    "AllDone"
+  ],
+  "premises": [
+    "RingBuffer::next is a safe function that can be called without publish, or entry 3 loses a claim."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl Sequencer for MultiProducerSequencer {",
+      "end": "/// Strategy for waiting for a sequence to be available."
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "/// What a waiter for `sequence` answers once its barrier is alerted: the",
+      "end": "/// Busy Spin Wait Strategy."
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "/// Coordination barrier for tracking dependencies.",
+      "end": "/// Event Handler trait."
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "    /// Runs the processor loop.",
+      "end": "/// Disruptor Facade."
+    },
+    {
+      "root": "work",
+      "path": "spec/disruptor.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_disruptor.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_alert_multi.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_live_alert.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_alert_multi.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmation/D-4/investigation.md",
+    "repro/results/tally.txt",
+    "repro/tests/test_bug4_claim_given_up.rs",
+    "repro/tests/common/mod.rs",
+    "spec/counterexamples/DR_hunt_alert_multi.txt",
+    "spec/counterexamples/DR_hunt_live_alert.txt"
+  ]
+}

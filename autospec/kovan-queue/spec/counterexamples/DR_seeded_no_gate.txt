@@ -1,0 +1,15 @@
+Invariant GateHolds is violated
+  1  init
+  2  p1:      idle -> pn_claim
+  3  p1:  pn_claim -> pn_list   claim=0
+  4  p1:   pn_list -> pn_write
+  5  p1:  pn_write -> pn_pub    slot[0]=0
+  6  p1:    pn_pub -> idle      cursor=0; published={0}
+  7  p1:      idle -> pn_claim
+  8  p1:  pn_claim -> pn_list   claim=1; seq:=1
+  9  p1:   pn_list -> pn_write
+ 10  p1:  pn_write -> pn_pub    slot[1]=1
+ 11  p1:    pn_pub -> idle      cursor=1; published={0, 1}
+ 12  p1:      idle -> pn_claim
+ 13  p1:  pn_claim -> pn_list   claim=2; seq:=2
+ 14  p1:   pn_list -> pn_write

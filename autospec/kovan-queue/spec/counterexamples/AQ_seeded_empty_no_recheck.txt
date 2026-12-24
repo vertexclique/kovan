@@ -1,0 +1,9 @@
+Invariant EmptyTruthful is violated
+  1  init
+  2  t1:      idle -> pu_tail
+  3  t1:   pu_tail -> pu_stamp  pos:=28
+  4  t1:  pu_stamp -> pu_cas
+  5  t1:    pu_cas -> pu_val    tail=29; np=1
+  6  t2:      idle -> po_head
+  7  t2:   po_head -> po_stamp  pos:=28
+  8  t2:  po_stamp -> idle      bad={pop_empty}

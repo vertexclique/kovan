@@ -10,3 +10,4 @@ Start at a directory's `summary.md`.
 | `kovan/` | `kovan`, the core (reclamation, guards, thread IDs, the first use) |
 | `kovan-map/` | `kovan-map`, the chained `HashMap` and the `HopscotchMap` (writes, conditional operations, resizes, walks) |
 | `kovan-stm/` | `kovan-stm`, the software transactional memory (variables, transactions, the commit) |
+| `kovan-queue/` | `kovan-queue`: the bounded and the unbounded queue, the disruptor |
