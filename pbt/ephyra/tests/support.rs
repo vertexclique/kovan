@@ -436,3 +436,35 @@ mod kinds {
         assert!(catch_unwind(AssertUnwindSafe(|| large.tag())).is_err());
     }
 }
+
+mod hashers {
+    use kovan_pbt_ephyra::hashers::{Chosen, Hashing, Maps};
+    use std::hash::BuildHasher;
+
+    #[test]
+    fn a_chosen_hasher_hashes_as_its_hashing_says() {
+        let hashed = |hashing| Chosen(hashing).hash_one(100u64);
+        assert_eq!(hashed(Hashing::Identity), 100);
+        assert_eq!(hashed(Hashing::Crowd), 4 | 4 << 10);
+        assert_eq!(hashed(Hashing::Left(10)), 100 << 10);
+        assert_eq!(hashed(Hashing::Right(2)), 25);
+        assert_eq!(hashed(Hashing::Constant), 0);
+        assert_ne!(hashed(Hashing::Mix), 100);
+        assert_eq!(Chosen::default(), Chosen(Hashing::Identity));
+        // The bytes of a `str` are folded, its end marker too.
+        assert_eq!(
+            Chosen(Hashing::Identity).hash_one("ab"),
+            (u64::from(b'a') << 16) ^ (u64::from(b'b') << 8) ^ 0xff
+        );
+    }
+
+    #[test]
+    fn the_keys_of_one_hash_are_bounded() {
+        assert_eq!(Hashing::Constant.most_keys(Maps::Hopscotch), 32);
+        assert_eq!(Hashing::Right(1).most_keys(Maps::Hopscotch), 32);
+        assert_eq!(Hashing::Right(0).most_keys(Maps::Hopscotch), 1024);
+        assert_eq!(Hashing::Right(5).most_keys(Maps::Chained), 1024);
+        assert_eq!(Hashing::Constant.most_keys(Maps::Chained), 128);
+        assert_eq!(Hashing::Left(10).most_keys(Maps::Hopscotch), 1024);
+    }
+}
