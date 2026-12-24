@@ -149,6 +149,9 @@ Every crate goes to 0.2.7.
   0.2.6. Tests: `kovan-stm/tests/commit_order.rs`
   (`a_destructor_that_runs_a_transaction_ends`,
   `a_retire_of_a_commit_finds_every_variable_published_and_unlocked`).
+- kovan-stm: a commit or rollback hook that panicked dropped the hooks registered after it
+  without running them. They run now, each once, and then the panic goes on; a second hook that
+  panics aborts the process. Present in 0.2.6. Tests: `kovan-stm/tests/hooks.rs`.
 
 ### Added
 

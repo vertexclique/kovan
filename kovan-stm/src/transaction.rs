@@ -113,6 +113,40 @@ impl<T: Send + Sync + 'static> Drop for Write<T> {
 
 type WriteEntry = Box<dyn PendingWrite>;
 
+/// A commit or rollback hook.
+type Hook = Box<dyn FnOnce() + Send>;
+
+/// Runs each hook once, in order. If one panics, those after it run while its panic unwinds,
+/// which then goes on: a second panic there aborts, as in `std`.
+#[inline]
+fn run_hooks(hooks: Vec<Hook>) {
+    // Most transactions have none: a length check, and no call.
+    if !hooks.is_empty() {
+        run_each(hooks);
+    }
+}
+
+#[cold]
+fn run_each(hooks: Vec<Hook>) {
+    struct Rest<'h>(&'h mut alloc::vec::IntoIter<Hook>);
+
+    impl Drop for Rest<'_> {
+        fn drop(&mut self) {
+            for hook in self.0.by_ref() {
+                hook();
+            }
+        }
+    }
+
+    let mut hooks = hooks.into_iter();
+    let rest = Rest(&mut hooks);
+    for hook in rest.0.by_ref() {
+        hook();
+    }
+    // Nothing is left to run; `hooks` frees the list.
+    core::mem::forget(rest);
+}
+
 /// Clear the lock bit of every entry an aborting commit locked, leaving each version as it was.
 fn unlock<'e>(locked: impl Iterator<Item = &'e WriteEntry>) {
     for entry in locked {
@@ -131,9 +165,9 @@ pub struct Transaction<'a> {
     /// Map of TVar address -> Write Record.
     write_set: BTreeMap<TVarId, WriteEntry>, // BTreeMap for deterministic locking order
     /// Side effects to run only after a successful commit.
-    post_commit_hooks: Vec<Box<dyn FnOnce() + Send>>,
+    post_commit_hooks: Vec<Hook>,
     /// Side effects to run only if the transaction aborts/rolls back.
-    post_rollback_hooks: Vec<Box<dyn FnOnce() + Send>>,
+    post_rollback_hooks: Vec<Hook>,
     /// Tracks if the transaction committed successfully to prevent rollback hooks in Drop.
     committed: bool,
 }
@@ -143,10 +177,7 @@ impl<'a> Drop for Transaction<'a> {
         if !self.committed {
             // Transaction is being dropped without a successful commit.
             // Run rollback hooks.
-            let hooks = core::mem::take(&mut self.post_rollback_hooks);
-            for hook in hooks {
-                hook();
-            }
+            run_hooks(core::mem::take(&mut self.post_rollback_hooks));
         }
     }
 }
@@ -169,6 +200,9 @@ impl<'a> Transaction<'a> {
     ///
     /// This closure will run *after* all locks are released and the replaced values are
     /// retired.
+    ///
+    /// If it panics, the hooks registered after it still run, and then the panic goes on to
+    /// the caller, the transaction committed. A second hook that panics aborts the process.
     pub fn on_commit<F>(&mut self, f: F)
     where
         F: FnOnce() + Send + 'static,
@@ -186,6 +220,9 @@ impl<'a> Transaction<'a> {
     /// let tmp_file = create_temp_file();
     /// tx.on_rollback(move || remove_file(tmp_file));
     /// ```
+    ///
+    /// If it panics, the hooks registered after it still run, and then the panic goes on to
+    /// the caller. A second hook that panics aborts the process.
     pub fn on_rollback<F>(&mut self, f: F)
     where
         F: FnOnce() + Send + 'static,
@@ -297,9 +334,7 @@ impl<'a> Transaction<'a> {
         if write_set.is_empty() {
             // Mark committed so Drop doesn't run rollback hooks
             self.committed = true;
-            for hook in post_commit_hooks {
-                hook();
-            }
+            run_hooks(post_commit_hooks);
             return true;
         }
 
@@ -398,9 +433,7 @@ impl<'a> Transaction<'a> {
         drop(write_set);
 
         // 7. Run post-commit hooks
-        for hook in post_commit_hooks {
-            hook();
-        }
+        run_hooks(post_commit_hooks);
 
         true
     }
