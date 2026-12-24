@@ -115,5 +115,25 @@ pub(crate) fn drain_then<I: Iterator>(iter: &mut I, then: fn(&mut I)) {
 }
 
 pub use hashmap::*;
+
+/// The buckets of a table asked for `capacity`: `capacity` rounded up to a
+/// power of two, at least `least`. Both maps size every table here.
+///
+/// # Panics
+///
+/// When no power of two holds `capacity`. An unchecked rounding wraps to 0
+/// there, and the least capacity would take the place of the one asked for.
+fn buckets_for(capacity: usize, least: usize) -> usize {
+    match capacity.checked_next_power_of_two() {
+        Some(buckets) => buckets.max(least),
+        None => too_large(capacity),
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn too_large(capacity: usize) -> ! {
+    panic!("a capacity of {capacity} buckets is too large: no power of two holds it")
+}
 pub use hopscotch::*;
 pub use maybe_send::MaybeSend;

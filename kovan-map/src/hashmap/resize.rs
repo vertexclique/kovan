@@ -52,10 +52,7 @@ where
         // The writer that asks for a resize dropped its guard, so after its thread's exit the
         // pin below claims a thread ID anew, and panics with none left.
         let mut latch = Latch(&self.resizing);
-        let new_capacity = new_capacity
-            .next_power_of_two()
-            .max(MIN_CAPACITY)
-            .max(self.floor);
+        let new_capacity = crate::buckets_for(new_capacity, MIN_CAPACITY).max(self.floor);
         let guard = pin();
         let old = self.table_ref(&guard);
         if old.capacity() != new_capacity {

@@ -232,6 +232,10 @@ impl<K: 'static, V: 'static, S> HashMap<K, V, S> {
     ///
     /// The map grows when its load factor exceeds 0.75 and shrinks when it
     /// falls below 0.25 - but never below `capacity`.
+    ///
+    /// # Panics
+    ///
+    /// When `capacity` is above the largest power of two a `usize` holds.
     pub fn with_capacity_and_hasher(capacity: usize, hasher: S) -> Self {
         let table = TableRef::<K, V>::alloc(capacity);
         let floor = table.capacity();
@@ -283,6 +287,10 @@ impl<K: 'static, V: 'static> HashMap<K, V, FixedState> {
     }
 
     /// Creates a new empty hash map with at least `capacity` buckets.
+    ///
+    /// # Panics
+    ///
+    /// When `capacity` is above the largest power of two a `usize` holds.
     pub fn with_capacity(capacity: usize) -> Self {
         Self::with_capacity_and_hasher(capacity, FixedState::default())
     }

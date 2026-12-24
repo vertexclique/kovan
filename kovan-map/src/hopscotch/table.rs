@@ -469,7 +469,7 @@ unsafe impl<K: Send + Sync, V: Send + Sync> Sync for Table<K, V> {}
 
 impl<K, V> Table<K, V> {
     pub(super) fn new(capacity: usize) -> Self {
-        let capacity = capacity.next_power_of_two().max(MIN_CAPACITY);
+        let capacity = crate::buckets_for(capacity, MIN_CAPACITY);
         // We add padding to the array so we don't have to check bounds constantly
         // during neighborhood scans.
         let mut buckets = Vec::with_capacity(capacity + NEIGHBORHOOD_SIZE);

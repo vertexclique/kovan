@@ -106,7 +106,7 @@ where
         // pin below claims a thread ID anew, and panics with none left.
         let latch = Latch(&self.resizing);
 
-        let mut new_capacity = new_capacity.next_power_of_two().max(MIN_CAPACITY);
+        let mut new_capacity = crate::buckets_for(new_capacity, MIN_CAPACITY);
         let guard = pin();
         let old_table_ptr = self.table.load(Ordering::Acquire, &guard);
         let old_table = unsafe { &*old_table_ptr.as_raw() };

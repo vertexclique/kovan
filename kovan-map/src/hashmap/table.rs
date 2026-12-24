@@ -99,7 +99,7 @@ impl<K: 'static, V: 'static> TableRef<K, V> {
     /// same guarantee `HopscotchMap::try_resize` gets for free by retiring
     /// its table struct directly (`RetiredNode` embedded at construction).
     pub(super) fn alloc(capacity: usize) -> Self {
-        let capacity = capacity.next_power_of_two().max(MIN_CAPACITY);
+        let capacity = crate::buckets_for(capacity, MIN_CAPACITY);
         let (layout, _) = Self::layout(capacity);
         // SAFETY: layout is non-zero sized; zeroed AtomicUsize == null bucket.
         let header = unsafe { alloc::alloc::alloc_zeroed(layout) as *mut TableHeader };

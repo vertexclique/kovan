@@ -149,6 +149,10 @@ impl<K: 'static, V: 'static, S> HopscotchMap<K, V, S> {
     }
 
     /// Creates a new `HopscotchMap` with the specified capacity and hasher.
+    ///
+    /// # Panics
+    ///
+    /// When `capacity` is above the largest power of two a `usize` holds.
     pub fn with_capacity_and_hasher(capacity: usize, hasher: S) -> Self {
         let table = Table::new(capacity);
         Self {
@@ -191,6 +195,10 @@ impl<K: 'static, V: 'static> HopscotchMap<K, V, FixedState> {
     }
 
     /// Creates a new `HopscotchMap` with the specified capacity and default hasher.
+    ///
+    /// # Panics
+    ///
+    /// When `capacity` is above the largest power of two a `usize` holds.
     pub fn with_capacity(capacity: usize) -> Self {
         Self::with_capacity_and_hasher(capacity, FixedState::default())
     }

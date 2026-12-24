@@ -163,6 +163,10 @@ Every crate goes to 0.2.7.
   is published, and stops if it is not. In 0.2.6 as well. Tests:
   `kovan-queue/tests/disruptor_shutdown.rs`
   (`an_alerted_consumer_stops_behind_a_sequence_that_is_never_published`, and its control).
+- kovan-map: a map asked for more buckets than the largest power of two a `usize` holds
+  panics, naming the capacity. In a release build the rounding wrapped to 0 and
+  `with_capacity` returned a map of 64 buckets. In 0.2.6 as well. Test:
+  `kovan-map/tests/capacity.rs`.
 - kovan-map: `get_or_insert` of the chained `HashMap` clones the value before it links the
   value's node. It cloned out of the node after the link, when another thread may already have
   removed and retired the node, and the guard of the call that linked it did not always cover
