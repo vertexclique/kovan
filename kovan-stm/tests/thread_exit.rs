@@ -3,6 +3,10 @@
 //! commits to the same variable: no load clones a freed value, nothing
 //! panics, and every value is freed in the end.
 
+#[cfg(not(feature = "std"))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 #[path = "../../kovan/tests/support/thread_exit.rs"]
 mod thread_exit;
 

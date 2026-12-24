@@ -8,7 +8,7 @@ license.workspace = true
 repository.workspace = true
 description = "Software Transactional Memory (STM) implementation using Kovan for memory reclamation"
 keywords = ["concurrency", "stm", "transaction", "atomic"]
-categories = ["concurrency", "data-structures"]
+categories = ["concurrency", "data-structures", "no-std"]
 readme.workspace = true
 # Shares kovan's test harnesses by path (kovan/tests/support), which a
 # published package of this crate does not hold.
@@ -19,18 +19,27 @@ name = "kovan_stm"
 path = "src/lib.rs"
 
 [features]
+default = ["std"]
+# Without it the crate is `no_std` (it needs `alloc`), and what a thread runs
+# while it waits to retry is `kovan::yield_now()`: see kovan's crate docs.
+std = ["kovan/std", "kovan-map/std"]
 # Takes the memory of the variables' nodes from kovan's magazine cache
 # (`kovan/recycle`): see kovan's crate docs.
-recycle = ["kovan/recycle", "kovan-map/recycle"]
+recycle = ["std", "kovan/recycle", "kovan-map/recycle"]
 # See `kovan`'s `shuttle` feature doc. Cascades so `TVarInner::data`
 # (`kovan::Atomic<StmNode<T>>`) is shuttle-instrumented; also swaps this
 # crate's own `version_lock`/`lock_atomic` (see `var.rs`, `transaction.rs`),
 # the commit-time lock CAS these tests target.
-shuttle = ["kovan/shuttle", "kovan-map/shuttle", "dep:shuttle"]
+shuttle = ["std", "kovan/shuttle", "kovan-map/shuttle", "dep:shuttle"]
+
+# kovan's test support, which the std-free test programs include by path, checks
+# for kovan's `single-thread` feature.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("single-thread"))'] }
 
 [dependencies]
-kovan = { workspace = true, features = ["std"] }
-kovan-map = { workspace = true, features = ["std"] }
+kovan = { workspace = true }
+kovan-map = { workspace = true }
 shuttle = { version = "0.9.1", optional = true }
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dev-dependencies]

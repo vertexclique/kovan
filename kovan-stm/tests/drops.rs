@@ -3,6 +3,10 @@
 //! when its variable goes away, or when the transaction that would have
 //! stored it rolls back.
 
+#[cfg(not(feature = "std"))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 use kovan::flush;
 use kovan_stm::{Stm, StmError};
 use std::sync::Arc;

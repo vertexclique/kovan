@@ -32,6 +32,11 @@
 // attribute compiles but libtest never sees the function -- the binary would
 // report "0 tests" and exit 0. So wasip1 keeps the plain libtest attribute and
 // runs under wasmtime; only unknown-unknown swaps in the bindgen harness.
+
+#[cfg(not(feature = "std"))]
+#[path = "../../../kovan/tests/support/local.rs"]
+mod local;
+
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 use wasm_bindgen_test::wasm_bindgen_test as test;
 

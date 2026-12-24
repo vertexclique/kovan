@@ -3,6 +3,10 @@
 //! `atomically` panics; a retry or a conflict runs it again, as `atomically`
 //! does.
 
+#[cfg(not(feature = "std"))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 use kovan_stm::{Stm, StmError};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;

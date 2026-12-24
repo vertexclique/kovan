@@ -12,6 +12,14 @@
 //!   Memory safety is guaranteed by Kovan's safe memory reclamation.
 //! - **Writes**: Buffered locally. Locks are acquired only during the commit phase.
 //! - **Reclamation**: Old data versions are passed to Kovan's `retire` mechanism.
+//!
+//! # Without `std`
+//!
+//! With `default-features = false` the crate is `no_std` and needs `alloc`. The
+//! program gives each thread's state as kovan's crate docs say, and a thread that
+//! waits to retry a transaction runs [`kovan::yield_now`].
+
+#![cfg_attr(not(any(feature = "std", test)), no_std)]
 
 extern crate alloc;
 
@@ -20,12 +28,17 @@ mod node;
 mod transaction;
 mod var;
 
+// The unit tests of a build without `std` keep their threads' state in
+// thread-locals of `std`, which the test program has.
+#[cfg(all(test, not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod test_local;
+
 pub use errors::StmError;
 pub use transaction::Transaction;
 pub use var::TVar;
 
-use kovan::pin;
-use std::sync::atomic::AtomicU64;
+use kovan::{AtomicU64, pin};
 
 /// The STM engine containing global state (like the version clock).
 pub struct Stm {
@@ -148,7 +161,7 @@ impl Stm {
                         #[cfg(feature = "shuttle")]
                         shuttle::hint::spin_loop();
                         #[cfg(not(feature = "shuttle"))]
-                        std::thread::yield_now();
+                        kovan::yield_now();
                         continue;
                     }
                     // A user error: rolled back (the transaction's drop runs
@@ -205,7 +218,7 @@ where
 }
 
 /// The wait after the `conflicts`-th failed commit in a row: spins that
-/// double up to 64, then a yield of the thread.
+/// double up to 64, then [`kovan::yield_now`].
 #[cfg(not(feature = "shuttle"))]
 fn back_off(conflicts: &mut u32) {
     if *conflicts < 6 {
@@ -214,6 +227,73 @@ fn back_off(conflicts: &mut u32) {
         }
         *conflicts += 1;
     } else {
-        std::thread::yield_now();
+        kovan::yield_now();
+    }
+}
+
+#[cfg(all(test, not(feature = "shuttle")))]
+mod tests {
+    use super::{Stm, StmError, back_off};
+    use core::sync::atomic::Ordering;
+
+    /// Without `std` the waits are counted: `test_local` names the wait hook.
+    fn waits() -> Option<usize> {
+        #[cfg(not(feature = "std"))]
+        return Some(crate::test_local::yields());
+        #[cfg(feature = "std")]
+        None
+    }
+
+    fn assert_waited_once(before: Option<usize>) {
+        assert_eq!(waits(), before.map(|n| n + 1));
+    }
+
+    #[test]
+    fn back_off_past_its_spins_waits_once() {
+        let mut conflicts = 0;
+        let before = waits();
+        for _ in 0..6 {
+            back_off(&mut conflicts);
+        }
+        assert_eq!((conflicts, waits()), (6, before), "a spin does not wait");
+        back_off(&mut conflicts);
+        assert_waited_once(before);
+    }
+
+    #[test]
+    fn a_transaction_that_keeps_conflicting_waits() {
+        let stm = Stm::new();
+        let var = stm.tvar(1u32);
+        // Held as a concurrent committer would hold it, so every commit fails.
+        var.0.version_lock.fetch_or(1, Ordering::AcqRel);
+        let before = waits();
+        let mut attempts = 0;
+        stm.atomically(|tx| {
+            attempts += 1;
+            // Six failed commits are spins, the seventh waits.
+            if attempts == 8 {
+                var.0.version_lock.fetch_and(!1, Ordering::AcqRel);
+            }
+            tx.store(&var, 2)
+        });
+        assert_eq!(attempts, 8);
+        assert_waited_once(before);
+        assert_eq!(stm.atomically(|tx| tx.load(&var)), 2);
+    }
+
+    #[test]
+    fn a_retry_waits() {
+        let stm = Stm::new();
+        let before = waits();
+        let mut attempts = 0;
+        stm.atomically(|_| {
+            attempts += 1;
+            if attempts == 1 {
+                return Err(StmError::Retry);
+            }
+            Ok(())
+        });
+        assert_eq!(attempts, 2);
+        assert_waited_once(before);
     }
 }

@@ -1,3 +1,4 @@
+use alloc::string::String;
 use core::fmt::Display;
 use core::fmt::Result;
 
@@ -18,4 +19,4 @@ impl Display for StmError {
     }
 }
 
-impl std::error::Error for StmError {}
+impl core::error::Error for StmError {}

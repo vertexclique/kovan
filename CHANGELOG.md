@@ -83,6 +83,11 @@ Every crate goes to 0.2.7.
   std-free paths (`.github/workflows/no-std.sh`), and `kovan/tests/local.rs`,
   `kovan/tests/local_std.rs`, `kovan/tests/single_thread.rs`, `kovan/tests/destructor_panic.rs`,
   `kovan/src/guard/tests/local.rs`.
+- kovan-stm builds without the standard library (`default-features = false`, with `alloc`): the
+  new `std` feature, on by default, forwards to kovan and kovan-map, and `recycle` and `shuttle`
+  turn it on. Without it a transaction that waits to retry runs `kovan::yield_now()`; with it
+  nothing changes. Tests: `kovan-stm/src/lib.rs` and the crate's suite run with
+  `--no-default-features`.
 - kovan: `kovan::yield_now()`, what a thread runs while it waits for another thread: the
   operating system's yield with `std`, and without it the function named in the program's
   `kovan::local!` line after `yield:`, or a spin hint. Test: `kovan/tests/local.rs`

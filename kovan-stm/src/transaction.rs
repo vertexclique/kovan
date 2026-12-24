@@ -2,19 +2,20 @@ use super::node::StmNode;
 use super::var::TVarInner;
 use super::{Stm, StmError, TVar};
 use alloc::boxed::Box;
+use alloc::collections::BTreeMap;
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+use core::any::Any;
+use core::sync::atomic::Ordering;
 use kovan::{Guard, Shared, alloc_node, retire_node};
-use std::any::Any;
-use std::collections::BTreeMap;
-use std::sync::Arc;
-use std::sync::atomic::Ordering;
 
 // See `var.rs`: must resolve to the identical concrete type as
 // `TVarInner::version_lock`, since `lock_atomic` below is a raw pointer to
 // that same field.
+#[cfg(not(feature = "shuttle"))]
+use kovan::AtomicU64;
 #[cfg(feature = "shuttle")]
 use shuttle::sync::atomic::AtomicU64;
-#[cfg(not(feature = "shuttle"))]
-use std::sync::atomic::AtomicU64;
 
 /// Unique ID for a TVar (memory address) to sort locks.
 type TVarId = usize;
@@ -115,7 +116,7 @@ impl<'a> Drop for Transaction<'a> {
         if !self.committed {
             // Transaction is being dropped without a successful commit.
             // Run rollback hooks.
-            let hooks = std::mem::take(&mut self.post_rollback_hooks);
+            let hooks = core::mem::take(&mut self.post_rollback_hooks);
             for hook in hooks {
                 hook();
             }
@@ -258,9 +259,9 @@ impl<'a> Transaction<'a> {
     /// Returns true if successful, false if conflict (caller should retry).
     pub(crate) fn commit(mut self) -> bool {
         // Because we implement Drop, we cannot move fields out of self directly.
-        // We use std::mem::take to ownership of the sets.
-        let write_set = std::mem::take(&mut self.write_set);
-        let post_commit_hooks = std::mem::take(&mut self.post_commit_hooks);
+        // We use core::mem::take to ownership of the sets.
+        let write_set = core::mem::take(&mut self.write_set);
+        let post_commit_hooks = core::mem::take(&mut self.post_commit_hooks);
 
         // 0. Read-only optimization
         if write_set.is_empty() {
@@ -337,7 +338,7 @@ impl<'a> Transaction<'a> {
 
             let (locked, ver) = unsafe {
                 let lock = &*entry.lock_atomic;
-                let val = lock.load(std::sync::atomic::Ordering::Acquire);
+                let val = lock.load(core::sync::atomic::Ordering::Acquire);
                 (val & 1 == 1, val & !1)
             };
             if locked || ver > entry.version {

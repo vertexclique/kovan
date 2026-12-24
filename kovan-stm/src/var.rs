@@ -1,7 +1,7 @@
 use super::node::StmNode;
+use alloc::sync::Arc;
+use core::sync::atomic::Ordering;
 use kovan::Atomic;
-use std::sync::Arc;
-use std::sync::atomic::Ordering;
 
 // vertexia: `version_lock` is the commit protocol's whole concurrency
 // surface for a single TVar (lock bit in bit 0, version in the rest) --
@@ -11,10 +11,10 @@ use std::sync::atomic::Ordering;
 // `&tvar.0.version_lock`), so it re-imports this identical conditional
 // alias rather than assuming `core`'s type -- the pointer is dereferenced
 // as whichever concrete type is in scope there, and the two must agree.
+#[cfg(not(feature = "shuttle"))]
+use kovan::AtomicU64;
 #[cfg(feature = "shuttle")]
 use shuttle::sync::atomic::AtomicU64;
-#[cfg(not(feature = "shuttle"))]
-use std::sync::atomic::AtomicU64;
 
 /// Heap-allocated interior of a [`TVar`].
 ///

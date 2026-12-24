@@ -279,6 +279,9 @@ runs the crate's whole test suite through the std-free paths
 all their constructors and the same hashing, and every wait for another thread
 goes through `yield:`.
 
+`kovan-stm` builds the same way (`default-features = false`, with `alloc`). A
+transaction that waits to retry runs `kovan::yield_now()`.
+
 ### Per-crate wasm support
 
 There is **no `wasm` feature**. Everything is selected by
