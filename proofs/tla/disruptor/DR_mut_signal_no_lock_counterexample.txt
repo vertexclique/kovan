@@ -1,0 +1,297 @@
+Error: Invariant NoLostWakeup is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ bad = {}
+/\ handled = (c1 :> 0 @@ c2 :> 0)
+/\ loc = ( p1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c2 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  m :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] )
+/\ pc = (p1 :> "idle" @@ c1 :> "wb_first" @@ c2 :> "wb_first" @@ m :> "idle")
+/\ slot = (0 :> -1 @@ 1 :> -1)
+/\ cseq = (c1 :> -1 @@ c2 :> -1)
+/\ cnt = (p1 :> 0)
+/\ cursor = -1
+/\ alerted = (c1 :> FALSE @@ c2 :> FALSE)
+/\ claim = -1
+/\ published = {}
+/\ dead = {}
+/\ gave = {}
+/\ asleep = {}
+/\ mutex = NONE
+/\ avail = (0 :> -1 @@ 1 :> -1)
+
+State 2: <Produce line 19, col 8 to line 19, col 77 of module MC_Disruptor>
+/\ bad = {}
+/\ handled = (c1 :> 0 @@ c2 :> 0)
+/\ loc = ( p1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c2 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  m :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] )
+/\ pc = (p1 :> "pn_pin" @@ c1 :> "wb_first" @@ c2 :> "wb_first" @@ m :> "idle")
+/\ slot = (0 :> -1 @@ 1 :> -1)
+/\ cseq = (c1 :> -1 @@ c2 :> -1)
+/\ cnt = (p1 :> 1)
+/\ cursor = -1
+/\ alerted = (c1 :> FALSE @@ c2 :> FALSE)
+/\ claim = -1
+/\ published = {}
+/\ dead = {}
+/\ gave = {}
+/\ asleep = {}
+/\ mutex = NONE
+/\ avail = (0 :> -1 @@ 1 :> -1)
+
+State 3: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
+/\ bad = {}
+/\ handled = (c1 :> 0 @@ c2 :> 0)
+/\ loc = ( p1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c2 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  m :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] )
+/\ pc = (p1 :> "pn_claim" @@ c1 :> "wb_first" @@ c2 :> "wb_first" @@ m :> "idle")
+/\ slot = (0 :> -1 @@ 1 :> -1)
+/\ cseq = (c1 :> -1 @@ c2 :> -1)
+/\ cnt = (p1 :> 1)
+/\ cursor = -1
+/\ alerted = (c1 :> FALSE @@ c2 :> FALSE)
+/\ claim = -1
+/\ published = {}
+/\ dead = {}
+/\ gave = {}
+/\ asleep = {}
+/\ mutex = NONE
+/\ avail = (0 :> -1 @@ 1 :> -1)
+
+State 4: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
+/\ bad = {}
+/\ handled = (c1 :> 0 @@ c2 :> 0)
+/\ loc = ( p1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c2 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  m :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] )
+/\ pc = (p1 :> "pn_gate" @@ c1 :> "wb_first" @@ c2 :> "wb_first" @@ m :> "idle")
+/\ slot = (0 :> -1 @@ 1 :> -1)
+/\ cseq = (c1 :> -1 @@ c2 :> -1)
+/\ cnt = (p1 :> 1)
+/\ cursor = -1
+/\ alerted = (c1 :> FALSE @@ c2 :> FALSE)
+/\ claim = 0
+/\ published = {}
+/\ dead = {}
+/\ gave = {}
+/\ asleep = {}
+/\ mutex = NONE
+/\ avail = (0 :> -1 @@ 1 :> -1)
+
+State 5: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
+/\ bad = {}
+/\ handled = (c1 :> 0 @@ c2 :> 0)
+/\ loc = ( p1 :> [seq |-> 0, k |-> 2, min |-> -1, next |-> 0, a |-> 0, s |-> 0] @@
+  c1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c2 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  m :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] )
+/\ pc = (p1 :> "pn_gate" @@ c1 :> "wb_first" @@ c2 :> "wb_first" @@ m :> "idle")
+/\ slot = (0 :> -1 @@ 1 :> -1)
+/\ cseq = (c1 :> -1 @@ c2 :> -1)
+/\ cnt = (p1 :> 1)
+/\ cursor = -1
+/\ alerted = (c1 :> FALSE @@ c2 :> FALSE)
+/\ claim = 0
+/\ published = {}
+/\ dead = {}
+/\ gave = {}
+/\ asleep = {}
+/\ mutex = NONE
+/\ avail = (0 :> -1 @@ 1 :> -1)
+
+State 6: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
+/\ bad = {}
+/\ handled = (c1 :> 0 @@ c2 :> 0)
+/\ loc = ( p1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c2 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  m :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] )
+/\ pc = (p1 :> "pn_write" @@ c1 :> "wb_first" @@ c2 :> "wb_first" @@ m :> "idle")
+/\ slot = (0 :> -1 @@ 1 :> -1)
+/\ cseq = (c1 :> -1 @@ c2 :> -1)
+/\ cnt = (p1 :> 1)
+/\ cursor = -1
+/\ alerted = (c1 :> FALSE @@ c2 :> FALSE)
+/\ claim = 0
+/\ published = {}
+/\ dead = {}
+/\ gave = {}
+/\ asleep = {}
+/\ mutex = NONE
+/\ avail = (0 :> -1 @@ 1 :> -1)
+
+State 7: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
+/\ bad = {}
+/\ handled = (c1 :> 0 @@ c2 :> 0)
+/\ loc = ( p1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c2 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  m :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] )
+/\ pc = (p1 :> "pn_pub" @@ c1 :> "wb_first" @@ c2 :> "wb_first" @@ m :> "idle")
+/\ slot = (0 :> 0 @@ 1 :> -1)
+/\ cseq = (c1 :> -1 @@ c2 :> -1)
+/\ cnt = (p1 :> 1)
+/\ cursor = -1
+/\ alerted = (c1 :> FALSE @@ c2 :> FALSE)
+/\ claim = 0
+/\ published = {}
+/\ dead = {}
+/\ gave = {}
+/\ asleep = {}
+/\ mutex = NONE
+/\ avail = (0 :> -1 @@ 1 :> -1)
+
+State 8: <MCNext line 29, col 29 to line 29, col 60 of module MC_Disruptor>
+/\ bad = {}
+/\ handled = (c1 :> 0 @@ c2 :> 0)
+/\ loc = ( p1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c2 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  m :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] )
+/\ pc = (p1 :> "pn_pub" @@ c1 :> "wb_lock" @@ c2 :> "wb_first" @@ m :> "idle")
+/\ slot = (0 :> 0 @@ 1 :> -1)
+/\ cseq = (c1 :> -1 @@ c2 :> -1)
+/\ cnt = (p1 :> 1)
+/\ cursor = -1
+/\ alerted = (c1 :> FALSE @@ c2 :> FALSE)
+/\ claim = 0
+/\ published = {}
+/\ dead = {}
+/\ gave = {}
+/\ asleep = {}
+/\ mutex = NONE
+/\ avail = (0 :> -1 @@ 1 :> -1)
+
+State 9: <MCNext line 29, col 29 to line 29, col 60 of module MC_Disruptor>
+/\ bad = {}
+/\ handled = (c1 :> 0 @@ c2 :> 0)
+/\ loc = ( p1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c2 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  m :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] )
+/\ pc = (p1 :> "pn_pub" @@ c1 :> "wb_cond" @@ c2 :> "wb_first" @@ m :> "idle")
+/\ slot = (0 :> 0 @@ 1 :> -1)
+/\ cseq = (c1 :> -1 @@ c2 :> -1)
+/\ cnt = (p1 :> 1)
+/\ cursor = -1
+/\ alerted = (c1 :> FALSE @@ c2 :> FALSE)
+/\ claim = 0
+/\ published = {}
+/\ dead = {}
+/\ gave = {}
+/\ asleep = {}
+/\ mutex = c1
+/\ avail = (0 :> -1 @@ 1 :> -1)
+
+State 10: <MCNext line 29, col 29 to line 29, col 60 of module MC_Disruptor>
+/\ bad = {}
+/\ handled = (c1 :> 0 @@ c2 :> 0)
+/\ loc = ( p1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c2 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  m :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] )
+/\ pc = (p1 :> "pn_pub" @@ c1 :> "wb_alert" @@ c2 :> "wb_first" @@ m :> "idle")
+/\ slot = (0 :> 0 @@ 1 :> -1)
+/\ cseq = (c1 :> -1 @@ c2 :> -1)
+/\ cnt = (p1 :> 1)
+/\ cursor = -1
+/\ alerted = (c1 :> FALSE @@ c2 :> FALSE)
+/\ claim = 0
+/\ published = {}
+/\ dead = {}
+/\ gave = {}
+/\ asleep = {}
+/\ mutex = c1
+/\ avail = (0 :> -1 @@ 1 :> -1)
+
+State 11: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
+/\ bad = {}
+/\ handled = (c1 :> 0 @@ c2 :> 0)
+/\ loc = ( p1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c2 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  m :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] )
+/\ pc = (p1 :> "sg_notify" @@ c1 :> "wb_alert" @@ c2 :> "wb_first" @@ m :> "idle")
+/\ slot = (0 :> 0 @@ 1 :> -1)
+/\ cseq = (c1 :> -1 @@ c2 :> -1)
+/\ cnt = (p1 :> 1)
+/\ cursor = 0
+/\ alerted = (c1 :> FALSE @@ c2 :> FALSE)
+/\ claim = 0
+/\ published = {0}
+/\ dead = {}
+/\ gave = {}
+/\ asleep = {}
+/\ mutex = c1
+/\ avail = (0 :> -1 @@ 1 :> -1)
+
+State 12: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
+/\ bad = {}
+/\ handled = (c1 :> 0 @@ c2 :> 0)
+/\ loc = ( p1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c2 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  m :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] )
+/\ pc = (p1 :> "idle" @@ c1 :> "wb_alert" @@ c2 :> "wb_first" @@ m :> "idle")
+/\ slot = (0 :> 0 @@ 1 :> -1)
+/\ cseq = (c1 :> -1 @@ c2 :> -1)
+/\ cnt = (p1 :> 1)
+/\ cursor = 0
+/\ alerted = (c1 :> FALSE @@ c2 :> FALSE)
+/\ claim = 0
+/\ published = {0}
+/\ dead = {}
+/\ gave = {}
+/\ asleep = {}
+/\ mutex = c1
+/\ avail = (0 :> -1 @@ 1 :> -1)
+
+State 13: <MCNext line 29, col 29 to line 29, col 60 of module MC_Disruptor>
+/\ bad = {}
+/\ handled = (c1 :> 0 @@ c2 :> 0)
+/\ loc = ( p1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c2 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  m :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] )
+/\ pc = (p1 :> "idle" @@ c1 :> "wb_sleep" @@ c2 :> "wb_first" @@ m :> "idle")
+/\ slot = (0 :> 0 @@ 1 :> -1)
+/\ cseq = (c1 :> -1 @@ c2 :> -1)
+/\ cnt = (p1 :> 1)
+/\ cursor = 0
+/\ alerted = (c1 :> FALSE @@ c2 :> FALSE)
+/\ claim = 0
+/\ published = {0}
+/\ dead = {}
+/\ gave = {}
+/\ asleep = {}
+/\ mutex = c1
+/\ avail = (0 :> -1 @@ 1 :> -1)
+
+State 14: <MCNext line 29, col 29 to line 29, col 60 of module MC_Disruptor>
+/\ bad = {}
+/\ handled = (c1 :> 0 @@ c2 :> 0)
+/\ loc = ( p1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c2 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  m :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] )
+/\ pc = (p1 :> "idle" @@ c1 :> "wb_asleep" @@ c2 :> "wb_first" @@ m :> "idle")
+/\ slot = (0 :> 0 @@ 1 :> -1)
+/\ cseq = (c1 :> -1 @@ c2 :> -1)
+/\ cnt = (p1 :> 1)
+/\ cursor = 0
+/\ alerted = (c1 :> FALSE @@ c2 :> FALSE)
+/\ claim = 0
+/\ published = {0}
+/\ dead = {}
+/\ gave = {}
+/\ asleep = {c1}
+/\ mutex = NONE
+/\ avail = (0 :> -1 @@ 1 :> -1)
+
+781 states generated, 389 distinct states found, 93 states left on queue.
