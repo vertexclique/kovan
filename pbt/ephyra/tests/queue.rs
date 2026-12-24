@@ -11,8 +11,12 @@
 //! - Both own the values in them: one still inside when the queue drops is dropped once.
 //! - On several threads every value pushed comes out exactly once, and "one producer's values
 //!   always come out in the order it pushed them" (`SegQueue`).
+//! - A short history of pushes and pops made by threads that start together is linearizable:
+//!   some order of the calls that keeps real time gives every answer, a "full" and a "none"
+//!   included, and leaves in the queue what is popped from it afterwards.
 
 use ephyra::prelude::*;
+use kovan_pbt_ephyra::lin::{Clock, Line, Sequential, linearizable, printed};
 use kovan_pbt_ephyra::{DEADLINE, Ledger, Tracked, serial, together};
 use kovan_queue::array_queue::ArrayQueue;
 use kovan_queue::seg_queue::{SegQueue, TryPopError};
@@ -275,4 +279,148 @@ fn every_value_pushed_to_an_array_queue_comes_out_once_in_its_producers_order(
     assert!(queue.is_empty(), "a drained queue is not empty");
     drop(queue);
     ledger.settle(0, "after the queue dropped");
+}
+
+/// A push of the value, or a pop.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Call {
+    Push(u64),
+    Pop,
+}
+
+/// What a call answered: a push went in or met a full queue, a pop took a value or found none.
+#[derive(Debug, PartialEq)]
+enum Answer {
+    Pushed,
+    Full,
+    Popped(Option<u64>),
+}
+
+/// A first-in first-out queue of `capacity` values at most (`None`: of any number), one call
+/// at a time.
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct Fifo {
+    values: VecDeque<u64>,
+    capacity: Option<usize>,
+}
+
+impl Sequential for Fifo {
+    type Call = Call;
+    type Answer = Answer;
+
+    fn apply(&mut self, call: &Call) -> Answer {
+        match *call {
+            Call::Push(_) if Some(self.values.len()) == self.capacity => Answer::Full,
+            Call::Push(value) => {
+                self.values.push_back(value);
+                Answer::Pushed
+            }
+            Call::Pop => Answer::Popped(self.values.pop_front()),
+        }
+    }
+}
+
+/// A few calls on each of two or three threads, on a queue that had some calls before. The
+/// calls before put the ends of a `SegQueue` near the end of a segment (32 cells), and those
+/// of an `ArrayQueue` anywhere in its ring. With the pops that empty the queue afterwards a
+/// history stays within what the search takes (63 calls).
+#[derive(Debug, Clone, Arbitrary)]
+struct Short {
+    /// The pushes made before the threads start.
+    #[ephyra(gen = gens::int(0u64..=36))]
+    ahead: u64,
+    /// The pops made after those pushes, no more than them.
+    #[ephyra(gen = gens::int(0u64..=36))]
+    gone: u64,
+    /// Per thread, its calls: `true` a push of a value of its own, `false` a pop.
+    #[ephyra(gen = gens::vec(gens::vec(gens::bool()).len(1..=4)).len(2..=3))]
+    threads: Vec<Vec<bool>>,
+}
+
+/// Makes the calls before, then the threads' calls with the threads started together, then
+/// pops until the queue answers "none". Fails unless some order of the calls that keeps real
+/// time gives every answer.
+fn a_short_history_is_linearizable(
+    short: Short,
+    mut model: Fifo,
+    call: impl Fn(&Call) -> Answer + Sync,
+) {
+    let before = (0..short.ahead)
+        .map(Call::Push)
+        .chain((0..short.gone.min(short.ahead)).map(|_| Call::Pop));
+    for made in before {
+        assert_eq!(
+            call(&made),
+            model.apply(&made),
+            "before the threads: {made:?}"
+        );
+    }
+    let pushes = short.threads.iter().flatten().filter(|push| **push).count();
+    let (clock, line) = (Clock::default(), Line::new(short.threads.len()));
+    let mut history: Vec<_> = together(short.threads, |thread, calls| {
+        line.start();
+        calls
+            .into_iter()
+            .enumerate()
+            .map(|(at, push)| {
+                let made = if push {
+                    Call::Push(((thread as u64 + 1) << 8) | at as u64)
+                } else {
+                    Call::Pop
+                };
+                clock.record(made, &call)
+            })
+            .collect::<Vec<_>>()
+    })
+    .into_iter()
+    .flatten()
+    .collect();
+    // One pop more than the queue can hold: the last one finds none.
+    for _ in 0..=model.values.len() + pushes {
+        let pop = clock.record(Call::Pop, &call);
+        let none = pop.answer == Answer::Popped(None);
+        history.push(pop);
+        if none {
+            break;
+        }
+    }
+    assert!(linearizable(&model, &history), "{}", printed(&history));
+}
+
+#[ephyra::test(config = kovan_pbt_ephyra::config(), tests = 2000)]
+fn a_short_history_of_a_seg_queue_is_linearizable(short: Short) {
+    let _serial = serial();
+    let queue: SegQueue<u64> = SegQueue::new();
+    let empty = Fifo {
+        values: VecDeque::new(),
+        capacity: None,
+    };
+    a_short_history_is_linearizable(short, empty, |call| match *call {
+        Call::Push(value) => {
+            queue.push(value);
+            Answer::Pushed
+        }
+        Call::Pop => Answer::Popped(queue.pop()),
+    });
+}
+
+#[ephyra::test(config = kovan_pbt_ephyra::config(), tests = 2000)]
+fn a_short_history_of_an_array_queue_is_linearizable(
+    short: Short,
+    #[ephyra(gen = gens::int(0u32..=2))] power: u32,
+) {
+    let _serial = serial();
+    let capacity = 1usize << power;
+    let queue: ArrayQueue<u64> = ArrayQueue::new(capacity);
+    let empty = Fifo {
+        values: VecDeque::new(),
+        capacity: Some(capacity),
+    };
+    a_short_history_is_linearizable(short, empty, |call| match *call {
+        Call::Push(value) => match queue.push(value) {
+            Ok(()) => Answer::Pushed,
+            Err(_) => Answer::Full,
+        },
+        Call::Pop => Answer::Popped(queue.pop()),
+    });
 }
