@@ -5,22 +5,25 @@ checks every map model makes ([What the map models check](../README.md#what-the-
 
 ## What is transcribed from the code
 
-Files as of this branch's commit adding the model:
+Files and lines as of kovan 0.2.7:
 
-- `hashmap/walk.rs:59` `find`, the writers' walk: F0 (the table), F1 (the head), F2 (a node's
+- `hashmap/walk.rs:60` `find`, the writers' walk: F0 (the table), F1 (the head), F2 (a node's
   link word: frozen ends the walk, marked goes to the snip, the key's node is found), F3 (the snip:
   CAS the predecessor from the node to its successor; the thread whose CAS succeeded retires the
-  node). `walk.rs:135` `cleanup`, the walk again after a failed unlink (C9).
-- `hashmap/walk.rs:146` `lookup` and `:200` `still_links`, the readers' walk: G0 to G3 (a key's
+  node). `walk.rs:136` `cleanup`, the walk again after a failed unlink (C9).
+- `hashmap/walk.rs:147` `lookup` and `:201` `still_links`, the readers' walk: G0 to G3 (a key's
   node answers when its link word is unmarked; a deleted node is stepped past only when the link
   the walk came through, the last live node's, still names the first deleted node of the run
   unmarked, otherwise the walk starts over).
-- `hashmap.rs:279` `insert`: I1 to I6 (a new key appended at the tail by one CAS; a present key
+- `hashmap.rs:338` `insert`: I1 to I6 (a new key appended at the tail by one CAS; a present key
   replaced by one CAS that marks the old node's word naming the new node, which names the old
   successor; then the old node unlinked, or the cleanup walk).
-- `hashmap.rs:371` `claim` (`insert_if_absent` at `:349`, `get_or_insert` at `:362`): A1 to A9.
-- `hashmap.rs:419` `remove` and `:478` `unlink`, `:436` `force_remove`: R1 to R9.
-- `hashmap/iter.rs:128` `collect`: T0 to T9 (the walk keeps its table and takes each bucket in one
+- `hashmap.rs:437` `claim` (`insert_if_absent` at `:408`, `get_or_insert` at `:424`): A1 to A9.
+  The model's claim answers its own value. The code makes that answer before its first attempt
+  to link (the clone of `get_or_insert`) and does not read the node once it is linked: the
+  guard of the linking call need not cover a node allocated after a retire of its own walk.
+- `hashmap.rs:493` `remove` and `:552` `unlink`, `:510` `force_remove`: R1 to R9.
+- `hashmap/iter.rs:129` `collect`: T0 to T9 (the walk keeps its table and takes each bucket in one
   validated pass before yielding from it).
 - `hashmap/conditional.rs` (`remove_if` at `:57`, `replace_if` at `:110`, `compute` at `:197`,
   `remove_where` at `:262`, `Hold` at `:343`): after the writers' walk, H0 to H3 and H9 (the key's
@@ -29,9 +32,9 @@ Files as of this branch's commit adding the model:
   naming the replacement, a new node at the chain's end, or the word as it was), then the
   remove's R3, R4 and R9 or the insert's I4, I5 and I6. A link word carries the HELD flag (`h`):
   the walk passes it as unheld (F2), every other writer's CAS expects a word without it and
-  fails, and the migration's freeze waits for its release (`resize.rs:91`, Z2 and Z3).
-- `hashmap/resize.rs:43` `try_resize`, `:72` `clear`, `:91` `freeze`, `:122` `migrate`,
-  `:153` `publish`, `:35` `wait_for_resize`: Z0 to Z6 and WT (the latch, every link frozen in chain
+  fails, and the migration's freeze waits for its release (`resize.rs:103`, Z2 and Z3).
+- `hashmap/resize.rs:44` `try_resize`, `:83` `clear`, `:103` `freeze`, `:134` `migrate`,
+  `:165` `publish`, `:36` `wait_for_resize`: Z0 to Z6 and WT (the latch, every link frozen in chain
   order with the live nodes copied, the new table published with its exact count, the old one
   retired whole; a writer that meets a frozen link waits for the latch and starts over).
 - The per-table count (`hashmap/table.rs`, `TableHeader::count`): I5, A5, R3 and Z5.
@@ -133,7 +136,7 @@ One bucket (every key in one chain) grown to two, or two shrunk to one; keys 1 t
   its unlink held every lookup of the bucket. Found by the shuttle search
   (`kovan-map/tests/shuttle_maps.rs`, `adjacent_removes::hashmap_one_chain`, which reported the
   lookup exceeding shuttle's step bound under PCT), then modelled here with only the reader
-  scheduled fairly. Fix: validate against the first deleted node of the run (`walk.rs:200`).
+  scheduled fairly. Fix: validate against the first deleted node of the run (`walk.rs:201`).
 
 - **A conditional write deciding on a node it does not hold** (`CM_mut_unheld_check`, 23
   states). A closure
