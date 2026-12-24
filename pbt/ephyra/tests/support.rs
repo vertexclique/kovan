@@ -574,33 +574,53 @@ mod lin {
         );
     }
 
+    /// How many of `cases` short histories of two threads had calls that overlapped, with
+    /// the threads meeting at a line before their first call or going as they start.
+    fn overlapping(cases: usize, at_a_line: bool) -> usize {
+        (0..cases)
+            .filter(|_| {
+                let (register, clock, line) = (AtomicU64::new(0), Clock::default(), Line::new(2));
+                let history: Vec<_> = together(vec![1u64, 3], |_, first| {
+                    if at_a_line {
+                        line.start();
+                    }
+                    [first, first + 1].map(|call| {
+                        clock.record(call, |call| register.swap(*call, Ordering::SeqCst))
+                    })
+                })
+                .into_iter()
+                .flatten()
+                .collect();
+                assert!(
+                    linearizable(&Register(0), &history),
+                    "{}",
+                    printed(&history)
+                );
+                overlapped(&history)
+            })
+            .count()
+    }
+
+    /// How many histories overlap depends on what else the machine runs (four in five with
+    /// processors to spare, a quarter with twice as much work as processors), so the line is
+    /// held to what the same threads do without it in the same run (one in thirty, and one
+    /// in two hundred): four times as many overlap, and one in a hundred at least.
     #[test]
     fn the_threads_of_a_short_history_overlap() {
         let _serial = serial();
-        const CASES: usize = 2000;
-        let mut overlapping = 0;
-        for _ in 0..CASES {
-            let (register, clock, line) = (AtomicU64::new(0), Clock::default(), Line::new(2));
-            let history: Vec<_> = together(vec![1u64, 3], |_, first| {
-                line.start();
-                [first, first + 1]
-                    .map(|call| clock.record(call, |call| register.swap(*call, Ordering::SeqCst)))
-            })
-            .into_iter()
-            .flatten()
-            .collect();
-            assert!(
-                linearizable(&Register(0), &history),
-                "{}",
-                printed(&history)
-            );
-            overlapping += usize::from(overlapped(&history));
+        const ROUNDS: usize = 4;
+        const CASES: usize = 500;
+        let (mut at_a_line, mut bare) = (0, 0);
+        for _ in 0..ROUNDS {
+            at_a_line += overlapping(CASES, true);
+            bare += overlapping(CASES, false);
         }
-        println!("{overlapping} of {CASES} histories overlapped");
-        assert!(
-            overlapping >= CASES / 10,
-            "{overlapping} of {CASES} histories overlapped"
+        let said = format!(
+            "{at_a_line} of {} histories overlapped at a line, {bare} without one",
+            ROUNDS * CASES
         );
+        println!("{said}");
+        assert!(at_a_line >= 4 * bare.max(ROUNDS * CASES / 400), "{said}");
     }
 }
 

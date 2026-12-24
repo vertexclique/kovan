@@ -106,7 +106,7 @@ checks each of them, that it reports what it is there to catch included.
 | `kinds` | Values of every shape: 16 bytes, zero-sized, 4 KiB, aligned to 128 |
 | `hashers` | A hashing chosen by the case, with the bound on the keys it can give one hash |
 | `late` | Code run while a thread exits, before or after kovan's own thread-local destructors |
-| `lin` | A history of calls on several threads, checked against a sequential model; in 2,000 cases of 2 threads with 2 calls each, 1,034 overlapped on the machine that measured it |
+| `lin` | A history of calls on several threads, checked against a sequential model, and a line the threads start from together. Of the histories of 2 threads with 2 calls each, four in five had calls that overlapped on a machine with processors to spare and a quarter on one with twice as much work as processors; without the line, one in thirty and one in two hundred |
 | `wakers` | A waker that counts its wakes, and an executor with a deadline |
 | `maps` | Both maps behind one trait |
 | `channels` | Both channel flavors behind one pair of handles, and every way to send and to receive |

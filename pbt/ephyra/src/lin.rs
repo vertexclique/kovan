@@ -112,8 +112,13 @@ pub fn overlapped<C, A>(history: &[Event<C, A>]) -> bool {
     })
 }
 
-/// The turns a thread spins at a [`Line`] before it also yields.
-const SPINS: u32 = 1000;
+/// The turns a thread spins at a [`Line`] before it also yields: a few milliseconds, so that
+/// it is still running when the last thread arrives. A thread that yields on a machine with
+/// more work than processors is away when the others go, and no call of theirs overlaps one
+/// of its own. Measured with two threads and twice as much work as processors: a quarter of
+/// the histories overlap with this many turns, between a fourteenth and a quarter with a
+/// thousand. With processors to spare the number makes no difference (four in five overlap).
+const SPINS: u32 = 100_000;
 
 /// Where the threads of a short history wait for each other: each counts itself in and spins
 /// until all are there. One line serves one start.
