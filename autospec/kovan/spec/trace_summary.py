@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """trace_summary.py <TLC log>: one line per step of the counterexample in a TLC log:
 the thread that moved, the program counter it moved from and to, and the handle
-fields and shared words that changed."""
+fields and shared words that changed. The steps that only overwrite what an ended
+operation read (Forget, MC.tla) are left out: they are no step of the code."""
 import re, sys
 
 def states(text):
@@ -38,11 +39,21 @@ def fmap(v):
 def hfields(v):
     out = {}
     for t, rec in re.findall(r"(\w+) :> \[(.*?)\](?= @@ \w+ :> \[|\s*\)?$)", v or "", re.S):
-        out[t] = dict(f.split(" |-> ", 1) for f in re.split(r", (?=\w+ \|-> )", rec))
+        out[t] = dict(f.strip().split(" |-> ", 1) for f in re.split(r", (?=\w+ \|-> )", rec))
     return out
 
+def forgets(a, b):
+    """Whether the step from state a to state b is Forget: fields of loc become DEAD."""
+    la, lb = hfields(var(a, "loc")), hfields(var(b, "loc"))
+    new = [x for t in lb for f, x in lb[t].items() if la.get(t, {}).get(f) != x]
+    return bool(new) and set(new) == {"DEAD"}
+
 def main():
-    ss = states(open(sys.argv[1]).read())
+    ss = []
+    for s in states(open(sys.argv[1]).read()):
+        if ss and forgets(ss[-1], s):
+            ss.pop()
+        ss.append(s)
     watch = ["nextTid", "released", "epoch", "first", "era", "tagged", "cell", "nodeSt",
              "pagePtr", "table", "refs", "bSt", "guards", "held", "phase", "aborted",
              "nullDeref", "badTrav"]
@@ -72,7 +83,7 @@ def main():
                 t = next((th for th in hb if hb[th] != ha.get(th)), None) or \
                     next((th for th in lb if lb[th] != la.get(th)), "?")
                 notes += [f"loc[{t}].{f}={x}" for f, x in lb.get(t, {}).items()
-                          if la.get(t, {}).get(f) != x]
+                          if x != "DEAD" and la.get(t, {}).get(f) != x]
             print(f"{i:3}  {t}: {ppc.get(t, '?'):>10} -> {pc.get(t, '?'):<10} {'; '.join(notes)}")
         prev = s
 

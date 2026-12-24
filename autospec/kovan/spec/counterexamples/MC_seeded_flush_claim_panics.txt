@@ -1,0 +1,40 @@
+Invariant FlushEmpties is violated
+  1  init
+  2  t1:     "idle" -> "ct_start" h[t1].pin=1
+  3  t1: "ct_start" -> "gl_load"  
+  4  t1:  "gl_load" -> "at_handed" h[t1].global="before"
+  5  t1: "at_handed" -> "at_word"  
+  6  t1:  "at_word" -> "at_fresh" 
+  7  t2:     "idle" -> "ro_new"   
+  8  t2:   "ro_new" -> "rt_go"    nodeSt=(<<t1, 1>> :> "none" @@ <<t2, 1>> :> "unlinked" @@ <<"init", 0>> :> "linked"); h[t2].cBirth=1; h[t2].nNodes=1
+  9  t2:    "rt_go" -> "rt_enq"   
+ 10  t2:   "rt_enq" -> "ed_count" nodeSt=(<<t1, 1>> :> "none" @@ <<t2, 1>> :> "retired" @@ <<"init", 0>> :> "linked"); refs=(<<t1, 1>> :> 0 @@ <<t1, 2>> :> 0 @@ <<t2, 1>> :> 1000 @@ <<t2, 2>> :> 0); bSt=( <<t1, 1>> :> "none" @@ <<t1, 2>> :> "none" @@ <<t2, 1>> :> "open" @@ <<t2, 2>> :> "none" ); h[t2].bCount=1; h[t2].batch=<<t2, 1>>; h[t2].sentinel="registered"; h[t2].nBatches=1
+ 11  t2: "ed_count" -> "ct_start" h[t2].aCount=1
+ 12  t2: "ct_start" -> "gl_load"  
+ 13  t2:  "gl_load" -> "at_handed" h[t2].global="before"
+ 14  t2: "at_handed" -> "at_word"  
+ 15  t2:  "at_word" -> "at_fresh" 
+ 16  t1: "at_fresh" -> "pg_load"  
+ 17  t1:  "pg_load" -> "at_cas"   
+ 18  t1:   "at_cas" -> "ct_done"  nextTid=1
+ 19  t1:  "ct_done" -> "en_act"   h[t1].tid=0; h[t1].sentinel="registered"
+ 20  t1:   "en_act" -> "ac_tag"   
+ 21  t2: "at_fresh" -> "at_word"  
+ 22  t2:  "at_word" -> "at_claim" 
+ 23  t2: "at_claim" -> "at_word"  
+ 24  t2:  "at_word" -> "ed_adv"   
+ 25  t2:   "ed_adv" -> "ed_drain" 
+ 26  t2: "ed_drain" -> "idle"     
+ 27  t2:     "idle" -> "fl_start" 
+ 28  t2: "fl_start" -> "ct_start" h[t2].recl=TRUE
+ 29  t2: "ct_start" -> "at_handed" 
+ 30  t2: "at_handed" -> "at_word"  
+ 31  t2:  "at_word" -> "at_claim" 
+ 32  t2: "at_claim" -> "at_word"  
+ 33  t2:  "at_word" -> "at_fresh" 
+ 34  t2: "at_fresh" -> "at_word"  
+ 35  t2:  "at_word" -> "at_claim" 
+ 36  t2: "at_claim" -> "at_word"  
+ 37  t2:  "at_word" -> "idle"     h[t2].panicked="flush"
+ 38  t2:     "idle" -> "fl_start" 
+ 39  t2: "fl_start" -> "idle"     h[t2].kept=TRUE

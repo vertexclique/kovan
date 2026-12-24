@@ -1,49 +1,63 @@
 ---- MODULE base ----
-(***************************************************************************)
+(****************************************************************************)
 (* kovan core: the lazily built slot table, thread IDs, the reservation of  *)
 (* a thread's slot (pin, protected load, guard drop), retire (scan and      *)
 (* insert), traversal and free, the thread exit and what runs after it.     *)
 (*                                                                          *)
-(* Built from the code at 8eba37a (see ../modeling-brief.md), one action    *)
-(* per atomic operation on shared memory. Every line reference is to        *)
-(* kovan/src/ at that revision. The model is sequentially consistent.       *)
+(* Built from the code at 20b660f (the first version, of 8eba37a, from      *)
+(* ../modeling-brief.md), one action per atomic operation on shared memory. *)
+(* Every line reference is to kovan/src/ at that revision. The model is     *)
+(* sequentially consistent.                                                 *)
 (*                                                                          *)
 (* The parts: kovan_state (state), kovan_firstuse (the table, IDs and       *)
-(* pages: the code pull request #53 changes), kovan_guard (reservations),   *)
-(* kovan_retire (retirement), and this module (the exit, Next, invariants). *)
+(* pages), kovan_guard (reservations), kovan_retire (retirement, and the    *)
+(* destructors of the values a free runs), and this module (the exit, Next, *)
+(* invariants).                                                             *)
 (*                                                                          *)
 (* Not modeled (../modeling-brief.md, 3.2): the helping slow path and the   *)
-(* helper slots, escalation, memory orderings, in_reclaim and destructors   *)
-(* that call kovan, the recycle feature, a retire after the exit is over    *)
-(* (retire_after_exit). Of a page's bytes the model keeps which are         *)
-(* written, zero or stale, not their values.                                *)
-(***************************************************************************)
+(* helper slots, escalation, memory orderings, the recycle feature, and     *)
+(* destructors that call kovan inside the temporary handle of a retire made *)
+(* once the exit is over (retire_after_exit). Of a page's bytes the model   *)
+(* keeps which are written, zero or stale, not their values.                *)
+(****************************************************************************)
 EXTENDS kovan_retire
 
 \* ---------------------------------------------------------------------------
-\* The exit: Handle::cleanup, guard.rs:1815-1872
+\* The exit: Handle::cleanup, exit_held and exit_no_id, guard.rs:1949-2059
 \* ---------------------------------------------------------------------------
 
-\* guard.rs:1816-1823: a thread with a batch and no ID claims one (claim_tid, not tid()).
+\* ExitHeld: a guard of the thread is live, so its section goes on. The exit is owed (late),
+\* and what the thread retired is submitted now, by a flush. Otherwise in_reclaim is set, and
+\* a thread with a batch and no ID claims one (exit_no_id: its cleanup, run again once it has
+\* an ID, is the rest of this exit).
 CleanupStart(t) ==
     /\ At(t, "cu_start")
-    /\ h' = [h EXCEPT ![t].exited = TRUE]
-    /\ IF h[t].tid = NULL /\ h[t].batch /= NULL
-       THEN Claim(t, FALSE, "cu_claimed")
-       ELSE Jump(t, "cu_claimed") /\ UNCHANGED loc
+    /\ IF h[t].pin > 0 /\ "exit_ends_section" \notin Seeded
+       THEN /\ h' = [h EXCEPT ![t].exited = TRUE, ![t].late = TRUE]
+            /\ Jump(t, "fl_start")
+            /\ UNCHANGED loc
+       ELSE LET l == [loc[t] EXCEPT !.oadv = OuterAdv(t)] IN
+            /\ h' = [h EXCEPT ![t].exited = TRUE, ![t].recl = TRUE, ![t].pin = 0]
+            /\ IF h[t].tid = NULL /\ h[t].batch /= NULL
+               THEN ClaimWith(t, "exit", <<"cu_claimed">>, l)
+               ELSE Jump(t, "cu_claimed") /\ loc' = [loc EXCEPT ![t] = l]
     /\ UNCHANGED <<tblV, idV, epoch, slotV, nodeV, batV, errV, cliV>>
 
-\* guard.rs:1824-1835: with an ID, a live section ends here and the slot is left.
+\* ExitPlaceNoId: with every ID in use what the thread holds is placed without one. Then the
+\* ID the thread has, its own or one a destructor claimed there, leaves its slot (ExitLeave),
+\* unless such a destructor kept its guard.
 CleanupLeave(t) ==
     /\ At(t, "cu_claimed")
-    /\ IF h[t].tid = NULL
-       THEN /\ Return(t)
-            /\ UNCHANGED h
-       ELSE /\ h' = [h EXCEPT ![t].pin = 0]
-            /\ Call(t, "lv_mark", "cu_left")
-    /\ UNCHANGED <<tblV, idV, epoch, slotV, nodeV, batV, errV, loc, cliV>>
+    /\ IF h[t].tid = NULL /\ h[t].batch /= NULL /\ "noid_exit_skips" \notin Seeded
+       THEN /\ loc' = [loc EXCEPT ![t].adv = NULL]
+            /\ Call(t, "pa_loop", "cu_claimed")
+       ELSE /\ IF h[t].tid /= NULL /\ h[t].pin = 0
+               THEN Call(t, "lv_mark", "cu_left")
+               ELSE Jump(t, "cu_settle")
+            /\ UNCHANGED loc
+    /\ UNCHANGED <<tblV, idV, epoch, slotV, nodeV, batV, errV, h, cliV>>
 
-\* guard.rs:1836-1838: what the leave took is walked.
+\* guard.rs:1967-1969: what the leave took is walked.
 CleanupLeft(t) ==
     /\ At(t, "cu_left")
     /\ IF IsEnt(loc[t].cap)
@@ -53,21 +67,29 @@ CleanupLeft(t) ==
             /\ UNCHANGED loc
     /\ UNCHANGED <<tblV, idV, epoch, slotV, nodeV, batV, errV, h, cliV>>
 
-\* guard.rs:1853: what the thread holds is placed and freed.
+\* ExitPlace: what the thread holds is placed and freed.
 CleanupPlace(t) ==
     /\ At(t, "cu_place")
-    /\ Call(t, "pa_loop", "cu_release")
-    /\ UNCHANGED <<tblV, idV, epoch, slotV, nodeV, batV, errV, loc, h, cliV>>
+    /\ loc' = [loc EXCEPT ![t].adv = h[t].tid]
+    /\ Call(t, "pa_loop", "cu_settle")
+    /\ UNCHANGED <<tblV, idV, epoch, slotV, nodeV, batV, errV, h, cliV>>
 
-\* guard.rs:1860-1870: the ID is released, last; the handle forgets it.
-CleanupRelease(t) ==
-    /\ At(t, "cu_release")
-    /\ released' = released \cup {h[t].tid}
-    /\ h' = [h EXCEPT ![t].tid = NULL, ![t].cEpoch = 0]
+\* ExitKept: a destructor the exit ran holds a guard, so the ID and the section stay and the
+\* exit is owed. Otherwise the ID is released, the handle forgets it, and no exit is owed.
+KeepsSection(t) == h[t].pin > 0 /\ "exit_drops_kept" \notin Seeded
+CleanupSettle(t) ==
+    /\ At(t, "cu_settle")
+    /\ IF KeepsSection(t)
+       THEN /\ h' = [h EXCEPT ![t].recl = FALSE, ![t].late = TRUE]
+            /\ UNCHANGED released
+       ELSE /\ h' = [h EXCEPT ![t].recl = FALSE, ![t].tid = NULL, ![t].cEpoch = 0,
+                              ![t].late = @ /\ "exit_stays_owed" \in Seeded]
+            /\ released' = released \cup ({h[t].tid} \ {NULL})
+    /\ loc' = [loc EXCEPT ![t].adv = loc[t].oadv, ![t].oadv = NULL]
     /\ Return(t)
-    /\ UNCHANGED <<tblV, nextTid, epoch, slotV, nodeV, batV, errV, loc, cliV>>
+    /\ UNCHANGED <<tblV, nextTid, epoch, slotV, nodeV, batV, errV, cliV>>
 
-\* The thread's body ends: the sentinel's destructor runs the exit (guard.rs:1931-1935),
+\* The thread's body ends: the sentinel's destructor runs the exit (guard.rs:2118-2122),
 \* and the destructors of other thread-locals run after it.
 OpExit(t) ==
     /\ At(t, "idle") /\ phase[t] = "run"
@@ -79,7 +101,7 @@ OpExit(t) ==
             /\ UNCHANGED <<pc, stack>>
     /\ UNCHANGED <<tblV, idV, epoch, slotV, nodeV, batV, errV, loc, guards, held>>
 
-\* The sentinel's destructor returns (guard.rs:1931-1935).
+\* The sentinel's destructor returns (guard.rs:2118-2122).
 ExitDone(t) ==
     /\ At(t, "ex_done")
     /\ Jump(t, "idle")
@@ -108,25 +130,42 @@ Internal(t) ==
     \/ TransReadEpoch(t)
     \/ LoadPtr(t) \/ LoadEpoch(t) \/ ColdStoreEra(t) \/ ColdLoadPtr(t) \/ ColdReadEpoch(t)
     \/ LeaveMark(t) \/ LeaveExchange(t) \/ DropLeft(t) \/ DropDrain(t) \/ Drain(t)
-    \/ ReplaceNew(t) \/ ReplaceSwap(t) \/ RetireOwnNew(t)
-    \/ RetireEnqueue(t) \/ RetireTried(t) \/ RetireCount(t) \/ RetireAdvance(t)
+    \/ DtorNext(t) \/ DtorEnd(t)
+    \/ ReplaceNew(t) \/ ReplaceSwap(t) \/ RetireOwnNew(t) \/ RetireStart(t)
+    \/ RetireLateDone(t) \/ RetireEnqueue(t) \/ RetireTried(t) \/ RetireCount(t) \/ RetireAdvance(t)
     \/ RetireDrain(t)
     \/ TryStart(t) \/ ScanReadMax(t) \/ ScanFirst(t) \/ ScanEra(t)
     \/ InsertNext(t) \/ InsertCheckFirst(t) \/ InsertCheckEra(t) \/ InsertExchange(t)
     \/ InsertRollback(t) \/ InsertLink(t) \/ InsertCheckTag(t) \/ InsertUndo(t)
     \/ InsertAdjust(t)
     \/ PlaceLoop(t) \/ PlaceAdvance(t) \/ PlaceDrain(t) \/ PlaceCheck(t)
-    \/ FlushStart(t) \/ FlushPlace(t)
+    \/ FlushStart(t) \/ FlushPlace(t) \/ FlushDone(t)
     \/ CleanupStart(t) \/ CleanupLeave(t) \/ CleanupLeft(t) \/ CleanupPlace(t)
-    \/ CleanupRelease(t) \/ ExitDone(t)
+    \/ CleanupSettle(t) \/ ExitDone(t)
 
-\* The operations a thread's own code starts.
+\* The operations a thread's own code and its destructors start.
 Op(t) ==
     \/ OpPin(t)
-    \/ \E g \in guards[t] : OpLoad(t, g) \/ OpDrop(t, g) \/ OpReplace(t, g)
-    \/ OpRetireOwn(t) \/ OpFlush(t) \/ OpExit(t) \/ OpEnd(t)
+    \/ \E g \in guards[t] :
+          OpLoad(t, g) \/ OpDrop(t, g) \/ \E give \in BOOLEAN : OpReplace(t, g, give)
+    \/ OpRetireGiven(t) \/ OpRetireOwn(t) \/ OpFlush(t) \/ OpExit(t) \/ OpEnd(t)
 
 Next == \E t \in Threads : Internal(t) \/ Op(t)
+
+\* The control flow of one thread: steps that read and write nothing another thread writes or
+\* reads, for which the code has no operation on shared memory. (The free of a batch is one:
+\* nothing but the thread's own cache leads to its values any more.)
+ControlLabels ==
+    {"ct_start", "en_act", "en_cold", "en_cold2", "en_done", "up_act", "dp_left", "dp_drain", "dr", "dt_next",
+     "rt_go", "rt_enq", "ed_tried", "ed_count", "ed_drain", "rl_done", "tr_start", "in_next",
+     "pa_loop", "pa_drain", "pa_check", "fl_start", "fl_place", "fl_done",
+     "cu_start", "cu_claimed", "cu_left", "cu_place", "ex_done"}
+Control(t) ==
+    \/ pc[t] \in ControlLabels
+    \/ pc[t] = "at_word" /\ loc[t].w * WordBits >= loc[t].handed    \* the pass is over
+    \/ pc[t] = "at_claim" /\ loc[t].seen = {}                       \* the word is done
+    \/ pc[t] = "sc_first" /\ loc[t].i >= loc[t].max                 \* the scan is over
+    \/ pc[t] = "cu_settle" /\ (h[t].tid = NULL \/ KeepsSection(t))  \* no ID is released
 
 Spec == Init /\ [][Next]_vars
 
@@ -139,7 +178,7 @@ Spec == Init /\ [][Next]_vars
 TableOne ==
     /\ \A t \in Threads : h[t].global /= NULL => (h[t].global = table /\ table /= NULL)
     /\ table /= NULL => tableSt[table] = "published"
-    /\ \A t \in Threads : tableSt[t] = "published" => table = t
+    /\ \A b \in Builders : tableSt[b] = "published" => table = b
 
 \* Until a table is published, nothing of a table is written: no page, no ID.
 TableZeroUntilPublished ==
@@ -157,8 +196,7 @@ PageWholeWhenPublished ==
           pageSt[pg] = "published" =>
               /\ pagePtr[pg[2]] = pg
               /\ \A g \in Groups : GroupWhole(pageMem[pg][g])
-    /\ \A pg \in PageIds :
-          pageSt[pg] \in {"none", "freed"} => \A g \in Groups : pageMem[pg][g] = GroupNone
+    /\ \A pg \in PageIds : pageSt[pg] \in {"none", "freed"} => pageMem[pg] = PageNone
 
 \* Every ID handed out has its page: a scan never reaches a page that is not there.
 PageBeforeId ==
@@ -167,24 +205,33 @@ PageBeforeId ==
 
 \* No two threads hold one ID, and an ID a thread holds is not released.
 IdUnique ==
-    /\ \A t1, t2 \in Threads : (t1 /= t2 /\ h[t1].tid /= NULL) => h[t1].tid /= h[t2].tid
-    /\ \A t \in Threads : h[t].tid /= NULL => (h[t].tid \notin released /\ h[t].tid < nextTid)
+    LET holders == {t \in Threads : h[t].tid /= NULL} IN
+    /\ Cardinality({h[t].tid : t \in holders}) = Cardinality(holders)
+    /\ \A t \in holders : h[t].tid \notin released /\ h[t].tid < nextTid
     /\ nextTid <= MaxIds
     /\ \A i \in released : i < nextTid
+
+\* A claim that found no ID was right: at some moment while it ran none was free. (Exact as
+\* long as the released IDs share a word of the bitmap: slot.rs, claim_reused. What is left
+\* when they do not is MC_hunt_id_words.)
+NoIdMissed == \A t \in Threads : ~h[t].missed
 
 \* A slot whose era word is not tagged (a section is on it) belongs to a thread that
 \* holds its ID, and the slot of a released ID is left (its list word is INVPTR, or for
 \* a moment a node that a retire is taking out again): only the holder of an ID activates
 \* or leaves its slot.
 SlotOwnerOnly ==
-    /\ \A i \in Ids : ~tagged[i] => \E t \in Threads : h[t].tid = i
+    /\ {i \in Ids : ~tagged[i]} \subseteq {h[t].tid : t \in Threads}
     /\ \A i \in released : tagged[i] /\ first[i] /= EMPTY
+
+\* The thread is in code of its own or of a destructor, between its operations.
+Between(t) == pc[t] \in {"idle", "dt_next", "dt_op"}
 
 \* A thread that holds a guard, between its operations, has an ID and an active slot
 \* (kovan::Guard: "While a Guard exists, the thread's reservation slot is active").
 GuardImpliesActive ==
     \A t \in Threads :
-        (pc[t] = "idle" /\ guards[t] /= {}) => (h[t].tid /= NULL /\ first[h[t].tid] /= INV)
+        (Between(t) /\ guards[t] /= {}) => (h[t].tid /= NULL /\ first[h[t].tid] /= INV)
 
 \* What a thread loaded through a guard it still holds is not freed.
 NoFreeUnderGuard ==
@@ -199,7 +246,7 @@ PostExitGuards(t) ==
 \* a guard that was made before the exit and kept past it.)
 PostExitGuardActive ==
     \A t \in Threads :
-        (pc[t] = "idle" /\ PostExitGuards(t) /= {}) =>
+        (Between(t) /\ PostExitGuards(t) /= {}) =>
             (h[t].tid /= NULL /\ first[h[t].tid] /= INV)
 
 NoFreeUnderPostExitGuard ==
@@ -216,8 +263,44 @@ FreedOnce ==
 \* No panic inside a thread-local destructor.
 NoAbort == ~aborted
 
-\* No thread ran out of IDs (for the configurations that hand out fewer than MaxIds).
-NoPanic == \A t \in Threads : ~h[t].panicked
+\* No thread panicked for want of an ID (for the configurations that hand out fewer than MaxIds).
+NoPanic == \A t \in Threads : h[t].panicked = NULL
+
+\* With every ID in use only a pin panics: a retire, a flush and an exit do their work
+\* without one.
+OnlyPinPanics == \A t \in Threads : h[t].panicked \in {NULL, "pin"}
+
+\* A flush returns with nothing retired left on its thread.
+FlushEmpties == \A t \in Threads : ~h[t].kept
+
+\* The exit never starts inside a reclamation of its handle: a flush, a drain or an exit that
+\* runs the destructor it came from.
+ExitOutside == \A t \in Threads : pc[t] = "cu_start" => ~Reclaiming(t)
+
+\* place_all advances the epoch in the slots of the ID it was given (help_read): the thread
+\* still has that ID.
+AdvanceHasId ==
+    \A t \in Threads : (pc[t] = "pa_adv" /\ loc[t].adv /= NULL) => h[t].tid = loc[t].adv
+
+\* A thread that holds no guard and runs no operation owes no exit once its exit has run: no
+\* step of it would ever run one, and what it retires after would wait for that exit.
+OwesNothing ==
+    \A t \in Threads :
+        (pc[t] = "idle" /\ phase[t] /= "run" /\ guards[t] = {}) => ~h[t].late
+
+\* A value's birth is never past the epoch (guard.rs:242-247): one that is would let a scan
+\* pass over a slot that may hold it.
+BirthNotAhead ==
+    /\ \A n \in NodeIds : nodeBirth[n] <= epoch
+    /\ \A t \in Threads : h[t].cBirth <= epoch
+
+\* After a retire, a flush or an exit that claimed an ID to advance the epoch with, whether
+\* it got one or not, the thread stamps its next values with an epoch no older than the
+\* one that claim began at.
+BirthFollows ==
+    \A t \in Threads :
+        (pc[t] \in {"ed_drain", "pa_drain"} /\ loc[t].how \in {"retire", "flush", "exit"})
+            => h[t].cBirth >= loc[t].e0
 
 AllDone == \A t \in Threads : phase[t] = "done" /\ pc[t] = "idle"
 NoGuardLeft == \A t \in Threads : guards[t] = {}

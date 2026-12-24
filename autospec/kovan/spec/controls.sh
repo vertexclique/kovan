@@ -1,25 +1,33 @@
 #!/usr/bin/env bash
-# controls.sh <a trace that validates>: the negative controls of the trace validation.
+# controls.sh <trace that validates> ...: the negative controls of the trace validation.
 # Every trace made here has to be refused; one that validates means a check has no teeth.
 #
-#   1. Copies of the given trace with one observation changed, one event removed or two
-#      events swapped (tamper.py).
+#   1. Copies of the given traces with one observation changed, one event removed or
+#      repeated, or two events swapped (tamper.py): ../traces/first_use-1.json for the first
+#      use, ../traces/kept_guard-1.json for the retirement.
 #   2. Runs of the instrumented copy of kovan with a seeded defect in the code under test
-#      (../harness/instrument.py, DEFECTS), two runs of the first-use scenario each.
+#      (../harness/instrument.py, DEFECTS), two runs each of the scenario that reaches it. One
+#      that leaves no trace is reported (NOT MADE) and fails the script.
 #
 # Takes the environment of run.sh; needs cargo for the second part.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 out=${OUT:-$here/out}
-trace=${1:?a trace that validates, for example ../traces/first_use-1.json}
-tampered=$out/tampered; rm -rf "$tampered"
-python3 "$here/tamper.py" "$trace" "$tampered"
-for defect in no_zero short_page id_before_page; do
-  DEFECT=$defect SCENARIOS=first_use WORK=$here/../harness/.work-defect "$here/../harness/run.sh" 2 2>&1 | grep '\.json: '
+: "${1:?traces that validate, for example ../traces/first_use-1.json ../traces/kept_guard-1.json}"
+tampered=$out/tampered defects=$here/../traces/defects status=0
+rm -rf "$tampered" "$defects"
+for trace in "$@"; do python3 "$here/tamper.py" "$trace" "$tampered"; done
+for planted in first_use:no_zero first_use:short_page first_use:id_before_page \
+    kept_guard:exit_ends_section kept_by_destructor:exit_drops_kept owed_exit:exit_inside \
+    no_id:pin_count_kept no_id:noid_exit_skips id_in_exit:exit_stays_owed; do
+  DEFECT=${planted#*:} SCENARIOS=${planted%:*} WORK=$here/../harness/.work-defect "$here/../harness/run.sh" 2 2>&1 | grep '\.json: '
+  for n in 1 2; do
+    made=${planted#*:}-${planted%:*}-$n
+    [ -e "$defects/$made.json" ] || { echo "NOT MADE  $made"; status=1; }
+  done
 done
 rm -rf "$here/../harness/.work-defect"
-status=0
-for t in "$tampered"/*.json "$here"/../traces/defects/*.json; do
+for t in "$tampered"/*.json "$defects"/*.json; do
   line=$("$here/validate.sh" "$t" | tr '\n' ' ')
   case "$line" in
     FAIL*) echo "refused  ${line#FAIL }" ;;

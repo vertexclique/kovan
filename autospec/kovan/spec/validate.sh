@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # validate.sh <trace.json> ...: is each trace a behaviour of base.tla? Prints PASS with the
 # number of events matched, or FAIL with the largest number of events that can be matched
-# and, from one more run, what each thread was at there (QUICK=1: without that run).
+# and, from one more run, what each thread was at there (QUICK=1: without that run). With
+# more than one trace it also names the events that none of them has.
 # Takes the environment of run.sh.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
@@ -33,8 +34,18 @@ for trace in "$@"; do
   fi
   # The largest number of events any order could match (Deepest in Trace.tla).
   most=$(grep -o '^<<"matched", [0-9]*' "$log" | awk '{ if ($2 + 0 > m) m = $2 + 0 } END { print m + 0 }')
+  if [ "$most" = "$total" ]; then
+    echo "FAIL $name: all $total events can be matched, and then a thread has a step left that the code never made"; continue
+  fi
   if [ -n "${QUICK:-}" ]; then echo "FAIL $name: $most of $total events can be matched"; continue; fi
   echo "FAIL $name: $most of $total events can be matched; there:"
   one "$trace" "$most" | cut -c1-2000
 done
+# The events Trace.tla has a step for that no trace given has: steps no recorded run checks.
+[ $# -lt 2 ] || python3 - "$here/Trace.tla" "$@" <<'PY'
+import json, re, sys
+steps = set(re.findall(r'e\.event = "(\w+)"', open(sys.argv[1]).read()))
+seen = {e["event"] for t in sys.argv[2:] for es in json.load(open(t))["events"].values() for e in es}
+print("events in none of these traces:", ", ".join(sorted(steps - seen)) or "none")
+PY
 exit $status

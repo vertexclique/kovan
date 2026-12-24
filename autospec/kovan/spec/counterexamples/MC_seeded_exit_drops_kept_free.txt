@@ -1,0 +1,105 @@
+Invariant NoFreeUnderGuard is violated
+  1  init
+  2  t1:     "idle" -> "ct_start" h[t1].pin=1
+  3  t1: "ct_start" -> "gl_load"  
+  4  t1:  "gl_load" -> "at_handed" h[t1].global="before"
+  5  t2:     "idle" -> "ro_new"   
+  6  t2:   "ro_new" -> "rt_go"    nodeSt=( <<t1, 1>> :> "none" @@ <<t1, 2>> :> "none" @@ <<t2, 1>> :> "unlinked" @@ <<t2, 2>> :> "none" @@ <<"init", 0>> :> "linked" ); h[t2].cBirth=1; h[t2].nNodes=1
+  7  t2:    "rt_go" -> "rt_enq"   
+  8  t2:   "rt_enq" -> "ed_count" nodeSt=( <<t1, 1>> :> "none" @@ <<t1, 2>> :> "none" @@ <<t2, 1>> :> "retired" @@ <<t2, 2>> :> "none" @@ <<"init", 0>> :> "linked" ); refs=(<<t1, 1>> :> 0 @@ <<t1, 2>> :> 0 @@ <<t2, 1>> :> 1000 @@ <<t2, 2>> :> 0); bSt=( <<t1, 1>> :> "none" @@ <<t1, 2>> :> "none" @@ <<t2, 1>> :> "open" @@ <<t2, 2>> :> "none" ); h[t2].bCount=1; h[t2].batch=<<t2, 1>>; h[t2].sentinel="registered"; h[t2].nBatches=1
+  9  t2: "ed_count" -> "ct_start" h[t2].aCount=1
+ 10  t2: "ct_start" -> "gl_load"  
+ 11  t2:  "gl_load" -> "at_handed" h[t2].global="before"
+ 12  t2: "at_handed" -> "at_word"  
+ 13  t2:  "at_word" -> "at_fresh" 
+ 14  t2: "at_fresh" -> "pg_load"  
+ 15  t2:  "pg_load" -> "at_cas"   
+ 16  t2:   "at_cas" -> "ct_done"  nextTid=1
+ 17  t2:  "ct_done" -> "ed_adv"   h[t2].tid=0
+ 18  t2:   "ed_adv" -> "ed_drain" epoch=2; h[t2].cBirth=2
+ 19  t2: "ed_drain" -> "idle"     
+ 20  t1: "at_handed" -> "at_word"  
+ 21  t2:     "idle" -> "cu_start" phase=(t1 :> "run" @@ t2 :> "post"); h[t2].sentinel="gone"
+ 22  t2: "cu_start" -> "cu_claimed" h[t2].exited=TRUE; h[t2].recl=TRUE
+ 23  t2: "cu_claimed" -> "lv_mark"  
+ 24  t2:  "lv_mark" -> "lv_xchg"  
+ 25  t2:  "lv_xchg" -> "cu_left"  
+ 26  t2:  "cu_left" -> "cu_place" 
+ 27  t2: "cu_place" -> "pa_loop"  
+ 28  t2:  "pa_loop" -> "tr_start" bSt=( <<t1, 1>> :> "none" @@ <<t1, 2>> :> "none" @@ <<t2, 1>> :> "submitted" @@ <<t2, 2>> :> "none" ); h[t2].bCount=0; h[t2].batch=NULL
+ 29  t2: "tr_start" -> "sc_max"   
+ 30  t2:   "sc_max" -> "sc_first" 
+ 31  t2: "sc_first" -> "sc_first" loc[t2].i=1
+ 32  t2: "sc_first" -> "in_next"  
+ 33  t2:  "in_next" -> "in_adj"   
+ 34  t2:   "in_adj" -> "pa_adv"   refs=(<<t1, 1>> :> 0 @@ <<t1, 2>> :> 0 @@ <<t2, 1>> :> 0 @@ <<t2, 2>> :> 0); bSt=( <<t1, 1>> :> "none" @@ <<t1, 2>> :> "none" @@ <<t2, 1>> :> "cached" @@ <<t2, 2>> :> "none" ); h[t2].cache={<<t2, 1>>}
+ 35  t2:   "pa_adv" -> "pa_drain" epoch=3; h[t2].cBirth=3
+ 36  t2: "pa_drain" -> "dr"       
+ 37  t2:       "dr" -> "dt_next"  nodeSt=( <<t1, 1>> :> "none" @@ <<t1, 2>> :> "none" @@ <<t2, 1>> :> "freed" @@ <<t2, 2>> :> "none" @@ <<"init", 0>> :> "linked" ); bSt=( <<t1, 1>> :> "none" @@ <<t1, 2>> :> "none" @@ <<t2, 1>> :> "freed" @@ <<t2, 2>> :> "none" ); h[t2].cache={}
+ 38  t2:  "dt_next" -> "dt_op"    
+ 39  t2:    "dt_op" -> "en_act"   h[t2].pin=1
+ 40  t2:   "en_act" -> "ac_tag"   
+ 41  t2:   "ac_tag" -> "ac_xchg"  tagged=(0 :> FALSE @@ 1 :> TRUE)
+ 42  t2:  "ac_xchg" -> "en_epoch" first=(0 :> EMPTY @@ 1 :> INV)
+ 43  t2: "en_epoch" -> "en_cold"  
+ 44  t2:  "en_cold" -> "en_cold2" 
+ 45  t2: "en_cold2" -> "up_first" 
+ 46  t2: "up_first" -> "up_store" 
+ 47  t2: "up_store" -> "tn_epoch" era=(0 :> 3 @@ 1 :> 0); h[t2].cEpoch=3
+ 48  t2: "tn_epoch" -> "en_done"  
+ 49  t2:  "en_done" -> "dt_next"  guards=(t1 :> {} @@ t2 :> {1})
+ 50  t2:  "dt_next" -> "dr"       
+ 51  t2:       "dr" -> "pa_check" 
+ 52  t2: "pa_check" -> "cu_settle" 
+ 53  t2: "cu_settle" -> "ex_done"  released={0}; h[t2].tid=NULL; h[t2].recl=FALSE; h[t2].cEpoch=0
+ 54  t2:  "ex_done" -> "idle"     
+ 55  t1:  "at_word" -> "at_claim" 
+ 56  t1: "at_claim" -> "ct_done"  released={}
+ 57  t1:  "ct_done" -> "en_act"   h[t1].tid=0; h[t1].sentinel="registered"
+ 58  t1:   "en_act" -> "ac_tag"   
+ 59  t1:   "ac_tag" -> "ac_xchg"  
+ 60  t1:  "ac_xchg" -> "en_epoch" 
+ 61  t1: "en_epoch" -> "en_cold"  
+ 62  t1:  "en_cold" -> "en_cold2" 
+ 63  t1: "en_cold2" -> "up_first" 
+ 64  t1: "up_first" -> "up_store" 
+ 65  t1: "up_store" -> "tn_epoch" h[t1].cBirth=3; h[t1].cEpoch=3
+ 66  t1: "tn_epoch" -> "en_done"  
+ 67  t1:  "en_done" -> "idle"     guards=(t1 :> {1} @@ t2 :> {1})
+ 68  t1:     "idle" -> "lv_mark"  guards=(t1 :> {} @@ t2 :> {1}); h[t1].pin=0
+ 69  t1:  "lv_mark" -> "lv_xchg"  tagged=(0 :> TRUE @@ 1 :> TRUE)
+ 70  t2:     "idle" -> "ld_ptr"   
+ 71  t2:   "ld_ptr" -> "ld_epoch" 
+ 72  t2: "ld_epoch" -> "ct_start" 
+ 73  t2: "ct_start" -> "at_handed" 
+ 74  t2: "at_handed" -> "at_word"  
+ 75  t2:  "at_word" -> "at_claim" 
+ 76  t2: "at_claim" -> "at_word"  
+ 77  t2:  "at_word" -> "at_fresh" 
+ 78  t2: "at_fresh" -> "pg_load"  
+ 79  t2:  "pg_load" -> "at_cas"   
+ 80  t2:   "at_cas" -> "ct_done"  nextTid=2
+ 81  t2:  "ct_done" -> "lc_store" h[t2].tid=1; h[t2].late=TRUE
+ 82  t2: "lc_store" -> "lc_ptr"   era=(0 :> 3 @@ 1 :> 3); tagged=(0 :> TRUE @@ 1 :> FALSE); h[t2].cEpoch=3
+ 83  t2:   "lc_ptr" -> "lc_epoch" 
+ 84  t2: "lc_epoch" -> "idle"     held=(t1 :> {} @@ t2 :> {<<1, <<"init", 0>>>>})
+ 85  t2:     "idle" -> "rp_new"   
+ 86  t2:   "rp_new" -> "rp_swap"  nodeSt=( <<t1, 1>> :> "none" @@ <<t1, 2>> :> "none" @@ <<t2, 1>> :> "freed" @@ <<t2, 2>> :> "private" @@ <<"init", 0>> :> "linked" ); h[t2].nNodes=2
+ 87  t2:  "rp_swap" -> "rt_go"    cell=<<t2, 2>>; nodeSt=( <<t1, 1>> :> "none" @@ <<t1, 2>> :> "none" @@ <<t2, 1>> :> "freed" @@ <<t2, 2>> :> "linked" @@ <<"init", 0>> :> "unlinked" )
+ 88  t2:    "rt_go" -> "rt_enq"   
+ 89  t2:   "rt_enq" -> "idle"     nodeSt=( <<t1, 1>> :> "none" @@ <<t1, 2>> :> "none" @@ <<t2, 1>> :> "freed" @@ <<t2, 2>> :> "linked" @@ <<"init", 0>> :> "retired" ); refs=(<<t1, 1>> :> 0 @@ <<t1, 2>> :> 0 @@ <<t2, 1>> :> 0 @@ <<t2, 2>> :> 1000); bSt=( <<t1, 1>> :> "none" @@ <<t1, 2>> :> "none" @@ <<t2, 1>> :> "freed" @@ <<t2, 2>> :> "open" ); h[t2].bCount=1; h[t2].batch=<<t2, 2>>; h[t2].aCount=2; h[t2].nBatches=2
+ 90  t2:     "idle" -> "fl_start" 
+ 91  t2: "fl_start" -> "fl_place" 
+ 92  t2: "fl_place" -> "pa_loop"  h[t2].recl=TRUE
+ 93  t2:  "pa_loop" -> "tr_start" bSt=( <<t1, 1>> :> "none" @@ <<t1, 2>> :> "none" @@ <<t2, 1>> :> "freed" @@ <<t2, 2>> :> "submitted" ); h[t2].bCount=0; h[t2].batch=NULL
+ 94  t2: "tr_start" -> "sc_max"   
+ 95  t2:   "sc_max" -> "sc_first" 
+ 96  t2: "sc_first" -> "sc_era"   
+ 97  t2:   "sc_era" -> "sc_first" 
+ 98  t2: "sc_first" -> "sc_first" loc[t2].i=2
+ 99  t2: "sc_first" -> "in_next"  
+100  t2:  "in_next" -> "in_adj"   
+101  t2:   "in_adj" -> "pa_adv"   refs=(<<t1, 1>> :> 0 @@ <<t1, 2>> :> 0 @@ <<t2, 1>> :> 0 @@ <<t2, 2>> :> 0); bSt=( <<t1, 1>> :> "none" @@ <<t1, 2>> :> "none" @@ <<t2, 1>> :> "freed" @@ <<t2, 2>> :> "cached" ); h[t2].cache={<<t2, 2>>}
+102  t2:   "pa_adv" -> "pa_drain" epoch=4; h[t2].cBirth=4
+103  t2: "pa_drain" -> "dr"       
+104  t2:       "dr" -> "dr"       nodeSt=( <<t1, 1>> :> "none" @@ <<t1, 2>> :> "none" @@ <<t2, 1>> :> "freed" @@ <<t2, 2>> :> "linked" @@ <<"init", 0>> :> "freed" ); bSt=( <<t1, 1>> :> "none" @@ <<t1, 2>> :> "none" @@ <<t2, 1>> :> "freed" @@ <<t2, 2>> :> "freed" ); h[t2].cache={}

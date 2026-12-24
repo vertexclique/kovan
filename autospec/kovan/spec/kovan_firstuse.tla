@@ -1,14 +1,15 @@
 ---- MODULE kovan_firstuse ----
-(***************************************************************************)
-(* The first use: the table (global), thread IDs (claim_tid, alloc_tid) and *)
-(* the pages of slots, built in place and published. This is the code that *)
-(* pull request #53 changes (kovan/src/slot.rs).                           *)
-(***************************************************************************)
+(****************************************************************************)
+(* The first use: the table (global), thread IDs (try_alloc_tid and who     *)
+(* calls it) and the pages of slots, built in place and published. The      *)
+(* code that pull request #53 changed (kovan/src/slot.rs), and what a claim *)
+(* that finds every ID in use does since 1d063ea and a4fc2de.               *)
+(****************************************************************************)
 EXTENDS kovan_state
 
-\* Seeded (empty in every configuration but the MC_seeded_* ones) plants one defect in
-\* this module, so that each invariant of the first use is shown to catch a defect of
-\* its kind. The names: "table_store" and "page_store" (a plain store where the code has
+\* Seeded (empty in every configuration but the MC_seeded_* ones) plants one defect, so
+\* that each invariant is shown to catch a defect of its kind (all of them: kovan_state.tla).
+\* Those of the first use: "table_store" and "page_store" (a plain store where the code has
 \* a compare-exchange), "no_zero" (a group's bytes are not zeroed), "short_page" (the last
 \* group of a page is not written), "id_before_page" (an ID is handed out before its page
 \* is published), "claim_stale" (a released ID is taken without the fetch_and's check),
@@ -16,7 +17,7 @@ EXTENDS kovan_state
 AfterPage == IF "id_before_page" \in Seeded THEN "ct_done" ELSE "at_cas"
 
 \* ---------------------------------------------------------------------------
-\* global(): once_cell::race::OnceBox::get_or_init(ASMRState::boxed), slot.rs:861-863
+\* global(): once_cell::race::OnceBox::get_or_init(ASMRState::boxed), slot.rs:933-935
 \* ---------------------------------------------------------------------------
 
 \* The load of the published pointer.
@@ -54,33 +55,91 @@ TablePublish(t) ==
     /\ UNCHANGED <<pagePtr, pageSt, pageMem, idV, epoch, slotV, nodeV, batV, errV, loc, cliV>>
 
 \* ---------------------------------------------------------------------------
-\* claim_tid and alloc_tid, guard.rs:265-272, slot.rs:789-831
+\* The claim of a thread ID: guard.rs:276-322, 357-362; try_alloc_tid, slot.rs:799-892
 \* ---------------------------------------------------------------------------
 
-\* guard.rs:266: self.global() first.
+\* With no released ID, and every ID handed out (next), none is free. A claim that takes the
+\* last one shows that moment to every claim in progress (loc.dry).
+NoneFree(rel, next) == rel = {} /\ next = MaxIds
+ShowDry(l, rel, next) ==
+    [u \in Threads |-> IF NoneFree(rel, next) /\ pc[u] \in ClaimLabels
+                       THEN [l[u] EXCEPT !.dry = TRUE] ELSE l[u]]
+
+\* try_claim, guard.rs:297: self.global() first.
 ClaimStart(t) ==
     /\ At(t, "ct_start")
     /\ IF h[t].global = NULL THEN Call(t, "gl_load", "at_handed") ELSE Jump(t, "at_handed")
     /\ UNCHANGED <<tblV, idV, epoch, slotV, nodeV, batV, errV, loc, h, cliV>>
 
-\* slot.rs:790: the IDs handed out so far.
+\* slot.rs:800: the IDs handed out so far.
 TidLoadHandedOut(t) ==
     /\ At(t, "at_handed")
-    /\ loc' = [loc EXCEPT ![t].handed = nextTid, ![t].w = 0]
+    /\ loc' = [loc EXCEPT ![t].handed = nextTid, ![t].w = 0, ![t].saw = FALSE, ![t].re = FALSE,
+                          ![t].dry = NoneFree(released, nextTid),
+                          ![t].e0 = IF loc[t].how \in {"retire", "flush", "exit"} THEN epoch ELSE 0]
     /\ Jump(t, "at_word")
     /\ UNCHANGED <<tblV, idV, epoch, slotV, nodeV, batV, errV, h, cliV>>
 
-\* slot.rs:791-792: one load of a word of released bits, or the pass is over.
+\* Who panics when no ID is left (Handle::tid, no_id): a pin and what runs under its guard.
+\* A retire, a flush and an exit take the None of try_tid.
+ClaimPanics(how) ==
+    \/ how \in {"pin", "drop", "load"}
+    \/ how = "retire" /\ "retire_claim_panics" \in Seeded
+    \/ how = "flush"  /\ "flush_claim_panics"  \in Seeded
+    \/ how = "exit"   /\ "exit_claim_panics"   \in Seeded
+
+\* The panic (no_id, guard.rs:319-322): the pin count goes back to 0 first. The caller of the
+\* public operation catches it; in a destructor the free that runs it does (reclaim.rs:338-343,
+\* feature std), and goes on. The exit runs in the destructor of a thread-local, where a panic
+\* ends the process.
+Panic(t) ==
+    LET how == loc[t].how
+        d   == DtorFrame(t) IN
+    /\ h' = [h EXCEPT ![t].panicked = how, ![t].missed = @ \/ ~loc[t].dry,
+                      ![t].pin = IF how \in {"pin", "drop", "load"} /\ "pin_count_kept" \notin Seeded
+                                 THEN 0 ELSE @]
+    /\ IF how = "exit"
+       THEN /\ pc' = [pc EXCEPT ![t] = "aborted"]
+            /\ stack' = [stack EXCEPT ![t] = <<>>]
+            /\ aborted' = TRUE
+       ELSE /\ pc' = [pc EXCEPT ![t] = IF d = 0 THEN "idle" ELSE "dr"]
+            /\ stack' = [stack EXCEPT ![t] = IF d = 0 THEN <<>> ELSE SubSeq(@, d + 1, Len(@))]
+            /\ UNCHANGED aborted
+
+\* The claim found no ID: the caller panics, or goes on with none.
+NoIdLeft(t) ==
+    /\ IF ClaimPanics(loc[t].how)
+       THEN Panic(t)
+       ELSE /\ Return(t)
+            /\ h' = [h EXCEPT ![t].missed = @ \/ ~loc[t].dry]
+            /\ UNCHANGED aborted
+    /\ UNCHANGED loc
+
+\* claim_reused (TidRescan), slot.rs:887-896: with every ID handed out, one more pass, over all
+\* of them.
+Rescan(t) ==
+    /\ loc' = [loc EXCEPT ![t].handed = MaxIds, ![t].w = 0, ![t].saw = FALSE, ![t].re = TRUE]
+    /\ Jump(t, "at_word")
+    /\ UNCHANGED <<h, aborted>>
+
+\* claim_released (TidClaim), slot.rs:840-863: one load of a word of released bits, or the pass
+\* is over.
+\* Then the next ID never handed out is tried, or, in the repeated passes, the claim goes
+\* round again when this pass loaded a released ID and gives up when it loaded none.
 TidLoadWord(t) ==
     /\ At(t, "at_word")
     /\ IF loc[t].w * WordBits < loc[t].handed
-       THEN /\ loc' = [loc EXCEPT ![t].seen = released \cap WordIds(loc[t].w)]
+       THEN LET seen == released \cap WordIds(loc[t].w) IN
+            /\ loc' = [loc EXCEPT ![t].seen = seen, ![t].saw = @ \/ seen /= {}]
             /\ Jump(t, "at_claim")
-       ELSE /\ Jump(t, "at_fresh")
-            /\ UNCHANGED loc
-    /\ UNCHANGED <<tblV, idV, epoch, slotV, nodeV, batV, errV, h, cliV>>
+            /\ UNCHANGED <<h, aborted>>
+       ELSE IF ~loc[t].re
+            THEN /\ Jump(t, "at_fresh")
+                 /\ UNCHANGED <<loc, h, aborted>>
+            ELSE IF loc[t].saw THEN Rescan(t) ELSE NoIdLeft(t)
+    /\ UNCHANGED <<tblV, idV, epoch, slotV, nodeV, batV, nullDeref, badTrav, cliV>>
 
-\* slot.rs:793-802 (TidClaim): one fetch_and for the lowest bit the load saw.
+\* claim_released: one fetch_and for the lowest bit the load saw.
 TidClaim(t) ==
     /\ At(t, "at_claim")
     /\ IF loc[t].seen = {}
@@ -90,30 +149,20 @@ TidClaim(t) ==
        ELSE LET b == Lowest(loc[t].seen) IN
             IF b \in released \/ "claim_stale" \in Seeded
             THEN /\ released' = released \ {b}
-                 /\ loc' = [loc EXCEPT ![t].seen = @ \ {b}, ![t].tid = b]
+                 /\ loc' = ShowDry([loc EXCEPT ![t].seen = @ \ {b}, ![t].tid = b],
+                                   released \ {b}, nextTid)
                  /\ Jump(t, "ct_done")
             ELSE /\ loc' = [loc EXCEPT ![t].seen = @ \ {b}]
                  /\ Jump(t, "at_claim")
                  /\ UNCHANGED released
     /\ UNCHANGED <<tblV, nextTid, epoch, slotV, nodeV, batV, errV, h, cliV>>
 
-\* A panic of alloc_tid (slot.rs:809-813) unwinds to the caller of the public operation,
-\* who catches it; inside the exit (a thread-local destructor) it ends the process.
-Panic(t) ==
-    /\ stack' = [stack EXCEPT ![t] = <<>>]
-    /\ h' = [h EXCEPT ![t].panicked = TRUE]
-    /\ IF \E k \in 1..Len(stack[t]) : stack[t][k] = "ex_done"
-       THEN /\ pc' = [pc EXCEPT ![t] = "aborted"]
-            /\ aborted' = TRUE
-       ELSE /\ pc' = [pc EXCEPT ![t] = "idle"]
-            /\ UNCHANGED aborted
-
-\* slot.rs:807-813 (TidFresh): the next ID never handed out, or none is left.
+\* slot.rs:807-812 (TidFresh): the next ID never handed out, or, when there is none, the
+\* repeated passes over the released ones. (Before, the claim gave up here: D-6.)
 TidFreshLoad(t) ==
     /\ At(t, "at_fresh")
     /\ IF PageOf(nextTid) >= NumPages
-       THEN /\ Panic(t)
-            /\ UNCHANGED loc
+       THEN IF "one_pass_claim" \in Seeded THEN NoIdLeft(t) ELSE Rescan(t)
        ELSE /\ loc' = [loc EXCEPT ![t].cur = nextTid]
             /\ Jump(t, IF "id_before_page" \in Seeded THEN "at_cas" ELSE "pg_load")
             /\ UNCHANGED <<aborted, h>>
@@ -179,31 +228,34 @@ PagePublish(t) ==
             /\ pageSt' = [pageSt EXCEPT ![<<t, p>>] = "published"]
             /\ UNCHANGED pageMem
        ELSE /\ pageSt' = [pageSt EXCEPT ![<<t, p>>] = "freed"]
-            /\ pageMem' = [pageMem EXCEPT ![<<t, p>>] = [g \in Groups |-> GroupNone]]
+            /\ pageMem' = [pageMem EXCEPT ![<<t, p>>] = PageNone]
             /\ UNCHANGED pagePtr
     /\ Jump(t, AfterPage)
     /\ UNCHANGED <<table, tableSt, idV, epoch, slotV, nodeV, batV, errV, loc, h, cliV>>
 
-\* slot.rs:823-829: the compare-exchange of next_tid; retried when another thread took the ID.
+\* slot.rs:822-828: the compare-exchange of next_tid; retried when another thread took the ID.
 TidFreshCas(t) ==
     /\ At(t, "at_cas")
     /\ IF nextTid = loc[t].cur \/ "fresh_store" \in Seeded
        THEN /\ nextTid' = loc[t].cur + 1
-            /\ loc' = [loc EXCEPT ![t].tid = loc[t].cur]
+            /\ loc' = ShowDry([loc EXCEPT ![t].tid = loc[t].cur], released, loc[t].cur + 1)
             /\ Jump(t, IF "id_before_page" \in Seeded THEN "pg_load" ELSE "ct_done")
        ELSE /\ Jump(t, "at_fresh")
             /\ UNCHANGED <<nextTid, loc>>
     /\ UNCHANGED <<tblV, released, epoch, slotV, nodeV, batV, errV, h, cliV>>
 
-\* guard.rs:267-268: the handle takes the ID and the address of its slots (thread_slots
-\* loads the page pointer, slot.rs:744); then, through `tid()` only, guard.rs:255-257:
-\* the exit sentinel is registered, or the ID is a late section's.
+\* try_claim, guard.rs:299-309: the handle takes the ID and the address of its slots
+\* (thread_slots loads the page pointer, slot.rs:744). The exit sentinel is registered, or,
+\* when it is gone, the exit that gives this ID back is owed. (Before, the exit's own claim
+\* owed none: D-7.)
 ClaimDone(t) ==
     /\ At(t, "ct_done")
     /\ nullDeref' = (nullDeref \/ pagePtr[PageOf(loc[t].tid)] = NULL)
     /\ h' = [h EXCEPT ![t].tid = loc[t].tid,
-                      ![t].late = IF loc[t].viaTid /\ h[t].sentinel = "gone" THEN TRUE ELSE @,
-                      ![t].sentinel = IF loc[t].viaTid /\ @ = "none" THEN "registered" ELSE @]
+                      ![t].late = \/ @
+                                  \/ /\ h[t].sentinel = "gone"
+                                     /\ ~(loc[t].how = "exit" /\ "exit_stays_owed" \in Seeded),
+                      ![t].sentinel = IF @ = "none" THEN "registered" ELSE @]
     /\ Return(t)
     /\ UNCHANGED <<tblV, idV, epoch, slotV, nodeV, batV, badTrav, aborted, loc, cliV>>
 
