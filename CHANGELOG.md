@@ -58,13 +58,16 @@ Every crate goes to 0.2.7.
   as before, and the ID is given back when the call is done. Tests:
   `kovan/src/guard/tests/held.rs` (`a_last_guard_dropped_inside_a_flush_leaves_the_exit_to_its_end`,
   `a_last_guard_dropped_inside_a_retire_leaves_the_exit_to_its_end`).
-- kovan: a thread no longer finds "no thread ID left" while one is free. Once all 65,536 IDs
-  had been handed out a claim made one pass over the released ones; when another thread took
-  the ID the pass had seen, and a third thread gave its own back into a part the pass was
-  already past, the claim found nothing and `pin()` panicked with an ID free. The pass is now
-  repeated while other threads take what it saw, and the claim gives up only after a pass that
-  found no released ID at all. While an ID never handed out is left, nothing changes. Found by
-  the model checker of the same check (D-6). Tests: `kovan/src/slot/tests/claim.rs`.
+- kovan: a claim of a thread ID no longer gives up after one pass over the released IDs. Once
+  all 65,536 IDs had been handed out a claim made one pass; when another thread took the ID the
+  pass had seen, and a third thread gave its own back into a part the pass was already past,
+  the claim found nothing and `pin()` panicked with an ID free. The pass is now repeated while
+  other threads take what it saw, and the claim gives up only after a pass that found no
+  released ID at all. That is exact while the released IDs share one word of 64 IDs. Across
+  words a pass is not a snapshot: finding none with an ID free still takes, within that one
+  pass, a release behind it and as many claims by other threads ahead of it as IDs were free
+  when it began. While an ID never handed out is left, nothing changes. Found by the model
+  checker of the same check (D-6). Tests: `kovan/src/slot/tests/claim.rs`.
 
 ### Added
 
