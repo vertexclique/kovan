@@ -107,24 +107,3 @@ fn test_select_default() {
         default => (),
     }
 }
-
-/// The waiting `select!` brings no name into its caller: an arm's `Arc`,
-/// `Ordering` and `fence` are the caller's own.
-#[test]
-fn a_select_arm_keeps_its_callers_names() {
-    struct Arc;
-    fn fence() -> u32 {
-        1
-    }
-    use std::cmp::Ordering;
-
-    let (s, r) = unbounded::<u32>();
-    s.send(1);
-    let order = select! {
-        v = r => {
-            let _ = Arc;
-            v.cmp(&fence())
-        }
-    };
-    assert_eq!(order, Ordering::Equal);
-}

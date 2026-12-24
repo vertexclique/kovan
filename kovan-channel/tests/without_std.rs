@@ -189,3 +189,25 @@ fn a_blocking_receive_on_a_clock_waits_until_due() {
         early
     });
 }
+
+/// A waiting `select!` brings `Arc`, `Ordering`, `fence` and `Signal` into its
+/// arms, as in every release: an arm may name them without an import of its
+/// own. This module imports none of them.
+mod arm_names {
+    use kovan_channel::{select, unbounded};
+
+    #[test]
+    fn a_select_arm_names_what_the_macro_brings_without_importing_it() {
+        let (sender, receiver) = unbounded::<u32>();
+        sender.send(7);
+        let got = select! {
+            value = receiver => {
+                let shared = Arc::new(value);
+                fence(Ordering::SeqCst);
+                let _signal = Signal::new();
+                *shared
+            }
+        };
+        assert_eq!(got, 7);
+    }
+}

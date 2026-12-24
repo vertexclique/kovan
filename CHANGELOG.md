@@ -162,10 +162,6 @@ Every crate goes to 0.2.7.
 - kovan-map: `default-features = false` now builds kovan without the standard library too, so
   such a program needs the `kovan::local!` line, or `features = ["std"]`. The other crates had
   no `std` feature to turn off.
-- kovan-channel: a `select!` that waits no longer brings the names `Arc`, `Ordering`, `fence`
-  and `Signal` into its arms: it names them by their full paths, so the macro works in a caller
-  without `std`, and a caller's own `Ordering` or `Signal` is no longer hidden inside an arm. An
-  arm that used one of the four without importing it needs the import now.
 - kovan: a guard that is never dropped (`mem::forget`) keeps its thread ID and its reservation
   for the rest of the process, where its thread's exit used to end both. Such a guard holds
   what was born by the epoch of its `pin()`, as a guard held for good always did while its

@@ -78,6 +78,13 @@ macro_rules! select {
     };
     (@wait $($name:pat = $rx:expr => $body:expr),* ; $disconnected_body:block) => {
         {
+            // In scope for the arms, as they always were: an arm written
+            // against an earlier release may name them without an import.
+            #[allow(unused_imports)]
+            use $crate::__private::{Arc, Ordering, fence};
+            #[allow(unused_imports)]
+            use $crate::signal::Signal;
+
             // A wakeup this select! took, which may have been meant for a
             // waiter on another channel than the arm it takes: it passes one
             // on to every channel that still holds a value.
