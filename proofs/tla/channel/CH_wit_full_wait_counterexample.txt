@@ -1,126 +1,80 @@
 Error: Invariant NoFullWaitW is violated.
 Error: The behavior up to this point is:
 State 1: <Initial predicate>
-/\ xv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ yc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ yq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ nside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ndata = (1 :> 0 @@ 11 :> 0 @@ 12 :> 0)
+/\ rgone = <<FALSE>>
 /\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ head = <<1>>
-/\ links = <<0>>
-/\ zc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ skind = << "thread",
-   "thread",
-   "thread",
-   "thread",
-   "thread",
-   "thread",
-   "thread",
-   "thread" >>
+/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ aq = <<<<>>>>
-/\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ drained = {}
 /\ bc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ nsig = 0
 /\ bl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ bv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ allocated = 1..1
+/\ created = {}
 /\ i = <<1, 1>>
 /\ j = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rgone = <<FALSE>>
-/\ stack = (0 :> <<>> @@ 1 :> <<>> @@ 2 :> <<>>)
+/\ rtaken = <<0>>
+/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ dc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ late = <<FALSE, FALSE>>
 /\ dj = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
 /\ ec = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ final = <<FALSE, FALSE>>
-/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ took = {}
-/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rcount = <<1>>
-/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ bound = FALSE
-/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
-/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ scount = <<1>>
-/\ dc_ = 1
-/\ retired = {}
-/\ disc = <<FALSE>>
-/\ dch = <<0, 0>>
-/\ dropped = {}
-/\ acking = <<FALSE, FALSE>>
-/\ tail = <<1>>
+/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ stake = <<0, 0>>
+/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ late = <<FALSE, FALSE>>
+/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
 /\ aws = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
+/\ scount = <<1>>
+/\ tail = <<1>>
+/\ kc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ final = <<FALSE, FALSE>>
+/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ nnext = (1 :> 0 @@ 11 :> 0 @@ 12 :> 0)
 /\ lh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ allocated = 1..1
 /\ ln = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ lt = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
-/\ errs = {}
-/\ drops = (11 :> 0 @@ 12 :> 0)
-/\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ len = <<0>>
-/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ bsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ nc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ btk = <<0, 0>>
-/\ said = {}
-/\ rdone = <<{}, {}>>
 /\ nstore = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ zsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ token = <<FALSE, FALSE>>
-/\ nnext = (1 :> 0 @@ 11 :> 0 @@ 12 :> 0)
-/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ nc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ drained = {}
+/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ links = <<0>>
+/\ rcount = <<1>>
+/\ xin = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ pc = (0 :> "TD1" @@ 1 :> "T1" @@ 2 :> "T1")
+/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ freed = {}
-/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ rsent = <<0>>
-/\ sown = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ retired = {}
 /\ rc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ created = {}
 /\ rs = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ nside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ rv = <<0, 0>>
-/\ rtaken = <<0>>
 /\ sc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dropped = {}
 /\ sn = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ st = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ sv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ woken = <<FALSE, FALSE>>
-/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ popd = <<0, 0>>
+/\ ktk = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ cur = 0
 /\ bch = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ dpc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ wl = (<<"S", 1>> :> <<>> @@ <<"R", 1>> :> <<>> @@ <<"A", 1>> :> <<>>)
 /\ ws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ nsig = 0
 /\ xc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ xl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ popd = <<0, 0>>
 /\ xq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-
-State 2: <T1 line 5670, col 13 to line 6145, col 79 of module Channel>
 /\ xv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ yc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ yq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ nside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ndata = (1 :> 0 @@ 11 :> 0 @@ 12 :> 0)
-/\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ head = <<1>>
-/\ links = <<0>>
+/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ zc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ skind = << "thread",
    "thread",
@@ -130,117 +84,112 @@ State 2: <T1 line 5670, col 13 to line 6145, col 79 of module Channel>
    "thread",
    "thread",
    "thread" >>
-/\ aq = <<<<>>>>
+/\ drops = (11 :> 0 @@ 12 :> 0)
+/\ ndata = (1 :> 0 @@ 11 :> 0 @@ 12 :> 0)
+/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ acking = <<FALSE, FALSE>>
+/\ rsent = <<0>>
+/\ dc_ = 1
+/\ head = <<1>>
+/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dch = <<0, 0>>
+/\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ len = <<0>>
+/\ bsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bound = FALSE
+/\ btk = <<0, 0>>
+/\ zsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ rdone = <<{}, {}>>
+/\ woken = <<FALSE, FALSE>>
+/\ said = {}
+/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ sown = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ token = <<FALSE, FALSE>>
+/\ disc = <<FALSE>>
+/\ dpc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ errs = {}
+/\ stack = (0 :> <<>> @@ 1 :> <<>> @@ 2 :> <<>>)
+/\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ drained = {}
+
+State 2: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
+/\ rgone = <<FALSE>>
+/\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ aq = <<<<>>>>
 /\ bc = (0 :> defaultInitValue @@ 1 :> 1 @@ 2 :> defaultInitValue)
+/\ nsig = 0
 /\ bl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ bv = (0 :> defaultInitValue @@ 1 :> 11 @@ 2 :> defaultInitValue)
-/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ allocated = 1..1
+/\ created = {11}
 /\ i = <<2, 1>>
 /\ j = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rgone = <<FALSE>>
-/\ stack = ( 0 :> <<>> @@
-  1 :>
-      << [ pc |-> "T1",
-           bc |-> defaultInitValue,
-           bv |-> defaultInitValue,
-           bl |-> 0,
-           bsg |-> 0,
-           procedure |-> "BSend" ] >> @@
-  2 :> <<>> )
+/\ rtaken = <<0>>
+/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ dc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ late = <<FALSE, FALSE>>
 /\ dj = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
 /\ ec = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ final = <<FALSE, FALSE>>
-/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ took = {}
-/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rcount = <<1>>
-/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ bound = FALSE
-/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
-/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ scount = <<1>>
-/\ dc_ = 1
-/\ retired = {}
-/\ disc = <<FALSE>>
-/\ dch = <<0, 0>>
-/\ dropped = {}
-/\ acking = <<FALSE, FALSE>>
-/\ tail = <<1>>
+/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ stake = <<0, 0>>
+/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ late = <<FALSE, FALSE>>
+/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
 /\ aws = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
+/\ scount = <<1>>
+/\ tail = <<1>>
+/\ kc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ final = <<FALSE, FALSE>>
+/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ nnext = (1 :> 0 @@ 11 :> 0 @@ 12 :> 0)
 /\ lh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ allocated = 1..1
 /\ ln = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ lt = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
-/\ errs = {}
-/\ drops = (11 :> 0 @@ 12 :> 0)
-/\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ len = <<0>>
-/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ bsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ nc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ btk = <<0, 0>>
-/\ said = {}
-/\ rdone = <<{}, {}>>
 /\ nstore = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ zsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ token = <<FALSE, FALSE>>
-/\ nnext = (1 :> 0 @@ 11 :> 0 @@ 12 :> 0)
-/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ nc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ drained = {}
+/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ links = <<0>>
+/\ rcount = <<1>>
+/\ xin = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ pc = (0 :> "TD1" @@ 1 :> "BS0" @@ 2 :> "T1")
+/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ freed = {}
-/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ rsent = <<0>>
-/\ sown = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ retired = {}
 /\ rc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ created = {11}
 /\ rs = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ nside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ rv = <<0, 0>>
-/\ rtaken = <<0>>
 /\ sc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dropped = {}
 /\ sn = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ st = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ sv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ woken = <<FALSE, FALSE>>
-/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ popd = <<0, 0>>
+/\ ktk = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ cur = 0
 /\ bch = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ dpc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ wl = (<<"S", 1>> :> <<>> @@ <<"R", 1>> :> <<>> @@ <<"A", 1>> :> <<>>)
 /\ ws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ nsig = 0
 /\ xc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ xl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ popd = <<0, 0>>
 /\ xq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-
-State 3: <BS0 line 2696, col 14 to line 2719, col 35 of module Channel>
 /\ xv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ yc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ yq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ nside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ndata = (1 :> 0 @@ 11 :> 0 @@ 12 :> 0)
-/\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ head = <<1>>
-/\ links = <<0>>
+/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ zc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ skind = << "thread",
    "thread",
@@ -250,20 +199,33 @@ State 3: <BS0 line 2696, col 14 to line 2719, col 35 of module Channel>
    "thread",
    "thread",
    "thread" >>
-/\ aq = <<<<>>>>
-/\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ drained = {}
-/\ bc = (0 :> defaultInitValue @@ 1 :> 1 @@ 2 :> defaultInitValue)
-/\ bl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ bv = (0 :> defaultInitValue @@ 1 :> 11 @@ 2 :> defaultInitValue)
-/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ allocated = 1..1
-/\ i = <<2, 1>>
-/\ j = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rgone = <<FALSE>>
+/\ drops = (11 :> 0 @@ 12 :> 0)
+/\ ndata = (1 :> 0 @@ 11 :> 0 @@ 12 :> 0)
+/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ acking = <<FALSE, FALSE>>
+/\ rsent = <<0>>
+/\ dc_ = 1
+/\ head = <<1>>
+/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dch = <<0, 0>>
+/\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ len = <<0>>
+/\ bsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bound = FALSE
+/\ btk = <<0, 0>>
+/\ zsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ rdone = <<{}, {}>>
+/\ woken = <<FALSE, FALSE>>
+/\ said = {}
+/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ sown = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ token = <<FALSE, FALSE>>
+/\ disc = <<FALSE>>
+/\ dpc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ errs = {}
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -273,94 +235,84 @@ State 3: <BS0 line 2696, col 14 to line 2719, col 35 of module Channel>
            bsg |-> 0,
            procedure |-> "BSend" ] >> @@
   2 :> <<>> )
+/\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+
+State 3: <BS0 line 2929, col 14 to line 2952, col 52 of module Channel>
+/\ rgone = <<FALSE>>
+/\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ aq = <<<<>>>>
+/\ bc = (0 :> defaultInitValue @@ 1 :> 1 @@ 2 :> defaultInitValue)
+/\ nsig = 0
+/\ bl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bv = (0 :> defaultInitValue @@ 1 :> 11 @@ 2 :> defaultInitValue)
+/\ created = {11}
+/\ i = <<2, 1>>
+/\ j = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
+/\ rtaken = <<0>>
+/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ dc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ late = <<FALSE, FALSE>>
 /\ dj = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
 /\ ec = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ final = <<FALSE, FALSE>>
-/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ took = {}
-/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rcount = <<1>>
-/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ bound = FALSE
-/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
-/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ scount = <<1>>
-/\ dc_ = 1
-/\ retired = {}
-/\ disc = <<FALSE>>
-/\ dch = <<0, 0>>
-/\ dropped = {}
-/\ acking = <<FALSE, FALSE>>
-/\ tail = <<1>>
+/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ stake = <<0, 0>>
+/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ late = <<FALSE, FALSE>>
+/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
 /\ aws = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
+/\ scount = <<1>>
+/\ tail = <<1>>
+/\ kc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ final = <<FALSE, FALSE>>
+/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ nnext = (1 :> 0 @@ 11 :> 0 @@ 12 :> 0)
 /\ lh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ allocated = 1..1
 /\ ln = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ lt = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
-/\ errs = {}
-/\ drops = (11 :> 0 @@ 12 :> 0)
-/\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ len = <<0>>
-/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ bsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ nc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ btk = <<0, 0>>
-/\ said = {}
-/\ rdone = <<{}, {}>>
 /\ nstore = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ zsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ token = <<FALSE, FALSE>>
-/\ nnext = (1 :> 0 @@ 11 :> 0 @@ 12 :> 0)
-/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ nc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ drained = {}
+/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ links = <<0>>
+/\ rcount = <<1>>
+/\ xin = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ pc = (0 :> "TD1" @@ 1 :> "BS1" @@ 2 :> "T1")
+/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ freed = {}
-/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ rsent = <<0>>
-/\ sown = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ retired = {}
 /\ rc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ created = {11}
 /\ rs = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ nside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ rv = <<0, 0>>
-/\ rtaken = <<0>>
 /\ sc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dropped = {}
 /\ sn = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ st = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ sv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ woken = <<FALSE, FALSE>>
-/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ popd = <<0, 0>>
+/\ ktk = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ cur = 0
 /\ bch = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ dpc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ wl = (<<"S", 1>> :> <<>> @@ <<"R", 1>> :> <<>> @@ <<"A", 1>> :> <<>>)
 /\ ws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ nsig = 0
 /\ xc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ xl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ popd = <<0, 0>>
 /\ xq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-
-State 4: <BS1 line 2721, col 14 to line 2737, col 67 of module Channel>
 /\ xv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ yc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ yq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ nside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ndata = (1 :> 0 @@ 11 :> 0 @@ 12 :> 0)
-/\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ head = <<1>>
-/\ links = <<0>>
+/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ zc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ skind = << "thread",
    "thread",
@@ -370,140 +322,33 @@ State 4: <BS1 line 2721, col 14 to line 2737, col 67 of module Channel>
    "thread",
    "thread",
    "thread" >>
-/\ aq = <<<<>>>>
-/\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ drained = {}
-/\ bc = (0 :> defaultInitValue @@ 1 :> 1 @@ 2 :> defaultInitValue)
-/\ bl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ bv = (0 :> defaultInitValue @@ 1 :> 11 @@ 2 :> defaultInitValue)
-/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ allocated = 1..1
-/\ i = <<2, 1>>
-/\ j = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rgone = <<FALSE>>
-/\ stack = ( 0 :> <<>> @@
-  1 :>
-      << [ pc |-> "T1",
-           bc |-> defaultInitValue,
-           bv |-> defaultInitValue,
-           bl |-> 0,
-           bsg |-> 0,
-           procedure |-> "BSend" ] >> @@
-  2 :> <<>> )
-/\ dc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ late = <<FALSE, FALSE>>
-/\ dj = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ec = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ final = <<FALSE, FALSE>>
-/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ took = {}
-/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rcount = <<1>>
-/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ bound = FALSE
-/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
-/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ scount = <<1>>
-/\ dc_ = 1
-/\ retired = {}
-/\ disc = <<FALSE>>
-/\ dch = <<0, 0>>
-/\ dropped = {}
-/\ acking = <<FALSE, FALSE>>
-/\ tail = <<1>>
-/\ stake = <<0, 0>>
-/\ aws = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
-/\ lh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ ln = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ lt = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
-/\ errs = {}
 /\ drops = (11 :> 0 @@ 12 :> 0)
-/\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ ndata = (1 :> 0 @@ 11 :> 0 @@ 12 :> 0)
+/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ acking = <<FALSE, FALSE>>
+/\ rsent = <<0>>
+/\ dc_ = 1
+/\ head = <<1>>
+/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dch = <<0, 0>>
+/\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ len = <<0>>
-/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ bsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ nc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ bound = FALSE
 /\ btk = <<0, 0>>
-/\ said = {}
-/\ rdone = <<{}, {}>>
-/\ nstore = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ zsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ token = <<FALSE, FALSE>>
-/\ nnext = (1 :> 0 @@ 11 :> 0 @@ 12 :> 0)
-/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
-/\ pc = (0 :> "TD1" @@ 1 :> "BS5" @@ 2 :> "T1")
-/\ freed = {}
-/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ rsent = <<0>>
-/\ sown = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ rc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ created = {11}
-/\ rs = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rv = <<0, 0>>
-/\ rtaken = <<0>>
-/\ sc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ sn = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ st = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ sv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ rdone = <<{}, {}>>
 /\ woken = <<FALSE, FALSE>>
-/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ popd = <<0, 0>>
-/\ cur = 0
-/\ bch = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ said = {}
+/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ sown = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ token = <<FALSE, FALSE>>
+/\ disc = <<FALSE>>
 /\ dpc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ wl = (<<"S", 1>> :> <<>> @@ <<"R", 1>> :> <<>> @@ <<"A", 1>> :> <<>>)
-/\ ws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ nsig = 0
-/\ xc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ xl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ xq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-
-State 5: <BS5 line 2805, col 14 to line 2837, col 73 of module Channel>
-/\ xv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ yc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ yq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ nside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ndata = (1 :> 0 @@ 11 :> 0 @@ 12 :> 0)
-/\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ head = <<1>>
-/\ links = <<0>>
-/\ zc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ skind = << "thread",
-   "thread",
-   "thread",
-   "thread",
-   "thread",
-   "thread",
-   "thread",
-   "thread" >>
-/\ aq = <<<<>>>>
-/\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ drained = {}
-/\ bc = (0 :> defaultInitValue @@ 1 :> 1 @@ 2 :> defaultInitValue)
-/\ bl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ bv = (0 :> defaultInitValue @@ 1 :> 11 @@ 2 :> defaultInitValue)
-/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ allocated = 1..1
-/\ i = <<2, 1>>
-/\ j = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rgone = <<FALSE>>
+/\ errs = {}
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -513,94 +358,84 @@ State 5: <BS5 line 2805, col 14 to line 2837, col 73 of module Channel>
            bsg |-> 0,
            procedure |-> "BSend" ] >> @@
   2 :> <<>> )
+/\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+
+State 4: <BS1 line 2954, col 14 to line 2970, col 80 of module Channel>
+/\ rgone = <<FALSE>>
+/\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ aq = <<<<>>>>
+/\ bc = (0 :> defaultInitValue @@ 1 :> 1 @@ 2 :> defaultInitValue)
+/\ nsig = 0
+/\ bl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bv = (0 :> defaultInitValue @@ 1 :> 11 @@ 2 :> defaultInitValue)
+/\ created = {11}
+/\ i = <<2, 1>>
+/\ j = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
+/\ rtaken = <<0>>
+/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ dc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ late = <<FALSE, FALSE>>
 /\ dj = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
 /\ ec = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ final = <<FALSE, FALSE>>
-/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ took = {}
-/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rcount = <<1>>
-/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ bound = FALSE
-/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
-/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ scount = <<1>>
-/\ dc_ = 1
-/\ retired = {}
-/\ disc = <<FALSE>>
-/\ dch = <<0, 0>>
-/\ dropped = {}
-/\ acking = <<FALSE, FALSE>>
-/\ tail = <<1>>
+/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ stake = <<0, 0>>
+/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ late = <<FALSE, FALSE>>
+/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
 /\ aws = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
+/\ scount = <<1>>
+/\ tail = <<1>>
+/\ kc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ final = <<FALSE, FALSE>>
+/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ nnext = (1 :> 0 @@ 11 :> 0 @@ 12 :> 0)
 /\ lh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ allocated = 1..1
 /\ ln = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ lt = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
-/\ errs = {}
-/\ drops = (11 :> 0 @@ 12 :> 0)
-/\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ len = <<1>>
-/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ bsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ nc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ btk = <<0, 0>>
-/\ said = {}
-/\ rdone = <<{}, {}>>
 /\ nstore = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ zsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ token = <<FALSE, FALSE>>
-/\ nnext = (1 :> 0 @@ 11 :> 0 @@ 12 :> 0)
-/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
-/\ pc = (0 :> "TD1" @@ 1 :> "BS6" @@ 2 :> "T1")
+/\ nc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ drained = {}
+/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ links = <<0>>
+/\ rcount = <<1>>
+/\ xin = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ pc = (0 :> "TD1" @@ 1 :> "BS5" @@ 2 :> "T1")
+/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ freed = {}
-/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ rsent = <<0>>
-/\ sown = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ retired = {}
 /\ rc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ created = {11}
 /\ rs = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ nside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ rv = <<0, 0>>
-/\ rtaken = <<0>>
 /\ sc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dropped = {}
 /\ sn = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ st = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ sv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ woken = <<FALSE, FALSE>>
-/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ popd = <<0, 0>>
+/\ ktk = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ cur = 0
 /\ bch = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ dpc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ wl = (<<"S", 1>> :> <<>> @@ <<"R", 1>> :> <<>> @@ <<"A", 1>> :> <<>>)
 /\ ws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ nsig = 0
 /\ xc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ xl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ popd = <<0, 0>>
 /\ xq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-
-State 6: <BS6 line 2839, col 14 to line 2869, col 52 of module Channel>
 /\ xv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ yc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ yq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ nside = (0 :> defaultInitValue @@ 1 :> "R" @@ 2 :> defaultInitValue)
-/\ ndata = (1 :> 0 @@ 11 :> 11 @@ 12 :> 0)
-/\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ head = <<1>>
-/\ links = <<1>>
+/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ zc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ skind = << "thread",
    "thread",
@@ -610,20 +445,279 @@ State 6: <BS6 line 2839, col 14 to line 2869, col 52 of module Channel>
    "thread",
    "thread",
    "thread" >>
-/\ aq = <<<<11>>>>
+/\ drops = (11 :> 0 @@ 12 :> 0)
+/\ ndata = (1 :> 0 @@ 11 :> 0 @@ 12 :> 0)
+/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ acking = <<FALSE, FALSE>>
+/\ rsent = <<0>>
+/\ dc_ = 1
+/\ head = <<1>>
+/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dch = <<0, 0>>
+/\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ len = <<0>>
+/\ bsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bound = FALSE
+/\ btk = <<0, 0>>
+/\ zsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ rdone = <<{}, {}>>
+/\ woken = <<FALSE, FALSE>>
+/\ said = {}
+/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ sown = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ token = <<FALSE, FALSE>>
+/\ disc = <<FALSE>>
+/\ dpc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ errs = {}
+/\ stack = ( 0 :> <<>> @@
+  1 :>
+      << [ pc |-> "T1",
+           bc |-> defaultInitValue,
+           bv |-> defaultInitValue,
+           bl |-> 0,
+           bsg |-> 0,
+           procedure |-> "BSend" ] >> @@
+  2 :> <<>> )
+/\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ drained = {}
+
+State 5: <BS5 line 3039, col 14 to line 3072, col 40 of module Channel>
+/\ rgone = <<FALSE>>
+/\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ aq = <<<<>>>>
 /\ bc = (0 :> defaultInitValue @@ 1 :> 1 @@ 2 :> defaultInitValue)
+/\ nsig = 0
 /\ bl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ bv = (0 :> defaultInitValue @@ 1 :> 11 @@ 2 :> defaultInitValue)
-/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ allocated = {1, 11}
+/\ created = {11}
 /\ i = <<2, 1>>
 /\ j = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ rtaken = <<0>>
+/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dj = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
+/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
+/\ ec = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ took = {}
+/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ stake = <<0, 0>>
+/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ late = <<FALSE, FALSE>>
+/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
+/\ aws = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ scount = <<1>>
+/\ tail = <<1>>
+/\ kc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ final = <<FALSE, FALSE>>
+/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ nnext = (1 :> 0 @@ 11 :> 0 @@ 12 :> 0)
+/\ lh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ allocated = 1..1
+/\ ln = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ lt = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ nstore = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ nc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ drained = {}
+/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ links = <<0>>
+/\ rcount = <<1>>
+/\ xin = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ pc = (0 :> "TD1" @@ 1 :> "BS6" @@ 2 :> "T1")
+/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ freed = {}
+/\ retired = {}
+/\ rc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ rs = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ nside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ rv = <<0, 0>>
+/\ sc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dropped = {}
+/\ sn = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ st = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ sv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ ktk = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ cur = 0
+/\ bch = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ wl = (<<"S", 1>> :> <<>> @@ <<"R", 1>> :> <<>> @@ <<"A", 1>> :> <<>>)
+/\ ws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ xc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ xl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ popd = <<0, 0>>
+/\ xq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ xv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ yc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ yq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ zc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ skind = << "thread",
+   "thread",
+   "thread",
+   "thread",
+   "thread",
+   "thread",
+   "thread",
+   "thread" >>
+/\ drops = (11 :> 0 @@ 12 :> 0)
+/\ ndata = (1 :> 0 @@ 11 :> 0 @@ 12 :> 0)
+/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ acking = <<FALSE, FALSE>>
+/\ rsent = <<0>>
+/\ dc_ = 1
+/\ head = <<1>>
+/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dch = <<0, 0>>
+/\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ len = <<1>>
+/\ bsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bound = FALSE
+/\ btk = <<0, 0>>
+/\ zsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ rdone = <<{}, {}>>
+/\ woken = <<FALSE, FALSE>>
+/\ said = {}
+/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ sown = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ token = <<FALSE, FALSE>>
+/\ disc = <<FALSE>>
+/\ dpc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ errs = {}
+/\ stack = ( 0 :> <<>> @@
+  1 :>
+      << [ pc |-> "T1",
+           bc |-> defaultInitValue,
+           bv |-> defaultInitValue,
+           bl |-> 0,
+           bsg |-> 0,
+           procedure |-> "BSend" ] >> @@
+  2 :> <<>> )
+/\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+
+State 6: <BS6 line 3074, col 14 to line 3104, col 67 of module Channel>
 /\ rgone = <<FALSE>>
+/\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ aq = <<<<11>>>>
+/\ bc = (0 :> defaultInitValue @@ 1 :> 1 @@ 2 :> defaultInitValue)
+/\ nsig = 0
+/\ bl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bv = (0 :> defaultInitValue @@ 1 :> 11 @@ 2 :> defaultInitValue)
+/\ created = {11}
+/\ i = <<2, 1>>
+/\ j = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
+/\ rtaken = <<0>>
+/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dj = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
+/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
+/\ ec = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ took = {}
+/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ stake = <<0, 0>>
+/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ late = <<FALSE, FALSE>>
+/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
+/\ aws = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ scount = <<1>>
+/\ tail = <<11>>
+/\ kc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ final = <<FALSE, FALSE>>
+/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ nnext = (1 :> 11 @@ 11 :> 0 @@ 12 :> 0)
+/\ lh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ allocated = {1, 11}
+/\ ln = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ lt = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ nstore = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ nc = (0 :> defaultInitValue @@ 1 :> 1 @@ 2 :> defaultInitValue)
+/\ drained = {}
+/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ links = <<1>>
+/\ rcount = <<1>>
+/\ xin = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ pc = (0 :> "TD1" @@ 1 :> "NO1" @@ 2 :> "T1")
+/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ freed = {}
+/\ retired = {}
+/\ rc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ rs = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ nside = (0 :> defaultInitValue @@ 1 :> "R" @@ 2 :> defaultInitValue)
+/\ rv = <<0, 0>>
+/\ sc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dropped = {}
+/\ sn = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ st = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ sv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ ktk = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ cur = 0
+/\ bch = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ wl = (<<"S", 1>> :> <<>> @@ <<"R", 1>> :> <<>> @@ <<"A", 1>> :> <<>>)
+/\ ws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ xc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ xl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ popd = <<0, 0>>
+/\ xq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ xv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ yc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ yq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ zc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ skind = << "thread",
+   "thread",
+   "thread",
+   "thread",
+   "thread",
+   "thread",
+   "thread",
+   "thread" >>
+/\ drops = (11 :> 0 @@ 12 :> 0)
+/\ ndata = (1 :> 0 @@ 11 :> 11 @@ 12 :> 0)
+/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ acking = <<FALSE, FALSE>>
+/\ rsent = <<0>>
+/\ dc_ = 1
+/\ head = <<1>>
+/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dch = <<0, 0>>
+/\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ len = <<1>>
+/\ bsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bound = FALSE
+/\ btk = <<0, 0>>
+/\ zsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ rdone = <<{}, {}>>
+/\ woken = <<FALSE, FALSE>>
+/\ said = {}
+/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ sown = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ token = <<FALSE, FALSE>>
+/\ disc = <<FALSE>>
+/\ dpc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ errs = {}
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "BS7",
@@ -637,214 +731,84 @@ State 6: <BS6 line 2839, col 14 to line 2869, col 52 of module Channel>
            bsg |-> 0,
            procedure |-> "BSend" ] >> @@
   2 :> <<>> )
-/\ dc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ late = <<FALSE, FALSE>>
-/\ dj = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ec = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ final = <<FALSE, FALSE>>
-/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ took = {}
-/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rcount = <<1>>
-/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ bound = FALSE
-/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
-/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ scount = <<1>>
-/\ dc_ = 1
-/\ retired = {}
-/\ disc = <<FALSE>>
-/\ dch = <<0, 0>>
-/\ dropped = {}
-/\ acking = <<FALSE, FALSE>>
-/\ tail = <<11>>
-/\ stake = <<0, 0>>
-/\ aws = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
-/\ lh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ ln = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ lt = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
-/\ errs = {}
-/\ drops = (11 :> 0 @@ 12 :> 0)
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ len = <<1>>
-/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ bsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ nc = (0 :> defaultInitValue @@ 1 :> 1 @@ 2 :> defaultInitValue)
-/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ btk = <<0, 0>>
-/\ said = {}
-/\ rdone = <<{}, {}>>
-/\ nstore = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ zsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ token = <<FALSE, FALSE>>
-/\ nnext = (1 :> 11 @@ 11 :> 0 @@ 12 :> 0)
-/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
-/\ pc = (0 :> "TD1" @@ 1 :> "NO1" @@ 2 :> "T1")
-/\ freed = {}
-/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ rsent = <<0>>
-/\ sown = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ rc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ created = {11}
-/\ rs = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rv = <<0, 0>>
-/\ rtaken = <<0>>
-/\ sc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ sn = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ st = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ sv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ woken = <<FALSE, FALSE>>
-/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ popd = <<0, 0>>
-/\ cur = 0
-/\ bch = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ dpc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ wl = (<<"S", 1>> :> <<>> @@ <<"R", 1>> :> <<>> @@ <<"A", 1>> :> <<>>)
-/\ ws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ nsig = 0
-/\ xc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ xl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ xq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-
-State 7: <NO1 line 1995, col 14 to line 2018, col 40 of module Channel>
-/\ xv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ yc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ yq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ nside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ndata = (1 :> 0 @@ 11 :> 11 @@ 12 :> 0)
-/\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ head = <<1>>
-/\ links = <<1>>
-/\ zc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ skind = << "thread",
-   "thread",
-   "thread",
-   "thread",
-   "thread",
-   "thread",
-   "thread",
-   "thread" >>
-/\ aq = <<<<11>>>>
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ drained = {}
+
+State 7: <NO1 line 2130, col 14 to line 2157, col 52 of module Channel>
+/\ rgone = <<FALSE>>
+/\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ aq = <<<<11>>>>
 /\ bc = (0 :> defaultInitValue @@ 1 :> 1 @@ 2 :> defaultInitValue)
+/\ nsig = 0
 /\ bl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ bv = (0 :> defaultInitValue @@ 1 :> 11 @@ 2 :> defaultInitValue)
-/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ allocated = {1, 11}
+/\ created = {11}
 /\ i = <<2, 1>>
 /\ j = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rgone = <<FALSE>>
-/\ stack = ( 0 :> <<>> @@
-  1 :>
-      << [ pc |-> "T1",
-           bc |-> defaultInitValue,
-           bv |-> defaultInitValue,
-           bl |-> 0,
-           bsg |-> 0,
-           procedure |-> "BSend" ] >> @@
-  2 :> <<>> )
+/\ rtaken = <<0>>
+/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ dc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ late = <<FALSE, FALSE>>
 /\ dj = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
 /\ ec = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ final = <<FALSE, FALSE>>
-/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ took = {}
-/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rcount = <<1>>
-/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ bound = FALSE
-/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
-/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ scount = <<1>>
-/\ dc_ = 1
-/\ retired = {}
-/\ disc = <<FALSE>>
-/\ dch = <<0, 0>>
-/\ dropped = {}
-/\ acking = <<FALSE, FALSE>>
-/\ tail = <<11>>
+/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ stake = <<0, 0>>
+/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ late = <<FALSE, FALSE>>
+/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
 /\ aws = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
+/\ scount = <<1>>
+/\ tail = <<11>>
+/\ kc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ final = <<FALSE, FALSE>>
+/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ nnext = (1 :> 11 @@ 11 :> 0 @@ 12 :> 0)
 /\ lh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ allocated = {1, 11}
 /\ ln = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ lt = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
-/\ errs = {}
-/\ drops = (11 :> 0 @@ 12 :> 0)
-/\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ len = <<1>>
-/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ bsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ nc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ btk = <<0, 0>>
-/\ said = {}
-/\ rdone = <<{}, {}>>
 /\ nstore = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ zsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ token = <<FALSE, FALSE>>
-/\ nnext = (1 :> 11 @@ 11 :> 0 @@ 12 :> 0)
-/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ nc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ drained = {}
+/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ links = <<1>>
+/\ rcount = <<1>>
+/\ xin = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ pc = (0 :> "TD1" @@ 1 :> "BS7" @@ 2 :> "T1")
+/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ freed = {}
-/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ rsent = <<0>>
-/\ sown = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ retired = {}
 /\ rc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ created = {11}
 /\ rs = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ nside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ rv = <<0, 0>>
-/\ rtaken = <<0>>
 /\ sc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dropped = {}
 /\ sn = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ st = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ sv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ woken = <<FALSE, FALSE>>
-/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ popd = <<0, 0>>
+/\ ktk = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ cur = 0
 /\ bch = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ dpc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ wl = (<<"S", 1>> :> <<>> @@ <<"R", 1>> :> <<>> @@ <<"A", 1>> :> <<>>)
 /\ ws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ nsig = 0
 /\ xc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ xl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ popd = <<0, 0>>
 /\ xq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-
-State 8: <BS7 line 2871, col 14 to line 2912, col 35 of module Channel>
 /\ xv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ yc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ yq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ nside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ndata = (1 :> 0 @@ 11 :> 11 @@ 12 :> 0)
-/\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ head = <<1>>
-/\ links = <<1>>
+/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ zc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ skind = << "thread",
    "thread",
@@ -854,109 +818,120 @@ State 8: <BS7 line 2871, col 14 to line 2912, col 35 of module Channel>
    "thread",
    "thread",
    "thread" >>
-/\ aq = <<<<11>>>>
+/\ drops = (11 :> 0 @@ 12 :> 0)
+/\ ndata = (1 :> 0 @@ 11 :> 11 @@ 12 :> 0)
+/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ acking = <<FALSE, FALSE>>
+/\ rsent = <<0>>
+/\ dc_ = 1
+/\ head = <<1>>
+/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dch = <<0, 0>>
+/\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ len = <<1>>
+/\ bsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bound = FALSE
+/\ btk = <<0, 0>>
+/\ zsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ rdone = <<{}, {}>>
+/\ woken = <<FALSE, FALSE>>
+/\ said = {}
+/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ sown = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ token = <<FALSE, FALSE>>
+/\ disc = <<FALSE>>
+/\ dpc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ errs = {}
+/\ stack = ( 0 :> <<>> @@
+  1 :>
+      << [ pc |-> "T1",
+           bc |-> defaultInitValue,
+           bv |-> defaultInitValue,
+           bl |-> 0,
+           bsg |-> 0,
+           procedure |-> "BSend" ] >> @@
+  2 :> <<>> )
+/\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ drained = {}
+
+State 8: <BS7 line 3106, col 14 to line 3147, col 52 of module Channel>
+/\ rgone = <<FALSE>>
+/\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ aq = <<<<11>>>>
 /\ bc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ nsig = 0
 /\ bl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ bv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ allocated = {1, 11}
+/\ created = {11}
 /\ i = <<2, 1>>
 /\ j = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rgone = <<FALSE>>
-/\ stack = (0 :> <<>> @@ 1 :> <<>> @@ 2 :> <<>>)
+/\ rtaken = <<0>>
+/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ dc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ late = <<FALSE, FALSE>>
 /\ dj = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
 /\ ec = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ final = <<FALSE, FALSE>>
-/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ took = {}
-/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rcount = <<1>>
-/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ bound = FALSE
-/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
-/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ scount = <<1>>
-/\ dc_ = 1
-/\ retired = {}
-/\ disc = <<FALSE>>
-/\ dch = <<0, 0>>
-/\ dropped = {}
-/\ acking = <<FALSE, FALSE>>
-/\ tail = <<11>>
+/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ stake = <<0, 0>>
+/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ late = <<FALSE, FALSE>>
+/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
 /\ aws = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
+/\ scount = <<1>>
+/\ tail = <<11>>
+/\ kc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ final = <<FALSE, FALSE>>
+/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ nnext = (1 :> 11 @@ 11 :> 0 @@ 12 :> 0)
 /\ lh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ allocated = {1, 11}
 /\ ln = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ lt = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
-/\ errs = {}
-/\ drops = (11 :> 0 @@ 12 :> 0)
-/\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ len = <<1>>
-/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ bsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ nc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ btk = <<0, 0>>
-/\ said = {}
-/\ rdone = <<{}, {}>>
 /\ nstore = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ zsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ token = <<FALSE, FALSE>>
-/\ nnext = (1 :> 11 @@ 11 :> 0 @@ 12 :> 0)
-/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ nc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ drained = {}
+/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ links = <<1>>
+/\ rcount = <<1>>
+/\ xin = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ pc = (0 :> "TD1" @@ 1 :> "T1" @@ 2 :> "T1")
+/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ freed = {}
-/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ rsent = <<0>>
-/\ sown = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ retired = {}
 /\ rc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ created = {11}
 /\ rs = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ nside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ rv = <<0, 0>>
-/\ rtaken = <<0>>
 /\ sc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dropped = {}
 /\ sn = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ st = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ sv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ woken = <<FALSE, FALSE>>
-/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ popd = <<0, 0>>
+/\ ktk = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ cur = 0
 /\ bch = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ dpc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ wl = (<<"S", 1>> :> <<>> @@ <<"R", 1>> :> <<>> @@ <<"A", 1>> :> <<>>)
 /\ ws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ nsig = 0
 /\ xc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ xl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ popd = <<0, 0>>
 /\ xq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-
-State 9: <T1 line 5670, col 13 to line 6145, col 79 of module Channel>
 /\ xv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ yc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ yq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ nside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ndata = (1 :> 0 @@ 11 :> 11 @@ 12 :> 0)
-/\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ head = <<1>>
-/\ links = <<1>>
+/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ zc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ skind = << "thread",
    "thread",
@@ -966,117 +941,112 @@ State 9: <T1 line 5670, col 13 to line 6145, col 79 of module Channel>
    "thread",
    "thread",
    "thread" >>
-/\ aq = <<<<11>>>>
+/\ drops = (11 :> 0 @@ 12 :> 0)
+/\ ndata = (1 :> 0 @@ 11 :> 11 @@ 12 :> 0)
+/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ acking = <<FALSE, FALSE>>
+/\ rsent = <<0>>
+/\ dc_ = 1
+/\ head = <<1>>
+/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dch = <<0, 0>>
+/\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ len = <<1>>
+/\ bsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bound = FALSE
+/\ btk = <<0, 0>>
+/\ zsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ rdone = <<{}, {}>>
+/\ woken = <<FALSE, FALSE>>
+/\ said = {}
+/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ sown = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ token = <<FALSE, FALSE>>
+/\ disc = <<FALSE>>
+/\ dpc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ errs = {}
+/\ stack = (0 :> <<>> @@ 1 :> <<>> @@ 2 :> <<>>)
+/\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ drained = {}
+
+State 9: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
+/\ rgone = <<FALSE>>
+/\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ aq = <<<<11>>>>
 /\ bc = (0 :> defaultInitValue @@ 1 :> 1 @@ 2 :> defaultInitValue)
+/\ nsig = 0
 /\ bl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ bv = (0 :> defaultInitValue @@ 1 :> 12 @@ 2 :> defaultInitValue)
-/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ allocated = {1, 11}
+/\ created = {11, 12}
 /\ i = <<3, 1>>
 /\ j = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rgone = <<FALSE>>
-/\ stack = ( 0 :> <<>> @@
-  1 :>
-      << [ pc |-> "T1",
-           bc |-> defaultInitValue,
-           bv |-> defaultInitValue,
-           bl |-> 0,
-           bsg |-> 0,
-           procedure |-> "BSend" ] >> @@
-  2 :> <<>> )
+/\ rtaken = <<0>>
+/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ dc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ late = <<FALSE, FALSE>>
 /\ dj = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
 /\ ec = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ final = <<FALSE, FALSE>>
-/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ took = {}
-/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rcount = <<1>>
-/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ bound = FALSE
-/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
-/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ scount = <<1>>
-/\ dc_ = 1
-/\ retired = {}
-/\ disc = <<FALSE>>
-/\ dch = <<0, 0>>
-/\ dropped = {}
-/\ acking = <<FALSE, FALSE>>
-/\ tail = <<11>>
+/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ stake = <<0, 0>>
+/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ late = <<FALSE, FALSE>>
+/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
 /\ aws = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
+/\ scount = <<1>>
+/\ tail = <<11>>
+/\ kc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ final = <<FALSE, FALSE>>
+/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ nnext = (1 :> 11 @@ 11 :> 0 @@ 12 :> 0)
 /\ lh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ allocated = {1, 11}
 /\ ln = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ lt = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
-/\ errs = {}
-/\ drops = (11 :> 0 @@ 12 :> 0)
-/\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ len = <<1>>
-/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ bsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ nc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ btk = <<0, 0>>
-/\ said = {}
-/\ rdone = <<{}, {}>>
 /\ nstore = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ zsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ token = <<FALSE, FALSE>>
-/\ nnext = (1 :> 11 @@ 11 :> 0 @@ 12 :> 0)
-/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ nc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ drained = {}
+/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ links = <<1>>
+/\ rcount = <<1>>
+/\ xin = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ pc = (0 :> "TD1" @@ 1 :> "BS0" @@ 2 :> "T1")
+/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ freed = {}
-/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ rsent = <<0>>
-/\ sown = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ retired = {}
 /\ rc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ created = {11, 12}
 /\ rs = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ nside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ rv = <<0, 0>>
-/\ rtaken = <<0>>
 /\ sc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dropped = {}
 /\ sn = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ st = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ sv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ woken = <<FALSE, FALSE>>
-/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ popd = <<0, 0>>
+/\ ktk = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ cur = 0
 /\ bch = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ dpc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ wl = (<<"S", 1>> :> <<>> @@ <<"R", 1>> :> <<>> @@ <<"A", 1>> :> <<>>)
 /\ ws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ nsig = 0
 /\ xc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ xl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ popd = <<0, 0>>
 /\ xq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-
-State 10: <BS0 line 2696, col 14 to line 2719, col 35 of module Channel>
 /\ xv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ yc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ yq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ nside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ndata = (1 :> 0 @@ 11 :> 11 @@ 12 :> 0)
-/\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ head = <<1>>
-/\ links = <<1>>
+/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ zc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ skind = << "thread",
    "thread",
@@ -1086,117 +1056,120 @@ State 10: <BS0 line 2696, col 14 to line 2719, col 35 of module Channel>
    "thread",
    "thread",
    "thread" >>
-/\ aq = <<<<11>>>>
+/\ drops = (11 :> 0 @@ 12 :> 0)
+/\ ndata = (1 :> 0 @@ 11 :> 11 @@ 12 :> 0)
+/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ acking = <<FALSE, FALSE>>
+/\ rsent = <<0>>
+/\ dc_ = 1
+/\ head = <<1>>
+/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dch = <<0, 0>>
+/\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ len = <<1>>
+/\ bsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bound = FALSE
+/\ btk = <<0, 0>>
+/\ zsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ rdone = <<{}, {}>>
+/\ woken = <<FALSE, FALSE>>
+/\ said = {}
+/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ sown = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ token = <<FALSE, FALSE>>
+/\ disc = <<FALSE>>
+/\ dpc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ errs = {}
+/\ stack = ( 0 :> <<>> @@
+  1 :>
+      << [ pc |-> "T1",
+           bc |-> defaultInitValue,
+           bv |-> defaultInitValue,
+           bl |-> 0,
+           bsg |-> 0,
+           procedure |-> "BSend" ] >> @@
+  2 :> <<>> )
+/\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ drained = {}
+
+State 10: <BS0 line 2929, col 14 to line 2952, col 52 of module Channel>
+/\ rgone = <<FALSE>>
+/\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ aq = <<<<11>>>>
 /\ bc = (0 :> defaultInitValue @@ 1 :> 1 @@ 2 :> defaultInitValue)
+/\ nsig = 0
 /\ bl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ bv = (0 :> defaultInitValue @@ 1 :> 12 @@ 2 :> defaultInitValue)
-/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ allocated = {1, 11}
+/\ created = {11, 12}
 /\ i = <<3, 1>>
 /\ j = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rgone = <<FALSE>>
-/\ stack = ( 0 :> <<>> @@
-  1 :>
-      << [ pc |-> "T1",
-           bc |-> defaultInitValue,
-           bv |-> defaultInitValue,
-           bl |-> 0,
-           bsg |-> 0,
-           procedure |-> "BSend" ] >> @@
-  2 :> <<>> )
+/\ rtaken = <<0>>
+/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ dc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ late = <<FALSE, FALSE>>
 /\ dj = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
 /\ ec = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ final = <<FALSE, FALSE>>
-/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ took = {}
-/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rcount = <<1>>
-/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ bound = FALSE
-/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
-/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ scount = <<1>>
-/\ dc_ = 1
-/\ retired = {}
-/\ disc = <<FALSE>>
-/\ dch = <<0, 0>>
-/\ dropped = {}
-/\ acking = <<FALSE, FALSE>>
-/\ tail = <<11>>
+/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ stake = <<0, 0>>
+/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ late = <<FALSE, FALSE>>
+/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
 /\ aws = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
+/\ scount = <<1>>
+/\ tail = <<11>>
+/\ kc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ final = <<FALSE, FALSE>>
+/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ nnext = (1 :> 11 @@ 11 :> 0 @@ 12 :> 0)
 /\ lh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ allocated = {1, 11}
 /\ ln = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ lt = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
-/\ errs = {}
-/\ drops = (11 :> 0 @@ 12 :> 0)
-/\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ len = <<1>>
-/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ bsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ nc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ btk = <<0, 0>>
-/\ said = {}
-/\ rdone = <<{}, {}>>
 /\ nstore = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ zsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ token = <<FALSE, FALSE>>
-/\ nnext = (1 :> 11 @@ 11 :> 0 @@ 12 :> 0)
-/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ nc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ drained = {}
+/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ links = <<1>>
+/\ rcount = <<1>>
+/\ xin = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ pc = (0 :> "TD1" @@ 1 :> "BS1" @@ 2 :> "T1")
+/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ freed = {}
-/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ rsent = <<0>>
-/\ sown = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ retired = {}
 /\ rc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ created = {11, 12}
 /\ rs = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ nside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ rv = <<0, 0>>
-/\ rtaken = <<0>>
 /\ sc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dropped = {}
 /\ sn = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ st = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ sv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ woken = <<FALSE, FALSE>>
-/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ popd = <<0, 0>>
+/\ ktk = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ cur = 0
 /\ bch = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ dpc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ wl = (<<"S", 1>> :> <<>> @@ <<"R", 1>> :> <<>> @@ <<"A", 1>> :> <<>>)
 /\ ws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ nsig = 0
 /\ xc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ xl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ popd = <<0, 0>>
 /\ xq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-
-State 11: <BS1 line 2721, col 14 to line 2737, col 67 of module Channel>
 /\ xv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ yc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ yq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ nside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ndata = (1 :> 0 @@ 11 :> 11 @@ 12 :> 0)
-/\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ head = <<1>>
-/\ links = <<1>>
+/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ zc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ skind = << "thread",
    "thread",
@@ -1206,140 +1179,33 @@ State 11: <BS1 line 2721, col 14 to line 2737, col 67 of module Channel>
    "thread",
    "thread",
    "thread" >>
-/\ aq = <<<<11>>>>
-/\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ drained = {}
-/\ bc = (0 :> defaultInitValue @@ 1 :> 1 @@ 2 :> defaultInitValue)
-/\ bl = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0)
-/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ bv = (0 :> defaultInitValue @@ 1 :> 12 @@ 2 :> defaultInitValue)
-/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ allocated = {1, 11}
-/\ i = <<3, 1>>
-/\ j = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rgone = <<FALSE>>
-/\ stack = ( 0 :> <<>> @@
-  1 :>
-      << [ pc |-> "T1",
-           bc |-> defaultInitValue,
-           bv |-> defaultInitValue,
-           bl |-> 0,
-           bsg |-> 0,
-           procedure |-> "BSend" ] >> @@
-  2 :> <<>> )
-/\ dc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ late = <<FALSE, FALSE>>
-/\ dj = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ec = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ final = <<FALSE, FALSE>>
-/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ took = {}
-/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rcount = <<1>>
-/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ bound = FALSE
-/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
-/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ scount = <<1>>
-/\ dc_ = 1
-/\ retired = {}
-/\ disc = <<FALSE>>
-/\ dch = <<0, 0>>
-/\ dropped = {}
-/\ acking = <<FALSE, FALSE>>
-/\ tail = <<11>>
-/\ stake = <<0, 0>>
-/\ aws = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
-/\ lh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ ln = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ lt = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
-/\ errs = {}
 /\ drops = (11 :> 0 @@ 12 :> 0)
-/\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ len = <<1>>
-/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ ndata = (1 :> 0 @@ 11 :> 11 @@ 12 :> 0)
+/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ acking = <<FALSE, FALSE>>
+/\ rsent = <<0>>
+/\ dc_ = 1
+/\ head = <<1>>
+/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dch = <<0, 0>>
 /\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ len = <<1>>
 /\ bsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ nc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ bound = FALSE
 /\ btk = <<0, 0>>
-/\ said = {}
-/\ rdone = <<{}, {}>>
-/\ nstore = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ zsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ token = <<FALSE, FALSE>>
-/\ nnext = (1 :> 11 @@ 11 :> 0 @@ 12 :> 0)
-/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
-/\ pc = (0 :> "TD1" @@ 1 :> "BS2" @@ 2 :> "T1")
-/\ freed = {}
-/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ rsent = <<0>>
-/\ sown = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ rc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ created = {11, 12}
-/\ rs = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rv = <<0, 0>>
-/\ rtaken = <<0>>
-/\ sc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ sn = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ st = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ sv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ rdone = <<{}, {}>>
 /\ woken = <<FALSE, FALSE>>
-/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ popd = <<0, 0>>
-/\ cur = 0
-/\ bch = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ said = {}
+/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ sown = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ token = <<FALSE, FALSE>>
+/\ disc = <<FALSE>>
 /\ dpc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ wl = (<<"S", 1>> :> <<>> @@ <<"R", 1>> :> <<>> @@ <<"A", 1>> :> <<>>)
-/\ ws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ nsig = 0
-/\ xc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ xl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ xq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-
-State 12: <BS2 line 2739, col 14 to line 2769, col 73 of module Channel>
-/\ xv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ yc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ yq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ nside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ndata = (1 :> 0 @@ 11 :> 11 @@ 12 :> 0)
-/\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ head = <<1>>
-/\ links = <<1>>
-/\ zc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ skind = << "thread",
-   "thread",
-   "thread",
-   "thread",
-   "thread",
-   "thread",
-   "thread",
-   "thread" >>
-/\ aq = <<<<11>>>>
-/\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ drained = {}
-/\ bc = (0 :> defaultInitValue @@ 1 :> 1 @@ 2 :> defaultInitValue)
-/\ bl = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0)
-/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ bv = (0 :> defaultInitValue @@ 1 :> 12 @@ 2 :> defaultInitValue)
-/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ allocated = {1, 11}
-/\ i = <<3, 1>>
-/\ j = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rgone = <<FALSE>>
+/\ errs = {}
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -1349,94 +1215,207 @@ State 12: <BS2 line 2739, col 14 to line 2769, col 73 of module Channel>
            bsg |-> 0,
            procedure |-> "BSend" ] >> @@
   2 :> <<>> )
+/\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+
+State 11: <BS1 line 2954, col 14 to line 2970, col 80 of module Channel>
+/\ rgone = <<FALSE>>
+/\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ aq = <<<<11>>>>
+/\ bc = (0 :> defaultInitValue @@ 1 :> 1 @@ 2 :> defaultInitValue)
+/\ nsig = 0
+/\ bl = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0)
+/\ bv = (0 :> defaultInitValue @@ 1 :> 12 @@ 2 :> defaultInitValue)
+/\ created = {11, 12}
+/\ i = <<3, 1>>
+/\ j = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
+/\ rtaken = <<0>>
+/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ dc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ late = <<FALSE, FALSE>>
 /\ dj = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
 /\ ec = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ final = <<FALSE, FALSE>>
-/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ took = {}
-/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rcount = <<1>>
-/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ bound = FALSE
-/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
-/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ scount = <<1>>
-/\ dc_ = 1
-/\ retired = {}
-/\ disc = <<FALSE>>
-/\ dch = <<0, 0>>
-/\ dropped = {}
-/\ acking = <<FALSE, FALSE>>
-/\ tail = <<11>>
+/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ stake = <<0, 0>>
+/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ late = <<FALSE, FALSE>>
+/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
 /\ aws = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
+/\ scount = <<1>>
+/\ tail = <<11>>
+/\ kc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ final = <<FALSE, FALSE>>
+/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ nnext = (1 :> 11 @@ 11 :> 0 @@ 12 :> 0)
 /\ lh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ allocated = {1, 11}
 /\ ln = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ lt = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
-/\ errs = {}
-/\ drops = (11 :> 0 @@ 12 :> 0)
-/\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ len = <<1>>
-/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ bsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0)
-/\ nc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ btk = <<0, 0>>
-/\ said = {}
-/\ rdone = <<{}, {}>>
 /\ nstore = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ zsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ token = <<FALSE, FALSE>>
-/\ nnext = (1 :> 11 @@ 11 :> 0 @@ 12 :> 0)
-/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
-/\ pc = (0 :> "TD1" @@ 1 :> "BS3" @@ 2 :> "T1")
+/\ nc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ drained = {}
+/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ links = <<1>>
+/\ rcount = <<1>>
+/\ xin = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ pc = (0 :> "TD1" @@ 1 :> "BS2" @@ 2 :> "T1")
+/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ freed = {}
-/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ rsent = <<0>>
-/\ sown = <<1, 0, 0, 0, 0, 0, 0, 0>>
+/\ retired = {}
 /\ rc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ created = {11, 12}
 /\ rs = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ nside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ rv = <<0, 0>>
-/\ rtaken = <<0>>
 /\ sc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dropped = {}
 /\ sn = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ st = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ sv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ woken = <<FALSE, FALSE>>
-/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ popd = <<0, 0>>
+/\ ktk = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ cur = 0
 /\ bch = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ wl = (<<"S", 1>> :> <<>> @@ <<"R", 1>> :> <<>> @@ <<"A", 1>> :> <<>>)
+/\ ws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ xc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ xl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ popd = <<0, 0>>
+/\ xq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ xv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ yc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ yq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ zc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ skind = << "thread",
+   "thread",
+   "thread",
+   "thread",
+   "thread",
+   "thread",
+   "thread",
+   "thread" >>
+/\ drops = (11 :> 0 @@ 12 :> 0)
+/\ ndata = (1 :> 0 @@ 11 :> 11 @@ 12 :> 0)
+/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ acking = <<FALSE, FALSE>>
+/\ rsent = <<0>>
+/\ dc_ = 1
+/\ head = <<1>>
+/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dch = <<0, 0>>
+/\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ len = <<1>>
+/\ bsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bound = FALSE
+/\ btk = <<0, 0>>
+/\ zsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ rdone = <<{}, {}>>
+/\ woken = <<FALSE, FALSE>>
+/\ said = {}
+/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ sown = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ token = <<FALSE, FALSE>>
+/\ disc = <<FALSE>>
 /\ dpc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ errs = {}
+/\ stack = ( 0 :> <<>> @@
+  1 :>
+      << [ pc |-> "T1",
+           bc |-> defaultInitValue,
+           bv |-> defaultInitValue,
+           bl |-> 0,
+           bsg |-> 0,
+           procedure |-> "BSend" ] >> @@
+  2 :> <<>> )
+/\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+
+State 12: <BS2 line 2972, col 14 to line 3003, col 40 of module Channel>
+/\ rgone = <<FALSE>>
+/\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ aq = <<<<11>>>>
+/\ bc = (0 :> defaultInitValue @@ 1 :> 1 @@ 2 :> defaultInitValue)
+/\ nsig = 1
+/\ bl = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0)
+/\ bv = (0 :> defaultInitValue @@ 1 :> 12 @@ 2 :> defaultInitValue)
+/\ created = {11, 12}
+/\ i = <<3, 1>>
+/\ j = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
+/\ rtaken = <<0>>
+/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dj = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
+/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
+/\ ec = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ took = {}
+/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ stake = <<0, 0>>
+/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ late = <<FALSE, FALSE>>
+/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
+/\ aws = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ scount = <<1>>
+/\ tail = <<11>>
+/\ kc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ final = <<FALSE, FALSE>>
+/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ nnext = (1 :> 11 @@ 11 :> 0 @@ 12 :> 0)
+/\ lh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ allocated = {1, 11}
+/\ ln = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ lt = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ nstore = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ nc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ drained = {}
+/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ links = <<1>>
+/\ rcount = <<1>>
+/\ xin = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ pc = (0 :> "TD1" @@ 1 :> "BS3" @@ 2 :> "T1")
+/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ freed = {}
+/\ retired = {}
+/\ rc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ rs = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ nside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ rv = <<0, 0>>
+/\ sc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dropped = {}
+/\ sn = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ st = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ sv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ ktk = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ cur = 0
+/\ bch = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ wl = (<<"S", 1>> :> <<1>> @@ <<"R", 1>> :> <<>> @@ <<"A", 1>> :> <<>>)
 /\ ws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ nsig = 1
 /\ xc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ xl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ popd = <<0, 0>>
 /\ xq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-
-State 13: <BS3 line 2771, col 14 to line 2803, col 40 of module Channel>
 /\ xv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ yc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ yq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ nside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ndata = (1 :> 0 @@ 11 :> 11 @@ 12 :> 0)
-/\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ head = <<1>>
-/\ links = <<1>>
+/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
 /\ zc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ skind = << "thread",
    "thread",
@@ -1446,20 +1425,156 @@ State 13: <BS3 line 2771, col 14 to line 2803, col 40 of module Channel>
    "thread",
    "thread",
    "thread" >>
-/\ aq = <<<<11>>>>
+/\ drops = (11 :> 0 @@ 12 :> 0)
+/\ ndata = (1 :> 0 @@ 11 :> 11 @@ 12 :> 0)
+/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ acking = <<FALSE, FALSE>>
+/\ rsent = <<0>>
+/\ dc_ = 1
+/\ head = <<1>>
+/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dch = <<0, 0>>
+/\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ len = <<1>>
+/\ bsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0)
+/\ bound = FALSE
+/\ btk = <<0, 0>>
+/\ zsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ rdone = <<{}, {}>>
+/\ woken = <<FALSE, FALSE>>
+/\ said = {}
+/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ sown = <<1, 0, 0, 0, 0, 0, 0, 0>>
+/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ token = <<FALSE, FALSE>>
+/\ disc = <<FALSE>>
+/\ dpc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ errs = {}
+/\ stack = ( 0 :> <<>> @@
+  1 :>
+      << [ pc |-> "T1",
+           bc |-> defaultInitValue,
+           bv |-> defaultInitValue,
+           bl |-> 0,
+           bsg |-> 0,
+           procedure |-> "BSend" ] >> @@
+  2 :> <<>> )
+/\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ drained = {}
+
+State 13: <BS3 line 3005, col 14 to line 3037, col 52 of module Channel>
+/\ rgone = <<FALSE>>
+/\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ aq = <<<<11>>>>
 /\ bc = (0 :> defaultInitValue @@ 1 :> 1 @@ 2 :> defaultInitValue)
+/\ nsig = 1
 /\ bl = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0)
-/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ bv = (0 :> defaultInitValue @@ 1 :> 12 @@ 2 :> defaultInitValue)
-/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ allocated = {1, 11}
+/\ created = {11, 12}
 /\ i = <<3, 1>>
 /\ j = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rgone = <<FALSE>>
+/\ rtaken = <<0>>
+/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dj = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
+/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
+/\ ec = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ took = {}
+/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ stake = <<0, 0>>
+/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ late = <<FALSE, FALSE>>
+/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
+/\ aws = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ scount = <<1>>
+/\ tail = <<11>>
+/\ kc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ final = <<FALSE, FALSE>>
+/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ nnext = (1 :> 11 @@ 11 :> 0 @@ 12 :> 0)
+/\ lh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ allocated = {1, 11}
+/\ ln = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ lt = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ nstore = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ nc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ drained = {}
+/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ links = <<1>>
+/\ rcount = <<1>>
+/\ xin = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ pc = (0 :> "TD1" @@ 1 :> "WT1" @@ 2 :> "T1")
+/\ elinks = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ freed = {}
+/\ retired = {}
+/\ rc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ rs = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ nside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ rv = <<0, 0>>
+/\ sc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dropped = {}
+/\ sn = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ st = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ sv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ ktk = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ cur = 0
+/\ bch = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ wl = (<<"S", 1>> :> <<1>> @@ <<"R", 1>> :> <<>> @@ <<"A", 1>> :> <<>>)
+/\ ws = (0 :> defaultInitValue @@ 1 :> 1 @@ 2 :> defaultInitValue)
+/\ xc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ xl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ popd = <<0, 0>>
+/\ xq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ xv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ yc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ xsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ yq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ ene = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ zc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ skind = << "thread",
+   "thread",
+   "thread",
+   "thread",
+   "thread",
+   "thread",
+   "thread",
+   "thread" >>
+/\ drops = (11 :> 0 @@ 12 :> 0)
+/\ ndata = (1 :> 0 @@ 11 :> 11 @@ 12 :> 0)
+/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ acking = <<FALSE, FALSE>>
+/\ rsent = <<0>>
+/\ dc_ = 1
+/\ head = <<1>>
+/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ dch = <<0, 0>>
+/\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ len = <<1>>
+/\ bsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0)
+/\ bound = FALSE
+/\ btk = <<0, 0>>
+/\ zsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+/\ rdone = <<{}, {}>>
+/\ woken = <<FALSE, FALSE>>
+/\ said = {"full_wait"}
+/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ sown = <<1, 0, 0, 0, 0, 0, 0, 0>>
+/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
+/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ token = <<FALSE, FALSE>>
+/\ disc = <<FALSE>>
+/\ dpc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
+/\ errs = {}
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [pc |-> "BS0", ws |-> defaultInitValue, procedure |-> "Wait"],
@@ -1470,83 +1585,7 @@ State 13: <BS3 line 2771, col 14 to line 2803, col 40 of module Channel>
            bsg |-> 0,
            procedure |-> "BSend" ] >> @@
   2 :> <<>> )
-/\ dc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ late = <<FALSE, FALSE>>
-/\ dj = (0 :> 1 @@ 1 :> 1 @@ 2 :> 1)
-/\ bside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ec = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ final = <<FALSE, FALSE>>
-/\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ took = {}
-/\ dws = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rcount = <<1>>
-/\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ bound = FALSE
-/\ cell = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
-/\ rlc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ ysg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ scount = <<1>>
-/\ dc_ = 1
-/\ retired = {}
-/\ disc = <<FALSE>>
-/\ dch = <<0, 0>>
-/\ dropped = {}
-/\ acking = <<FALSE, FALSE>>
-/\ tail = <<11>>
-/\ stake = <<0, 0>>
-/\ aws = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ holders = (1 :> {} @@ 11 :> {} @@ 12 :> {})
-/\ lh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ ln = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ lt = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ incell = <<{}, {}, {}, {}, {}, {}, {}, {}>>
-/\ errs = {}
-/\ drops = (11 :> 0 @@ 12 :> 0)
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ len = <<1>>
-/\ ready = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ wk_ = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ bsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0)
-/\ nc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ ns = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ btk = <<0, 0>>
-/\ said = {"full_wait"}
-/\ rdone = <<{}, {}>>
-/\ nstore = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ zsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ token = <<FALSE, FALSE>>
-/\ nnext = (1 :> 11 @@ 11 :> 0 @@ 12 :> 0)
-/\ owed = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
-/\ pc = (0 :> "TD1" @@ 1 :> "WT1" @@ 2 :> "T1")
-/\ freed = {}
-/\ regd = (0 :> {} @@ 1 :> {} @@ 2 :> {})
-/\ rsent = <<0>>
-/\ sown = <<1, 0, 0, 0, 0, 0, 0, 0>>
-/\ rc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ created = {11, 12}
-/\ rs = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ rv = <<0, 0>>
-/\ rtaken = <<0>>
-/\ sc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ sn = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ st = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ sv = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ busy = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ woken = <<FALSE, FALSE>>
-/\ bsig = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ sst = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ popd = <<0, 0>>
-/\ cur = 0
-/\ bch = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ dpc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
-/\ wl = (<<"S", 1>> :> <<1>> @@ <<"R", 1>> :> <<>> @@ <<"A", 1>> :> <<>>)
-/\ ws = (0 :> defaultInitValue @@ 1 :> 1 @@ 2 :> defaultInitValue)
-/\ nsig = 1
-/\ xc = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
-/\ xl = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
-/\ xq = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+/\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 
 142 states generated, 90 distinct states found, 16 states left on queue.

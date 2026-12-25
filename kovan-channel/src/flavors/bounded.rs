@@ -58,7 +58,8 @@ struct Rendezvous {
     sent: AtomicU64,
     /// The values taken: a send whose ticket is below it is done.
     taken: AtomicU64,
-    /// Sends waiting for their value to be taken.
+    /// Sends waiting for their value to be taken, each registered under its
+    /// ticket: the receive that counts a value taken wakes its send.
     acks: WaitList,
 }
 
@@ -272,7 +273,7 @@ impl<T: 'static> Sender<T> {
             // Register unconditionally, then recheck -- the loss-free
             // wakeup protocol documented in `crate::waitlist`.
             let signal = Arc::new(Signal::new());
-            let slot = r.acks.register(signal.clone());
+            let slot = r.acks.register_ticketed(signal.clone(), ticket);
             wakeup_fence();
             if r.is_taken(ticket) || self.is_disconnected() {
                 r.acks.abandon(slot, &*signal);
@@ -401,7 +402,7 @@ impl<T: 'static> Sender<T> {
                     self.wait.finish(&r.acks);
                     return Poll::Ready(());
                 }
-                self.wait.register(&r.acks, cx.waker());
+                self.wait.register_ticketed(&r.acks, cx.waker(), ticket);
                 wakeup_fence();
                 if r.is_taken(ticket) || self.sender.is_disconnected() {
                     self.wait.finish(&r.acks);
@@ -546,15 +547,22 @@ impl<T: 'static> Receiver<T> {
             Some(msg) => {
                 // Decrement length
                 self.inner.len.fetch_sub(1, Ordering::Release);
-                // A rendezvous: the send of this value is done.
-                if let Some(r) = &self.inner.rendezvous {
-                    r.taken.fetch_add(1, Ordering::Release);
-                }
+                // A rendezvous: the send of the ticket this counts is done.
+                // (Values are taken in the order of their tickets, so that
+                // send's value is out, whichever receive took it.)
+                let done = self
+                    .inner
+                    .rendezvous
+                    .as_deref()
+                    .map(|r| (r, r.taken.fetch_add(1, Ordering::Release)));
 
                 // Notify one sender
                 wakeup_fence();
-                if let Some(r) = &self.inner.rendezvous {
-                    r.acks.notify_one();
+                if let Some((r, ticket)) = done {
+                    // That send, not the oldest on the list: each waits for
+                    // its own ticket, and one woken for another's value
+                    // waits again and has nothing to pass on.
+                    r.acks.notify_ticket(ticket);
                 }
                 self.inner.senders.notify_one();
 

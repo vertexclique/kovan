@@ -87,6 +87,21 @@
 //! them; on the others its entry no longer waits, and a registration that
 //! finds it there takes the slot over, so it holds no slot even before
 //! `select!` takes it back.
+//!
+//! ## Waiters of one event each
+//!
+//! All of that is for a list whose waiters can use one another's wakeup:
+//! whichever is woken takes the message, or the room, and one that cannot
+//! use its wakeup passes it on. The sends of a rendezvous that wait for
+//! their value to be taken cannot: each waits for its own value, and one
+//! woken for another's has nothing to pass on. Their list is ticketed: a
+//! waiter registers under the number of its event
+//! ([`WaitList::register_ticketed`]), and the producer of an event wakes the
+//! entry of that number and no other ([`WaitList::notify_ticket`]), after
+//! the same publish and fence. That scan reads every slot: one that stopped
+//! at the count, as `notify_one`'s does, could end before the entry it is
+//! for, and no other waiter would make up for it. The TLA+ model of the
+//! slots, `proofs/tla/waitslots`, has both.
 
 use crate::drops::release_all;
 use crate::signal::{AsyncSignal, Notifier};
@@ -135,6 +150,8 @@ const SLOTS: usize = 8;
 struct Entry {
     retired: RetiredNode,
     /// Its place in the order of registration: `notify_one` wakes the lowest.
+    /// Registered ticketed, the number of the event its waiter waits for:
+    /// `notify_ticket` wakes that one.
     ticket: u64,
     notifier: Arc<dyn Notifier>,
 }
@@ -251,6 +268,24 @@ impl WaitList {
         let guard = pin();
         self.count.fetch_add(1, Ordering::SeqCst);
         let ticket = self.tickets.fetch_add(1, Ordering::Relaxed);
+        self.place(notifier, ticket, &guard)
+    }
+
+    /// Registers a waiter for an event of its own, under that event's
+    /// number, which `notify_ticket` wakes it by: what a list uses whose
+    /// waiters cannot use one another's wakeup. Paired with the fence and
+    /// the recheck as `register` is.
+    pub(crate) fn register_ticketed(&self, notifier: Arc<dyn Notifier>, ticket: u64) -> usize {
+        // Pinned first, as in `register`.
+        let guard = pin();
+        self.count.fetch_add(1, Ordering::SeqCst);
+        self.place(notifier, ticket, &guard)
+    }
+
+    /// Puts a counted registration into a slot, and answers which. Inlined:
+    /// each of its two callers is one call, as `register` was before it.
+    #[inline(always)]
+    fn place(&self, notifier: Arc<dyn Notifier>, ticket: u64, guard: &Guard) -> usize {
         // SAFETY: a fresh node, put in one slot below.
         let entry = unsafe {
             Shared::from_raw(alloc_node(Entry {
@@ -263,7 +298,7 @@ impl WaitList {
         let mut base = 0;
         loop {
             for (i, slot) in chunk.slots.iter().enumerate() {
-                let current = slot.load(Ordering::Acquire, &guard);
+                let current = slot.load(Ordering::Acquire, guard);
                 // A free slot, or one whose entry no longer waits (its signal
                 // was notified through another list, or withdrawn): take it.
                 // SAFETY: loaded under the guard.
@@ -271,7 +306,7 @@ impl WaitList {
                     continue;
                 }
                 if slot
-                    .compare_exchange(current, entry, Ordering::AcqRel, Ordering::Acquire, &guard)
+                    .compare_exchange(current, entry, Ordering::AcqRel, Ordering::Acquire, guard)
                     .is_ok()
                 {
                     if !current.is_null() {
@@ -338,6 +373,39 @@ impl WaitList {
             if present == 0 {
                 return;
             }
+        }
+    }
+
+    /// Wakes the waiter registered under `ticket`, if one is. Inlined to the
+    /// count's load, so a notify that has nobody to wake is no call.
+    #[inline]
+    pub(crate) fn notify_ticket(&self, ticket: u64) {
+        if self.count.load(Ordering::SeqCst) != 0 {
+            self.wake_ticket(ticket);
+        }
+    }
+
+    /// `notify_ticket` past its count. The scan does not stop at the count
+    /// as `notify_one`'s does: the entry may sit past any number of others,
+    /// and no other waiter can use its wakeup, or pass it on.
+    #[inline(never)]
+    fn wake_ticket(&self, ticket: u64) {
+        let guard = pin();
+        for slot in self.slots() {
+            let entry = slot.load(Ordering::Acquire, &guard);
+            // SAFETY: loaded under the guard.
+            if entry.is_null() || unsafe { entry.deref() }.ticket != ticket {
+                continue;
+            }
+            // Lost: its owner withdrew it, or a wakeup passed on took it:
+            // either way its waiter looks again.
+            if self.take(slot, entry, &guard) {
+                // SAFETY: loaded under the guard, and taken out by this call.
+                unsafe { entry.deref() }.notifier.try_notify();
+                // SAFETY: taken out of its slot by this call, retired once.
+                unsafe { retire_node(entry.as_raw()) };
+            }
+            return;
         }
     }
 
@@ -475,16 +543,33 @@ impl AsyncWait {
     /// Registers for a wakeup on `list`: the waker updated, and an entry
     /// queued unless one already is. The caller fences and re-checks after.
     pub(crate) fn register(&mut self, list: &WaitList, waker: &Waker) {
+        if self.store(waker) {
+            self.slot = list.register(self.signal.clone());
+            self.queued = true;
+        }
+    }
+
+    /// As `register`, on a list of ticketed waiters.
+    pub(crate) fn register_ticketed(&mut self, list: &WaitList, waker: &Waker, ticket: u64) {
+        if self.store(waker) {
+            self.slot = list.register_ticketed(self.signal.clone(), ticket);
+            self.queued = true;
+        }
+    }
+
+    /// Stores the waker, in a fresh signal if the last one was used up, and
+    /// answers whether an entry is still to be queued.
+    #[inline(always)]
+    fn store(&mut self, waker: &Waker) -> bool {
         if self.queued {
             self.signal.register(waker);
-            return;
+            return false;
         }
         if self.signal.is_notified() {
             self.signal = Arc::new(AsyncSignal::new());
         }
         self.signal.register(waker);
-        self.slot = list.register(self.signal.clone());
-        self.queued = true;
+        true
     }
 
     /// The operation completes, or is dropped, while an entry may be queued
@@ -539,6 +624,33 @@ mod tests {
         assert_eq!(list.count.load(Ordering::SeqCst), 0);
         assert_eq!(entries(&list), 0);
         assert_eq!(chunks(&list), 1);
+    }
+
+    /// `notify_ticket` wakes the waiter of that ticket and no other,
+    /// wherever its entry sits, and nobody once it is gone.
+    #[test]
+    fn notify_ticket_wakes_the_waiter_of_that_ticket() {
+        let list = WaitList::new();
+        let waiters: Vec<_> = [7, 5, 6].map(|ticket| (ticket, signal())).into();
+        for (ticket, s) in &waiters {
+            list.register_ticketed(s.clone(), *ticket);
+        }
+        let woken = || -> Vec<u64> {
+            waiters
+                .iter()
+                .filter(|(_, s)| s.is_notified())
+                .map(|(ticket, _)| *ticket)
+                .collect()
+        };
+        list.notify_ticket(9);
+        assert!(woken().is_empty());
+        list.notify_ticket(6);
+        assert_eq!(woken(), [6]);
+        list.notify_ticket(6);
+        list.notify_ticket(7);
+        assert_eq!(woken(), [7, 6]);
+        assert_eq!(list.count.load(Ordering::SeqCst), 1);
+        assert_eq!(entries(&list), 1);
     }
 
     /// `notify_one` wakes the waiters in the order they registered, by

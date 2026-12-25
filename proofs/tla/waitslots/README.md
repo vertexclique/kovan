@@ -27,6 +27,18 @@ steps.
   again), one fewer in the count, and `try_notify` (a compare-and-swap of the signal from waiting
   to notified; lost, the count and the scan again).
 - The disconnect: its flag, then `notify_all`: each slot swapped empty, its entry notified.
+- A ticketed waiter (a rendezvous send of `flavors/bounded.rs`, waiting for its own value to be
+  taken): `register_ticketed`, the count and the same scan, the entry under the number of its
+  event and no ticket drawn; the recheck (its event counted, or the disconnect); met, the entry
+  abandoned; unmet, it parks, and woken it checks again and, its event not counted, registers
+  again.
+- A ticket notifier (a rendezvous receiver, one receive after another): one more event, whose
+  number is the count before, then `notify_ticket`: the count's load (0: nobody to wake), a scan of every slot, one
+  load each, for the entry of that number; the compare-and-swap that takes it out (lost: it went
+  with its owner, who has looked again), one fewer in the count, and `try_notify`. No other entry
+  is touched: no other waiter could use the wakeup, or pass it on. The scan does not stop at the
+  count as `notify_one`'s does: an entry registered after the count's load could then hide the
+  one it is for (`WS_mut_ticket_scan_counted`).
 
 What is left out, and why it changes nothing: every step is sequentially consistent, so the
 `SeqCst` fences between a registration and its recheck, and between a publish and its notify,
@@ -38,7 +50,8 @@ proves.
 ## Properties
 
 - `NoLostWakeup`: when nothing can happen but waits for a notify that does not come, no parked
-  waiter could go on (an event available, or the disconnect).
+  waiter could go on (an event available, or the disconnect; for a ticketed waiter, its own
+  event counted, or the disconnect).
 - `OneEntryPerWaiter`: a waiter holds at most one entry, so the slots in use are never more than
   the waiters.
 - `CountCovers`: the count is never below the entries, so a notify that reads 0 has nobody to
@@ -56,12 +69,17 @@ proves.
 | `WS_deadline` | one waiter waiting twice with a deadline, one event, one slot | pass |
 | `WS_disc` | two waiters, one event, the disconnect, two slots | pass |
 | `WS_mixed` | two waiters waiting twice with deadlines, one event, the disconnect, two slots | pass |
+| `WS_ticket` | two ticketed waiters, two notifiers that count one event each, two slots | pass |
+| `WS_ticket_three` | three ticketed waiters, one notifier that counts their three events, three slots | pass |
+| `WS_ticket_disc` | two ticketed waiters, the first event, the disconnect, two slots | pass |
 | `WS_mut_no_count` | a registration not counted: a notify reads 0 beside a waiter | `NoLostWakeup` broken |
 | `WS_mut_abandon_keeps_entry` | an abandoned entry left in its slot, the code before the fix (two waiters: a slot freed ahead of the stale one is taken) | `OneEntryPerWaiter` broken |
 | `WS_mut_takeover_live` | a registration takes over an entry that still waits | `NoLostWakeup` broken |
 | `WS_mut_no_pass_on` | an abandon whose cancel lost keeps the wakeup | `NoLostWakeup` broken |
 | `WS_mut_decrement_first` | a take lowers the count before its compare-and-swap | `CountCovers` broken |
 | `WS_mut_scan_stops_short` | `notify_one`'s scan stops one entry before the count it loaded | `NoLostWakeup` broken |
+| `WS_mut_ticket_scan_counted` | `notify_ticket`'s scan stops once it has seen as many entries as the count it loaded (three ticketed waiters, the first two events) | `NoLostWakeup` broken |
+| `WS_mut_ticket_any_entry` | `notify_ticket` takes the first entry it meets, whatever its ticket | `NoLostWakeup` broken |
 
 Every configuration sets `CHECK_DEADLOCK FALSE`: a waiter whose event another took parks for
 good by design, and `NoLostWakeup` says when that is wrong.
@@ -74,15 +92,20 @@ slots, and the abandon's removal frees the entry at once instead of at the next 
 
 | label | function | code |
 |---|---|---|
-| `WR`, `WL`, `WC` | `WaitList::register` | `waitlist.rs:244-282` |
+| `WR`, `WL`, `WC` | `WaitList::register`, `place` | `waitlist.rs:265-272`, `waitlist.rs:288-323` |
 | `WK`, `WP`, `WA`, `WT` | the waits of `flavors/unbounded.rs` and `flavors/bounded.rs` | the register, fence, recheck, `wait`/`wait_deadline` and `abandon` of each |
-| `AB1`, `AB2` | `WaitList::abandon` | `waitlist.rs:341-353` |
-| `NO1`-`NO5` | `WaitList::notify_one`, `take` | `waitlist.rs:287-336`, `waitlist.rs:231-239` |
-| `DS`, `DA` | a `Sender`'s drop, `WaitList::notify_all` | `waitlist.rs:381-399` |
+| `AB1`, `AB2` | `WaitList::abandon` | `waitlist.rs:415-427` |
+| `NO1`-`NO5` | `WaitList::notify_one`, `take` | `waitlist.rs:328-377`, `waitlist.rs:252-260` |
+| `DS`, `DA` | a `Sender`'s drop, `WaitList::notify_all` | `waitlist.rs:455-470` |
+| `TR`, `TL`, `TC` | `WaitList::register_ticketed`, `place` | `waitlist.rs:278-283`, `waitlist.rs:288-323` |
+| `TK`, `TP` | `wait_taken` of `flavors/bounded.rs` | `bounded.rs:271-284` |
+| `TN1` | `bounded::Receiver::try_recv` | `bounded.rs:553-557` |
+| `TN2`-`TN5` | `WaitList::notify_ticket`, `wake_ticket`, `take` | `waitlist.rs:382-410`, `waitlist.rs:252-260` |
 
 ## TLC results
 
-The run recorded in `tlc-run.txt` (4 workers for a passing configuration, one for a violation,
-at the lowest priority): 11 of 11 configurations match `EXPECTED.txt`. The largest passing one is
-`WS_mixed` (26,936,622 distinct states, 150 s); the others pass in 10 s or less, and every
-mutation is broken in 2 s or less.
+The run recorded in `tlc-run.txt` (8 workers for a passing configuration, one for a violation,
+at low priority): 16 of 16 configurations match `EXPECTED.txt`. The largest passing ones are
+`WS_ticket_three` (3,955,988 distinct states, 24 s), `WS_three` (1,526,506, 12 s) and `WS_mixed`
+(1,158,130, 9 s); every mutation is broken in 2 s or less but `WS_mut_ticket_scan_counted`
+(232,913 states, 8 s).

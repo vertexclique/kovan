@@ -120,6 +120,16 @@ Every crate goes to 0.2.7.
   `kovan-channel/tests/shuttle_channel.rs`
   (`shuttle_channel_send_async_with_room_does_not_wait`), which ends in a deadlock on the code
   before the change.
+- kovan-channel: a send on a rendezvous channel (`bounded(0)`) could stay waiting after a
+  receiver had taken its value. A receive woke one waiting send, the oldest; with two sends
+  under way that one could be the other send, whose value was not the one taken: it went back
+  to wait and the send whose value was taken slept until another receive or a disconnect. A
+  send now waits under its own number, and a receive wakes the send whose value it counts as
+  taken, and no other. `send_async` on such a channel had the same wait. In 0.2.6 as well. Tests:
+  `kovan-channel/tests/shuttle_channel.rs`
+  (`shuttle_channel_every_rendezvous_send_returns_once_its_value_is_taken`, the same for
+  `send_async` and beside a sender of two values), which end in a deadlock on the code before
+  the change.
 - kovan-channel: a value whose destructor panics no longer keeps the values after it in the
   channel. A channel's drop stopped at it and leaked every value still queued, the drop of the
   last receiver left them queued while a sender lived, and a wait list's drop left the waiters

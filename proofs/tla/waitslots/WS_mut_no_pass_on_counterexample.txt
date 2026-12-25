@@ -24,6 +24,7 @@ State 1: <Initial predicate>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> defaultInitValue @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ r = <<0, 0>>
@@ -33,17 +34,28 @@ State 1: <Initial predicate>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 1
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 0
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 0)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 1>>
 /\ avail = 0
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ stack = (1 :> <<>> @@ 2 :> <<>> @@ 10 :> <<>>)
 /\ bslot = (1 :> defaultInitValue @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 2: <NP line 560, col 13 to line 583, col 40 of module WaitSlots>
+State 2: <NP line 704, col 13 to line 728, col 53 of module WaitSlots>
 /\ mine = <<0, 0>>
 /\ done = <<0, 0>>
 /\ fits = TRUE
@@ -67,6 +79,7 @@ State 2: <NP line 560, col 13 to line 583, col 40 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> defaultInitValue @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ r = <<0, 0>>
@@ -76,12 +89,23 @@ State 2: <NP line 560, col 13 to line 583, col 40 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 1
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 0
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 1)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 1>>
 /\ avail = 1
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ stack = ( 1 :> <<>> @@
   2 :> <<>> @@
@@ -95,7 +119,7 @@ State 2: <NP line 560, col 13 to line 583, col 40 of module WaitSlots>
            procedure |-> "NotifyOne" ] >> )
 /\ bslot = (1 :> defaultInitValue @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 3: <NO1 line 291, col 14 to line 309, col 51 of module WaitSlots>
+State 3: <NO1 line 413, col 14 to line 432, col 66 of module WaitSlots>
 /\ mine = <<0, 0>>
 /\ done = <<0, 0>>
 /\ fits = TRUE
@@ -119,6 +143,7 @@ State 3: <NO1 line 291, col 14 to line 309, col 51 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> defaultInitValue @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ r = <<0, 0>>
@@ -128,17 +153,28 @@ State 3: <NO1 line 291, col 14 to line 309, col 51 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 1
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 0
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 1)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 1>>
 /\ avail = 1
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ stack = (1 :> <<>> @@ 2 :> <<>> @@ 10 :> <<>>)
 /\ bslot = (1 :> defaultInitValue @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 4: <WR line 432, col 13 to line 452, col 79 of module WaitSlots>
+State 4: <WR line 564, col 13 to line 586, col 46 of module WaitSlots>
 /\ mine = <<101, 0>>
 /\ done = <<0, 0>>
 /\ fits = TRUE
@@ -162,6 +198,7 @@ State 4: <WR line 432, col 13 to line 452, col 79 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> defaultInitValue @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ r = <<1, 0>>
@@ -171,17 +208,28 @@ State 4: <WR line 432, col 13 to line 452, col 79 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 2
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 1
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 1)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 1>>
 /\ avail = 1
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ stack = (1 :> <<>> @@ 2 :> <<>> @@ 10 :> <<>>)
 /\ bslot = (1 :> defaultInitValue @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 5: <WL line 454, col 13 to line 464, col 69 of module WaitSlots>
+State 5: <WL line 588, col 13 to line 600, col 40 of module WaitSlots>
 /\ mine = <<101, 0>>
 /\ done = <<0, 0>>
 /\ fits = TRUE
@@ -205,6 +253,7 @@ State 5: <WL line 454, col 13 to line 464, col 69 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> defaultInitValue @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ r = <<1, 0>>
@@ -214,17 +263,28 @@ State 5: <WL line 454, col 13 to line 464, col 69 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 2
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 1
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 1)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 1>>
 /\ avail = 1
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ stack = (1 :> <<>> @@ 2 :> <<>> @@ 10 :> <<>>)
 /\ bslot = (1 :> defaultInitValue @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 6: <WC line 466, col 13 to line 478, col 62 of module WaitSlots>
+State 6: <WC line 602, col 13 to line 615, col 77 of module WaitSlots>
 /\ mine = <<101, 0>>
 /\ done = <<0, 0>>
 /\ fits = TRUE
@@ -248,6 +308,7 @@ State 6: <WC line 466, col 13 to line 478, col 62 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> defaultInitValue @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ r = <<1, 0>>
@@ -257,17 +318,28 @@ State 6: <WC line 466, col 13 to line 478, col 62 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 2
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 1
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 1)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 1>>
 /\ avail = 1
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ stack = (1 :> <<>> @@ 2 :> <<>> @@ 10 :> <<>>)
 /\ bslot = (1 :> defaultInitValue @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 7: <WK line 480, col 13 to line 507, col 50 of module WaitSlots>
+State 7: <WK line 617, col 13 to line 645, col 65 of module WaitSlots>
 /\ mine = <<101, 0>>
 /\ done = <<1, 0>>
 /\ fits = TRUE
@@ -291,6 +363,7 @@ State 7: <WK line 480, col 13 to line 507, col 50 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> 101 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ r = <<1, 0>>
@@ -300,12 +373,23 @@ State 7: <WK line 480, col 13 to line 507, col 50 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 2
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 1
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 1)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 1>>
 /\ avail = 0
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ stack = ( 1 :>
       << [ pc |-> "WR",
@@ -316,7 +400,7 @@ State 7: <WK line 480, col 13 to line 507, col 50 of module WaitSlots>
   10 :> <<>> )
 /\ bslot = (1 :> 1 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 8: <WR line 432, col 13 to line 452, col 79 of module WaitSlots>
+State 8: <WR line 564, col 13 to line 586, col 46 of module WaitSlots>
 /\ mine = <<101, 201>>
 /\ done = <<1, 0>>
 /\ fits = TRUE
@@ -340,6 +424,7 @@ State 8: <WR line 432, col 13 to line 452, col 79 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> 101 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ r = <<1, 1>>
@@ -349,12 +434,23 @@ State 8: <WR line 432, col 13 to line 452, col 79 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 3
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 2
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 1)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 1>>
 /\ avail = 0
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ stack = ( 1 :>
       << [ pc |-> "WR",
@@ -365,7 +461,7 @@ State 8: <WR line 432, col 13 to line 452, col 79 of module WaitSlots>
   10 :> <<>> )
 /\ bslot = (1 :> 1 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 9: <WL line 454, col 13 to line 464, col 69 of module WaitSlots>
+State 9: <WL line 588, col 13 to line 600, col 40 of module WaitSlots>
 /\ mine = <<101, 201>>
 /\ done = <<1, 0>>
 /\ fits = TRUE
@@ -389,6 +485,7 @@ State 9: <WL line 454, col 13 to line 464, col 69 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> 101 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ r = <<1, 1>>
@@ -398,12 +495,23 @@ State 9: <WL line 454, col 13 to line 464, col 69 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 3
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 2
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 1)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 1>>
 /\ avail = 0
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ stack = ( 1 :>
       << [ pc |-> "WR",
@@ -414,7 +522,7 @@ State 9: <WL line 454, col 13 to line 464, col 69 of module WaitSlots>
   10 :> <<>> )
 /\ bslot = (1 :> 1 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 10: <WC line 466, col 13 to line 478, col 62 of module WaitSlots>
+State 10: <WC line 602, col 13 to line 615, col 77 of module WaitSlots>
 /\ mine = <<101, 201>>
 /\ done = <<1, 0>>
 /\ fits = TRUE
@@ -438,6 +546,7 @@ State 10: <WC line 466, col 13 to line 478, col 62 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> 101 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ r = <<1, 1>>
@@ -447,12 +556,23 @@ State 10: <WC line 466, col 13 to line 478, col 62 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 3
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 2
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 1)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 2>>
 /\ avail = 0
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ stack = ( 1 :>
       << [ pc |-> "WR",
@@ -463,7 +583,7 @@ State 10: <WC line 466, col 13 to line 478, col 62 of module WaitSlots>
   10 :> <<>> )
 /\ bslot = (1 :> 1 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 11: <WL line 454, col 13 to line 464, col 69 of module WaitSlots>
+State 11: <WL line 588, col 13 to line 600, col 40 of module WaitSlots>
 /\ mine = <<101, 201>>
 /\ done = <<1, 0>>
 /\ fits = TRUE
@@ -487,6 +607,7 @@ State 11: <WL line 454, col 13 to line 464, col 69 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> 101 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ r = <<1, 1>>
@@ -496,12 +617,23 @@ State 11: <WL line 454, col 13 to line 464, col 69 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 3
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 2
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 1)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 2>>
 /\ avail = 0
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ stack = ( 1 :>
       << [ pc |-> "WR",
@@ -512,7 +644,7 @@ State 11: <WL line 454, col 13 to line 464, col 69 of module WaitSlots>
   10 :> <<>> )
 /\ bslot = (1 :> 1 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 12: <WC line 466, col 13 to line 478, col 62 of module WaitSlots>
+State 12: <WC line 602, col 13 to line 615, col 77 of module WaitSlots>
 /\ mine = <<101, 201>>
 /\ done = <<1, 0>>
 /\ fits = TRUE
@@ -536,6 +668,7 @@ State 12: <WC line 466, col 13 to line 478, col 62 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> 101 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ r = <<1, 1>>
@@ -545,12 +678,23 @@ State 12: <WC line 466, col 13 to line 478, col 62 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 3
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 2
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 1)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 2>>
 /\ avail = 0
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ stack = ( 1 :>
       << [ pc |-> "WR",
@@ -561,7 +705,7 @@ State 12: <WC line 466, col 13 to line 478, col 62 of module WaitSlots>
   10 :> <<>> )
 /\ bslot = (1 :> 1 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 13: <WK line 480, col 13 to line 507, col 50 of module WaitSlots>
+State 13: <WK line 617, col 13 to line 645, col 65 of module WaitSlots>
 /\ mine = <<101, 201>>
 /\ done = <<1, 0>>
 /\ fits = TRUE
@@ -585,6 +729,7 @@ State 13: <WK line 480, col 13 to line 507, col 50 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> 101 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ r = <<1, 1>>
@@ -594,12 +739,23 @@ State 13: <WK line 480, col 13 to line 507, col 50 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 3
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 2
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 1)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 2>>
 /\ avail = 0
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ stack = ( 1 :>
       << [ pc |-> "WR",
@@ -610,7 +766,7 @@ State 13: <WK line 480, col 13 to line 507, col 50 of module WaitSlots>
   10 :> <<>> )
 /\ bslot = (1 :> 1 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 14: <NP line 560, col 13 to line 583, col 40 of module WaitSlots>
+State 14: <NP line 704, col 13 to line 728, col 53 of module WaitSlots>
 /\ mine = <<101, 201>>
 /\ done = <<1, 0>>
 /\ fits = TRUE
@@ -634,6 +790,7 @@ State 14: <NP line 560, col 13 to line 583, col 40 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> 101 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ r = <<1, 1>>
@@ -643,12 +800,23 @@ State 14: <NP line 560, col 13 to line 583, col 40 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 3
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 2
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 2)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 2>>
 /\ avail = 1
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ stack = ( 1 :>
       << [ pc |-> "WR",
@@ -666,7 +834,7 @@ State 14: <NP line 560, col 13 to line 583, col 40 of module WaitSlots>
            procedure |-> "NotifyOne" ] >> )
 /\ bslot = (1 :> 1 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 15: <NO1 line 291, col 14 to line 309, col 51 of module WaitSlots>
+State 15: <NO1 line 413, col 14 to line 432, col 66 of module WaitSlots>
 /\ mine = <<101, 201>>
 /\ done = <<1, 0>>
 /\ fits = TRUE
@@ -690,6 +858,7 @@ State 15: <NO1 line 291, col 14 to line 309, col 51 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> 101 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 2)
 /\ r = <<1, 1>>
@@ -699,12 +868,23 @@ State 15: <NO1 line 291, col 14 to line 309, col 51 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 3
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 2
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 2)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 2>>
 /\ avail = 1
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ stack = ( 1 :>
       << [ pc |-> "WR",
@@ -722,7 +902,7 @@ State 15: <NO1 line 291, col 14 to line 309, col 51 of module WaitSlots>
            procedure |-> "NotifyOne" ] >> )
 /\ bslot = (1 :> 1 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 16: <NO2 line 311, col 14 to line 339, col 51 of module WaitSlots>
+State 16: <NO2 line 434, col 14 to line 463, col 66 of module WaitSlots>
 /\ mine = <<101, 201>>
 /\ done = <<1, 0>>
 /\ fits = TRUE
@@ -746,6 +926,7 @@ State 16: <NO2 line 311, col 14 to line 339, col 51 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> 101 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 2)
 /\ r = <<1, 1>>
@@ -755,12 +936,23 @@ State 16: <NO2 line 311, col 14 to line 339, col 51 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 3
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 2
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 2)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 101)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 2>>
 /\ avail = 1
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 1)
 /\ stack = ( 1 :>
       << [ pc |-> "WR",
@@ -778,7 +970,7 @@ State 16: <NO2 line 311, col 14 to line 339, col 51 of module WaitSlots>
            procedure |-> "NotifyOne" ] >> )
 /\ bslot = (1 :> 1 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 17: <NO2 line 311, col 14 to line 339, col 51 of module WaitSlots>
+State 17: <NO2 line 434, col 14 to line 463, col 66 of module WaitSlots>
 /\ mine = <<101, 201>>
 /\ done = <<1, 0>>
 /\ fits = TRUE
@@ -802,6 +994,7 @@ State 17: <NO2 line 311, col 14 to line 339, col 51 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> 101 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 2)
 /\ r = <<1, 1>>
@@ -811,12 +1004,23 @@ State 17: <NO2 line 311, col 14 to line 339, col 51 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 3
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 2
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 2)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 101)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 2>>
 /\ avail = 1
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 2)
 /\ stack = ( 1 :>
       << [ pc |-> "WR",
@@ -834,7 +1038,7 @@ State 17: <NO2 line 311, col 14 to line 339, col 51 of module WaitSlots>
            procedure |-> "NotifyOne" ] >> )
 /\ bslot = (1 :> 1 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 18: <NO2 line 311, col 14 to line 339, col 51 of module WaitSlots>
+State 18: <NO2 line 434, col 14 to line 463, col 66 of module WaitSlots>
 /\ mine = <<101, 201>>
 /\ done = <<1, 0>>
 /\ fits = TRUE
@@ -858,6 +1062,7 @@ State 18: <NO2 line 311, col 14 to line 339, col 51 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> 101 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 2)
 /\ r = <<1, 1>>
@@ -867,12 +1072,23 @@ State 18: <NO2 line 311, col 14 to line 339, col 51 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 3
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 2
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 2)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 101)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 2>>
 /\ avail = 1
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 2)
 /\ stack = ( 1 :>
       << [ pc |-> "WR",
@@ -890,7 +1106,7 @@ State 18: <NO2 line 311, col 14 to line 339, col 51 of module WaitSlots>
            procedure |-> "NotifyOne" ] >> )
 /\ bslot = (1 :> 1 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 19: <NO3 line 341, col 14 to line 349, col 77 of module WaitSlots>
+State 19: <NO3 line 465, col 14 to line 475, col 47 of module WaitSlots>
 /\ mine = <<101, 201>>
 /\ done = <<1, 0>>
 /\ fits = TRUE
@@ -914,6 +1130,7 @@ State 19: <NO3 line 341, col 14 to line 349, col 77 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> 101 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 2)
 /\ r = <<1, 1>>
@@ -923,12 +1140,23 @@ State 19: <NO3 line 341, col 14 to line 349, col 77 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 3
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 2
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 2)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 101)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 2>>
 /\ avail = 1
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 2)
 /\ stack = ( 1 :>
       << [ pc |-> "WR",
@@ -946,7 +1174,7 @@ State 19: <NO3 line 341, col 14 to line 349, col 77 of module WaitSlots>
            procedure |-> "NotifyOne" ] >> )
 /\ bslot = (1 :> 1 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 20: <NO4 line 351, col 14 to line 364, col 71 of module WaitSlots>
+State 20: <NO4 line 477, col 14 to line 492, col 41 of module WaitSlots>
 /\ mine = <<101, 201>>
 /\ done = <<1, 0>>
 /\ fits = TRUE
@@ -970,6 +1198,7 @@ State 20: <NO4 line 351, col 14 to line 364, col 71 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> 101 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 2)
 /\ r = <<1, 1>>
@@ -979,12 +1208,23 @@ State 20: <NO4 line 351, col 14 to line 364, col 71 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 3
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 1
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 2)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 101)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 2>>
 /\ avail = 1
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 2)
 /\ stack = ( 1 :>
       << [ pc |-> "WR",
@@ -1002,7 +1242,7 @@ State 20: <NO4 line 351, col 14 to line 364, col 71 of module WaitSlots>
            procedure |-> "NotifyOne" ] >> )
 /\ bslot = (1 :> 1 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 21: <AB1 line 385, col 14 to line 394, col 71 of module WaitSlots>
+State 21: <AB1 line 514, col 14 to line 525, col 41 of module WaitSlots>
 /\ mine = <<101, 201>>
 /\ done = <<1, 0>>
 /\ fits = TRUE
@@ -1026,6 +1266,7 @@ State 21: <AB1 line 385, col 14 to line 394, col 71 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> 101 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 2)
 /\ r = <<1, 1>>
@@ -1035,12 +1276,23 @@ State 21: <AB1 line 385, col 14 to line 394, col 71 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 3
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 1
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 2)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 101)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 2>>
 /\ avail = 1
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 2)
 /\ stack = ( 1 :>
       << [ pc |-> "WR",
@@ -1058,7 +1310,7 @@ State 21: <AB1 line 385, col 14 to line 394, col 71 of module WaitSlots>
            procedure |-> "NotifyOne" ] >> )
 /\ bslot = (1 :> 1 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 22: <NO5 line 366, col 14 to line 380, col 47 of module WaitSlots>
+State 22: <NO5 line 494, col 14 to line 509, col 62 of module WaitSlots>
 /\ mine = <<101, 201>>
 /\ done = <<1, 0>>
 /\ fits = TRUE
@@ -1082,6 +1334,7 @@ State 22: <NO5 line 366, col 14 to line 380, col 47 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> 101 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ r = <<1, 1>>
@@ -1091,12 +1344,23 @@ State 22: <NO5 line 366, col 14 to line 380, col 47 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 3
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 1
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 2)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 2>>
 /\ avail = 1
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ stack = ( 1 :>
       << [ pc |-> "WR",
@@ -1107,7 +1371,7 @@ State 22: <NO5 line 366, col 14 to line 380, col 47 of module WaitSlots>
   10 :> <<>> )
 /\ bslot = (1 :> 1 @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 23: <AB2 line 396, col 14 to line 428, col 34 of module WaitSlots>
+State 23: <AB2 line 527, col 14 to line 560, col 54 of module WaitSlots>
 /\ mine = <<101, 201>>
 /\ done = <<1, 0>>
 /\ fits = TRUE
@@ -1131,6 +1395,7 @@ State 23: <AB2 line 396, col 14 to line 428, col 34 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> defaultInitValue @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ r = <<1, 1>>
@@ -1140,17 +1405,28 @@ State 23: <AB2 line 396, col 14 to line 428, col 34 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 3
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 1
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 2)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 2>>
 /\ avail = 1
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ stack = (1 :> <<>> @@ 2 :> <<>> @@ 10 :> <<>>)
 /\ bslot = (1 :> defaultInitValue @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 24: <WR line 432, col 13 to line 452, col 79 of module WaitSlots>
+State 24: <WR line 564, col 13 to line 586, col 46 of module WaitSlots>
 /\ mine = <<101, 201>>
 /\ done = <<1, 0>>
 /\ fits = TRUE
@@ -1174,6 +1450,7 @@ State 24: <WR line 432, col 13 to line 452, col 79 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> defaultInitValue @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ r = <<1, 1>>
@@ -1183,17 +1460,28 @@ State 24: <WR line 432, col 13 to line 452, col 79 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 3
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 1
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 2)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 2>>
 /\ avail = 1
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ stack = (1 :> <<>> @@ 2 :> <<>> @@ 10 :> <<>>)
 /\ bslot = (1 :> defaultInitValue @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 25: <Finish line 549, col 17 to line 555, col 43 of module WaitSlots>
+State 25: <Finish line 692, col 17 to line 699, col 74 of module WaitSlots>
 /\ mine = <<101, 201>>
 /\ done = <<1, 0>>
 /\ fits = TRUE
@@ -1217,6 +1505,7 @@ State 25: <Finish line 549, col 17 to line 555, col 43 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> defaultInitValue @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ r = <<1, 1>>
@@ -1226,17 +1515,28 @@ State 25: <Finish line 549, col 17 to line 555, col 43 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 3
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 1
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 2)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 2>>
 /\ avail = 1
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ stack = (1 :> <<>> @@ 2 :> <<>> @@ 10 :> <<>>)
 /\ bslot = (1 :> defaultInitValue @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 
-State 26: <NP line 560, col 13 to line 583, col 40 of module WaitSlots>
+State 26: <NP line 704, col 13 to line 728, col 53 of module WaitSlots>
 /\ mine = <<101, 201>>
 /\ done = <<1, 0>>
 /\ fits = TRUE
@@ -1260,6 +1560,7 @@ State 26: <NP line 560, col 13 to line 583, col 40 of module WaitSlots>
   202 :> 0 @@
   203 :> 0 @@
   204 :> 0 )
+/\ tat = << >>
 /\ bs = (1 :> defaultInitValue @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)
 /\ pres = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ r = <<1, 1>>
@@ -1269,12 +1570,23 @@ State 26: <NP line 560, col 13 to line 583, col 40 of module WaitSlots>
 /\ disc = FALSE
 /\ di = << >>
 /\ tickets = 3
+/\ tsent = << >>
+/\ tsaw = << >>
+/\ taken = 0
 /\ count = 1
+/\ tf = << >>
+/\ ti = << >>
+/\ tj = << >>
+/\ tk = << >>
+/\ tseen = << >>
+/\ tr = << >>
 /\ sent = (10 :> 2)
+/\ tmine = << >>
 /\ best = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ timed = <<FALSE, FALSE>>
 /\ wi = <<1, 2>>
 /\ avail = 1
+/\ tpres = << >>
 /\ seen = (1 :> 0 @@ 2 :> 0 @@ 10 :> 0)
 /\ stack = (1 :> <<>> @@ 2 :> <<>> @@ 10 :> <<>>)
 /\ bslot = (1 :> defaultInitValue @@ 2 :> defaultInitValue @@ 10 :> defaultInitValue)

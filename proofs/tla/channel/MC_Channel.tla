@@ -101,7 +101,7 @@ RdvSound == "rdv_early" \notin errs
 CurOp(t) == Prog[t][i[t] - 1]
 Blocked(t) ==
     \/ pc[t] = "WT2" /\ ~token[t]
-    \/ pc[t] \in {"AR9", "AS8"} /\ ~woken[t] /\ ~Spurious /\ ~Cancel
+    \/ pc[t] \in {"AR9", "AS8", "AK5"} /\ ~woken[t] /\ ~Spurious /\ ~Cancel
 Has(t) ==
     CASE CurOp(t).op \in {"recv", "arecv"} -> aq[CurOp(t).c] # <<>> \/ disc[CurOp(t).c]
       [] CurOp(t).op \in SendOps /\ acking[t] ->
@@ -236,6 +236,28 @@ P_deadline_twice == [t \in {1, 2} |->
 P_rdv == [t \in {1, 2} |->
     CASE t = 1 -> <<OSend(1), OSend(1), ODrop(1)>>
       [] t = 2 -> <<ORecv(1), ORecv(1)>>]
+\* The same with send_async (CH_rdv_async).
+P_rdv_async == [t \in {1, 2} |->
+    CASE t = 1 -> <<OASend(1), OASend(1), ODrop(1)>>
+      [] t = 2 -> <<ORecv(1), ORecv(1)>>]
+\* A rendezvous with two senders and a receiver that tries twice. Each sender holds a receiver
+\* too (its is_empty after the send), so the receiving thread's end is not the last receiver's
+\* drop, which would wake a send left behind (CH_rdv_two).
+P_rdv_two == [t \in {1, 2, 3} |->
+    CASE t = 1 -> <<OSend(1), OEmpty(1)>>
+      [] t = 2 -> <<OSend(1), OEmpty(1)>>
+      [] t = 3 -> <<OTry(1), OTry(1)>>]
+\* The same with a receiver that tries once: one value is taken, and the send it was returns
+\* (CH_rdv_two_try, rdv_ack_one).
+P_rdv_two_try == [t \in {1, 2, 3} |->
+    CASE t = 1 -> <<OSend(1), OEmpty(1)>>
+      [] t = 2 -> <<OSend(1), OEmpty(1)>>
+      [] t = 3 -> <<OTry(1)>>]
+\* And with two tasks of one send_async each (CH_rdv_two_async, rdv_ack_one).
+P_rdv_two_async == [t \in {1, 2, 3} |->
+    CASE t = 1 -> <<OASend(1), OEmpty(1)>>
+      [] t = 2 -> <<OASend(1), OEmpty(1)>>
+      [] t = 3 -> <<OTry(1)>>]
 \* A rendezvous send whose only receiver tries once and goes: the send returns (CH_rdv_gone).
 P_rdv_gone == [t \in {1, 2} |->
     CASE t = 1 -> <<OSend(1), OSend(1)>>

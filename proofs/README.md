@@ -118,11 +118,11 @@ Lean: install elan once (`proofs/lean/README.md` says how). The recipes run
   and its watermark), 53 configurations: 17 that must pass and 36 that must fail.
 - `tla/channel/`: `kovan_channel` (both flavors' list and counts, the wait lists and their
   cancel, the signals and the `AtomicWaker`, every wait, the bounded sends and the receiver count,
-  the disconnect, `select!`, the rendezvous), 95 configurations: 34 that must pass and 61 that
-  must fail.
+  the disconnect, `select!`, the rendezvous and its wake by ticket), 104 configurations: 39 that
+  must pass and 65 that must fail.
 - `tla/waitslots/`: `kovan_channel`'s wait list at its atomic steps (the slots, the count, the
-  scans, the takeover, the abandon, `notify_one` and `notify_all`), 11 configurations: 5 that must
-  pass and 6 that must fail.
+  scans, the takeover, the abandon, `notify_one`, `notify_ticket` and `notify_all`), 16
+  configurations: 8 that must pass and 8 that must fail.
 - `tla/ordering/`: the memory orders of the reclamation's pin, protected load, leave and retire
   scan, under SC, x86-TSO, C11 (views over message histories) and C11 with ARM's load buffering:
   under C11 every read of a node happens before its free, on the hardware models no read returns
