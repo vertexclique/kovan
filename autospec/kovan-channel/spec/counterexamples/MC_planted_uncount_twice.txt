@@ -1,0 +1,28 @@
+Invariant TypeOK is violated
+  1  init
+  2  1:       "idle" -> "us_gone"    vst=[101 |-> "new"]; loc[1].op="send"; loc[1].v=101; loc[1].c=1
+  3  1:    "us_gone" -> "qs_tail"
+  4  2:       "idle" -> "tr_head"    loc[2].op="recv"; loc[2].c=1
+  5  2:    "tr_head" -> "tr_tail"    loc[2].h=0
+  6  1:    "qs_tail" -> "qs_next"    loc[1].tl=0
+  7  2:    "tr_tail" -> "tr_next"    loc[2].tl=0
+  8  2:    "tr_next" -> "rv_first"   loc[2].h=NULL; loc[2].tl=NULL
+  9  2:   "rv_first" -> "rv_disc"
+ 10  2:    "rv_disc" -> "rg_count"   sig=[<<2, 1>> |-> [st |-> "W", bits |-> 0, async |-> FALSE, cell |-> NULL]]; loc[2].l=<<1, "R">>; loc[2].sg=<<2, 1>>
+ 11  2:   "rg_count" -> "rg_ticket"  count[<<1, "R">>]=1
+ 12  1:    "qs_next" -> "qs_link"
+ 13  1:    "qs_link" -> "qs_swing"   vst[101]="in"; nxt[1][0]=101; nxt[1][101]=NULL
+ 14  2:  "rg_ticket" -> "rg_slot"    tick[<<1, "R">>]=1; loc[2].i=1
+ 15  1:   "qs_swing" -> "us_sent"    tail[1]=101; loc[1].tl=NULL
+ 16  1:    "us_sent" -> "no_count"   loc[1].l=<<1, "R">>
+ 17  2:    "rg_slot" -> "rg_take"
+ 18  2:    "rg_take" -> "rv_look"    slot[<<1, "R">>][1]=[sg |-> <<2, 1>>, tk |-> 0]; loc[2].i=0; loc[2].l=NULL; loc[2].at=1
+ 19  2:    "rv_look" -> "tr_head"
+ 20  2:    "tr_head" -> "tr_tail"    loc[2].h=0
+ 21  2:    "tr_tail" -> "tr_next"    loc[2].tl=101
+ 22  2:    "tr_next" -> "tr_take"    loc[2].n=101
+ 23  2:    "tr_take" -> "rv_got"     head[1]=101; ret={<<1, 0>>}; vst[101]="out"; loc[2].h=NULL; loc[2].tl=NULL; loc[2].n=NULL; loc[2].msg=101; loc[2].got={101}
+ 24  2:     "rv_got" -> "ab_load"    loc[2].l=<<1, "R">>
+ 25  2:    "ab_load" -> "ab_take"    loc[2].cur=[sg |-> <<2, 1>>, tk |-> 0]
+ 26  2:    "ab_take" -> "ab_uncount" slot[<<1, "R">>][1]=NULL; loc[2].cur=NULL
+ 27  2: "ab_uncount" -> "ab_cancel"  count[<<1, "R">>]=-1

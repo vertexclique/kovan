@@ -1,0 +1,41 @@
+{
+  "id": "CH-9",
+  "title": "A thread without a thread ID that panics in a channel call leaves the channel full, or its end untold",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "cause": "len, the rendezvous count and the flags are changed before the pin that can panic, and nothing undoes them.",
+  "trigger": "pin() panics (every thread ID handed out) inside a bounded send, or inside the drop of the last sender or receiver, and the program lives on",
+  "consequence": "A slot stays reserved for good, so an empty channel is full; waiters are not woken by the end of the channel.",
+  "sites": [
+    "kovan-channel/src/flavors/bounded.rs:207-218",
+    "kovan-channel/src/flavors/bounded.rs:333-348",
+    "kovan-channel/src/flavors/unbounded.rs:201",
+    "kovan-channel/src/waitlist.rs:381-385"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "len, sent and the flags are changed before the pin"
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-channel/src/flavors/bounded.rs"
+    },
+    {
+      "root": "source",
+      "path": "kovan-channel/src/flavors/unbounded.rs"
+    },
+    {
+      "root": "source",
+      "path": "kovan-channel/src/waitlist.rs"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/tests/test_bug9_no_thread_id_left_in_a_send.rs",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt"
+  ]
+}

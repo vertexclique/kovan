@@ -1,0 +1,79 @@
+{
+  "id": "CH-1",
+  "title": "Async sends that race on a bounded channel can wait although it has room",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "try_send answers one false for a full channel and for a lost exchange of len, and the poll goes to wait on either.",
+  "trigger": "Several send_async on one bounded channel at once",
+  "consequence": "A send_async answers Pending with room free; only a later receive wakes it.",
+  "sites": [
+    "kovan-channel/src/flavors/bounded.rs:333-353",
+    "kovan-channel/src/flavors/bounded.rs:388-411"
+  ],
+  "actions": [],
+  "invariants": [
+    "NoLostWakeup"
+  ],
+  "premises": [
+    "bounded.rs:229-230 (the blocking send retries); try_send answers one false for two causes"
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-channel/src/flavors/bounded.rs"
+    },
+    {
+      "root": "work",
+      "path": "spec/chan_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chan_queue.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chan_wait.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chan_block.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chan_async.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chan_select.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_cases.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_send_async_room.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_fix_send_async_room.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/tests/test_bug1_send_async_waits_with_room.rs",
+    "repro/tests/control_sends_with_room.rs",
+    "spec/counterexamples/MC_hunt_send_async_room.txt",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt"
+  ]
+}

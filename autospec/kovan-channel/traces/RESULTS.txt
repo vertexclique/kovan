@@ -1,0 +1,263 @@
+PASS abandoned-1: all 32 events matched (37 distinct states found)
+PASS abandoned-2: all 32 events matched (37 distinct states found)
+PASS abandoned-3: all 32 events matched (37 distinct states found)
+PASS ack-1: all 111 events matched (132 distinct states found)
+PASS ack-2: all 111 events matched (133 distinct states found)
+PASS ack-3: all 111 events matched (131 distinct states found)
+PASS after-1: all 98 events matched (369 distinct states found)
+PASS after-2: all 125 events matched (431 distinct states found)
+PASS after-3: all 98 events matched (323 distinct states found)
+PASS after_select-1: all 34 events matched (72 distinct states found)
+PASS after_select-2: all 34 events matched (64 distinct states found)
+PASS after_select-3: all 34 events matched (67 distinct states found)
+PASS after_tasks-1: all 59 events matched (101 distinct states found)
+PASS after_tasks-2: all 59 events matched (102 distinct states found)
+PASS after_tasks-3: all 59 events matched (92 distinct states found)
+PASS clock_waker-1: all 20 events matched (33 distinct states found)
+PASS clock_waker-2: all 20 events matched (33 distinct states found)
+PASS clock_waker-3: all 20 events matched (33 distinct states found)
+PASS close-1: all 115 events matched (253 distinct states found)
+PASS close-2: all 204 events matched (504 distinct states found)
+PASS close-3: all 133 events matched (386 distinct states found)
+PASS crowd-1: all 422 events matched (1326 distinct states found)
+PASS crowd-2: all 422 events matched (4310 distinct states found)
+PASS crowd-3: all 422 events matched (2215 distinct states found)
+PASS deadline-1: all 266 events matched (1331 distinct states found)
+PASS deadline-2: all 276 events matched (741 distinct states found)
+PASS deadline-3: all 259 events matched (1553 distinct states found)
+PASS deliver-1: all 46 events matched (58 distinct states found)
+PASS deliver-2: all 46 events matched (58 distinct states found)
+PASS deliver-3: all 46 events matched (58 distinct states found)
+PASS due_late-1: all 15 events matched (27 distinct states found)
+PASS due_late-2: all 15 events matched (27 distinct states found)
+PASS due_late-3: all 15 events matched (27 distinct states found)
+PASS due_late_arm-1: all 23 events matched (40 distinct states found)
+PASS due_late_arm-2: all 23 events matched (40 distinct states found)
+PASS due_late_arm-3: all 23 events matched (40 distinct states found)
+PASS due_late_task-1: all 15 events matched (27 distinct states found)
+PASS due_late_task-2: all 15 events matched (27 distinct states found)
+PASS due_late_task-3: all 15 events matched (27 distinct states found)
+PASS due_late_until-1: all 21 events matched (37 distinct states found)
+PASS due_late_until-2: all 21 events matched (37 distinct states found)
+PASS due_late_until-3: all 21 events matched (37 distinct states found)
+PASS ended_select-1: all 47 events matched (63 distinct states found)
+PASS ended_select-2: all 47 events matched (63 distinct states found)
+PASS ended_select-3: all 47 events matched (63 distinct states found)
+PASS full-1: all 224 events matched (399 distinct states found)
+PASS full-2: all 236 events matched (414 distinct states found)
+PASS full-3: all 261 events matched (444 distinct states found)
+PASS full_close-1: all 252 events matched (721 distinct states found)
+PASS full_close-2: all 192 events matched (483 distinct states found)
+PASS full_close-3: all 173 events matched (516 distinct states found)
+PASS full_gone-1: all 104 events matched (183 distinct states found)
+PASS full_gone-2: all 149 events matched (234 distinct states found)
+PASS full_gone-3: all 137 events matched (244 distinct states found)
+PASS full_tasks-1: all 285 events matched (714 distinct states found)
+PASS full_tasks-2: all 320 events matched (1077 distinct states found)
+PASS full_tasks-3: all 336 events matched (1020 distinct states found)
+PASS gone-1: all 91 events matched (235 distinct states found)
+PASS gone-2: all 71 events matched (149 distinct states found)
+PASS gone-3: all 122 events matched (211 distinct states found)
+PASS kept-1: all 41 events matched (46 distinct states found)
+PASS kept-2: all 41 events matched (46 distinct states found)
+PASS kept-3: all 41 events matched (46 distinct states found)
+PASS late_ack-1: all 64 events matched (69 distinct states found)
+PASS late_ack-2: all 64 events matched (69 distinct states found)
+PASS late_ack-3: all 64 events matched (69 distinct states found)
+PASS late_deadline-1: all 104 events matched (125 distinct states found)
+PASS late_deadline-2: all 104 events matched (125 distinct states found)
+PASS late_deadline-3: all 104 events matched (125 distinct states found)
+PASS late_end-1: all 67 events matched (98 distinct states found)
+PASS late_end-2: all 63 events matched (97 distinct states found)
+PASS late_end-3: all 67 events matched (127 distinct states found)
+PASS late_full-1: all 108 events matched (115 distinct states found)
+PASS late_full-2: all 108 events matched (115 distinct states found)
+PASS late_full-3: all 108 events matched (115 distinct states found)
+PASS late_select-1: all 235 events matched (358 distinct states found)
+PASS late_select-2: all 235 events matched (374 distinct states found)
+PASS late_select-3: all 244 events matched (418 distinct states found)
+PASS late_send-1: all 30 events matched (35 distinct states found)
+PASS late_send-2: all 30 events matched (35 distinct states found)
+PASS late_send-3: all 30 events matched (35 distinct states found)
+PASS late_tasks-1: all 196 events matched (264 distinct states found)
+PASS late_tasks-2: all 196 events matched (293 distinct states found)
+PASS late_tasks-3: all 196 events matched (282 distinct states found)
+PASS no_timer-1: all 211 events matched (460 distinct states found)
+PASS no_timer-2: all 234 events matched (500 distinct states found)
+PASS no_timer-3: all 234 events matched (526 distinct states found)
+PASS queue-1: all 120 events matched (354 distinct states found)
+PASS queue-2: all 113 events matched (200 distinct states found)
+PASS queue-3: all 103 events matched (187 distinct states found)
+PASS queue_race-1: all 82 events matched (90 distinct states found)
+PASS queue_race-2: all 82 events matched (97 distinct states found)
+PASS queue_race-3: all 82 events matched (97 distinct states found)
+PASS recv-1: all 97 events matched (200 distinct states found)
+PASS recv-2: all 142 events matched (307 distinct states found)
+PASS recv-3: all 90 events matched (173 distinct states found)
+PASS rendezvous-1: all 139 events matched (211 distinct states found)
+PASS rendezvous-2: all 142 events matched (218 distinct states found)
+PASS rendezvous-3: all 163 events matched (271 distinct states found)
+PASS rendezvous_gone-1: all 175 events matched (320 distinct states found)
+PASS rendezvous_gone-2: all 161 events matched (286 distinct states found)
+PASS rendezvous_gone-3: all 171 events matched (270 distinct states found)
+PASS rendezvous_tasks-1: all 229 events matched (332 distinct states found)
+PASS rendezvous_tasks-2: all 195 events matched (329 distinct states found)
+PASS rendezvous_tasks-3: all 222 events matched (407 distinct states found)
+PASS rendezvous_tasks_gone-1: all 170 events matched (289 distinct states found)
+PASS rendezvous_tasks_gone-2: all 208 events matched (356 distinct states found)
+PASS rendezvous_tasks_gone-3: all 177 events matched (268 distinct states found)
+PASS room-1: all 80 events matched (105 distinct states found)
+PASS room-2: all 110 events matched (180 distinct states found)
+PASS room-3: all 93 events matched (124 distinct states found)
+PASS second_chunk-1: all 405 events matched (1003 distinct states found)
+PASS second_chunk-2: all 405 events matched (1074 distinct states found)
+PASS second_chunk-3: all 405 events matched (1042 distinct states found)
+PASS select-1: all 225 events matched (589 distinct states found)
+PASS select-2: all 242 events matched (546 distinct states found)
+PASS select-3: all 259 events matched (622 distinct states found)
+PASS select_mixed-1: all 269 events matched (639 distinct states found)
+PASS select_mixed-2: all 272 events matched (959 distinct states found)
+PASS select_mixed-3: all 365 events matched (963 distinct states found)
+PASS select_same-1: all 234 events matched (486 distinct states found)
+PASS select_same-2: all 268 events matched (615 distinct states found)
+PASS select_same-3: all 249 events matched (479 distinct states found)
+PASS stolen-1: all 86 events matched (103 distinct states found)
+PASS stolen-2: all 86 events matched (103 distinct states found)
+PASS stolen-3: all 86 events matched (103 distinct states found)
+PASS swap_again-1: all 11 events matched (16 distinct states found)
+PASS swap_again-2: all 11 events matched (16 distinct states found)
+PASS swap_again-3: all 11 events matched (16 distinct states found)
+PASS swap_lost-1: all 17 events matched (27 distinct states found)
+PASS swap_lost-2: all 17 events matched (27 distinct states found)
+PASS swap_lost-3: all 17 events matched (27 distinct states found)
+PASS taken_async-1: all 16 events matched (26 distinct states found)
+PASS taken_async-2: all 16 events matched (26 distinct states found)
+PASS taken_async-3: all 16 events matched (26 distinct states found)
+PASS taken_recv-1: all 17 events matched (28 distinct states found)
+PASS taken_recv-2: all 17 events matched (28 distinct states found)
+PASS taken_recv-3: all 17 events matched (28 distinct states found)
+PASS takeover-1: all 103 events matched (130 distinct states found)
+PASS takeover-2: all 103 events matched (130 distinct states found)
+PASS takeover-3: all 103 events matched (130 distinct states found)
+PASS tasks-1: all 317 events matched (608 distinct states found)
+PASS tasks-2: all 268 events matched (518 distinct states found)
+PASS tasks-3: all 305 events matched (725 distinct states found)
+PASS tick-1: all 137 events matched (914 distinct states found)
+PASS tick-2: all 108 events matched (522 distinct states found)
+PASS tick-3: all 130 events matched (609 distinct states found)
+PASS tick_select-1: all 73 events matched (204 distinct states found)
+PASS tick_select-2: all 74 events matched (249 distinct states found)
+PASS tick_select-3: all 81 events matched (218 distinct states found)
+PASS tick_tasks-1: all 87 events matched (214 distinct states found)
+PASS tick_tasks-2: all 86 events matched (218 distinct states found)
+PASS tick_tasks-3: all 81 events matched (204 distinct states found)
+PASS unregistered-1: all 84 events matched (108 distinct states found)
+PASS unregistered-2: all 84 events matched (108 distinct states found)
+PASS unregistered-3: all 84 events matched (108 distinct states found)
+PASS waker-1: all 64 events matched (78 distinct states found)
+PASS waker-2: all 64 events matched (78 distinct states found)
+PASS waker-3: all 64 events matched (78 distinct states found)
+PASS waking-1: all 93 events matched (125 distinct states found)
+PASS waking-2: all 93 events matched (123 distinct states found)
+PASS waking-3: all 93 events matched (125 distinct states found)
+validate rc=0
+62 tampered copies of traces of 11 scenarios
+no_recheck-takeover-1.json: 4 threads, 99 events; Cancel 1, DiscLoad 6, EmptyHead 4, EmptyNext 4, EmptyTail 4, EntryTake 2, GoneLoad 2, NextLoad 3, NoCount 2, NoSlot 2, NoTry 2, OpReturn 4, OpStart 4, RegCount 3, RegSlot 3, RegState 1, RegTake 3, RegTicket 3, SendLink 2, SendNext 2, SendSwing 2, SendTail 2, TryHead 5, TryNext 5, TryTail 5, TryTake 2, UnCount 2, UnSlot 8, Uncount 3, WaitPark 2, WaitState 4, WakeUnpark 2
+no_recheck-takeover-2.json: 4 threads, 99 events; Cancel 1, DiscLoad 6, EmptyHead 4, EmptyNext 4, EmptyTail 4, EntryTake 2, GoneLoad 2, NextLoad 3, NoCount 2, NoSlot 2, NoTry 2, OpReturn 4, OpStart 4, RegCount 3, RegSlot 3, RegState 1, RegTake 3, RegTicket 3, SendLink 2, SendNext 2, SendSwing 2, SendTail 2, TryHead 5, TryNext 5, TryTail 5, TryTake 2, UnCount 2, UnSlot 8, Uncount 3, WaitPark 2, WaitState 4, WakeUnpark 2
+notify_first-queue-1.json: 4 threads, 102 events; GoneLoad 6, NoCount 6, OpReturn 14, OpStart 14, SendLink 6, SendNext 6, SendSwing 6, SendTail 6, TailHelp 2, TryHead 10, TryNext 10, TryTail 10, TryTake 6
+notify_first-queue-2.json: 4 threads, 95 events; GoneLoad 6, NoCount 6, OpReturn 14, OpStart 14, SendLink 6, SendNext 6, SendSwing 6, SendTail 6, TailHelp 1, TryHead 9, TryNext 9, TryTail 9, TryTake 3
+no_pass_on-abandoned-1.json: 2 threads, 31 events; AbLoad 1, Cancel 1, DiscLoad 1, EntryTake 2, GoneLoad 1, NextLoad 1, NoCount 1, NoSlot 1, NoTry 1, OpReturn 2, OpStart 2, RegCount 1, RegSlot 1, RegTake 1, RegTicket 1, SendLink 1, SendNext 1, SendSwing 1, SendTail 1, TryHead 2, TryNext 2, TryTail 2, TryTake 1, Uncount 1, WakeUnpark 1
+no_pass_on-abandoned-2.json: 2 threads, 31 events; AbLoad 1, Cancel 1, DiscLoad 1, EntryTake 2, GoneLoad 1, NextLoad 1, NoCount 1, NoSlot 1, NoTry 1, OpReturn 2, OpStart 2, RegCount 1, RegSlot 1, RegTake 1, RegTicket 1, SendLink 1, SendNext 1, SendSwing 1, SendTail 1, TryHead 2, TryNext 2, TryTail 2, TryTake 1, Uncount 1, WakeUnpark 1
+disc_late-late_end-1.json: 3 threads, 62 events; AbLoad 2, Cancel 2, DiscLoad 4, DiscStore 1, EntryTake 2, NaCount 1, NaSlot 8, NaStore 1, NextLoad 2, NoAgain 1, NoCount 1, NoSlot 1, OpReturn 3, OpStart 3, RegCount 2, RegSlot 2, RegTake 2, RegTicket 2, TryHead 6, TryNext 6, TryTail 6, TxCount 1, Uncount 2, WakeUnpark 1
+disc_late-late_end-2.json: 3 threads, 58 events; AbLoad 2, Cancel 2, DiscLoad 4, DiscStore 1, EntryTake 1, NaCount 1, NaSlot 8, NaStore 1, NextLoad 1, NoCount 1, OpReturn 3, OpStart 3, RegCount 2, RegSlot 2, RegTake 2, RegTicket 2, TryHead 6, TryNext 6, TryTail 6, TxCount 1, Uncount 2, WakeUnpark 1
+one_more-full-1.json: 3 threads, 198 events; AbLoad 1, Cancel 1, DiscLoad 3, EntryTake 4, GoneLoad 10, LenGive 6, LenLoad 10, LenTake 6, NextLoad 5, NoCount 13, NoSlot 12, NoTry 4, OpReturn 12, OpStart 12, RegCount 4, RegSlot 4, RegTake 4, RegTicket 4, SendLink 6, SendNext 7, SendSwing 6, SendTail 7, TailHelp 2, TryHead 10, TryNext 10, TryTail 10, TryTake 6, Uncount 4, WaitPark 4, WaitState 7, WakeUnpark 4
+one_more-full-2.json: 3 threads, 166 events; AbLoad 1, Cancel 1, DiscLoad 1, EntryTake 2, GoneLoad 10, LenGive 6, LenLoad 10, LenTake 8, NextLoad 3, NoCount 13, NoSlot 10, NoTry 2, OpReturn 12, OpStart 12, RegCount 2, RegSlot 2, RegTake 2, RegTicket 2, SendLink 7, SendNext 9, SendSwing 6, SendTail 9, TailHelp 2, TryHead 7, TryNext 7, TryTail 7, TryTake 6, Uncount 2, WaitPark 1, WaitState 2, WakeUnpark 2
+ack_early-rendezvous-1.json: 2 threads, 138 events; AbLoad 2, Cancel 2, DiscLoad 5, DiscStore 1, EntryTake 3, GoneLoad 3, LenGive 3, LenLoad 3, LenTake 3, NaCount 1, NextLoad 3, NoCount 11, NoSlot 3, NoTry 3, OpReturn 8, OpStart 8, RegCount 3, RegSlot 3, RegTake 3, RegTicket 3, SendLink 3, SendNext 3, SendSwing 3, SendTail 3, TailHelp 1, TakenAdd 3, Ticket 3, TryHead 10, TryNext 10, TryTail 10, TryTake 3, TxCount 1, Uncount 3, WaitPark 2, WaitState 3, WakeUnpark 3
+ack_early-rendezvous-2.json: 2 threads, 119 events; AbLoad 2, Cancel 2, DiscLoad 3, DiscStore 1, EntryTake 2, GoneLoad 3, LenGive 3, LenLoad 3, LenTake 3, NaCount 1, NextLoad 2, NoCount 10, NoSlot 9, NoTry 1, OpReturn 8, OpStart 8, RegCount 2, RegSlot 2, RegTake 2, RegTicket 2, SendLink 3, SendNext 3, SendSwing 3, SendTail 3, TailHelp 1, TakenAdd 3, Ticket 3, TryHead 8, TryNext 8, TryTail 8, TryTake 3, TxCount 1, Uncount 2, WakeUnpark 1
+select_keeps-takeover-1.json: 4 threads, 92 events; Cancel 1, DiscLoad 7, EmptyHead 4, EmptyNext 4, EmptyTail 4, EntryTake 2, GoneLoad 2, NextLoad 2, NoCount 2, NoSlot 2, NoTry 2, OpReturn 4, OpStart 4, RegCount 3, RegSlot 3, RegState 1, RegTake 3, RegTicket 3, SendLink 2, SendNext 2, SendSwing 2, SendTail 2, TryHead 6, TryNext 6, TryTail 6, TryTake 2, Uncount 3, WaitPark 2, WaitState 4, WakeUnpark 2
+select_keeps-takeover-2.json: 4 threads, 92 events; Cancel 1, DiscLoad 7, EmptyHead 4, EmptyNext 4, EmptyTail 4, EntryTake 2, GoneLoad 2, NextLoad 2, NoCount 2, NoSlot 2, NoTry 2, OpReturn 4, OpStart 4, RegCount 3, RegSlot 3, RegState 1, RegTake 3, RegTicket 3, SendLink 2, SendNext 2, SendSwing 2, SendTail 2, TryHead 6, TryNext 6, TryTail 6, TryTake 2, Uncount 3, WaitPark 2, WaitState 4, WakeUnpark 2
+early-after-1.json: 4 threads, 107 events; ClockRead 1, DueLoad 43, OpReturn 31, OpStart 31, TakeSwap 1
+early-after-2.json: 4 threads, 107 events; ClockRead 1, DueLoad 43, OpReturn 31, OpStart 31, TakeSwap 1
+no_last_take-due_late_task-1.json: 1 threads, 12 events; ClockRead 3, DueLoad 4, OpReturn 2, OpStart 2, TakeSwap 1
+no_last_take-due_late_task-2.json: 1 threads, 12 events; ClockRead 3, DueLoad 4, OpReturn 2, OpStart 2, TakeSwap 1
+refused after-1.ended: 4 of 98 events can be matched; there: << "reached", 4, "of", 98, [ p1 |-> <<4, "first", "OpReturn">>, p2 |-> <<2, "tk_load", "DueLoad">>, p3 |-> <<1, "idle", "OpStart">>, p4 |-> <<1, "idle", "OpStart">> ] >>
+refused after-1.message-early: 39 of 98 events can be matched; there: << "reached", 39, "of", 98, [ p1 |-> <<14, "wt_take", "DueLoad">>, p2 |-> <<22, "tk_load", "DueLoad">>, p3 |-> <<5, "op_end", "OpReturn">>, p4 |-> <<2, "tk_load", "DueLoad">> ] >> << "reached", 39, "of", 98, [ p1 |-> <<14, "tk_load", "DueLoad">>, p2 |-> <<22, "first", "DueLoad">>, p3 |-> <<5, "op_end", "OpReturn">>, p4 |-> <<2, "tk_load", "DueLoad">> ] >>
+refused after-1.read-too-late: 4 of 98 events can be matched; there: << "reached", 4, "of", 98, [ p1 |-> <<4, "tk_swap", "OpReturn">>, p2 |-> <<2, "tk_load", "DueLoad">>, p3 |-> <<1, "idle", "OpStart">>, p4 |-> <<1, "idle", "OpStart">> ] >>
+refused after-1.sleep-missing: 55 of 97 events can be matched; there: << "reached", 55, "of", 97, [ p1 |-> <<13, "wt_sleep", "DueLoad">>, p2 |-> <<27, "idle", "OpStart">>, p4 |-> <<8, "tk_load", "DueLoad">> ] >>
+refused after-1.swap-missing: 40 of 97 events can be matched; there: << "reached", 40, "of", 97, [ p1 |-> <<14, "tk_load", "DueLoad">>, p2 |-> <<21, "tk_swap", "DueLoad">>, p3 |-> <<7, "tk_load", "DueLoad">>, p4 |-> <<2, "tk_load", "DueLoad">> ] >> << "reached", 40, "of", 97, [ p1 |-> <<14, "wt_take", "DueLoad">>, p2 |-> <<21, "tk_swap", "DueLoad">>, p3 |-> <<7, "tk_load", "DueLoad">>, p4 |-> <<2, "tk_load", "DueLoad">> ] >>
+refused full-1.count-other: 102 of 224 events can be matched; there: << "reached", 102, "of", 224, [ r1 |-> <<39, "rg_count", "RegCount">>, s2 |-> <<25, "wt_park", "WaitPark">>, s1 |-> <<41, "qs_swing", "SendSwing">> ] >>
+refused full-1.ended-early: 99 of 224 events can be matched; there: << "reached", 99, "of", 224, [ r1 |-> <<38, "rv_disc", "DiscLoad">>, s2 |-> <<24, "wt_state", "WaitState">>, s1 |-> <<40, "qs_link", "SendLink">> ] >>
+refused full-1.entry-kept: 57 of 224 events can be matched; there: << "reached", 57, "of", 224, [ r1 |-> <<21, "no_take", "EntryTake">>, s2 |-> <<14, "wt_park", "WaitPark">>, s1 |-> <<25, "bs_gone", "GoneLoad">> ] >>
+refused full-1.entry-other: 105 of 224 events can be matched; there: << "reached", 105, "of", 224, [ r1 |-> <<41, "rg_slot", "RegSlot">>, s2 |-> <<25, "wt_park", "WaitPark">>, s1 |-> <<42, "no_count", "NoCount">> ] >>
+refused full-1.given-other: 38 of 224 events can be matched; there: << "reached", 38, "of", 224, [ r1 |-> <<10, "tr_len", "LenGive">>, s2 |-> <<14, "wt_park", "WaitPark">>, s1 |-> <<17, "rg_state", "RegState">> ] >>
+refused full-1.len-other: 5 of 224 events can be matched; there: << "reached", 5, "of", 224, [ r1 |-> <<1, "idle", "OpStart">>, s2 |-> <<4, "bs_reserve", "LenTake">>, s1 |-> <<3, "bs_len", "LenLoad">> ] >>
+refused full-1.nobody-waits: 40 of 224 events can be matched; there: << "reached", 40, "of", 224, [ r1 |-> <<11, "no_count", "NoCount">>, s2 |-> <<14, "wt_park", "WaitPark">>, s1 |-> <<18, "rg_slot", "RegSlot">> ] >>
+refused full-1.park-missing: 73 of 223 events can be matched; there: << "reached", 73, "of", 223, [ r1 |-> <<29, "tr_next", "TryNext">>, s2 |-> <<14, "wt_park", "WaitState">>, s1 |-> <<33, "op_end", "OpReturn">> ] >>
+refused full-1.scan-other: 43 of 224 events can be matched; there: << "reached", 43, "of", 224, [ r1 |-> <<13, "no_slot", "NoSlot">>, s2 |-> <<14, "wt_park", "WaitPark">>, s1 |-> <<19, "rg_take", "RegTake">> ] >>
+refused full-1.slot-lost: 6 of 224 events can be matched; there: << "reached", 6, "of", 224, [ r1 |-> <<1, "idle", "OpStart">>, s2 |-> <<4, "bs_reserve", "LenTake">>, s1 |-> <<4, "bs_reserve", "LenTake">> ] >>
+refused full-1.slot-missing: 6 of 223 events can be matched; there: << "reached", 6, "of", 223, [ r1 |-> <<1, "idle", "OpStart">>, s2 |-> <<4, "bs_reserve", "LenTake">>, s1 |-> <<4, "bs_reserve", "SendTail">> ] >>
+refused full-1.slot-taken: 107 of 224 events can be matched; there: << "reached", 107, "of", 224, [ r1 |-> <<42, "rg_take", "RegTake">>, s2 |-> <<25, "wt_park", "WaitPark">>, s1 |-> <<43, "no_next", "NextLoad">> ] >>
+refused full-1.still-waits: 40 of 224 events can be matched; there: << "reached", 40, "of", 224, [ r1 |-> <<12, "no_next", "NextLoad">>, s2 |-> <<14, "wt_park", "WaitPark">>, s1 |-> <<17, "rg_state", "RegState">> ] >>
+refused full-1.ticket-other: 104 of 224 events can be matched; there: << "reached", 104, "of", 224, [ r1 |-> <<40, "rg_ticket", "RegTicket">>, s2 |-> <<25, "wt_park", "WaitPark">>, s1 |-> <<42, "bs_sent", "NoCount">> ] >>
+refused full-1.wake-lost: 66 of 224 events can be matched; there: << "reached", 66, "of", 224, [ r1 |-> <<23, "no_try", "NoTry">>, s2 |-> <<14, "wt_park", "WaitPark">>, s1 |-> <<32, "bs_sent", "NoCount">> ] >>
+refused full-1.wake-missing: 68 of 223 events can be matched; there: << "reached", 68, "of", 223, [ r1 |-> <<24, "wk_unpark", "OpReturn">>, s2 |-> <<14, "wt_park", "WaitPark">>, s1 |-> <<33, "op_end", "OpReturn">> ] >>
+refused full-1.woken-early: 23 of 224 events can be matched; there: << "reached", 23, "of", 224, [ r1 |-> <<4, "tr_next", "TryNext">>, s2 |-> <<13, "wt_state", "WaitState">>, s1 |-> <<9, "bs_sent", "NoCount">> ] >> << "reached", 23, "of", 224, [ r1 |-> <<4, "tr_next", "TryNext">>, s2 |-> <<13, "wt_state", "WaitState">>, s1 |-> <<9, "no_count", "NoCount">> ] >>
+refused gone-1.gone-late: 61 of 91 events can be matched; there: << "reached", 61, "of", 91, [ r2 |-> <<17, "dr_gone", "TryHead">>, s1 |-> <<20, "idle", "OpStart">>, s2 |-> <<18, "qs_next", "SendNext">> ] >>
+refused gone-1.last-receiver: 34 of 91 events can be matched; there: << "reached", 34, "of", 91, [ r1 |-> <<8, "dr_count", "RxCount">>, r2 |-> <<10, "tr_head", "TryHead">>, s1 |-> <<11, "qs_tail", "SendTail">>, s2 |-> <<9, "qs_swing", "SendSwing">> ] >>
+refused gone-1.still-receivers: 66 of 91 events can be matched; there: << "reached", 66, "of", 91, [ r2 |-> <<20, "tr_next", "TryNext">>, s1 |-> <<21, "us_gone", "GoneLoad">>, s2 |-> <<19, "qs_link", "SendLink">> ] >>
+refused late_deadline-1.answer-other: 23 of 104 events can be matched; there: << "reached", 23, "of", 104, [r1 |-> <<24, "op_end", "OpReturn">>, s1 |-> <<1, "idle", "OpStart">>] >>
+refused late_deadline-1.deadline-ahead: 15 of 104 events can be matched; there: << "reached", 15, "of", 104, [r1 |-> <<16, "wt_park", "AbLoad">>, s1 |-> <<1, "idle", "OpStart">>] >>
+refused late_end-1.store-missing: 21 of 66 events can be matched; there: << "reached", 21, "of", 66, [ r1 |-> <<6, "rg_count", "RegCount">>, r2 |-> <<10, "tr_head", "TryHead">>, s1 |-> <<8, "na_store", "WakeUnpark">> ] >>
+refused late_select-1.all-woken: 98 of 234 events can be matched; there: << "reached", 98, "of", 234, [ r1 |-> <<17, "wt_park", "WaitPark">>, w1 |-> <<62, "ie_head", "EmptyHead">>, s1 |-> <<8, "na_store", "WakeUnpark">>, s2 |-> <<15, "idle", "OpStart">> ] >>
+refused queue_race-1.answer-other: 14 of 82 events can be matched; there: << "reached", 14, "of", 82, [ r1 |-> <<10, "op_end", "OpReturn">>, r2 |-> <<1, "idle", "OpStart">>, s1 |-> <<6, "qs_swing", "SendSwing">>, s2 |-> <<1, "idle", "OpStart">> ] >>
+refused queue_race-1.answer-twice: 14 of 82 events can be matched; there: << "reached", 14, "of", 82, [ r1 |-> <<10, "op_end", "OpReturn">>, r2 |-> <<1, "idle", "OpStart">>, s1 |-> <<6, "qs_swing", "SendSwing">>, s2 |-> <<1, "idle", "OpStart">> ] >>
+refused queue_race-1.head-other: 6 of 82 events can be matched; there: << "reached", 6, "of", 82, [ r1 |-> <<2, "tr_head", "TryHead">>, r2 |-> <<1, "idle", "OpStart">>, s1 |-> <<6, "qs_swing", "SendSwing">>, s2 |-> <<1, "idle", "OpStart">> ] >>
+refused queue_race-1.help-missing: 9 of 81 events can be matched; there: << "reached", 9, "of", 81, [ r1 |-> <<5, "tr_help", "TryHead">>, r2 |-> <<1, "idle", "OpStart">>, s1 |-> <<6, "qs_swing", "SendSwing">>, s2 |-> <<1, "idle", "OpStart">> ] >>
+refused queue_race-1.link-after-swing: 4 of 82 events can be matched; there: << "reached", 4, "of", 82, [ r1 |-> <<1, "idle", "OpStart">>, r2 |-> <<1, "idle", "OpStart">>, s1 |-> <<5, "qs_link", "SendSwing">>, s2 |-> <<1, "idle", "OpStart">> ] >>
+refused queue_race-1.link-lost: 4 of 82 events can be matched; there: << "reached", 4, "of", 82, [ r1 |-> <<1, "idle", "OpStart">>, r2 |-> <<1, "idle", "OpStart">>, s1 |-> <<5, "qs_link", "SendLink">>, s2 |-> <<1, "idle", "OpStart">> ] >>
+refused queue_race-1.next-other: 8 of 82 events can be matched; there: << "reached", 8, "of", 82, [ r1 |-> <<4, "tr_next", "TryNext">>, r2 |-> <<1, "idle", "OpStart">>, s1 |-> <<6, "qs_swing", "SendSwing">>, s2 |-> <<1, "idle", "OpStart">> ] >>
+refused queue_race-1.swing-lost: 53 of 82 events can be matched; there: << "reached", 53, "of", 82, [ r1 |-> <<11, "idle", "OpStart">>, r2 |-> <<1, "idle", "OpStart">>, s1 |-> <<25, "qs_swing", "SendSwing">> ] >>
+refused queue_race-1.take-lost: 13 of 82 events can be matched; there: << "reached", 13, "of", 82, [ r1 |-> <<9, "tr_take", "TryTake">>, r2 |-> <<1, "idle", "OpStart">>, s1 |-> <<6, "qs_swing", "SendSwing">>, s2 |-> <<1, "idle", "OpStart">> ] >>
+refused rendezvous-1.end-late: 124 of 139 events can be matched; there: << "reached", 124, "of", 139, [ r1 |-> <<62, "ab_cancel", "Cancel">>, s1 |-> <<64, "dt_disc", "NaCount">> ] >>
+refused rendezvous-1.taken-early: 17 of 139 events can be matched; there: << "reached", 17, "of", 139, [ r1 |-> <<8, "tr_next", "TryNext">>, s1 |-> <<11, "ws_taken", "TakenLoad">> ] >>
+refused rendezvous-1.taken-other: 24 of 139 events can be matched; there: << "reached", 24, "of", 139, [ r1 |-> <<11, "tr_taken", "TakenAdd">>, s1 |-> <<15, "rg_slot", "RegSlot">> ] >>
+refused rendezvous-1.ticket-other: 5 of 139 events can be matched; there: << "reached", 5, "of", 139, [r1 |-> <<2, "tr_head", "TryHead">>, s1 |-> <<5, "bs_ticket", "Ticket">>] >>
+refused rendezvous_tasks-1.cancel-lost: 88 of 229 events can be matched; there: << "reached", 88, "of", 229, [t1 |-> <<57, "ab_cancel", "Cancel">>, t2 |-> <<33, "idle", "OpStart">>] >>
+refused rendezvous_tasks-1.cell-bits: 18 of 229 events can be matched; there: << "reached", 18, "of", 229, [ t1 |-> <<13, "ar_start", "CellTake">>, t2 |-> <<7, "aw_back", "CellBack">> ] >>
+refused rendezvous_tasks-1.drop-missing: 84 of 228 events can be matched; there: << "reached", 84, "of", 228, [t1 |-> <<53, "pending", "AbLoad">>, t2 |-> <<33, "idle", "OpStart">>] >>
+refused rendezvous_tasks-1.not-woken: 56 of 229 events can be matched; there: << "reached", 56, "of", 229, [ t1 |-> <<29, "pending", "OpPoll">>, t2 |-> <<29, "ab_take", "EntryTake">> ] >>
+refused rendezvous_tasks-1.polled-woken: 27 of 229 events can be matched; there: << "reached", 27, "of", 229, [ t1 |-> <<22, "po_begin", "BeginPoll">>, t2 |-> <<7, "aw_back", "CellBack">> ] >>
+refused rendezvous_tasks-1.task-other: 53 of 229 events can be matched; there: << "reached", 53, "of", 229, [t1 |-> <<29, "pending", "OpPoll">>, t2 |-> <<26, "wk_wake", "WakeWake">>] >>
+refused rendezvous_tasks-1.wake-missing: 53 of 228 events can be matched; there: << "reached", 53, "of", 228, [t1 |-> <<29, "pending", "OpPoll">>, t2 |-> <<26, "wk_wake", "NoCount">>] >>
+refused rendezvous_tasks-1.waker-bits: 51 of 229 events can be matched; there: << "reached", 51, "of", 229, [t1 |-> <<29, "pending", "OpPoll">>, t2 |-> <<24, "wk_or", "WakeOr">>] >>
+refused rendezvous_tasks-1.waker-had: 52 of 229 events can be matched; there: << "reached", 52, "of", 229, [t1 |-> <<29, "pending", "OpPoll">>, t2 |-> <<25, "wk_and", "WakeAnd">>] >>
+refused rendezvous_tasks-1.waker-other: 53 of 229 events can be matched; there: << "reached", 53, "of", 229, [t1 |-> <<29, "pending", "OpPoll">>, t2 |-> <<26, "wk_wake", "WakeWake">>] >>
+refused select_mixed-1.cancel-lost: 167 of 269 events can be matched; there: << "reached", 167, "of", 269, [ s2 |-> <<37, "bs_len", "LenLoad">>, w2 |-> <<54, "tr_len", "LenGive">>, w1 |-> <<58, "sl_cancel", "Cancel">> ] >>
+refused select_mixed-1.empty-other: 107 of 269 events can be matched; there: << "reached", 107, "of", 269, [ s2 |-> <<9, "no_count", "NoCount">>, w2 |-> <<33, "wt_park", "WaitPark">>, w1 |-> <<47, "ie_next", "EmptyNext">> ] >>
+refused select_mixed-1.entry-other: 133 of 269 events can be matched; there: << "reached", 133, "of", 269, [ s2 |-> <<23, "qs_next", "SendNext">>, w2 |-> <<38, "un_slot", "UnSlot">>, w1 |-> <<54, "wt_park", "WaitPark">> ] >>
+refused select_mixed-1.unregister-missing: 164 of 268 events can be matched; there: << "reached", 164, "of", 268, [ s2 |-> <<37, "bs_len", "LenLoad">>, w2 |-> <<53, "tr_take", "TryTake">>, w1 |-> <<56, "un_count", "UnCount">> ] >>
+refused tick_tasks-1.due-other: 1 of 87 events can be matched; there: << "reached", 1, "of", 87, [ timer |-> <<1, "timer", "Fire">>, p1 |-> <<2, "po_take", "DueLoad">>, p2 |-> <<1, "idle", "OpStart">> ] >>
+refused tick_tasks-1.message-other: 16 of 87 events can be matched; there: << "reached", 16, "of", 87, [ timer |-> <<3, "timer", "Fire">>, p1 |-> <<9, "op_end", "OpReturn">>, p2 |-> <<7, "tk_now", "ClockRead">> ] >>
+refused tick_tasks-1.not-woken: 10 of 87 events can be matched; there: << "reached", 10, "of", 87, [ timer |-> <<3, "timer", "Fire">>, p1 |-> <<5, "pending", "OpPoll">>, p2 |-> <<5, "pending", "OpPoll">> ] >>
+refused tick_tasks-1.swap-lost: 14 of 87 events can be matched; there: << "reached", 14, "of", 87, [ timer |-> <<3, "timer", "Fire">>, p1 |-> <<8, "tk_swap", "TakeSwap">>, p2 |-> <<6, "tk_load", "DueLoad">> ] >>
+refused tick_tasks-1.timer-missing: 9 of 86 events can be matched; there: << "reached", 9, "of", 86, [ timer |-> <<2, "timer", "Fire">>, p1 |-> <<5, "pending", "OpPoll">>, p2 |-> <<5, "pending", "OpPoll">> ] >>
+refused tick_tasks-1.timer-other: 8 of 87 events can be matched; there: << "reached", 8, "of", 87, [ timer |-> <<1, "timer", "Fire">>, p1 |-> <<5, "pending", "OpPoll">>, p2 |-> <<5, "pending", "OpPoll">> ] >>
+refused ack_early-rendezvous-1: 33 of 138 events can be matched; there: << "reached", 33, "of", 138, [ r1 |-> <<18, "ab_load", "AbLoad">>, s1 |-> <<17, "ws_taken", "OpReturn">> ] >>
+refused ack_early-rendezvous-2: 38 of 119 events can be matched; there: << "reached", 38, "of", 119, [ r1 |-> <<20, "ab_uncount", "Uncount">>, s1 |-> <<20, "ws_taken", "OpReturn">> ] >>
+refused disc_late-late_end-1: 16 of 62 events can be matched; there: << "reached", 16, "of", 62, [ r1 |-> <<6, "rg_count", "RegCount">>, r2 |-> <<10, "tr_head", "TryHead">>, s1 |-> <<3, "dt_disc", "NaCount">> ] >>
+refused disc_late-late_end-2: 16 of 58 events can be matched; there: << "reached", 16, "of", 58, [ r1 |-> <<6, "rg_count", "RegCount">>, r2 |-> <<10, "tr_head", "TryHead">>, s1 |-> <<3, "dt_disc", "NaCount">> ] >>
+refused early-after-1: 4 of 107 events can be matched; there: << "reached", 4, "of", 107, [ p1 |-> <<2, "tk_load", "DueLoad">>, p2 |-> <<4, "first", "TakeSwap">>, p3 |-> <<1, "idle", "OpStart">>, p4 |-> <<1, "idle", "OpStart">> ] >>
+refused early-after-2: 4 of 107 events can be matched; there: << "reached", 4, "of", 107, [ p1 |-> <<2, "tk_load", "DueLoad">>, p2 |-> <<4, "first", "TakeSwap">>, p3 |-> <<1, "idle", "OpStart">>, p4 |-> <<1, "idle", "OpStart">> ] >>
+refused no_last_take-due_late_task-1: 6 of 12 events can be matched; there: <<"reached", 6, "of", 12, [p1 |-> <<7, "po_take2", "OpReturn">>]>>
+refused no_last_take-due_late_task-2: 6 of 12 events can be matched; there: <<"reached", 6, "of", 12, [p1 |-> <<7, "po_take2", "OpReturn">>]>>
+refused no_pass_on-abandoned-1: 30 of 31 events can be matched; there: <<"reached", 30, "of", 31, [r1 |-> <<17, "no_count", "OpReturn">>]>>
+refused no_pass_on-abandoned-2: 30 of 31 events can be matched; there: <<"reached", 30, "of", 31, [r1 |-> <<17, "no_count", "OpReturn">>]>>
+refused no_recheck-takeover-1: 54 of 99 events can be matched; there: << "reached", 54, "of", 99, [ r1 |-> <<12, "rv_look", "WaitState">>, w1 |-> <<30, "un_count", "UnCount">>, s2 |-> <<1, "idle", "OpStart">> ] >>
+refused no_recheck-takeover-2: 54 of 99 events can be matched; there: << "reached", 54, "of", 99, [ r1 |-> <<12, "rv_look", "WaitState">>, w1 |-> <<30, "un_count", "UnCount">>, s2 |-> <<1, "idle", "OpStart">> ] >>
+refused notify_first-queue-1: 11 of 102 events can be matched; there: << "reached", 11, "of", 102, [ r1 |-> <<1, "idle", "OpStart">>, r2 |-> <<8, "tr_tail", "TryTail">>, s1 |-> <<5, "qs_link", "NoCount">>, s2 |-> <<1, "idle", "OpStart">> ] >>
+refused notify_first-queue-2: 11 of 95 events can be matched; there: << "reached", 11, "of", 95, [ r1 |-> <<8, "tr_tail", "TryTail">>, r2 |-> <<1, "idle", "OpStart">>, s1 |-> <<1, "idle", "OpStart">>, s2 |-> <<5, "qs_link", "NoCount">> ] >>
+refused one_more-full-1: 8 of 198 events can be matched; there: << "reached", 8, "of", 198, [ r1 |-> <<2, "tr_head", "TryHead">>, s2 |-> <<5, "qs_tail", "SendTail">>, s1 |-> <<4, "rg_count", "LenTake">> ] >>
+refused one_more-full-2: 11 of 166 events can be matched; there: << "reached", 11, "of", 166, [ r1 |-> <<2, "tr_head", "TryHead">>, s2 |-> <<5, "qs_tail", "SendTail">>, s1 |-> <<7, "rg_count", "LenTake">> ] >>
+refused select_keeps-takeover-1: 59 of 92 events can be matched; there: << "reached", 59, "of", 92, [ r1 |-> <<17, "wt_park", "WaitPark">>, w1 |-> <<30, "un_count", "Cancel">>, s2 |-> <<1, "idle", "OpStart">> ] >>
+refused select_keeps-takeover-2: 59 of 92 events can be matched; there: << "reached", 59, "of", 92, [ r1 |-> <<17, "wt_park", "WaitPark">>, w1 |-> <<30, "un_count", "Cancel">>, s2 |-> <<1, "idle", "OpStart">> ] >>
+controls rc=0

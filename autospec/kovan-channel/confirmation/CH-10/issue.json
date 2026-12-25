@@ -1,0 +1,30 @@
+{
+  "id": "CH-10",
+  "title": "Four names used by `select!` hide the caller's own in the arms",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "cause": "use items in a macro's expansion are not hygienic: they are in scope for the caller's tokens in the same block.",
+  "trigger": "The body of a select! arm uses its own Arc, Ordering, fence or Signal",
+  "consequence": "A body that uses its own Ordering, Arc, fence or Signal does not compile, or means the macro's item.",
+  "sites": [
+    "kovan-channel/src/select.rs:77-79"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "use items in a macro are not hygienic"
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-channel/src/select.rs"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/src/lib.rs",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt"
+  ]
+}

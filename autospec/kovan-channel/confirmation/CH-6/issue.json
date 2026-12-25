@@ -1,0 +1,31 @@
+{
+  "id": "CH-6",
+  "title": "A `break` or `continue` in a `select!` arm does not act on the caller's loop",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "cause": "The arm's body is an expression inside a loop of the macro.",
+  "trigger": "An unlabelled break or continue in the body of a select! arm",
+  "consequence": "An unlabelled break ends the macro's loop and the caller's goes on; a continue runs the select! again in the same turn.",
+  "sites": [
+    "kovan-channel/src/select.rs:45-56",
+    "kovan-channel/src/select.rs:93-197"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "macro expansion: the body sits inside loop { ... break $body; }"
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-channel/src/select.rs"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/tests/test_bug6_break_in_a_select_arm.rs",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt"
+  ]
+}

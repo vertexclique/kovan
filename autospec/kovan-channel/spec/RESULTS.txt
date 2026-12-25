@@ -1,0 +1,88 @@
+MC_hunt_send_async_room      as-expected  violated NoLostWakeup; expected NoLostWakeup; 1696 distinct states found; 2s
+MC_fix_send_async_room       as-expected  no violation, search complete; expected none; 356 distinct states found; 2s
+MC_hunt_rendezvous_ack       as-expected  violated NoLostWakeup; expected NoLostWakeup; 208717 distinct states found; 25s
+MC_fix_rendezvous_ack        as-expected  no violation, search complete; expected none; 204236 distinct states found; 24s
+MC_hunt_rendezvous_async     as-expected  violated NoLostWakeup; expected NoLostWakeup; 19944 distinct states found; 6s
+MC_fix_rendezvous_async      as-expected  no violation, search complete; expected none; 18916 distinct states found; 6s
+MC_hunt_rendezvous_turns     as-expected  violated NoLostWakeup; expected NoLostWakeup; 209541 distinct states found; 24s
+MC_hunt_rendezvous_swap      as-expected  violated NoLostWakeup; expected NoLostWakeup; 466619 distinct states found; 56s
+MC_fix_rendezvous_turns      as-expected  no violation, search complete; expected none; 286856 distinct states found; 35s
+MC_hunt_new_waker            as-expected  violated NoLostWakeup; expected NoLostWakeup; 7259 distinct states found; 3s
+MC_fix_new_waker             as-expected  no violation, search complete; expected none; 9938 distinct states found; 5s
+MC_hunt_kept_values          as-expected  violated NothingKept; expected NothingKept; 411 distinct states found; 1s
+MC_fix_kept_values           as-expected  no violation, search complete; expected none; 915 distinct states found; 2s
+clock_hunt_new_waker         as-expected  violated NoLostWakeup; expected NoLostWakeup; 156 distinct states found; 2s
+clock_fix_new_waker          as-expected  no violation, search complete; expected none; 186 distinct states found; 1s
+clock_hunt_taken_recv        as-expected  violated NoLostWakeup; expected NoLostWakeup; 265 distinct states found; 1s
+clock_fix_taken_recv         as-expected  no violation, search complete; expected none; 315 distinct states found; 1s
+clock_hunt_taken_async       as-expected  violated NoLostWakeup; expected NoLostWakeup; 338 distinct states found; 1s
+clock_fix_taken_async        as-expected  no violation, search complete; expected none; 369 distinct states found; 2s
+clock_hunt_taken_select      as-expected  violated NoLostWakeup; expected NoLostWakeup; 568 distinct states found; 1s
+clock_fix_taken_select       as-expected  no violation, search complete; expected none; 708 distinct states found; 2s
+MC_planted_uncount_twice     as-expected  violated TypeOK; expected TypeOK; 310 distinct states found; 2s
+MC_planted_head_store        as-expected  violated TakenOnce; expected TakenOnce; 616 distinct states found; 2s
+MC_planted_link_front        as-expected  violated FifoPerSender; expected FifoPerSender; 24 distinct states found; 1s
+MC_planted_link_store        as-expected  violated NoLoss; expected NoLoss; 239 distinct states found; 2s
+MC_planted_pass_tail         as-expected  violated TailAhead; expected TailAhead; 277 distinct states found; 2s
+MC_planted_retire_new        as-expected  violated RetiredOnce; expected RetiredOnce; 169 distinct states found; 1s
+MC_planted_cap_off           as-expected  violated Capacity; expected Capacity; 109 distinct states found; 2s
+MC_planted_no_last_look      as-expected  violated NoneIsSound; expected NoneIsSound; 446 distinct states found; 2s
+MC_planted_count_late        as-expected  violated CountCovers; expected CountCovers; 75 distinct states found; 1s
+MC_planted_keep_entry        as-expected  violated OneEntry; expected OneEntry; 295 distinct states found; 2s
+MC_planted_cell_open         as-expected  violated CellExclusive; expected CellExclusive; 853 distinct states found; 3s
+MC_planted_ack_early         as-expected  violated AckedOnlyIfTaken; expected AckedOnlyIfTaken; 130 distinct states found; 3s
+MC_planted_select_two        as-expected  violated SelectTakesOne; expected SelectTakesOne; 750 distinct states found; 4s
+MC_planted_no_recheck        as-expected  violated NoLostWakeup; expected NoLostWakeup; 170 distinct states found; 2s
+MC_planted_notify_first      as-expected  violated NoLostWakeup; expected NoLostWakeup; 455 distinct states found; 2s
+MC_planted_no_pass_on        as-expected  violated NoLostWakeup; expected NoLostWakeup; 51794 distinct states found; 11s
+MC_planted_takeover_live     as-expected  violated NoLostWakeup; expected NoLostWakeup; 61709 distinct states found; 10s
+MC_planted_disc_one          as-expected  violated NoLostWakeup; expected NoLostWakeup; 19100 distinct states found; 6s
+MC_planted_waker_drop        as-expected  violated NoLostWakeup; expected NoLostWakeup; 19089 distinct states found; 5s
+MC_planted_select_keeps      as-expected  violated NoLostWakeup; expected NoLostWakeup; 269990 distinct states found; 33s
+clock_planted_no_cap         as-expected  violated TypeOK; expected TypeOK; 20 distinct states found; 1s
+clock_planted_store          as-expected  violated ClockOnce; expected ClockOnce; 1360 distinct states found; 2s
+clock_planted_early          as-expected  violated NeverEarly; expected NeverEarly; 261 distinct states found; 1s
+clock_planted_no_last_take   as-expected  violated EndIsSound; expected EndIsSound; 3051 distinct states found; 2s
+clock_planted_deaf_deadline  as-expected  violated NoLostWakeup; expected NoLostWakeup; 350 distinct states found; 1s
+MC_queue                     as-expected  no violation, search complete; expected none; 15225 distinct states found; 5s
+MC_recv                      as-expected  no violation, search complete; expected none; 308393 distinct states found; 44s
+MC_recv_three                as-expected  no violation, search complete; expected none; 725346 distinct states found; 130s
+MC_disc                      as-expected  no violation, search complete; expected none; 384423 distinct states found; 45s
+MC_gone                      as-expected  no violation, search complete; expected none; 18264 distinct states found; 5s
+MC_until                     as-expected  no violation, search complete; expected none; 118348 distinct states found; 14s
+MC_task                      as-expected  no violation, search complete; expected none; 93450 distinct states found; 12s
+MC_task_again                as-expected  no violation, search complete; expected none; 7631 distinct states found; 4s
+MC_full                      as-expected  no violation, search complete; expected none; 20311 distinct states found; 6s
+MC_full_gone                 as-expected  no violation, search complete; expected none; 81133 distinct states found; 12s
+MC_full_disc                 as-expected  no violation, search complete; expected none; 50785 distinct states found; 10s
+MC_full_task                 as-expected  no violation, search complete; expected none; 62852 distinct states found; 10s
+MC_full_task_again           as-expected  no violation, search complete; expected none; 9175 distinct states found; 4s
+MC_rendezvous                as-expected  no violation, search complete; expected none; 6834 distinct states found; 3s
+MC_rendezvous_task           as-expected  no violation, search complete; expected none; 13706 distinct states found; 5s
+MC_rendezvous_gone           as-expected  no violation, search complete; expected none; 1626 distinct states found; 2s
+MC_select                    as-expected  no violation, search complete; expected none; 1162966 distinct states found; 133s
+MC_select_pass               as-expected  no violation, search complete; expected none; 189943 distinct states found; 22s
+MC_select_same               as-expected  no violation, search complete; expected none; 1314384 distinct states found; 127s
+MC_select_disc               as-expected  no violation, search complete; expected none; 75403 distinct states found; 11s
+MC_chunks                    as-expected  no violation, search complete; expected none; 55212 distinct states found; 9s
+clock_tick                   as-expected  no violation, search complete; expected none; 252872 distinct states found; 6s
+clock_select_tick            as-expected  no violation, search complete; expected none; 3414 distinct states found; 2s
+clock_never                  as-expected  no violation, search complete; expected none; 364 distinct states found; 1s
+MC_premise_done              as-expected  violated NeverDone; expected NeverDone; 4585 distinct states found; 4s
+MC_premise_one_chunk         as-expected  violated OneChunkEnough; expected OneChunkEnough; 1490 distinct states found; 3s
+clock_premise_done           as-expected  violated NeverDone; expected NeverDone; 213654 distinct states found; 6s
+MC_live_recv                 as-expected  no violation, search complete; expected none; 434 distinct states found; 2s
+MC_live_close                as-expected  no violation, search complete; expected none; 62925 distinct states found; 28s
+MC_live_full                 as-expected  no violation, search complete; expected none; 14309 distinct states found; 8s
+MC_live_rendezvous           as-expected  no violation, search complete; expected none; 43570 distinct states found; 15s
+MC_live_task                 as-expected  no violation, search complete; expected none; 483 distinct states found; 4s
+MC_live_planted_no_recheck   as-expected  violated Temporal; expected Temporal; 252 distinct states found; 3s
+MC_live_planted_notify_first as-expected  violated Temporal; expected Temporal; 876 distinct states found; 3s
+MC_walks_queue               as-expected  no violation found, search NOT finished (stopped at 180s); expected walks; Progress: 2839825 states checked, 3943 traces generated; 181s
+MC_walks_full                as-expected  no violation found, search NOT finished (stopped at 180s); expected walks; Progress: 2971725 states checked, 3191 traces generated; 180s
+MC_walks_rendezvous          as-expected  no violation found, search NOT finished (stopped at 180s); expected walks; Progress: 2034592 states checked, 1889 traces generated; 180s
+MC_walks_select              as-expected  no violation found, search NOT finished (stopped at 180s); expected walks; Progress: 2567897 states checked, 3635 traces generated; 180s
+clock_fixed_after            as-expected  no violation, search complete; expected none; 130880 distinct states found; 4s
+clock_fixed_select           as-expected  no violation, search complete; expected none; 83923 distinct states found; 3s
+clock_fixed_no_timer         as-expected  no violation, search complete; expected none; 2245 distinct states found; 1s
+clock_fixed_two_tasks        as-expected  no violation, search complete; expected none; 24940 distinct states found; 2s

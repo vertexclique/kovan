@@ -1,0 +1,25 @@
+Temporal property AllDone was violated
+  1  init
+  2  1:       "idle" -> "us_gone"    vst=[101 |-> "new"]; loc[1].op="send"; loc[1].v=101; loc[1].c=1
+  3  1:    "us_gone" -> "qs_tail"
+  4  2:       "idle" -> "tr_head"    loc[2].op="recv"; loc[2].c=1
+  5  1:    "qs_tail" -> "qs_next"    loc[1].tl=0
+  6  1:    "qs_next" -> "qs_link"
+  7  2:    "tr_head" -> "tr_tail"    loc[2].h=0
+  8  2:    "tr_tail" -> "tr_next"    loc[2].tl=0
+  9  2:    "tr_next" -> "rv_first"   loc[2].h=NULL; loc[2].tl=NULL
+ 10  2:   "rv_first" -> "rv_disc"
+ 11  1:    "qs_link" -> "qs_swing"   vst[101]="in"; nxt[1][0]=101; nxt[1][101]=NULL
+ 12  1:   "qs_swing" -> "us_sent"    tail[1]=101; loc[1].tl=NULL
+ 13  1:    "us_sent" -> "no_count"   loc[1].l=<<1, "R">>
+ 14  2:    "rv_disc" -> "rg_count"   sig=[<<2, 1>> |-> [st |-> "W", bits |-> 0, async |-> FALSE, cell |-> NULL]]; loc[2].l=<<1, "R">>; loc[2].sg=<<2, 1>>
+ 15  1:   "no_count" -> "op_end"     loc[1].l=NULL
+ 16  2:   "rg_count" -> "rg_ticket"  count[<<1, "R">>]=1
+ 17  2:  "rg_ticket" -> "rg_slot"    tick[<<1, "R">>]=1; loc[2].i=1
+ 18  1:     "op_end" -> "idle"       loc[1].op="none"; loc[1].v=NULL; loc[1].c=NULL
+ 19  2:    "rg_slot" -> "rg_take"
+ 20  2:    "rg_take" -> "rv_look"    slot[<<1, "R">>][1]=[sg |-> <<2, 1>>, tk |-> 0]; loc[2].i=0; loc[2].l=NULL; loc[2].at=1
+ 21  2:    "rv_look" -> "rv_disc2"
+ 22  2:   "rv_disc2" -> "wt_state"
+ 23  2:   "wt_state" -> "wt_park"
+     State 24, Stuttering
