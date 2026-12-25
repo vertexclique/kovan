@@ -2,6 +2,10 @@
 //! readers that loaded it hold, not a copy: a value with interior mutability
 //! is one object to all of them, and it is dropped once, after they are gone.
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "support/local.rs"]
+mod local;
+
 use kovan::{Atom, AtomOption};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Barrier, Mutex, TryLockError, mpsc};

@@ -1,0 +1,27 @@
+Invariant OneChunkEnough is violated
+  1  init
+  2  1:       "idle" -> "us_gone"    vst=[101 |-> "new"]; loc[1].op="send"; loc[1].v=101; loc[1].c=1
+  3  1:    "us_gone" -> "qs_tail"
+  4  2:       "idle" -> "tr_head"    loc[2].op="recv"; loc[2].c=1
+  5  3:       "idle" -> "tr_head"    loc[3].op="recv"; loc[3].c=1
+  6  2:    "tr_head" -> "tr_tail"    loc[2].h=0
+  7  2:    "tr_tail" -> "tr_next"    loc[2].tl=0
+  8  2:    "tr_next" -> "rv_first"   loc[2].h=NULL; loc[2].tl=NULL
+  9  2:   "rv_first" -> "rv_disc"
+ 10  2:    "rv_disc" -> "rg_count"   sig=[<<2, 1>> |-> [st |-> "W", bits |-> 0, async |-> FALSE, cell |-> NULL]]; loc[2].l=<<1, "R">>; loc[2].sg=<<2, 1>>
+ 11  3:    "tr_head" -> "tr_tail"    loc[3].h=0
+ 12  3:    "tr_tail" -> "tr_next"    loc[3].tl=0
+ 13  2:   "rg_count" -> "rg_ticket"  count[<<1, "R">>]=1
+ 14  3:    "tr_next" -> "rv_first"   loc[3].h=NULL; loc[3].tl=NULL
+ 15  3:   "rv_first" -> "rv_disc"
+ 16  3:    "rv_disc" -> "rg_count"   sig[<<3, 1>>]=[st |-> "W", bits |-> 0, async |-> FALSE, cell |-> NULL]; loc[3].l=<<1, "R">>; loc[3].sg=<<3, 1>>
+ 17  2:  "rg_ticket" -> "rg_slot"    tick[<<1, "R">>]=1; loc[2].i=1
+ 18  2:    "rg_slot" -> "rg_take"
+ 19  3:   "rg_count" -> "rg_ticket"  count[<<1, "R">>]=2
+ 20  2:    "rg_take" -> "rv_look"    slot[<<1, "R">>][1]=[sg |-> <<2, 1>>, tk |-> 0]; loc[2].i=0; loc[2].l=NULL; loc[2].at=1
+ 21  2:    "rv_look" -> "tr_head"
+ 22  3:  "rg_ticket" -> "rg_slot"    tick[<<1, "R">>]=2; loc[3].i=1; loc[3].tk=1
+ 23  3:    "rg_slot" -> "rg_state"   loc[3].cur=[sg |-> <<2, 1>>, tk |-> 0]
+ 24  3:   "rg_state" -> "rg_chunk"   loc[3].cur=NULL
+ 25  3:   "rg_chunk" -> "rg_link"
+ 26  3:    "rg_link" -> "rg_slot"    slot[<<1, "R">>][2]=NULL; loc[3].i=2

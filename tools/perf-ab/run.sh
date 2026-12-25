@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# The counts of every workload of this tool, built in one tree of kovan.
+#
+#   tools/perf-ab/run.sh <label> <tree directory>
+#
+# Copies this tool into <tree>/tools/perf-ab if the tree has none, builds it there in release
+# and runs each workload on one CPU under `perf stat -r`, in two groups of events so that
+# the hardware counters are not multiplexed. The whole list is gone through ROUNDS times, so
+# that each workload is sampled at different moments. Writes results/<label>.csv beside this
+# script, `workload,counter,mean,spread_percent`: the median of the rounds' means, and the
+# distance between the highest and the lowest round as a percentage of it, which is what one
+# batch's own spread does not show. A counter the machine cannot count, or counted only part
+# of the time, in any round, is `not measured`.
+#
+# CPU (default 3), RUNS (default 5), ROUNDS (default 7) and PERF (default perf) can be set.
+set -euo pipefail
+
+[ $# -eq 2 ] || { echo "usage: $0 <label> <tree directory>" >&2; exit 2; }
+label=$1
+tree=$(cd "$2" && pwd -P)
+here=$(cd "$(dirname "$0")" && pwd -P)
+cpu=${CPU:-3}
+runs=${RUNS:-5}
+rounds=${ROUNDS:-7}
+perf=${PERF:-perf}
+[[ "$runs" =~ ^[2-9]$|^[1-9][0-9]+$ ]] || { echo "RUNS must be 2 or more, not '$runs'" >&2; exit 2; }
+[[ "$rounds" =~ ^[2-9]$|^[1-9][0-9]+$ ]] || { echo "ROUNDS must be 2 or more, not '$rounds'" >&2; exit 2; }
+
+tool="$tree/tools/perf-ab"
+if [ ! -e "$tool" ]; then
+  mkdir -p "$tool"
+  cp -R "$here/Cargo.toml" "$here/src" "$tool/"
+elif ! { cmp -s "$here/Cargo.toml" "$tool/Cargo.toml" && diff -rq "$here/src" "$tool/src" >/dev/null; }; then
+  echo "$tool is not this tool: remove it, so that both trees are measured by the same source" >&2
+  exit 1
+fi
+# The tree's own dependency versions.
+[ -e "$tool/Cargo.lock" ] || [ ! -e "$tree/Cargo.lock" ] || cp "$tree/Cargo.lock" "$tool/"
+# From inside the tree, so that its .cargo/config.toml applies.
+(cd "$tool" && cargo build --release --target-dir "$tool/target")
+# retained.sh asks for the build alone.
+[ -z "${BUILD_ONLY:-}" ] || exit 0
+command -v "$perf" >/dev/null || { echo "perf is required: set PERF or put it on PATH" >&2; exit 1; }
+command -v setarch >/dev/null || { echo "setarch is required on PATH" >&2; exit 1; }
+bin="$tool/target/release/perf-ab"
+
+workloads="none idle-threads pin-first pin-loop atom-load atom-store threads map-chained
+  map-hopscotch queue-array queue-seg disruptor-publish disruptor-publish-multi
+  channel-unbounded channel-bounded stm mvcc"
+groups=(
+  "instructions:u,cycles:u,page-faults,minor-faults,major-faults"
+  "dTLB-load-misses:u,dTLB-store-misses:u,iTLB-load-misses:u,L1-icache-load-misses:u,branch-misses:u"
+)
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+for round in $(seq "$rounds"); do
+  for workload in $workloads; do
+    for events in "${groups[@]}"; do
+      # Address space randomization off, for perf and what it runs: with it on, the page
+      # faults and TLB misses of one binary move by several percent between runs.
+      setarch "$(uname -m)" -R "$perf" stat -x, -r "$runs" -e "$events" -o "$work/stat" -- \
+        taskset -c "$cpu" "$bin" "$workload" > "$work/out" ||
+        { echo "workload $workload failed" >&2; exit 1; }
+      # perf answers the status of the last run only, so every run must have said it ended.
+      done_lines=$(grep -cx "$workload done" "$work/out" || true)
+      [ "$done_lines" -eq "$runs" ] ||
+        { echo "workload $workload ran to its end $done_lines of $runs times" >&2; exit 1; }
+      # value,unit,event,spread%,time running,percent running
+      awk -F, -v workload="$workload" -v events="$events" '
+        BEGIN { n = split(events, want, ",") }
+        /^#/ || NF < 6 { next }
+        {
+          i++
+          event = $3; asked = want[i]
+          sub(/:u$/, "", event); sub(/:u$/, "", asked)
+          if (event != asked) { print "perf reported " $3 " where " want[i] " was asked" > "/dev/stderr"; bad = 1; exit 1 }
+          mean = $1
+          if (mean !~ /^[0-9.]+$/ || $6 + 0 < 100) mean = "not measured"
+          print workload "," want[i] "," mean
+        }
+        END { if (!bad && i != n) { print "perf reported " i " of " n " events" > "/dev/stderr"; exit 1 } }
+      ' "$work/stat" >> "$work/samples"
+    done
+  done
+  echo "measured round $round of $rounds" >&2
+done
+# One row per workload and counter: the median of its rounds and the range around it.
+python3 - "$work/samples" > "$work/csv" <<'PY'
+import statistics
+import sys
+
+samples = {}
+with open(sys.argv[1]) as f:
+    for line in f:
+        workload, counter, mean = line.rstrip('\n').split(',')
+        samples.setdefault((workload, counter), []).append(mean)
+print('workload,counter,mean,spread_percent')
+for (workload, counter), means in samples.items():
+    if 'not measured' in means:
+        print(f'{workload},{counter},not measured,')
+        continue
+    values = [float(m) for m in means]
+    median = statistics.median(values)
+    spread = (max(values) - min(values)) / median * 100 if median else 0.0
+    print(f'{workload},{counter},{median:.0f},{spread:.2f}')
+PY
+mkdir -p "$here/results"
+cp "$work/csv" "$here/results/$label.csv"
+echo "$here/results/$label.csv"

@@ -1,0 +1,17 @@
+[package]
+name = "kovan-map-autospec-gated"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99"
+license = "Apache-2.0"
+publish = false
+description = "A reproduction of the Specular run on kovan-map that needs one stop added to a private copy of the crate, and Miri (autospec/kovan-map/confirmed-bugs.md, D-11)"
+
+# The copy that run.sh makes (patch.py). It is kept outside this crate's directory: a path
+# dependency inside it would become a member of this crate's workspace and lose the package fields
+# of its own.
+[dev-dependencies]
+kovan-map = { path = "../.gated-work/kovan-map" }
+
+# Not a member of the kovan workspace.
+[workspace]

@@ -1,0 +1,37 @@
+property Terminates was violated
+  1  init
+  2  t1#1   Begin(t1)      top transaction, run
+  3  t2#1   Begin(t2)      top transaction, run
+  4  t2#1   LoadWord(t2,1) run -> ld_ptr; x=1
+  5  t1#1   LoadWord(t1,2) run -> ld_ptr; x=2
+  6  t1#1   LoadPtr(t1)    ld_ptr -> ld_again
+  7  t1#1   LoadAgain(t1)  ld_again -> run; rs=[2: [ver: 0, node: NULL]]
+  8  t2#1   LoadPtr(t2)    ld_ptr -> ld_again
+  9  t2#1   LoadAgain(t2)  ld_again -> run; rs={[ver: 0, node: NULL]}
+ 10  t2#1   EndOk(t2,{2})  run -> lk_load; x=2; ws={2}; todo={1}
+ 11  t1#1   EndOk(t1,{1})  run -> lk_load; x=1; ws={1}; todo={2}
+ 12  t2#1   LockLoad(t2)   lk_load -> lk_cas
+ 13  t2#1   LockCas(t2)    lk_cas -> clk; held={2}; word[2]=0 locked
+ 14  t2#1   ClockBump(t2)  clk -> val; wv=1; clock=1
+ 15  t1#1   LockLoad(t1)   lk_load -> lk_cas
+ 16  t1#1   LockCas(t1)    lk_cas -> clk; held={1}; word[1]=0 locked
+ 17  t2#1   Validate(t2)   val -> undo
+ 18  t1#1   ClockBump(t1)  clk -> val; wv=2; clock=2
+ 19  t1#1   Validate(t1)   val -> undo
+ 20  t1#1   AbortUnlock(t1) undo -> rb; word[1]=0
+ 21  t2#1   AbortUnlock(t2) undo -> rb; word[2]=0
+ 22  t1#1   AbortEnd(t1)   top transaction over
+ 23  t1#1   Begin(t1)      top transaction, run
+ 24  t1#1   LoadWord(t1,2) run -> ld_ptr; x=2
+ 25  t2#1   AbortEnd(t2)   top transaction over
+ 26  t2#1   Begin(t2)      top transaction, run
+ 27  t1#1   LoadPtr(t1)    ld_ptr -> ld_again
+ 28  t1#1   LoadAgain(t1)  ld_again -> run; rs=[2: [ver: 0, node: NULL]]
+ 29  t1#1   EndOk(t1,{1})  run -> lk_load; x=1; ws={1}; todo={2}
+ 30  t2#1   LoadWord(t2,1) run -> ld_ptr; x=1
+ 31  t2#1   LoadPtr(t2)    ld_ptr -> ld_again
+ 32  t2#1   LoadAgain(t2)  ld_again -> run; rs={[ver: 0, node: NULL]}
+ 33  t2#1   EndOk(t2,{2})  run -> lk_load; x=2; ws={2}; todo={1}
+ 34  t2#1   LockLoad(t2)   lk_load -> lk_cas
+ 35  t2#1   LockCas(t2)    lk_cas -> clk; held={2}; word[2]=0 locked
+     Back to state 14

@@ -1,0 +1,17 @@
+Invariant NoLostWakeup is violated
+  1  init
+  2  2:       "idle" -> "tk_load"    loc[2].op="try"; loc[2].ret="first"
+  3  1:       "idle" -> "po_take"    loc[1].op="async"; loc[1].ret="first"
+  4  1:    "po_take" -> "tk_load"    loc[1].ret="po_took"
+  5  2:    "tk_load" -> "tk_now"     loc[2].d=1
+  6  1:    "tk_load" -> "tk_now"     loc[1].d=1
+  7  1:     "tk_now" -> "po_took"    loc[1].d=0
+  8  -: now=1
+  9  1:    "po_took" -> "po_disc"
+ 10  1:    "po_disc" -> "po_disc2"
+ 11  2:     "tk_now" -> "tk_swap"    loc[2].n=1
+ 12  2:    "tk_swap" -> "first"      loc[2].d=0; loc[2].n=0; loc[2].msg=1; due=1000; given={1}
+ 13  1:   "po_disc2" -> "po_due"
+ 14  2:      "first" -> "op_end"     loc[2].res="msg"
+ 15  1:     "po_due" -> "pending"
+ 16  2:     "op_end" -> "idle"       loc[2].op="none"; loc[2].ret="none"; loc[2].res="none"; loc[2].msg=NULL

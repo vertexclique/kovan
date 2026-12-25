@@ -1,0 +1,28 @@
+Invariant TailNotBehindHead is violated
+  1  init
+  2  t1:      idle -> pu_tseg   op:=push
+  3  t2:      idle -> pu_tseg   op:=push
+  4  t1:   pu_tseg -> pu_claim  prot[t1]={1}; tail:=1
+  5  t1:  pu_claim -> pu_write  tw[i]=1; tail:=NULL; seg:=1
+  6  t2:   pu_tseg -> pu_claim  prot[t2]={1}; tail:=1
+  7  t2:  pu_claim -> pu_next   tw[i]=2; s:=0; seg:=1
+  8  t2:   pu_next -> pu_link   ncell[2]=[0:F]; nval[2]=[0:TRUE]; nst[2]=priv; nid[2]=1; spare:=2
+  9  t2:   pu_link -> aw_load   bal=1; prot[t2]={1, 2}; nst[2]=linked; nnext[1]=2; seg:=NULL; nxt:=2; to:=fin; at:=1; spare:=NULL
+ 10  t3:      idle -> po_v1     op:=pop
+ 11  t3:     po_v1 -> po_v2     s:=0
+ 12  t3:     po_v2 -> pp_hseg   s:=-1
+ 13  t3:   pp_hseg -> pp_v1     prot[t3]={1}; seg:=1
+ 14  t3:     pp_v1 -> pp_v2     s:=0
+ 15  t3:     pp_v2 -> pp_claim
+ 16  t3:  pp_claim -> pp_take   hw[i]=1; s:=-1
+ 17  t3:   pp_take -> pp_hseg   ncell[1]=[0:T]; prot[t3]={}; seg:=NULL
+ 18  t3:   pp_hseg -> pp_v1     prot[t3]={1}; seg:=1
+ 19  t3:     pp_v1 -> pp_v2     i:=1; s:=0
+ 20  t3:     pp_v2 -> dr_next   i:=0
+ 21  t3:   dr_next -> dw_load   prot[t3]={}; seg:=NULL
+ 22  t3:   dw_load -> dw_cas    w:=[a:0 i:1]
+ 23  t3:    dw_cas -> ch_hseg   hw[a]=1; hw[i]=0; w:=[a:-1 i:0]; s:=-1
+ 24  t3:   ch_hseg -> ch_word   prot[t3]={1}; h:=1
+ 25  t3:   ch_word -> ch_next
+ 26  t3:   ch_next -> ch_hcas   prot[t3]={1, 2}; nxt:=2
+ 27  t3:   ch_hcas -> ch_hseg   prot[t3]={}; nst[1]=retired; hp=2; h:=NULL; nxt:=NULL

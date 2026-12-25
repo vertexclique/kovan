@@ -458,3 +458,161 @@ fn select_passes_on_a_wakeup_it_did_not_use() {
 fn shuttle_channel_select_passes_on_a_wakeup_it_did_not_use() {
     shuttle::check_pct(select_passes_on_a_wakeup_it_did_not_use, WINDOW_RUNS, 3);
 }
+
+/// (m) Three `send_async` and room for three, with no receive until all three
+/// are done: each must finish. A send that loses its reservation to another
+/// sender still has room, and no receive is coming to wake it if it waits
+/// (the hang is shuttle's deadlock detector firing on the join).
+fn send_async_with_room_does_not_wait() {
+    let (tx, rx) = bounded::<u64>(3);
+    let senders: Vec<_> = (0..3u64)
+        .map(|i| {
+            let tx = tx.clone();
+            shuttle::thread::spawn(move || shuttle::future::block_on(tx.send_async(i)))
+        })
+        .collect();
+    for sender in senders {
+        sender.join().unwrap();
+    }
+    let mut got: Vec<u64> = (0..3)
+        .map(|_| rx.try_recv().expect("a sent value is missing"))
+        .collect();
+    got.sort_unstable();
+    assert_eq!(got, [0, 1, 2]);
+}
+
+#[test]
+fn shuttle_channel_send_async_with_room_does_not_wait() {
+    shuttle::check_random(send_async_with_room_does_not_wait, 8000);
+}
+
+/// A fixed seed, so every run takes the same schedules.
+fn check_seeded(case: fn(), schedules: usize) {
+    shuttle::Runner::new(
+        shuttle::scheduler::PctScheduler::new_from_seed(1, 5, schedules),
+        Default::default(),
+    )
+    .run(case);
+}
+
+/// (n) `SENDERS` blocking sends of one value each on a rendezvous, and one
+/// receiver that takes them all: every value is taken, so every send returns.
+/// A handle of each kind lives to the end, so no disconnect wakes a send left
+/// behind (the hang is shuttle's deadlock detector firing on the join).
+fn rendezvous_sends_return<const SENDERS: u32>() {
+    let (tx, rx) = bounded::<u32>(0);
+    let senders: Vec<_> = (0..SENDERS)
+        .map(|v| {
+            let tx = tx.clone();
+            shuttle::thread::spawn(move || tx.send(v))
+        })
+        .collect();
+    let mut got: Vec<_> = (0..SENDERS).map_while(|_| rx.recv()).collect();
+    got.sort_unstable();
+    assert_eq!(got, (0..SENDERS).collect::<Vec<_>>());
+    senders.into_iter().for_each(|s| s.join().unwrap());
+    drop((tx, rx));
+}
+
+/// (o) The same with two `send_async` (`CH_rdv_two`, `CH_mut_rdv_ack_one`).
+fn rendezvous_async_sends_complete() {
+    let (tx, rx) = bounded::<u32>(0);
+    let senders: Vec<_> = [1, 2]
+        .map(|v| {
+            let tx = tx.clone();
+            shuttle::thread::spawn(move || shuttle::future::block_on(tx.send_async(v)))
+        })
+        .into();
+    let mut got = [rx.recv(), rx.recv()];
+    got.sort_unstable();
+    assert_eq!(got, [Some(1), Some(2)]);
+    senders.into_iter().for_each(|s| s.join().unwrap());
+    drop((tx, rx));
+}
+
+/// (p) One sender sends two values and another one: a send can start, and wait,
+/// between a receive's count of the value before it and its wakeup.
+fn rendezvous_sends_return_beside_a_sender_of_two() {
+    let (tx, rx) = bounded::<u32>(0);
+    let senders: Vec<_> = [vec![1, 2], vec![3]]
+        .map(|values| {
+            let tx = tx.clone();
+            shuttle::thread::spawn(move || values.into_iter().for_each(|v| tx.send(v)))
+        })
+        .into();
+    let mut got: Vec<_> = (0..3).map_while(|_| rx.recv()).collect();
+    got.sort_unstable();
+    assert_eq!(got, [1, 2, 3]);
+    senders.into_iter().for_each(|s| s.join().unwrap());
+    drop((tx, rx));
+}
+
+/// A receive woke one send that waited for its value to be taken, the oldest
+/// on the list, which need not be the send whose value it took: that one
+/// stayed parked until another receive or a disconnect.
+#[test]
+fn shuttle_channel_every_rendezvous_send_returns_once_its_value_is_taken() {
+    check_seeded(rendezvous_sends_return::<2>, RENDEZVOUS_RUNS);
+    check_seeded(rendezvous_sends_return::<3>, RENDEZVOUS_RUNS);
+}
+
+#[test]
+fn shuttle_channel_every_rendezvous_send_async_completes_once_its_value_is_taken() {
+    check_seeded(rendezvous_async_sends_complete, RENDEZVOUS_RUNS);
+}
+
+#[test]
+fn shuttle_channel_every_rendezvous_send_returns_beside_a_sender_of_two() {
+    check_seeded(
+        rendezvous_sends_return_beside_a_sender_of_two,
+        RENDEZVOUS_RUNS,
+    );
+}
+
+/// Schedules of each rendezvous case.
+const RENDEZVOUS_RUNS: usize = 20_000;
+
+/// (q) A receive polled once, then awaited (another waker), beside another
+/// receiver. Whatever the other takes is sent once more, so a value for the
+/// awaited receive always comes. A send that notifies between the second
+/// poll's start and its registration wakes the first poll's waker and takes
+/// the entry.
+fn receive_polled_with_another_waker() {
+    use std::future::Future;
+    use std::task::{Context, Waker};
+
+    let (tx, rx) = unbounded::<u32>();
+    let (tx2, rx2) = (tx.clone(), rx.clone());
+    let awaited = shuttle::thread::spawn(move || {
+        let mut receive = Box::pin(rx.recv_async());
+        // A waker nobody listens to: what a poll leaves behind once its
+        // task is polled with another.
+        if receive
+            .as_mut()
+            .poll(&mut Context::from_waker(Waker::noop()))
+            .is_ready()
+        {
+            return;
+        }
+        assert!(shuttle::future::block_on(receive).is_some());
+    });
+    let other = shuttle::thread::spawn(move || rx2.try_recv());
+    let sender = shuttle::thread::spawn(move || tx.send(1));
+    sender.join().unwrap();
+    if other.join().unwrap().is_some() {
+        tx2.send(2);
+    }
+    awaited.join().unwrap();
+    drop(tx2);
+}
+
+/// A notify that came between a poll's start and its registration woke the
+/// waker of the poll before it; with another waker in this poll, the wait
+/// kept no entry and the next value woke nobody.
+#[test]
+fn shuttle_channel_a_receive_polled_with_another_waker_is_woken_by_the_next_value() {
+    check_seeded(receive_polled_with_another_waker, WAKER_RUNS);
+}
+
+/// Schedules of the case of another waker.
+const WAKER_RUNS: usize = 100_000;

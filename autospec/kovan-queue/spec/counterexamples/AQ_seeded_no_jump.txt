@@ -1,0 +1,10 @@
+Invariant PositionsInOrder is violated
+  1  init
+  2  t1:      idle -> pu_tail
+  3  t1:   pu_tail -> pu_stamp  pos:=28
+  4  t1:  pu_stamp -> pu_cas
+  5  t1:    pu_cas -> pu_val    tail=29; np=1
+  6  t2:      idle -> pu_tail
+  7  t2:   pu_tail -> pu_stamp  pos:=29
+  8  t2:  pu_stamp -> pu_cas
+  9  t2:    pu_cas -> pu_val    tail=30; np=2; saw[t1]={full}; saw[t2]={full}; n:=1

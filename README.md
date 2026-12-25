@@ -229,6 +229,74 @@ so there is no contention to remove and lock-free machinery buys nothing there.
 The reason to support the target is portability: one code path that compiles
 everywhere, instead of a second implementation to keep in step.
 
+### Without `std`
+
+`kovan` builds for targets that have no standard library, with its `no-std`
+feature on and its default features off. It needs an allocator and atomics
+that compare and swap at pointer width (`thumbv6m` has none and is not
+supported).
+
+```toml
+kovan = { version = "0.2.7", default-features = false, features = ["no-std"] }
+```
+
+`std` is on by default, and it wins: a manifest that only turns the default
+features off, and a program in which any crate turns `std` on, get the build
+with the standard library. So a crate that builds on 0.2.6 builds on 0.2.7
+with no change.
+
+`std` gives kovan a place for each thread's state and the moment a thread
+ends. Without it the program gives both, in one line and one call:
+
+```rust
+// One state for each task of the kernel, found by the task's number.
+static TASKS: [kovan::Local; 8] = [const { kovan::Local::new() }; 8];
+
+// SAFETY: a task keeps its number for its whole life, and no two share one.
+kovan::local!(unsafe &TASKS[task_number()], yield: task_yield);
+
+fn task_main() {
+    // ... any use of kovan ...
+    kovan::Local::exit(); // before the task ends
+}
+```
+
+- A program with one thread writes neither: `features = ["single-thread"]`.
+  Only the final program turns it on, since it is unsound with a second thread
+  or an interrupt handler that calls kovan.
+- A program that has no `kovan::local!` line does not link: the symbol
+  `_kovan_local` is missing.
+- With `std` the same lines build and name nothing, so one source serves both.
+- After `kovan::Local::exit()` a `Local` is as a new one, so a kernel that
+  reuses a task's slot gives the same `Local` to the next task. A thread that
+  calls kovan again after its exit calls `Local::exit()` again before it ends.
+- `yield:` is what a thread runs while it waits for another one; without it a
+  wait is a spin hint.
+- A destructor that panics while kovan frees its value ends the program.
+- On targets without 64-bit atomics (`thumbv7em`, `riscv32imac`) the 64-bit
+  and 128-bit words come from `portable-atomic`, which takes a lock for each
+  operation. Where tasks of different priority share one core, turn on the
+  `portable-atomic` feature that fits the program (`critical-section` or
+  `unsafe-assume-single-core`), or a task that interrupts the holder of that
+  lock waits for it for good.
+
+The crates on top build the same way, each with
+`default-features = false, features = ["no-std"]`:
+
+| Crate | Without `std` | The program adds |
+|-------|---------------|------------------|
+| `kovan-map` | both maps, every constructor, the same hashing | nothing |
+| `kovan-stm` | everything | nothing |
+| `kovan-queue` | everything but `Disruptor::start`, which spawns threads; `Disruptor::start_with` hands each handler's loop to a task or thread the program spawns | nothing |
+| `kovan-channel` | everything; a blocking call looks, runs `yield:` and looks again in place of parking | `kovan_channel::clock!(f)` if it uses `after`, `tick` or `Instant::now()`: `f` gives the time since a fixed point |
+| `kovan-mvcc` | needs `std` | |
+
+Wherever one of them waits for another thread, it runs `yield:`.
+
+CI builds each of them for `x86_64-unknown-none` and `thumbv7em-none-eabihf`,
+and runs each crate's whole test suite through the std-free paths
+(`.github/workflows/no-std.sh`).
+
 ### Per-crate wasm support
 
 There is **no `wasm` feature**. Everything is selected by
@@ -257,7 +325,7 @@ why, rather than shipping a test that asserts nothing.
 | --- | --- | --- |
 | `x86_64` | Full workspace suite (native DCAS path) | 544 |
 | `i686` | Full workspace suite at 32-bit: real threads on the seqlock fallback | 544 |
-| `wasm32-unknown-unknown` | Build (incl. `--no-default-features`), clippy, **and runs** the wasm suites via `wasm-bindgen-test` | 213 |
+| `wasm32-unknown-unknown` | Build (incl. `--no-default-features --features no-std`), clippy, **and runs** the wasm suites via `wasm-bindgen-test` | 213 |
 | `wasm32-wasip1` | Build, clippy, **and runs** the wasm suites under `wasmtime` | 212 |
 
 The `i686` job is the strongest evidence for the width logic: it is the only
@@ -276,6 +344,15 @@ Test targets are discovered from `cargo metadata` by
 automatically, so adding a suite needs no CI change. That script also fails the
 build if any test binary registers **zero** tests, since a binary that runs
 nothing still exits 0 and would otherwise read as a pass.
+
+## Property tests
+
+[`pbt/ephyra`](pbt/ephyra) checks every crate on generated inputs with
+[ephyra](https://crates.io/crates/ephyra): each structure against a plain model of it, one
+operation after another and from several threads at once. Every value handed to a structure is
+counted (dropped once, never read after its drop), and every allocation arrives filled with a
+pattern, so nothing passes on memory that happens to read as zero. CI runs them, and `just pbt`
+runs them locally. [`pbt/ephyra/README.md`](pbt/ephyra/README.md) lists the properties.
 
 ## Proofs
 

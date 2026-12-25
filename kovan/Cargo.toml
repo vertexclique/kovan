@@ -20,8 +20,24 @@ path = "src/lib.rs"
 
 [features]
 default = ["std"]
-std = []          # Enable std-dependent features.
-nightly = []      # Enable nightly-only optimizations.
+# The thread's state in a thread-local of the standard library, and its exit
+# run when the thread ends. On by default, and the build every manifest gets
+# that does not ask for `no-std`, `default-features = false` included.
+std = []
+# Builds without the standard library, for targets that have none: with
+# `default-features = false, features = ["no-std"]`. The program names each
+# thread's state with `kovan::local!`, or turns `single-thread` on. `std`
+# wins: if anything in the build turns `std` on, kovan is built with it.
+no-std = []
+# A `#[thread_local]` static for the thread's state, on a nightly compiler
+# (with `std`).
+nightly = []
+# For a program without `std` that has one thread: kovan keeps the only
+# thread's state itself and no `kovan::local!` line is needed. Only the final
+# program turns it on, never a library: with a second thread, or an interrupt
+# handler that calls kovan, it is unsound. Turns `no-std` on; no effect with
+# `std`.
+single-thread = ["no-std"]
 # Keeps the memory of freed nodes in a per-thread magazine cache of their
 # size class, for the next node of that size (see the crate docs). Off by
 # default; every kovan crate has a `recycle` feature that turns it on.
@@ -31,7 +47,7 @@ recycle = ["std"]
 # shuttle's scheduler gets a yield point at every pointer load/store/CAS.
 # Dev/test only (`shuttle` is an optional dependency): zero cost unless a
 # crate explicitly opts in for its shuttle test binary.
-shuttle = ["dep:shuttle"]
+shuttle = ["std", "dep:shuttle"]
 
 [dependencies]
 once_cell = { version = "1.21", default-features = false, features = ["alloc"] }
@@ -78,6 +94,13 @@ harness = false
 # top-level tests/*.rs files, not subdirectories, so each target below is
 # registered explicitly. The tests/*.rs originals are untouched and remain
 # the real concurrency coverage on native.
+# One thread and no test harness, which starts a thread a test (see the file).
+[[test]]
+name = "single_thread"
+path = "tests/single_thread.rs"
+harness = false
+required-features = ["single-thread"]
+
 [[test]]
 name = "wasm_atom"
 path = "tests/wasm/atom.rs"

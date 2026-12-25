@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "id": "D-4",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-mvcc-db65b61",
+  "source_revision": "a1aa601c2fa44ac73de4c68e1274a179233c03f0",
+  "reusable": true,
+  "title": "With external apply, a collection at gc_watermark() removes the version a pinned reader needs",
+  "cause": "gc_watermark is the least start_ts of the active registry; a reader pinned by safe_read_ts below an in-flight writer reads below its own start_ts, and commit() has already taken that writer out of the active registry.",
+  "trigger": "External apply is on; a writer's commit() returned and mark_txn_applied has not been called; a reader asks for its horizon; a collection runs at gc_watermark().",
+  "consequence": "The reader finds no value, or a missing version, for a key that has one at its horizon.",
+  "sites": [
+    "kovan-mvcc/src/percolator.rs:KovanMVCC::gc_watermark",
+    "kovan-mvcc/src/percolator.rs:KovanMVCC::safe_read_ts",
+    "kovan-mvcc/src/percolator.rs:Txn::commit"
+  ],
+  "actions": [
+    "CmUnreg",
+    "SrWalk",
+    "GcLoad",
+    "GcWalk",
+    "GcMark",
+    "GcWrites"
+  ],
+  "invariants": [
+    "HorizonKept"
+  ],
+  "premises": [
+    "The embedder registers the writer, applies and marks it as the registry's document asks.",
+    "The reader is a registered transaction for the whole time."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    pub fn commit(mut self) -> Result<u64, MvccError> {",
+      "end": "    fn prewrite(&mut self, primary_key: &[u8]) -> Result<(), MvccError> {",
+      "sha256": "5f4698283af34c5cbd285addc5b8fe2cc2141f76d271c98867774efd39b56c1d"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    pub fn mark_txn_applied(&self, txn_id: u128) {",
+      "end": "    /// Get a reference to the timestamp oracle.",
+      "sha256": "b328539600f7ae79f86f4f0fca748b96385cd4655c6227413f109ef2f5e0377c"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/storage.rs",
+      "start": "    fn gc_writes(&self, key: &[u8], watermark: u64) -> usize {",
+      "end": "        remove_below(&mut map_mutex.lock(), keep_start)",
+      "sha256": "8ef69a0a9ca9133ccc26be6c8239a26193e921bbfa7a14b570c7cb4791ee45a7"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_state.tla",
+      "sha256": "05c473c0c49d6e1110f308a2444f3813795062bf9aed491a7995d926f519c7d3"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_txn.tla",
+      "sha256": "1e111b5325b5902e1e0f28196639b367c45415b23366cbb4854b7e44a5388288"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_env.tla",
+      "sha256": "7eee3d5a938a57af1b3948d05c7ab8c104ca36106d4b312552842fb24529975c"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla",
+      "sha256": "36b72a766f2783147273fd3583d905b21f54bfa7d7f26677d78389d727b971e5"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla",
+      "sha256": "d390ffdc5763d943a7c498f5d1282c2c33e9718a2c515afa1b1fd46b3c88aa01"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_horizon.cfg",
+      "sha256": "82efd8b25d8893df6de4de210c5d27587e078a6d56a9a3b4480f631d84723238"
+    },
+    {
+      "root": "work",
+      "path": "spec/counterexamples/MC_hunt_horizon.txt",
+      "sha256": "f565ad8eded5fa526dd17cac48692f24ac17be9e0fb69036ecd433ab41bcafc0"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmed-bugs.md",
+      "path": "spec/persistent-findings/evidence/D-4/confirmed-bugs.md",
+      "sha256": "c58bb937a41c0e5e511244b96eb8db522f89fadb874eac325663881663b2b471"
+    },
+    {
+      "original": "repro/src/lib.rs",
+      "path": "spec/persistent-findings/evidence/D-4/repro/src/lib.rs",
+      "sha256": "fceb0ee941751af833fad074df9ee536c1ffc35b6cb5a9a5922b34076fdcaf95"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-4/repro/tests/common/mod.rs",
+      "sha256": "c740851dd985df86af93dccc15ef83db57dbd4b35d71b227c746a924241e7945"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-4/repro/results/tally.txt",
+      "sha256": "bc36c61a8b58e84b8332a7c3a5db7ffc3c8ad06453479319214ce10f909b42f5"
+    },
+    {
+      "original": "repro/tests/test_bug4_horizon_collected.rs",
+      "path": "spec/persistent-findings/evidence/D-4/repro/tests/test_bug4_horizon_collected.rs",
+      "sha256": "8eedbc75ec7bb3f881ab0d51c0578ea07e8a8afad9c1ef83d2194f5ceb71f5c7"
+    },
+    {
+      "original": "repro/tests/controls.rs",
+      "path": "spec/persistent-findings/evidence/D-4/repro/tests/controls.rs",
+      "sha256": "6629337f5da59d6d9b28a684f7f804b8407d9ed31811174e69fc60af8c65aab6"
+    }
+  ]
+}

@@ -14,10 +14,10 @@
 //! breaks both.
 
 use super::node::{FROZEN, Node, is_frozen, is_held, is_marked, ptr, with, word};
-use super::table::TableRef;
+use super::table::{TableProxy, TableRef};
 use super::{HashMap, MIN_CAPACITY};
-use crate::MaybeSend;
-use crate::sync::spin_hint;
+use crate::sync::{Latch, spin_hint};
+use crate::{MaybeSend, Resize};
 use core::hash::{BuildHasher, Hash};
 use core::sync::atomic::Ordering;
 use kovan::{Atomic, Guard, Shared, alloc_node, pin, retire_node};
@@ -39,9 +39,9 @@ where
         }
     }
 
-    /// Resize the table to `new_capacity` buckets (the single resizer wins; a call that finds
-    /// the latch taken returns at once).
-    pub(super) fn try_resize(&self, new_capacity: usize) {
+    /// Resize the table as `request` asks (the single resizer wins; a call that finds the latch
+    /// taken returns at once, and so does a request for a table replaced since).
+    pub(super) fn try_resize(&self, request: Resize) {
         if self
             .resizing
             .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
@@ -49,31 +49,50 @@ where
         {
             return;
         }
-        let new_capacity = new_capacity
-            .next_power_of_two()
-            .max(MIN_CAPACITY)
-            .max(self.floor);
+        // The writer that asks for a resize dropped its guard, so after its thread's exit the
+        // pin below claims a thread ID anew, and panics with none left.
+        let latch = Latch(&self.resizing);
+        let new_capacity = crate::buckets_for(request.to, MIN_CAPACITY).max(self.floor);
         let guard = pin();
         let old = self.table_ref(&guard);
-        if old.capacity() != new_capacity {
-            let new = TableRef::alloc(new_capacity);
-            // A `K::clone` or `V::clone` that panics in the migration unwinds through this,
-            // which undoes it (see `Undo`): the old table stays current and every writer goes
-            // on, where the latch held for good would have stopped them all.
-            let undo = Undo {
-                old,
-                new,
-                guard: &guard,
-                latch: &self.resizing,
-            };
-            let copied = Self::migrate(old, Some(new), &guard);
-            core::mem::forget(undo);
-            // Relaxed: the table's publication below releases it.
-            new.count().store(copied as isize, Ordering::Relaxed);
-            self.publish(old, new);
+        if old.capacity() != request.from || old.capacity() == new_capacity {
+            return self.finish_resize(latch, None, guard);
+        }
+        let new = TableRef::alloc(new_capacity);
+        // A `K::clone` or `V::clone` that panics in the migration unwinds through this,
+        // which undoes it (see `Undo`): the old table stays current and every writer goes
+        // on, where the latch held for good would have stopped them all.
+        let undo = Undo {
+            old,
+            guard: &guard,
+            latch,
+            new: Unpublished(new),
+        };
+        let copied = Self::migrate(old, Some(new), &guard);
+        let (latch, new) = undo.finish();
+        // Relaxed: the table's publication below releases it.
+        new.count().store(copied as isize, Ordering::Relaxed);
+        let replaced = self.publish(old, new);
+        self.finish_resize(latch, Some(replaced), guard);
+    }
+
+    /// The end of a resize and of a clear: the latch let go, then the replaced table retired
+    /// and the guard dropped. In that order: a retire and a guard's drop may free what was
+    /// retired and so run a destructor, and one that writes to this map waits for the latch.
+    fn finish_resize(
+        &self,
+        latch: Latch<'_>,
+        replaced: Option<*mut TableProxy<K, V>>,
+        guard: Guard,
+    ) {
+        drop(latch);
+        if let Some(replaced) = replaced {
+            // SAFETY: the old table is unreachable from the map since `publish`; kovan frees
+            // it (and the nodes its frozen chains hold) once no guard that loaded it remains.
+            // TableProxy is #[repr(C)] with its RetiredNode at offset 0.
+            unsafe { retire_node(replaced) };
         }
         drop(guard);
-        self.resizing.store(false, Ordering::Release);
     }
 
     /// Clears the map, removing all key-value pairs.
@@ -88,12 +107,12 @@ where
         {
             spin_hint();
         }
+        let latch = Latch(&self.resizing);
         let guard = pin();
         let old = self.table_ref(&guard);
         Self::migrate(old, None, &guard);
-        self.publish(old, TableRef::alloc(old.capacity()));
-        drop(guard);
-        self.resizing.store(false, Ordering::Release);
+        let replaced = self.publish(old, TableRef::alloc(old.capacity()));
+        self.finish_resize(latch, Some(replaced), guard);
     }
 
     /// Freeze `link` and return its frozen word. A held link is waited for: only its holder
@@ -160,35 +179,53 @@ where
         copied
     }
 
-    /// Make `new` the current table and retire `old`, every link of which is frozen.
-    fn publish(&self, old: TableRef<K, V>, new: TableRef<K, V>) {
+    /// Make `new` the current table and answer `old`, every link of which is frozen: no longer
+    /// reachable from the map, and for `finish_resize` to retire.
+    #[must_use = "the replaced table is retired by `finish_resize`, after the latch"]
+    fn publish(&self, old: TableRef<K, V>, new: TableRef<K, V>) -> *mut TableProxy<K, V> {
         // Release: a thread that acquires the new table sees its buckets, nodes and count.
         // SAFETY: `new` is a live table allocation.
         self.table
             .store(unsafe { Shared::from_raw(new.as_raw()) }, Ordering::Release);
-        // SAFETY: the old table is unreachable from the map now; kovan frees it (and the nodes
-        // its frozen chains hold) once no guard that loaded it remains. TableProxy is
-        // #[repr(C)] with its RetiredNode at offset 0.
-        unsafe { retire_node(old.take_proxy()) };
+        old.take_proxy()
+    }
+}
+
+/// A table no other thread ever saw: freed, with the copies it holds, when this drops.
+struct Unpublished<K: 'static, V: 'static>(TableRef<K, V>);
+
+impl<K: 'static, V: 'static> Drop for Unpublished<K, V> {
+    fn drop(&mut self) {
+        // SAFETY: never published, so this thread alone reaches it and its copies.
+        unsafe { self.0.free() };
     }
 }
 
 /// Undoes a migration that unwinds (a clone of a key or value panicked in it): the links it
-/// froze in the old table thawed, the new table (no other thread ever saw it) freed with the
-/// copies made so far, and the latch let go, so the map goes on with its old table.
-struct Undo<'a, K: 'static, V: 'static> {
+/// froze in the old table thawed, the latch let go, and then the new table (no other thread
+/// ever saw it) freed with the copies made so far, so the map goes on with its old table.
+struct Undo<'a, 'm, K: 'static, V: 'static> {
     old: TableRef<K, V>,
-    new: TableRef<K, V>,
     guard: &'a Guard,
-    latch: &'a crate::sync::AtomicBool,
+    /// Let go after the links are thawed, as a field drops after its struct's `drop`.
+    latch: Latch<'m>,
+    /// Freed after the latch, as a field declared after it: a destructor of a copy may write
+    /// to the map.
+    new: Unpublished<K, V>,
 }
 
-impl<K: 'static, V: 'static> Drop for Undo<'_, K, V> {
+impl<'m, K, V> Undo<'_, 'm, K, V> {
+    /// The latch and the new table of a migration that finished: nothing is undone.
+    fn finish(self) -> (Latch<'m>, TableRef<K, V>) {
+        let me = core::mem::ManuallyDrop::new(self);
+        // SAFETY: `me` is never dropped, so the latch moves out once.
+        (unsafe { core::ptr::read(&me.latch) }, me.new.0)
+    }
+}
+
+impl<K: 'static, V: 'static> Drop for Undo<'_, '_, K, V> {
     fn drop(&mut self) {
         thaw_links(self.old, self.guard);
-        // SAFETY: never published, so this thread alone reaches it and its copies.
-        unsafe { self.new.free() };
-        self.latch.store(false, Ordering::Release);
     }
 }
 

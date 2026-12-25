@@ -1,0 +1,15 @@
+Invariant NoLostWakeup is violated
+  1  init
+  2  p1:      idle -> pn_claim
+  3  p1:  pn_claim -> pn_list   claim=0
+  4  p1:   pn_list -> pn_gate
+  5  p1:   pn_gate -> pn_gate   k:=2; min:=-1
+  6  p1:   pn_gate -> pn_write  k:=1; min:=1000
+  7  p1:  pn_write -> pn_pub    slot[0]=0
+  8  c1:  wb_first -> wb_lock
+  9  c1:   wb_lock -> wb_cond   mutex=c1
+ 10  c1:   wb_cond -> wb_alert
+ 11  p1:    pn_pub -> sg_notify cursor=0; published={0}
+ 12  p1: sg_notify -> idle
+ 13  c1:  wb_alert -> wb_sleep
+ 14  c1:  wb_sleep -> wb_asleep asleep={c1}; mutex=NONE

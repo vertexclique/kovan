@@ -1,0 +1,16 @@
+Invariant NodesKnown is violated
+  1  init
+  2  t2#1   Begin(t2)      idle -> run
+  3  t1#1   Begin(t1)      idle -> run
+  4  t1#1   EndOk(t1,{2})  run -> lk_load; x=2; ws={2}
+  5  t1#1   LockLoad(t1)   lk_load -> lk_cas
+  6  t1#1   LockCas(t1)    lk_cas -> clk; held={2}; word[2]=0 locked
+  7  t1#1   ClockBump(t1)  clk -> swap; x=2; wv=1; clock=1
+  8  t1#1   Swap(t1)       swap -> unlock; node[2]=t1#1
+  9  t2#1   EndOk(t2,{2})  run -> lk_load; x=2; ws={2}
+ 10  t1#1   Unlock(t1)     unlock -> idle; word[2]=1
+ 11  t2#1   LockLoad(t2)   lk_load -> lk_cas; word[2] read as 0, an old value (1 of 3)
+ 12  t2#1   LockCas(t2)    seen=1
+ 13  t2#1   LockCas(t2)    lk_cas -> clk; held={2}; word[2]=1 locked
+ 14  t2#1   ClockBump(t2)  clk -> swap; x=2; wv=2; clock=2
+ 15  t2#1   Swap(t2)       swap -> unlock; node[2]=t2#1; *** a node was retired before it was known

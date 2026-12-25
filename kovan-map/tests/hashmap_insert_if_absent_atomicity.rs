@@ -10,6 +10,10 @@
 //! re-validates after a table swap must not be double-counted as a win
 //! when another caller's entry landed in the new table first.
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 use kovan_map::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};

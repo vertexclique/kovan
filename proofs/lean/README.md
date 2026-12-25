@@ -91,10 +91,11 @@ without a pin. B has no tid, and the values wait in its batch.
    a value, and places the batch, padded with fillers so that it is always placed; with nothing
    to do it still returns at once and claims nothing. B's exit, finding no tid and a value in
    its batch, claims a tid and runs the exit every thread runs: leave the slot, place what it
-   holds, release the tid. Both place again while the destructors they ran retired.
-3. So, whatever B does (retire, flush, pin, then exit) and whatever happens to each retire's
-   submission, every value B retired is submitted once B has exited, and every flush B makes
-   before its exit, and its exit, leaves its batch empty.
+   holds, release the tid. Both place again while the destructors they ran retired. When every
+   tid is in use the claim finds none, and both place the batch without one.
+3. So, whatever B does (retire, flush, pin, then exit) and whatever happens to each claim of a
+   tid and to each retire's submission, every value B retired is submitted once B has exited,
+   and every flush B makes before its exit, and its exit, leaves its batch empty.
 
 `Kovan/FlushExit.lean` proves steps 2 and 3 for the code as it is now, and shows step 1 for
 the old rules: with the old exit, a thread that retires one value and exits keeps it nowhere;
@@ -324,9 +325,11 @@ for each statement. Every theorem rests only on Lean's own axioms (`propext`, `Q
 `Kovan/FlushExit.lean`, a model of `kovan/src/guard.rs` (`Handle::flush`, `Handle::cleanup`,
 `Handle::place_all`, `retire`, `pin`): the start of each of flush and exit is a function of what
 the handle tells it (a tid or not, an empty batch or not, the exit still to run or not, inside a
-reclamation or not); a run is one thread's retires, flushes, pins and exit, each retire's
-submission placed or not as the run chooses, each flush and the exit placing everything (the
-padded placement, `Kovan/Leave.lean`) together with what their destructors retire.
+reclamation or not); a run is one thread's retires, flushes, pins and exit, each claim of a tid
+finding one or not and each retire's submission placed or not as the run chooses, each flush and
+the exit placing everything (the padded placement, `Kovan/Leave.lean`) together with what their
+destructors retire. Guards are not modelled: the exit is the one a thread runs with no guard
+live (`../tla/reclaim` checks an exit that finds one, `RC_exit_held` and the rows beside it).
 
 | theorem | what it says |
 |---------|--------------|
@@ -337,7 +340,7 @@ padded placement, `Kovan/Leave.lean`) together with what their destructors retir
 | `exit_returns_iff`, `exit_claims_iff`, `exit_runs_iff` | the exit returns at once exactly with no tid and an empty batch, claims a tid exactly with no tid and a value in its batch, and runs exactly with a tid |
 | `leak_free` | once the thread has exited, every value it retired, over any run, is submitted |
 | `retired_is_kept` | every value the thread retires before its exit is submitted once it has exited |
-| `flush_leaves_nothing` | a flush made before the exit leaves the batch empty, whatever the destructors it ran retired |
+| `flush_leaves_nothing` | a flush made before the exit leaves the batch empty, whatever the destructors it ran retired and whether or not it found a tid |
 | `exit_empties` | the exit leaves the batch empty, whatever the destructors it ran retired |
 | `old_exit_loses` | with the exit as it was before 0.2.1, a thread that retires one value and exits keeps it nowhere |
 | `old_flush_keeps` | with the placement as it was before 0.2.4, a flush whose batch could not be placed returned holding it |
@@ -549,7 +552,7 @@ the count's `AcqRel` decrements.
 
 `Kovan/Ordering/ThreadCount.lean`, the thread count against a new thread's claim under the C11
 rules (`kovan/src/guard.rs` `try_retire`'s scan and its read of `max_threads`, `kovan/src/slot.rs`
-`ASMRState::alloc_tid`): the new thread's claim of its ID, activation, fence or not, and load of
+`ASMRState::try_alloc_tid`): the new thread's claim of its ID, activation, fence or not, and load of
 the pointer; the writer's swap, fence and read of the thread count, before or after the fence;
 "both miss" is the count reading a value older than the claim and the load reading the old
 pointer.

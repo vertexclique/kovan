@@ -1,0 +1,33 @@
+{
+  "id": "STM-5",
+  "title": "A commit hook that panics drops the hooks after it, although the transaction has committed",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "cause": "The loop that runs the commit hooks is left by the panic, and the vector's iterator drops the rest.",
+  "trigger": "A commit hook panics and another one was registered after it.",
+  "consequence": "The transaction has committed, the later hooks never run, and the caller gets a panic in place of the result.",
+  "sites": [
+    "kovan-stm/src/transaction.rs:Transaction::commit"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "on_commit is documented to run a side-effect if the transaction commits."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-stm/src/transaction.rs",
+      "start": "        // Run post-commit hooks",
+      "end": "mod tests {"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/tests/test_bug5_hook_that_panics.rs",
+    "repro/tests/control_ends_of_a_transaction.rs",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt"
+  ]
+}

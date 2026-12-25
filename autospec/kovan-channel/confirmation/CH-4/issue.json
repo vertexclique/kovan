@@ -1,0 +1,46 @@
+{
+  "id": "CH-4",
+  "title": "An awaited timeout or tick wakes only the waker of its first poll",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "The future remembers the due time it handed the runtime's timer, not the waker.",
+  "trigger": "recv_async on after or tick with a timer installed, polled twice before the due time with different wakers",
+  "consequence": "A poll with another waker before the due time schedules nothing, and the timer wakes the first waker only.",
+  "sites": [
+    "kovan-channel/src/flavors/bounded.rs:709-711",
+    "kovan-channel/src/flavors/bounded.rs:732-737"
+  ],
+  "actions": [],
+  "invariants": [
+    "NoLostWakeup"
+  ],
+  "premises": [
+    "scheduled holds the due time and not the waker"
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-channel/src/flavors/bounded.rs"
+    },
+    {
+      "root": "work",
+      "path": "spec/clock.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/clock_hunt_new_waker.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/clock_fix_new_waker.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/tests/test_bug4_clock_keeps_the_first_waker.rs",
+    "spec/counterexamples/clock_hunt_new_waker.txt",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt"
+  ]
+}

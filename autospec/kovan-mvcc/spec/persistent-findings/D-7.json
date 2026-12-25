@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "id": "D-7",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "origin_run": "kovan-mvcc-db65b61",
+  "source_revision": "a1aa601c2fa44ac73de4c68e1274a179233c03f0",
+  "reusable": true,
+  "title": "Rollback records above a key's latest commit are never collected",
+  "cause": "gc_writes removes what lies below the latest commit at or below the watermark; Rollback records above it stay, and all of them when the key was never committed.",
+  "trigger": "Serializable transactions that write a key are refused at validation again and again, while the key is seldom or never committed.",
+  "consequence": "Memory and the time of every read of the key grow with the number of refused commits, for good.",
+  "sites": [
+    "kovan-mvcc/src/storage.rs:InMemoryStorage::gc_writes",
+    "kovan-mvcc/src/storage.rs:InMemoryStorage::get_latest_commit",
+    "kovan-mvcc/src/percolator.rs:Txn::rollback"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "The trait's document: gc_writes removes write records with commit_ts < watermark, keeping the latest visible version. A Rollback record is no version."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    fn rollback(&self) {",
+      "end": "            self.active_txns.unregister(self.txn_id);",
+      "sha256": "2e8d4082cc58c1fd833ef740f1fe89071343617b19bcc6aa6313b1d1caeadec6"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/storage.rs",
+      "start": "    fn gc_writes(&self, key: &[u8], watermark: u64) -> usize {",
+      "end": "        remove_below(&mut map_mutex.lock(), keep_start)",
+      "sha256": "8ef69a0a9ca9133ccc26be6c8239a26193e921bbfa7a14b570c7cb4791ee45a7"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/storage.rs",
+      "start": "    fn get_latest_commit(&self, key: &[u8], ts: u64) -> Option<(u64, WriteInfo)> {",
+      "end": "    fn put_data(&self, key: &[u8], start_ts: u64, value: Value) {",
+      "sha256": "ce6aca65d7d205e1e870c6d909d6971bd9da80ca1b904bf1fa58bf809f7db4bb"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmed-bugs.md",
+      "path": "spec/persistent-findings/evidence/D-7/confirmed-bugs.md",
+      "sha256": "c58bb937a41c0e5e511244b96eb8db522f89fadb874eac325663881663b2b471"
+    },
+    {
+      "original": "repro/src/lib.rs",
+      "path": "spec/persistent-findings/evidence/D-7/repro/src/lib.rs",
+      "sha256": "fceb0ee941751af833fad074df9ee536c1ffc35b6cb5a9a5922b34076fdcaf95"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-7/repro/tests/common/mod.rs",
+      "sha256": "c740851dd985df86af93dccc15ef83db57dbd4b35d71b227c746a924241e7945"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-7/repro/results/tally.txt",
+      "sha256": "bc36c61a8b58e84b8332a7c3a5db7ffc3c8ad06453479319214ce10f909b42f5"
+    },
+    {
+      "original": "repro/tests/test_bug7_rollback_records_stay.rs",
+      "path": "spec/persistent-findings/evidence/D-7/repro/tests/test_bug7_rollback_records_stay.rs",
+      "sha256": "8c17e62b9f151221d748b300e923663cbec59206406c8655a45bd8c00fc47f12"
+    },
+    {
+      "original": "repro/tests/controls.rs",
+      "path": "spec/persistent-findings/evidence/D-7/repro/tests/controls.rs",
+      "sha256": "6629337f5da59d6d9b28a684f7f804b8407d9ed31811174e69fc60af8c65aab6"
+    }
+  ]
+}

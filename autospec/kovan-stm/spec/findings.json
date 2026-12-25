@@ -1,0 +1,66 @@
+{
+  "schema_version": "2",
+  "system": "kovan-stm",
+  "generated_by": "validation-workflow",
+  "workflow_complete": true,
+  "findings": [
+    {
+      "id": "STM-1",
+      "title": "A destructor's transaction waits for the commit it runs in",
+      "source": "model-checking",
+      "scenario": "3. User code that runs while a commit holds its locks",
+      "invariant": "NoSelfDeadlock, Terminates",
+      "config": "MC_hunt_dtor_in_commit.cfg, MC_hunt_dtor_in_commit_live.cfg",
+      "counterexample": "spec/counterexamples/MC_hunt_dtor_in_commit.txt, spec/counterexamples/MC_hunt_dtor_in_commit_live.txt",
+      "affected_code": [
+        "kovan-stm/src/transaction.rs:67-83",
+        "kovan-stm/src/transaction.rs:357-359",
+        "kovan-stm/src/lib.rs:124-179"
+      ],
+      "summary": "A commit retires a replaced node before it unlocks the variable, inside the loop over its write set. kovan may run destructors inside that retire. A destructor that starts a transaction on a variable the commit still has locked is retried for good, because the thread that would unlock it is its own. Every other transaction on those variables is retried for good too."
+    },
+    {
+      "id": "STM-2",
+      "title": "A panic that leaves a retire leaves locks behind",
+      "source": "model-checking",
+      "scenario": "3. User code that runs while a commit holds its locks",
+      "invariant": "LockOwned",
+      "config": "MC_hunt_dtor_panic.cfg",
+      "counterexample": "spec/counterexamples/MC_hunt_dtor_panic.txt",
+      "affected_code": [
+        "kovan-stm/src/transaction.rs:67-83",
+        "kovan-stm/src/transaction.rs:357-359"
+      ],
+      "summary": "A panic can leave a retire inside a commit: a panicking destructor when kovan is built without std, or a retire that finds no thread ID. Nothing in the publishing loop runs when it passes. The attempt ends with lock bits set that nobody clears and with part of the write set published."
+    },
+    {
+      "id": "STM-3",
+      "title": "Two engines on one variable",
+      "source": "model-checking",
+      "scenario": "5. One variable, two engines",
+      "invariant": "NoLostUpdate, Serializable, AbortHasCause",
+      "config": "MC_hunt_engines_update.cfg, MC_hunt_engines_snapshot.cfg, MC_hunt_engines_stuck.cfg",
+      "counterexample": "spec/counterexamples/MC_hunt_engines_update.txt, spec/counterexamples/MC_hunt_engines_snapshot.txt, spec/counterexamples/MC_hunt_engines_stuck.txt",
+      "affected_code": [
+        "kovan-stm/src/transaction.rs:195",
+        "kovan-stm/src/transaction.rs:301",
+        "kovan-stm/src/transaction.rs:343",
+        "kovan-stm/src/var.rs:24-33"
+      ],
+      "summary": "A version is a number of one engine's clock, and a variable does not record which engine gave it. With transactions of two engines on one variable, versions of one clock are compared with the other's. A store is then lost, a committed transaction has read a torn state, or a transaction with nobody beside it is refused for good."
+    },
+    {
+      "id": "STM-4",
+      "title": "A transaction inside a closure undoes the one it runs in",
+      "source": "model-checking",
+      "scenario": "4. A transaction inside a closure",
+      "invariant": "NoSelfDoom, Terminates",
+      "config": "MC_hunt_nested.cfg, MC_hunt_nested_live.cfg",
+      "counterexample": "spec/counterexamples/MC_hunt_nested.txt, spec/counterexamples/MC_hunt_nested_live.txt",
+      "affected_code": [
+        "kovan-stm/src/lib.rs:115-180"
+      ],
+      "summary": "try_atomically does not know that the thread is inside a transaction, so one that a closure starts is independent of the one around it. When it stores what the outer one reads, its commit is a conflicting commit for the outer one. Every attempt of the outer one starts it again, so the outer one never commits and the inner effect is repeated."
+    }
+  ]
+}

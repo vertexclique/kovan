@@ -1,0 +1,32 @@
+{
+  "id": "D-10",
+  "title": "Dropping a SegQueue on a thread that gets no thread ID panics and leaks what is left in it",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "cause": "The drop pins to read two pointers that nobody else can reach any more.",
+  "trigger": "A SegQueue is dropped on a thread without a thread ID while all 65,536 IDs are in use.",
+  "consequence": "The drop panics; the values left in the queue are never dropped and its segments never freed.",
+  "sites": [
+    "kovan-queue/src/seg_queue.rs:SegQueue::drop"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "pin panics when no thread ID is left.",
+    "kovan's Atomic has no read without a guard in its public API."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-queue/src/seg_queue.rs",
+      "start": "impl<T> Drop for SegQueue<T> {",
+      "end": "            unsafe { free_segment::<T>(seg.cast()) };"
+    }
+  ],
+  "evidence": [
+    "confirmation/D-10/investigation.md",
+    "repro/results/tally.txt",
+    "repro/tests/test_bug10_drop_without_an_id.rs",
+    "repro/tests/common/mod.rs"
+  ]
+}

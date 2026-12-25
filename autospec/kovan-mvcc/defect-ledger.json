@@ -1,0 +1,162 @@
+{
+  "defects": [
+    {
+      "id": "D-1",
+      "location": [
+        "kovan-mvcc/src/percolator.rs:661",
+        "kovan-mvcc/src/percolator.rs:669-738",
+        "kovan-mvcc/src/percolator.rs:900-908"
+      ],
+      "trigger": "The oracle or a custom storage panics inside commit(), and the panic is caught (or ends only that thread)",
+      "wrong_behavior": "The locks taken stay for good: every later read of those keys answers LockConflict, every later write of them fails; the prewritten data stays; the active registration stays, so no watermark passes start_ts again; an in-flight registration stays",
+      "evidence": "committed is set at 661 before any step; Drop skips the rollback at 902; only the holder removes a lock. In Drop itself unregister (905) comes after rollback (903): a panic in that rollback leaves the registration of a transaction that nobody committed",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "3",
+      "known": null
+    },
+    {
+      "id": "D-2",
+      "location": [
+        "kovan-mvcc/src/percolator.rs:424-427"
+      ],
+      "trigger": "The oracle panics inside begin()",
+      "wrong_behavior": "The entry registered at 424 has no owner and stays: no watermark passes its bound again",
+      "evidence": "the Txn whose Drop would unregister it is built at 435",
+      "category": "low-level",
+      "verification": "MC",
+      "scenario": "3",
+      "known": null
+    },
+    {
+      "id": "D-3",
+      "location": [
+        "kovan-mvcc/src/percolator.rs:688-710",
+        "kovan-mvcc/src/percolator.rs:718"
+      ],
+      "trigger": "A ReadCommitted or RepeatableRead transaction commits a key a Serializable transaction read, and is between its commit_ts and its record when that one validates, or commits between that validation and its commit_ts",
+      "wrong_behavior": "The Serializable transaction commits with a stale read; a third Serializable transaction can see the writer's version and not the validator's: the history has a cycle",
+      "evidence": "only Serializable takes the mutex (688); validation reads records, not locks (698-710); commit_ts comes after (718); the crate's tests expect writes of default-level transactions to be detected",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "2",
+      "known": null
+    },
+    {
+      "id": "D-4",
+      "location": [
+        "kovan-mvcc/src/percolator.rs:393-398",
+        "kovan-mvcc/src/percolator.rs:347-382"
+      ],
+      "trigger": "External apply: a collection runs with gc_watermark() after a writer's commit() returned and before mark_txn_applied",
+      "wrong_behavior": "A registered reader pinned by safe_read_ts below that writer finds the version it needs collected and reads \"no value\"",
+      "evidence": "the watermark is the minimum over the active registry only; its document says no active transaction reads below it",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "5",
+      "known": null
+    },
+    {
+      "id": "D-5",
+      "location": [
+        "kovan-mvcc/src/percolator.rs:670-672"
+      ],
+      "trigger": "A transaction registered in-flight commits with nothing buffered",
+      "wrong_behavior": "The in-flight entry stays: safe_read_ts pins every later reader below it for good",
+      "evidence": "the early return skips 733-735; the document says commit unregisters (107-109, 221-224)",
+      "category": "low-level",
+      "verification": "MC",
+      "scenario": "5",
+      "known": null
+    },
+    {
+      "id": "D-6",
+      "location": [
+        "kovan-mvcc/src/lock_table.rs:51-67",
+        "kovan-mvcc/src/storage.rs:120-136"
+      ],
+      "trigger": "A transaction locks a key it holds again while its lock is released by another thread and taken by another transaction",
+      "wrong_behavior": "Both transactions got Ok; the second one's lock is overwritten",
+      "evidence": "insert_if_absent at 52, insert at 57",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "6",
+      "known": null
+    },
+    {
+      "id": "D-7",
+      "location": [
+        "kovan-mvcc/src/storage.rs:215-227",
+        "kovan-mvcc/src/storage.rs:170-182",
+        "kovan-mvcc/src/percolator.rs:890-894"
+      ],
+      "trigger": "Serializable transactions that fail validation on a key that is seldom or never committed, with collections running",
+      "wrong_behavior": "Each leaves a Rollback record that no collection removes until a later commit of the key; memory and the time of every read of the key grow with them",
+      "evidence": "gc_writes keeps everything above the latest commit; 0 removed when there is none; get_latest_commit walks them under the key's mutex",
+      "category": "low-level",
+      "verification": "CR",
+      "scenario": "4",
+      "known": null
+    },
+    {
+      "id": "D-8",
+      "location": [
+        "kovan-mvcc/src/percolator.rs:62-77",
+        "kovan-mvcc/src/percolator.rs:589-629"
+      ],
+      "trigger": "A watermark from min_active_ts_bounded is used while a transaction older than max_age still reads",
+      "wrong_behavior": "That transaction reads Ok(None) for keys that have a value in its snapshot; no error, no word in the documents",
+      "evidence": "read answers None when no record is at or below its timestamp (629)",
+      "category": "low-level",
+      "verification": "MC",
+      "scenario": "4",
+      "known": null
+    },
+    {
+      "id": "D-9",
+      "location": [
+        "kovan-mvcc/src/storage.rs:142-155",
+        "kovan-mvcc/src/storage.rs:184-197",
+        "kovan-mvcc/src/storage.rs:215-245"
+      ],
+      "trigger": "Keys are written, deleted and collected",
+      "wrong_behavior": "A key once written is never forgotten: its Delete record and its entries in both outer maps stay",
+      "evidence": "no code removes an entry of writes or data; gc_writes keeps the latest commit even when it is a Delete below the watermark",
+      "category": "low-level",
+      "verification": "CR",
+      "scenario": "4",
+      "known": null
+    },
+    {
+      "id": "D-10",
+      "location": [
+        "kovan-mvcc/src/percolator.rs:325-329",
+        "kovan-mvcc/src/percolator.rs:333-335",
+        "kovan-mvcc/src/lib.rs:15"
+      ],
+      "trigger": "Reading the documents",
+      "wrong_behavior": "mark_txn_applied \"No-op unless external_apply\" unregisters always; safe_read_ts \"after a single wait-free is_empty check\" makes no such check; \"The system uses a LockTable\" does not",
+      "evidence": "the code beside each",
+      "category": "documentation",
+      "verification": "CR",
+      "scenario": "-",
+      "known": null
+    },
+    {
+      "id": "D-11",
+      "location": [
+        "kovan-mvcc/src/percolator.rs:900-908",
+        "kovan-mvcc/src/percolator.rs:477",
+        "kovan-mvcc/src/percolator.rs:482",
+        "kovan-map/src/hopscotch.rs:553-558"
+      ],
+      "trigger": "A transaction begun on one thread is committed or dropped on another that has no kovan thread ID, while all 65,536 are in use",
+      "wrong_behavior": "The process aborts, where every other use of kovan on that thread is a panic the caller can catch; a transaction without a write or a read set stays registered instead",
+      "evidence": "the first map operation panics in pin; its own maps are dropped while unwinding and pin again; without them nothing unregisters it",
+      "category": "low-level",
+      "verification": "CR",
+      "scenario": "3",
+      "known": null
+    }
+  ]
+}

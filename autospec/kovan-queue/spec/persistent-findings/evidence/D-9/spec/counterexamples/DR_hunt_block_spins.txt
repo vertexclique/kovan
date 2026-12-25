@@ -1,0 +1,6 @@
+Invariant BlockingSleeps is violated
+  1  init
+  2  p1:      idle -> pn_claim
+  3  p1:  pn_claim -> pn_list   claim=0
+  4  c1:  wb_first -> cb_check
+  5  c1:  cb_check -> cr_set    bad={nothing}; a:=-1

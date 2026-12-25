@@ -1,0 +1,60 @@
+Invariant NoLostWakeup is violated
+  1  init
+  2  1:       "idle" -> "us_gone"    vst=[101 |-> "new"]; loc[1].op="send"; loc[1].v=101; loc[1].c=1
+  3  1:    "us_gone" -> "qs_tail"
+  4  2:       "idle" -> "tr_head"    loc[2].op="recv"; loc[2].c=1
+  5  3:       "idle" -> "tr_head"    loc[3].op="recv"; loc[3].c=1
+  6  1:    "qs_tail" -> "qs_next"    loc[1].tl=0
+  7  2:    "tr_head" -> "tr_tail"    loc[2].h=0
+  8  2:    "tr_tail" -> "tr_next"    loc[2].tl=0
+  9  3:    "tr_head" -> "tr_tail"    loc[3].h=0
+ 10  2:    "tr_next" -> "rv_first"   loc[2].h=NULL; loc[2].tl=NULL
+ 11  2:   "rv_first" -> "rv_disc"
+ 12  2:    "rv_disc" -> "rg_count"   sig=[<<2, 1>> |-> [st |-> "W", bits |-> 0, async |-> FALSE, cell |-> NULL]]; loc[2].l=<<1, "R">>; loc[2].sg=<<2, 1>>
+ 13  1:    "qs_next" -> "qs_link"
+ 14  3:    "tr_tail" -> "tr_next"    loc[3].tl=0
+ 15  3:    "tr_next" -> "rv_first"   loc[3].h=NULL; loc[3].tl=NULL
+ 16  3:   "rv_first" -> "rv_disc"
+ 17  3:    "rv_disc" -> "rg_count"   sig[<<3, 1>>]=[st |-> "W", bits |-> 0, async |-> FALSE, cell |-> NULL]; loc[3].l=<<1, "R">>; loc[3].sg=<<3, 1>>
+ 18  2:   "rg_count" -> "rg_ticket"  count[<<1, "R">>]=1
+ 19  2:  "rg_ticket" -> "rg_slot"    tick[<<1, "R">>]=1; loc[2].i=1
+ 20  2:    "rg_slot" -> "rg_take"
+ 21  2:    "rg_take" -> "rv_look"    slot[<<1, "R">>][1]=[sg |-> <<2, 1>>, tk |-> 0]; loc[2].i=0; loc[2].l=NULL; loc[2].at=1
+ 22  2:    "rv_look" -> "tr_head"
+ 23  2:    "tr_head" -> "tr_tail"    loc[2].h=0
+ 24  2:    "tr_tail" -> "tr_next"    loc[2].tl=0
+ 25  2:    "tr_next" -> "rv_got"     loc[2].h=NULL; loc[2].tl=NULL
+ 26  2:     "rv_got" -> "rv_disc2"
+ 27  2:   "rv_disc2" -> "wt_state"
+ 28  1:    "qs_link" -> "qs_swing"   vst[101]="in"; nxt[1][0]=101; nxt[1][101]=NULL
+ 29  1:   "qs_swing" -> "us_sent"    tail[1]=101; loc[1].tl=NULL
+ 30  1:    "us_sent" -> "no_count"   loc[1].l=<<1, "R">>
+ 31  2:   "wt_state" -> "wt_park"
+ 32  3:   "rg_count" -> "rg_ticket"  count[<<1, "R">>]=2
+ 33  3:  "rg_ticket" -> "rg_slot"    tick[<<1, "R">>]=2; loc[3].i=1; loc[3].tk=1
+ 34  3:    "rg_slot" -> "rg_state"   loc[3].cur=[sg |-> <<2, 1>>, tk |-> 0]
+ 35  3:   "rg_state" -> "rg_take"
+ 36  3:    "rg_take" -> "rg_uncount" slot[<<1, "R">>][1].sg[1]=3; slot[<<1, "R">>][1].tk=1; loc[3].at=1; loc[3].cur=NULL
+ 37  3: "rg_uncount" -> "rv_look"    count[<<1, "R">>]=1; loc[3].i=0; loc[3].l=NULL; loc[3].tk=0
+ 38  3:    "rv_look" -> "tr_head"
+ 39  3:    "tr_head" -> "tr_tail"    loc[3].h=0
+ 40  3:    "tr_tail" -> "tr_next"    loc[3].tl=101
+ 41  3:    "tr_next" -> "tr_take"    loc[3].n=101
+ 42  3:    "tr_take" -> "rv_got"     head[1]=101; ret={<<1, 0>>}; vst[101]="out"; loc[3].h=NULL; loc[3].tl=NULL; loc[3].n=NULL; loc[3].msg=101; loc[3].got={101}
+ 43  3:     "rv_got" -> "ab_load"    loc[3].l=<<1, "R">>
+ 44  3:    "ab_load" -> "ab_take"    loc[3].cur=[sg |-> <<3, 1>>, tk |-> 1]
+ 45  3:    "ab_take" -> "ab_uncount" slot[<<1, "R">>][1]=NULL; loc[3].cur=NULL
+ 46  3: "ab_uncount" -> "ab_cancel"  count[<<1, "R">>]=0
+ 47  3:  "ab_cancel" -> "op_end"     sig[<<3, 1>>].st="C"; loc[3].l=NULL; loc[3].sg=NULL; loc[3].at=0
+ 48  3:     "op_end" -> "idle"       loc[3].op="none"; loc[3].c=NULL; loc[3].msg=NULL; loc[3].got={}
+ 49  1:   "no_count" -> "op_end"     loc[1].l=NULL
+ 50  1:     "op_end" -> "idle"       loc[1].op="none"; loc[1].v=NULL; loc[1].c=NULL
+ 51  1:       "idle" -> "us_gone"    vst[102]="new"; loc[1].op="send"; loc[1].v=102; loc[1].c=1
+ 52  1:    "us_gone" -> "qs_tail"
+ 53  1:    "qs_tail" -> "qs_next"    loc[1].tl=101
+ 54  1:    "qs_next" -> "qs_link"
+ 55  1:    "qs_link" -> "qs_swing"   vst[102]="in"; nxt[1][101]=102; nxt[1][102]=NULL
+ 56  1:   "qs_swing" -> "us_sent"    tail[1]=102; loc[1].tl=NULL
+ 57  1:    "us_sent" -> "no_count"   loc[1].l=<<1, "R">>
+ 58  1:   "no_count" -> "op_end"     loc[1].l=NULL
+ 59  1:     "op_end" -> "idle"       loc[1].op="none"; loc[1].v=NULL; loc[1].c=NULL

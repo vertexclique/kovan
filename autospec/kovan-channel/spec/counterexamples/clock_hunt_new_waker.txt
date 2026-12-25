@@ -1,0 +1,23 @@
+Invariant NoLostWakeup is violated
+  1  init
+  2  1:       "idle" -> "po_take"    loc[1].op="async"; loc[1].ret="first"
+  3  1:    "po_take" -> "tk_load"    loc[1].ret="po_took"
+  4  1:    "tk_load" -> "tk_now"     loc[1].d=1
+  5  1:     "tk_now" -> "po_took"    loc[1].d=0
+  6  1:    "po_took" -> "po_disc"
+  7  1:    "po_disc" -> "po_disc2"
+  8  1:   "po_disc2" -> "po_disc3"   loc[1].d=1
+  9  1:   "po_disc3" -> "po_due"     loc[1].d=0
+ 10  1:     "po_due" -> "pending"    timers={[p |-> 1, at |-> 1, w |-> 1]}; loc[1].sched=<<1, 0>>
+ 11  1:    "pending" -> "po_take"    wkr[1]=2
+ 12  1:    "po_take" -> "tk_load"
+ 13  1:    "tk_load" -> "tk_now"     loc[1].d=1
+ 14  1:     "tk_now" -> "po_took"    loc[1].d=0
+ 15  1:    "po_took" -> "po_disc"
+ 16  1:    "po_disc" -> "po_disc2"
+ 17  1:   "po_disc2" -> "po_disc3"   loc[1].d=1
+ 18  1:   "po_disc3" -> "po_due"     loc[1].d=0
+ 19  -: now=1
+ 20  -: timers={}
+ 21  1:     "po_due" -> "pending"
+ 22  -: now=2

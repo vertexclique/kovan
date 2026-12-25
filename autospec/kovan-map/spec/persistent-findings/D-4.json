@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "id": "D-4",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "origin_run": "kovan-map-pr54-db65b61",
+  "source_revision": "5f215e7745063ca178f1e88e0cda2191dc59163e",
+  "reusable": true,
+  "title": "A HopscotchMap claim that loses drops its key and value under the home guard: a destructor that writes to the map waits for its own thread",
+  "cause": "try_insert drops the losing call's key and value where it finds the key present, before its caller releases the home guard.",
+  "trigger": "insert_if_absent or get_or_insert of the hopscotch map finds under its home guard that another call inserted the key since it looked; the destructor of its value (or key) writes to a key of the same home.",
+  "consequence": "The thread waits for the guard it holds, for good, and so does every later writer of the home and every resize and clear.",
+  "sites": [
+    "kovan-map/src/hopscotch/displace.rs:HopscotchMap::try_insert",
+    "kovan-map/src/hopscotch/table.rs:Table::replace_held"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "A destructor of a key or a value may call the map: nothing in its documentation forbids it."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/displace.rs",
+      "start": "    pub(super) fn try_insert(",
+      "end": "    pub(super) fn place(",
+      "sha256": "b7c9e484f6da00c7bdadbb5db268bc506707a07b5791e871612e02d4bb7bc576"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch.rs",
+      "start": "    fn insert_impl<R>(",
+      "end": "    pub fn get_or_insert(&self, key: K, value: V) -> V {",
+      "sha256": "55c31f9670550f23cda2ceb7da53869c890bff9c4d96ad50e37255e080a55e56"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/table.rs",
+      "start": "    pub(super) unsafe fn replace_held(",
+      "end": "    fn scan<'g, Q>(",
+      "sha256": "9ad020f4adadbf1836d4686b7d8d3480b9b10e20c6cc555136261a6b9e9181cc"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmation/D-4/investigation.md",
+      "path": "spec/persistent-findings/evidence/D-4/confirmation/D-4/investigation.md",
+      "sha256": "f943fe3f552b599f64d3fd9add84aa20cf5d819b4f2043ea910953faff5755fb"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-4/repro/results/tally.txt",
+      "sha256": "3d2d23178a358a770674552076da173324e0d3d986daab6c5369a7f40bdac92b"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-4/repro/tests/common/mod.rs",
+      "sha256": "f7cf45ab1b378ba9d8654210749ec78d30f1633b4b4d2ed4ea068b8e826fe907"
+    },
+    {
+      "original": "repro/tests/test_bug4_losing_claim_drops_its_value_under_the_home_guard.rs",
+      "path": "spec/persistent-findings/evidence/D-4/repro/tests/test_bug4_losing_claim_drops_its_value_under_the_home_guard.rs",
+      "sha256": "6605e39860b26c1b71de4ed006b3b02d0ca99eff5ad05f1d5f94c3709fc0631d"
+    }
+  ]
+}

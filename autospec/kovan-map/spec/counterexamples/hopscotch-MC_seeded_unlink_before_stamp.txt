@@ -1,0 +1,23 @@
+Invariant Linearizable is violated
+  1  start: [cap: <4>, ctl: <[0: [hop: {0}, g: FALSE, s: 0], 1: [hop: {0}, g: FALSE, s: 0], 2: [hop: {}, g: FALSE, s: 0], 3: [hop: {}, g: FALSE, s: 0]]>, slt: <[0: 1, 1: 2, 2: 0, 3: 0, 4: 0, 5: 0]>, nd: <[k: 4, v: <"init", 4>, t: 1], [k: 1, v: <"init", 1>, t: 1], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0]>, st: <"link", "link", "free", "free", "free", "free", "free", "free">, shk: <0>, tst: <"live">, cnt: 2, cur: 1, latch: FALSE]
+  2  w1:       idle -> w_wait     gh.saw.w1=[8: {NONE}]; op.o="insert"; op.k=8; op.v=<w1, 1>
+  3  w1:     w_wait -> h_table
+  4  w1:    h_table -> h_latch    t=1
+  5  w1:    h_latch -> h_ctl
+  6  w1:      h_ctl -> h_cas      cw.hop={0}
+  7  w1:      h_cas -> h_scan     mem.ctl.1.0.g=TRUE; cw.hop={}; hw.hop={0}; hw.g=TRUE
+  8  w1:     h_scan -> pl_look    mem.nd.3.k=8; mem.nd.3.v=<w1, 1>; mem.nd.3.t=1; mem.st.3="priv"; new=3
+  9  w1:    pl_look -> pl_look    i=1
+ 10  w1:    pl_look -> d_probe    i=2
+ 11  w1:    d_probe -> m_load     free=2; from=1
+ 12  w1:     m_load -> m_ctl      mw=2
+ 13  w1:      m_ctl -> m_gcas     cw.hop={0}
+ 14  w1:     m_gcas -> m_same     mem.ctl.1.1.g=TRUE; cw.hop={}; ow.hop={0}; ow.g=TRUE
+ 15  w1:     m_same -> m_link
+ 16  w1:     m_link -> m_free     mem.slt.1.2=2
+ 17  w1:     m_free -> m_stamp    mem.slt.1.1=0; ow.hop={}
+ 18  r1:       idle -> g_table    gh.saw.r1=<{<"init", 1>}>; op.o="get"; op.k=1
+ 19  r1:    g_table -> g_ctl      t=1; h=1
+ 20  r1:      g_ctl -> g_slot     cw.hop={0}; cw.g=TRUE; rest={0}
+ 21  r1:     g_slot -> g_again    rest={}
+ 22  r1:    g_again -> idle       gh.saw.r1=<>; gh.err={"lin"}; op.o="none"; op.k=0; t=0; h=0; cw.hop={}; cw.g=FALSE

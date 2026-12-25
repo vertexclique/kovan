@@ -1,0 +1,21 @@
+Temporal property AllDone was violated
+  1  init
+  2  p1:      idle -> pn_claim
+  3  p1:  pn_claim -> pn_list   claim=0
+  4  p1:   pn_list -> pn_gate
+  5  p1:   pn_gate -> pn_write
+  6  c1:  ws_alert -> ws_cursor
+  7  p1:  pn_write -> pn_pub    slot[0]=0
+  8  p1:    pn_pub -> idle      cursor=0; published={0}
+  9  p1:      idle -> pn_claim
+ 10  c1: ws_cursor -> cr_read
+ 11  p1:  pn_claim -> pn_list   claim=1; seq:=1
+ 12  p1:   pn_list -> pn_gate
+ 13  c1:   cr_read -> dead      dead={c1}
+ 14  p1:   pn_gate -> pn_write
+ 15  p1:  pn_write -> pn_pub    slot[1]=1
+ 16  p1:    pn_pub -> idle      cursor=1; published={0, 1}
+ 17  p1:      idle -> pn_claim
+ 18  p1:  pn_claim -> pn_list   claim=2; seq:=2
+ 19  p1:   pn_list -> pn_gate
+     State 20: Stuttering

@@ -1,0 +1,83 @@
+{
+  "id": "D-7",
+  "title": "A wait strategy written in safe code can make a handler read an event while it is written",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "With one producer the barrier passes the answer of the wait strategy through, and run reads the slots up to it.",
+  "trigger": "A WaitStrategy of the user answers one sequence too much.",
+  "consequence": "A data race between the handler and publish, from a program without unsafe: handlers see half-written events.",
+  "sites": [
+    "kovan-queue/src/disruptor.rs:SingleProducerSequencer::get_highest_published_sequence",
+    "kovan-queue/src/disruptor.rs:ProcessingSequenceBarrier::wait_for",
+    "kovan-queue/src/disruptor.rs:BatchEventProcessor::run"
+  ],
+  "actions": [
+    "SpinCursor",
+    "Handle",
+    "Write"
+  ],
+  "invariants": [
+    "NoSlotRace"
+  ],
+  "premises": [
+    "WaitStrategy is a safe public trait, and its documentation names no condition for memory safety."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl Sequencer for SingleProducerSequencer {",
+      "end": "/// Multi Producer Sequencer."
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "/// Strategy for waiting for a sequence to be available.",
+      "end": "#[derive(Debug, Clone, Copy)]"
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "/// Coordination barrier for tracking dependencies.",
+      "end": "/// Event Handler trait."
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "    /// Runs the processor loop.",
+      "end": "/// Disruptor Facade."
+    },
+    {
+      "root": "work",
+      "path": "spec/disruptor.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_disruptor.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_over_answer.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_over_answer_chain.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_over_answer.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_over_answer_chain.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmation/D-7/investigation.md",
+    "repro/results/tally.txt",
+    "repro/results/miri.txt",
+    "repro/tests/test_bug7_safe_wait_strategy.rs",
+    "spec/counterexamples/DR_hunt_over_answer.txt",
+    "spec/counterexamples/DR_hunt_over_answer_chain.txt"
+  ]
+}

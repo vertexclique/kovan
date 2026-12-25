@@ -1,0 +1,39 @@
+Invariant PushOrder is violated
+  1  init
+  2  t1:      idle -> pu_tseg   op:=push; floor:=0
+  3  t1:   pu_tseg -> pu_claim  prot[t1]={1}; tail:=1
+  4  t2:      idle -> pu_tseg   op:=push; floor:=0
+  5  t1:  pu_claim -> pu_write  tw[i]=2; i:=1; tail:=NULL; seg:=1
+  6  t1:  pu_write -> pu_land   nval[1]=[0:FALSE 1:TRUE]
+  7  t2:   pu_tseg -> pu_claim  prot[t2]={1}; tail:=1
+  8  t1:   pu_land -> idle      ncell[1]=[0:T 1:F]; bal=1; prot[t1]={}; maxdone=1
+  9  t1:      idle -> pu_tseg   op:=push; floor:=1
+ 10  t2:  pu_claim -> pu_next   tw[i]=3; s:=0; seg:=1
+ 11  t1:   pu_tseg -> pu_claim  prot[t1]={1}; tail:=1
+ 12  t2:   pu_next -> pu_link   ncell[2]=[0:F 1:E]; nval[2]=[0:TRUE 1:FALSE]; nst[2]=priv; nid[2]=1; spare:=2
+ 13  t1:  pu_claim -> pu_next   tw[i]=4; s:=0; seg:=1
+ 14  t2:   pu_link -> aw_load   bal=2; prot[t2]={1, 2}; nst[2]=linked; nnext[1]=2; seg:=NULL; nxt:=2; to:=fin; at:=2; spare:=NULL
+ 15  t1:   pu_next -> aw_load   prot[t1]={1, 2}; seg:=NULL; nxt:=2; to:=again
+ 16  t1:   aw_load -> aw_cas    w:=[a:0 i:4]
+ 17  t1:    aw_cas -> at_cas    tw[a]=1; tw[i]=1; w:=[a:-1 i:0]; s:=-1
+ 18  t3:      idle -> pu_tseg   op:=push; floor:=1
+ 19  t3:   pu_tseg -> pu_claim  prot[t3]={1}; tail:=1
+ 20  t1:    at_cas -> pu_tseg   prot[t1]={}; tp=2; tail:=NULL; nxt:=NULL; to:=
+ 21  t2:   aw_load -> aw_cas    w:=[a:1 i:1]
+ 22  t1:   pu_tseg -> pu_claim  prot[t1]={2}; tail:=2
+ 23  t1:  pu_claim -> pu_write  tw[i]=2; i:=1; tail:=NULL; seg:=2
+ 24  t3:  pu_claim -> lo_next   tw[i]=3; i:=2; s:=1; seg:=1; to:=full
+ 25  t3:   lo_next -> lo_head   prot[t3]={1, 2}; nxt:=2
+ 26  t3:   lo_head -> pu_next   i:=0; seg:=2; nxt:=NULL; to:=
+ 27  t3:   pu_next -> pu_link   ncell[3]=[0:F 1:E]; nval[3]=[0:TRUE 1:FALSE]; nst[3]=priv; nid[3]=2; spare:=3
+ 28  t3:   pu_link -> aw_load   bal=3; prot[t3]={1, 3}; nst[3]=linked; nnext[2]=3; seg:=NULL; nxt:=3; to:=fin; at:=4; spare:=NULL
+ 29  t3:   aw_load -> aw_cas    w:=[a:1 i:3]
+ 30  t3:    aw_cas -> ct_tseg   prot[t3]={}; tw[a]=2; tw[i]=1; w:=[a:-1 i:0]; tail:=NULL; s:=-1; nxt:=NULL
+ 31  t3:   ct_tseg -> ct_word   prot[t3]={2}; h:=2
+ 32  t2:    aw_cas -> at_cas    tw[a]=1; w:=[a:-1 i:0]; s:=-1
+ 33  t3:   ct_word -> idle      prot[t3]={}; maxdone=4
+ 34  t3:      idle -> pu_tseg   op:=push; floor:=4
+ 35  t3:   pu_tseg -> pu_claim  prot[t3]={2}; tail:=2
+ 36  t3:  pu_claim -> pu_write  tw[i]=2; i:=1; tail:=NULL; seg:=2
+ 37  t3:  pu_write -> pu_land   nval[2]=[0:TRUE 1:TRUE]
+ 38  t3:   pu_land -> idle      bad={order}; ncell[2]=[0:F 1:F]; bal=4; prot[t3]={}

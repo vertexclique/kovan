@@ -1,0 +1,72 @@
+What repro/miri.sh 100 printed, on db65b61
+
+miri 0.1.0 (f5cedb83a7 2026-11-07)
+1. the data races and their controls
+  ok      race: test_bug7_safe_wait_strategy a_strategy
+         error: Undefined Behavior: Data race detected between (1) non-atomic read on thread `unnamed-2` and (2) non-atomic write on thread `a_strategy_in_s` at alloc40018
+         --> tests/test_bug7_safe_wait_strategy.rs:76:31
+  ok      passes: test_bug7_safe_wait_strategy control
+  ok      race: test_bug11_two_producers_one_slot two_producers_do_not_write
+         error: Undefined Behavior: Data race detected between (1) non-atomic write on thread `unnamed-2` and (2) non-atomic write on thread `two_producers_d` at alloc41362+0x100
+         --> tests/test_bug11_two_producers_one_slot.rs:122:41
+  ok      passes: test_bug11_two_producers_one_slot control_with_a_consumer_every_event_has_one_writer
+2. what the models found right, with weak memory, twice 100 schedules
+  ok      passes: control_with_weak_memory
+  ok      passes: control_with_weak_memory
+3. the same with one ordering weakened
+ array_queue.rs: stamp.store(tail + 1, Ordering::Release) -> stamp.store(tail + 1, Ordering::Relaxed)
+  ok      fails: control_with_weak_memory
+         error: Undefined Behavior: Data race detected between (1) non-atomic write on thread `array_queue_an_` and (2) non-atomic read on thread `unnamed-2` at alloc159024+0x8
+         --> kovan-queue/src/array_queue.rs:165:42
+ array_queue.rs: self.one_lap), Ordering::Release) -> self.one_lap), Ordering::Relaxed)
+  ok      fails: control_with_weak_memory
+         error: Undefined Behavior: Data race detected between (1) non-atomic read on thread `array_queue_an_` and (2) non-atomic write on thread `unnamed-4` at alloc851512+0x8
+         --> kovan-queue/src/array_queue.rs:121:25
+ array_queue.rs: stamp.load(Ordering::Acquire) -> stamp.load(Ordering::Relaxed)
+  ok      fails: control_with_weak_memory
+         error: Undefined Behavior: Data race detected between (1) non-atomic write on thread `array_queue_an_` and (2) non-atomic read on thread `unnamed-2` at alloc160353+0x8
+         --> kovan-queue/src/array_queue.rs:165:42
+ array_queue.rs: fence(Ordering::SeqCst) -> fence(Ordering::Acquire)
+  ok      fails: control_with_weak_memory
+         thread 'array_queue_an_answer_is_not_older_than_the_question' (2519533) panicked at tests/control_with_weak_memory.rs:121:5:
+         both missed what the other had done
+ array_queue.rs: let tail = self.tail.load(Ordering::SeqCst) -> let tail = self.tail.load(Ordering::Relaxed)
+  ok      fails: control_with_weak_memory
+         thread 'array_queue_an_answer_is_not_older_than_the_question' (2590598) panicked at tests/control_with_weak_memory.rs:121:5:
+         both missed what the other had done
+ seg_queue.rs: (EMPTY, FULL, SeqCst, SeqCst) -> (EMPTY, FULL, Relaxed, Relaxed)
+  ok      fails: control_with_weak_memory
+         error: Undefined Behavior: Data race detected between (1) non-atomic write on thread `seg_queue_an_an` and (2) non-atomic read on thread `unnamed-43` at alloc1485239+0x48
+         --> kovan-queue/src/seg_queue.rs:329:23
+ seg_queue.rs: state.load(SeqCst) -> state.load(Relaxed)|state.swap(TAKEN, SeqCst) -> state.swap(TAKEN, Relaxed)
+  ok      fails: control_with_weak_memory
+         error: Undefined Behavior: Data race detected between (1) non-atomic write on thread `seg_queue_an_an` and (2) non-atomic read on thread `unnamed-43` at alloc1494092+0x48
+         --> kovan-queue/src/seg_queue.rs:329:23
+ seg_queue.rs: let tw = self.tail.word.load(SeqCst) -> let tw = self.tail.word.load(Relaxed)
+  ok      fails: control_with_weak_memory
+         thread 'seg_queue_an_answer_is_not_older_than_the_question' (2758416) panicked at tests/control_with_weak_memory.rs:121:5:
+         both missed what the other had done
+ disruptor.rs: self.value.store(value, Ordering::Release) -> self.value.store(value, Ordering::Relaxed)
+  ok      fails: control_with_weak_memory
+         error: Undefined Behavior: Data race detected between (1) non-atomic write on thread `disruptor_every` and (2) retag read of type `std::vec::Vec<usize>` on thread `unnamed-20` at alloc1034545
+         --> kovan-queue/src/disruptor.rs:557:13
+ disruptor.rs: self.value.load(Ordering::Acquire) -> self.value.load(Ordering::Relaxed)
+  ok      fails: control_with_weak_memory
+         error: Undefined Behavior: Data race detected between (1) non-atomic write on thread `disruptor_every` and (2) retag read of type `std::vec::Vec<usize>` on thread `unnamed-21` at alloc1039239
+         --> kovan-queue/src/disruptor.rs:557:13
+ disruptor.rs: store(sequence, Ordering::Release) -> store(sequence, Ordering::Relaxed)
+  ok      fails: control_with_weak_memory
+         error: Undefined Behavior: Data race detected between (1) non-atomic write on thread `unnamed-29` and (2) retag read of type `std::vec::Vec<usize>` on thread `unnamed-27` at alloc1209779
+         --> kovan-queue/src/disruptor.rs:557:13
+ disruptor.rs: [index].load(Ordering::Acquire) -> [index].load(Ordering::Relaxed)
+  ok      fails: control_with_weak_memory
+         error: Undefined Behavior: Data race detected between (1) non-atomic write on thread `unnamed-29` and (2) retag read of type `std::vec::Vec<usize>` on thread `unnamed-27` at alloc1217623
+         --> kovan-queue/src/disruptor.rs:557:13
+ disruptor.rs: alerted.store(true, Ordering::Release) -> alerted.store(true, Ordering::Relaxed)
+  ok      fails: control_with_weak_memory
+         thread 'disruptor_every_event_once_in_order' (2960892) panicked at tests/control_with_weak_memory.rs:181:9:
+         assertion `left == right` failed
+ disruptor.rs: alerted.load(Ordering::Acquire) -> alerted.load(Ordering::Relaxed)
+  ok      fails: control_with_weak_memory
+         thread 'disruptor_every_event_once_in_order' (3093376) panicked at tests/control_with_weak_memory.rs:181:9:
+         assertion `left == right` failed

@@ -1,0 +1,79 @@
+{
+  "id": "D-11",
+  "title": "With many producers and no gating sequence, two producers are given the same slot at once",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "The gate of the many-producer sequencer asks only how far the consumers are. With no gating sequence nobody asks whether the producer of the last turn is done with the slot.",
+  "trigger": "The raw ring with the many-producer sequencer, nothing in its gating list, and a producer held up between next and publish while the others go once around the ring.",
+  "consequence": "Two producers hold a mutable reference to one event: undefined behaviour, and a double free with events that own memory.",
+  "sites": [
+    "kovan-queue/src/disruptor.rs:MultiProducerSequencer::next",
+    "kovan-queue/src/disruptor.rs:RingBuffer::next",
+    "kovan-queue/src/disruptor.rs:RingBuffer::get_unchecked_mut"
+  ],
+  "actions": [
+    "Claim",
+    "LoadList",
+    "Write"
+  ],
+  "invariants": [
+    "NoSlotRace"
+  ],
+  "premises": [
+    "The caller claims with next, writes through get_unchecked_mut and publishes, and registers no consumer.",
+    "get_unchecked_mut is unsafe and asks its caller for exclusive access; no document says that a claim does not give it on such a ring."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl Sequencer for MultiProducerSequencer {",
+      "end": "/// Strategy for waiting for a sequence to be available."
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl<T> RingBuffer<T> {",
+      "end": "/// Producer handle."
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl<T> Producer<T> {",
+      "end": "impl<T> Drop for Producer<T> {"
+    },
+    {
+      "root": "work",
+      "path": "spec/disruptor.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_disruptor.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_no_gate.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_skip_dead_alone.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_no_gate.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_handler_panic_multi.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmation/D-11/investigation.md",
+    "repro/results/tally.txt",
+    "repro/results/miri.txt",
+    "repro/tests/test_bug11_two_producers_one_slot.rs",
+    "repro/tests/common/mod.rs",
+    "spec/counterexamples/DR_hunt_no_gate.txt",
+    "spec/counterexamples/DR_hunt_skip_dead_alone.txt"
+  ]
+}

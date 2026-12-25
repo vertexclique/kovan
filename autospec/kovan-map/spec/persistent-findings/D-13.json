@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "id": "D-13",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-map-pr54-db65b61",
+  "source_revision": "5f215e7745063ca178f1e88e0cda2191dc59163e",
+  "reusable": true,
+  "title": "During HopscotchMap::clear a walk yields a key that get no longer finds",
+  "cause": "clear empties slot i and then clears the hop bits of home i, whose entries can sit up to slot i + 31, which it has not emptied yet.",
+  "trigger": "A clear of the hopscotch map; between its step at a home and its step at that home's last entry, a get of that entry's key and then a walk.",
+  "consequence": "get answers that the key is absent, and a walk that starts after it yields the key.",
+  "sites": [
+    "kovan-map/src/hopscotch.rs:HopscotchMap::clear"
+  ],
+  "actions": [
+    "ClearSlot",
+    "ClearBits",
+    "IterSlot"
+  ],
+  "invariants": [
+    "WalkValues"
+  ],
+  "premises": [
+    "A clear of the hopscotch map is documented nowhere as atomic; the promise broken is the one of iter."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch.rs",
+      "start": "    pub fn clear(&self) {",
+      "end": "    pub fn contains_key<Q>(&self, key: &Q) -> bool",
+      "sha256": "522525c8c3c3d3c651cb03359f74357bf9287e991f0d7b9fc5119035a10a23e9"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/iter.rs",
+      "start": "    pub fn iter(&self) -> HopscotchIter<'_, K, V, S> {",
+      "end": "    pub fn keys(&self) -> HopscotchKeys<'_, K, V, S> {",
+      "sha256": "4f8e3b14e30bdde28d3d206246cce17f573e46d015191a971bb67d7ef0201ca4"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_state.tla",
+      "sha256": "3af121a51a312e1eff281ab840578b534268cc67805bbe1d223a4fd149ee61fe"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_write.tla",
+      "sha256": "2895e4ca95739406582de754ffe7c8fcf6dd856bfe005828aaa2409ab452e61d"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_move.tla",
+      "sha256": "b7dcea1b2dc45e8dc2401dd9fd49dcc3be6a150ac130c5b5a35915cfacd42ef6"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_read.tla",
+      "sha256": "44a1253c7e5a8fafb1e89c05b656a8808912c16906e3241b4eac86aac4c563b7"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_table.tla",
+      "sha256": "5555428ec502ff407f178c3d325634791acfe3cc27e00d942cbf7654fa3339c6"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/base.tla",
+      "sha256": "592b4116ce28b1e31890799c7365cc5cbbbf55c1e61d61d6a0d5bea4d1a521f1"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC.tla",
+      "sha256": "90e98dede7e484d5f498edbc9f506346408c2a95e77fac7fba7f9279f3db9ecd"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC_hunt_clear.cfg",
+      "sha256": "c9f76b8344cf652694cc4425b448aad71e01665d01e6bdf56850588225d83962"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC_hunt_clear_walk.cfg",
+      "sha256": "76a233233769c4a718a91bfdf7c1b2239784ca3da9770b4b9e69060a3a423a71"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC_fix_clear.cfg",
+      "sha256": "676bc6489d99270a51a5095c96cb37f39ba93b4472dde7f6d887edad2afd7327"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC_fix_clear_wide.cfg",
+      "sha256": "da64d1c142d571742d2b8201da73e448ca5605d316ab1cb6cf9bf436b0718307"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmation/D-13/investigation.md",
+      "path": "spec/persistent-findings/evidence/D-13/confirmation/D-13/investigation.md",
+      "sha256": "2ab00204a168ee682a971e53623a27f10edd10c87e5a1f204fb97cf261e3dbce"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-13/repro/results/tally.txt",
+      "sha256": "3d2d23178a358a770674552076da173324e0d3d986daab6c5369a7f40bdac92b"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-13/repro/tests/common/mod.rs",
+      "sha256": "f7cf45ab1b378ba9d8654210749ec78d30f1633b4b4d2ed4ea068b8e826fe907"
+    },
+    {
+      "original": "repro/tests/test_bug13_walk_finds_what_a_lookup_no_longer_does.rs",
+      "path": "spec/persistent-findings/evidence/D-13/repro/tests/test_bug13_walk_finds_what_a_lookup_no_longer_does.rs",
+      "sha256": "eccba2b653cfe787a28eaa23b17de86694e76d00f1a287798b7f6873960bee16"
+    },
+    {
+      "original": "spec/counterexamples/hopscotch-MC_hunt_clear_walk.txt",
+      "path": "spec/persistent-findings/evidence/D-13/spec/counterexamples/hopscotch-MC_hunt_clear_walk.txt",
+      "sha256": "b970a52da479fbfb16ffcd99f7ef5d16acb18af641b78e77a2da17dd6206f3bf"
+    }
+  ]
+}

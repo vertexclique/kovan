@@ -1,0 +1,11 @@
+Invariant EventIntact is violated
+  1  init
+  2  p1:      idle -> pn_claim
+  3  p1:  pn_claim -> pn_list   claim=0
+  4  p1:   pn_list -> pn_gate
+  5  p1:   pn_gate -> pn_gate   k:=2; min:=-1
+  6  p1:   pn_gate -> pn_pub    k:=1; min:=1000
+  7  p1:    pn_pub -> pn_write  cursor=0; published={0}
+  8  c1:  ws_alert -> ws_cursor
+  9  c1: ws_cursor -> cr_read
+ 10  c1:   cr_read -> cr_set    bad={event}; handled[c1]=1; next:=1

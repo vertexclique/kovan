@@ -6,12 +6,20 @@
 //! # Architecture
 //!
 //! This STM uses a TL2-style (Transactional Locking II) algorithm with a global
-//! version clock.
+//! version clock, one for the process: every [`Stm`] engine shares it.
 //!
 //! - **Reads**: Optimistic. No locks are acquired. Validity is checked via versioning.
 //!   Memory safety is guaranteed by Kovan's safe memory reclamation.
 //! - **Writes**: Buffered locally. Locks are acquired only during the commit phase.
 //! - **Reclamation**: Old data versions are passed to Kovan's `retire` mechanism.
+//!
+//! # Without `std`
+//!
+//! With `default-features = false, features = ["no-std"]` the crate is `no_std`
+//! and needs `alloc`; `std` is on by default, and wins if both are on. The program gives each thread's state as kovan's crate docs say, and a thread that
+//! waits to retry a transaction runs [`kovan::yield_now`].
+
+#![cfg_attr(all(feature = "no-std", not(feature = "std"), not(test)), no_std)]
 
 extern crate alloc;
 
@@ -20,27 +28,36 @@ mod node;
 mod transaction;
 mod var;
 
+// The unit tests of a build without `std` keep their threads' state in
+// thread-locals of `std`, which the test program has.
+#[cfg(all(test, feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod test_local;
+
 pub use errors::StmError;
 pub use transaction::Transaction;
 pub use var::TVar;
 
-use kovan::pin;
-use std::sync::atomic::AtomicU64;
+use kovan::{AtomicU64, CachePadded, pin};
 
-/// The STM engine containing global state (like the version clock).
+/// The version clock of every engine: a version says when a commit was, whichever engine ran
+/// it, so engines can use a variable together. Even numbers are timestamps; an odd word in a
+/// variable means it is locked. Every commit writes the clock, so it has a cache line of its
+/// own.
+static CLOCK: CachePadded<AtomicU64> = CachePadded::new(AtomicU64::new(0));
+
+/// An STM engine: what runs transactions.
+///
+/// All engines of a process share one version clock. A variable may be used through any of
+/// them, and a transaction of one sees what the others committed, as if they were one.
 pub struct Stm {
-    /// Global version clock.
-    /// Even numbers represent stable timestamps.
-    /// Odd numbers are not used for global clock, but typically indicate locked states in vars.
-    global_clock: AtomicU64,
+    _private: (),
 }
 
 impl Stm {
     /// Create a new STM engine instance.
     pub const fn new() -> Self {
-        Self {
-            global_clock: AtomicU64::new(0),
-        }
+        Self { _private: () }
     }
 }
 
@@ -57,6 +74,10 @@ impl Stm {
     ///
     /// DANGER AHEAD: Don't use IO bound operations inside the closure. It will block the entire STM.
     /// They might be retried multiple times, which is not what you may want for IO bound operations.
+    ///
+    /// The closure must not run another transaction that stores a variable it reads: the inner
+    /// one commits at each attempt, so the outer one never does. Give a helper the
+    /// `&mut Transaction` instead.
     ///
     /// # Panics
     ///
@@ -94,6 +115,9 @@ impl Stm {
     /// [`StmError::User`]) rolls the transaction back (its rollback hooks run,
     /// nothing it stored is published) and is returned.
     ///
+    /// The closure must not run another transaction that stores a variable it reads: the inner
+    /// one commits at each attempt, so the outer one never does.
+    ///
     /// # Example
     ///
     /// ```
@@ -129,7 +153,7 @@ impl Stm {
                 let guard = pin();
 
                 // 2. Create transaction context
-                let mut tx = Transaction::new(self, &guard);
+                let mut tx = Transaction::new(&guard);
 
                 // 3. Run user logic
                 match f(&mut tx) {
@@ -148,12 +172,18 @@ impl Stm {
                         #[cfg(feature = "shuttle")]
                         shuttle::hint::spin_loop();
                         #[cfg(not(feature = "shuttle"))]
-                        std::thread::yield_now();
+                        kovan::yield_now();
                         continue;
                     }
                     // A user error: rolled back (the transaction's drop runs
-                    // its rollback hooks), and answered.
-                    Err(e) => return Err(e),
+                    // its rollback hooks), and answered. Dropped by hand, with
+                    // the error still a local: a hook that panics then drops
+                    // it, where a panic under the `return` would leak it.
+                    Err(e) => {
+                        drop(tx);
+                        drop(guard);
+                        return Err(e);
+                    }
                 }
             };
             if let Some(result) = committed {
@@ -179,7 +209,7 @@ impl Stm {
         }
     }
 
-    /// Create a new transactional variable managed by this STM.
+    /// Create a new transactional variable. Any engine's transactions may use it.
     pub fn tvar<T: Send + Sync + 'static>(&self, data: T) -> TVar<T> {
         TVar::new(data)
     }
@@ -189,6 +219,9 @@ impl Stm {
 pub static STM: Stm = Stm::new();
 
 /// Convenience helper using the global STM instance.
+///
+/// The closure must not run another transaction that stores a variable it reads: the inner
+/// one commits at each attempt, so the outer one never does.
 pub fn atomically<F, T>(f: F) -> T
 where
     F: FnMut(&mut Transaction) -> Result<T, StmError>,
@@ -197,6 +230,9 @@ where
 }
 
 /// [`Stm::try_atomically`] on the global STM instance.
+///
+/// The closure must not run another transaction that stores a variable it reads: the inner
+/// one commits at each attempt, so the outer one never does.
 pub fn try_atomically<F, T>(f: F) -> Result<T, StmError>
 where
     F: FnMut(&mut Transaction) -> Result<T, StmError>,
@@ -205,7 +241,7 @@ where
 }
 
 /// The wait after the `conflicts`-th failed commit in a row: spins that
-/// double up to 64, then a yield of the thread.
+/// double up to 64, then [`kovan::yield_now`].
 #[cfg(not(feature = "shuttle"))]
 fn back_off(conflicts: &mut u32) {
     if *conflicts < 6 {
@@ -214,6 +250,73 @@ fn back_off(conflicts: &mut u32) {
         }
         *conflicts += 1;
     } else {
-        std::thread::yield_now();
+        kovan::yield_now();
+    }
+}
+
+#[cfg(all(test, not(feature = "shuttle")))]
+mod tests {
+    use super::{Stm, StmError, back_off};
+    use core::sync::atomic::Ordering;
+
+    /// Without `std` the waits are counted: `test_local` names the wait hook.
+    fn waits() -> Option<usize> {
+        #[cfg(all(feature = "no-std", not(feature = "std")))]
+        return Some(crate::test_local::yields());
+        #[cfg(any(feature = "std", not(feature = "no-std")))]
+        None
+    }
+
+    fn assert_waited_once(before: Option<usize>) {
+        assert_eq!(waits(), before.map(|n| n + 1));
+    }
+
+    #[test]
+    fn back_off_past_its_spins_waits_once() {
+        let mut conflicts = 0;
+        let before = waits();
+        for _ in 0..6 {
+            back_off(&mut conflicts);
+        }
+        assert_eq!((conflicts, waits()), (6, before), "a spin does not wait");
+        back_off(&mut conflicts);
+        assert_waited_once(before);
+    }
+
+    #[test]
+    fn a_transaction_that_keeps_conflicting_waits() {
+        let stm = Stm::new();
+        let var = stm.tvar(1u32);
+        // Held as a concurrent committer would hold it, so every commit fails.
+        var.0.version_lock.fetch_or(1, Ordering::AcqRel);
+        let before = waits();
+        let mut attempts = 0;
+        stm.atomically(|tx| {
+            attempts += 1;
+            // Six failed commits are spins, the seventh waits.
+            if attempts == 8 {
+                var.0.version_lock.fetch_and(!1, Ordering::AcqRel);
+            }
+            tx.store(&var, 2)
+        });
+        assert_eq!(attempts, 8);
+        assert_waited_once(before);
+        assert_eq!(stm.atomically(|tx| tx.load(&var)), 2);
+    }
+
+    #[test]
+    fn a_retry_waits() {
+        let stm = Stm::new();
+        let before = waits();
+        let mut attempts = 0;
+        stm.atomically(|_| {
+            attempts += 1;
+            if attempts == 1 {
+                return Err(StmError::Retry);
+            }
+            Ok(())
+        });
+        assert_eq!(attempts, 2);
+        assert_waited_once(before);
     }
 }

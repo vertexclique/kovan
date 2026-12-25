@@ -1,27 +1,34 @@
+use crate::Instant;
+use crate::drops::release_all;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::flavors::RecvDeadline;
-use crate::flavors::clock::Clock;
+use crate::flavors::clock::{Clock, Next};
 use crate::flavors::unbounded;
 use crate::signal::Notifier;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::signal::Signal;
 use crate::waitlist::{AsyncWait, WaitList, wakeup_fence};
+use alloc::boxed::Box;
+use alloc::sync::Arc;
+use core::sync::atomic::Ordering;
 #[cfg(not(target_arch = "wasm32"))]
 use crossbeam_utils::Backoff;
-use std::sync::Arc;
-use std::sync::atomic::Ordering;
-use std::time::Instant;
+use kovan::pin;
 
 // Shuttle-instrumented so `len`/`sender_count`/`disconnected` -- raced by
 // a blocking `send`/`recv`'s register/recheck against the other side's
 // publish/notify, see `crate::waitlist` -- are checker scheduling points,
 // matching `signal.rs`'s `Signal` swap.
+#[cfg(not(feature = "shuttle"))]
+use core::sync::atomic::{AtomicBool, AtomicUsize};
+#[cfg(not(feature = "shuttle"))]
+use kovan::AtomicU64;
 #[cfg(feature = "shuttle")]
 use shuttle::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize};
-#[cfg(not(feature = "shuttle"))]
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize};
 
 struct Channel<T: 'static> {
+    // Dropped before `receiver`, which is then the queue's last handle and
+    // needs no pin to drop what is in it.
     sender: unbounded::Sender<T>,
     receiver: unbounded::Receiver<T>,
     capacity: usize,
@@ -52,7 +59,8 @@ struct Rendezvous {
     sent: AtomicU64,
     /// The values taken: a send whose ticket is below it is done.
     taken: AtomicU64,
-    /// Sends waiting for their value to be taken.
+    /// Sends waiting for their value to be taken, each registered under its
+    /// ticket: the receive that counts a value taken wakes its send.
     acks: WaitList,
 }
 
@@ -90,6 +98,8 @@ impl<T: 'static> Clone for Sender<T> {
     }
 }
 
+/// May need a thread ID: the drop of the last sender while receivers wait
+/// ("Drops and thread IDs" in the crate docs).
 impl<T: 'static> Drop for Sender<T> {
     fn drop(&mut self) {
         if self.inner.sender_count.fetch_sub(1, Ordering::AcqRel) == 1 {
@@ -119,6 +129,8 @@ impl<T: 'static> Clone for Receiver<T> {
     }
 }
 
+/// May need a thread ID: the drop of the last receiver while senders wait
+/// or values are queued ("Drops and thread IDs" in the crate docs).
 impl<T: 'static> Drop for Receiver<T> {
     fn drop(&mut self) {
         if self.inner.receiver_count.fetch_sub(1, Ordering::AcqRel) == 1 {
@@ -129,6 +141,19 @@ impl<T: 'static> Drop for Receiver<T> {
             self.inner.senders.notify_all();
             if let Some(r) = &self.inner.rendezvous {
                 r.acks.notify_all();
+            }
+            // Nothing queued can be received any more: it is dropped here,
+            // as the unbounded flavor does, not kept until the last sender
+            // goes. A send that read the flag before the store above may
+            // still put one value in; the channel's drop drops it. With no
+            // other handle left the channel drops next, with no pin.
+            if self.inner.len.load(Ordering::Acquire) != 0
+                && Arc::get_mut(&mut self.inner).is_none()
+            {
+                // Entered before the drain, as in the unbounded flavor: a
+                // thread with no ID panics here, once.
+                let _guard = pin();
+                release_all(self, |receiver| while receiver.try_recv().is_some() {});
             }
         }
     }
@@ -182,7 +207,7 @@ impl<T: 'static> Sender<T> {
             if self.is_disconnected() {
                 return;
             }
-            let len = self.inner.len.load(Ordering::Relaxed);
+            let mut len = self.inner.len.load(Ordering::Relaxed);
             if len >= self.inner.capacity {
                 // Register unconditionally, then recheck -- the loss-free
                 // wakeup protocol documented in `crate::waitlist`.
@@ -204,30 +229,46 @@ impl<T: 'static> Sender<T> {
                 continue;
             }
 
-            // Try to reserve a slot
-            if self
-                .inner
-                .len
-                .compare_exchange(len, len + 1, Ordering::Acquire, Ordering::Relaxed)
-                .is_ok()
-            {
-                // A rendezvous: the slot let this send in alone, so its
-                // ticket is its value's place in the order of the values.
-                let ticket = self.ticket();
-                // Success, send the message
-                self.inner.sender.send(t);
+            // Try to reserve a slot. Pinned first: a pin that finds no thread
+            // ID panics, and must leave no slot reserved and no ticket taken.
+            // One guard serves every attempt of this send, until it wins or
+            // finds the channel full.
+            let guard = pin();
+            loop {
+                if self
+                    .inner
+                    .len
+                    .compare_exchange(len, len + 1, Ordering::Acquire, Ordering::Relaxed)
+                    .is_ok()
+                {
+                    // A rendezvous: the slot let this send in alone, so its
+                    // ticket is its value's place in the order of the values.
+                    let ticket = self.ticket();
+                    // Success, send the message
+                    self.inner.sender.send_pinned(t, &guard);
+                    // Nothing below may wait under it.
+                    drop(guard);
 
-                // Notify one receiver
-                wakeup_fence();
-                self.inner.receivers.notify_one();
+                    // Notify one receiver
+                    wakeup_fence();
+                    self.inner.receivers.notify_one();
 
-                if let (Some(r), Some(ticket)) = (&self.inner.rendezvous, ticket) {
-                    self.wait_taken(r, ticket);
+                    if let (Some(r), Some(ticket)) = (&self.inner.rendezvous, ticket) {
+                        self.wait_taken(r, ticket);
+                    }
+                    return;
                 }
-                return;
+                // Failed to reserve: back off and look again.
+                backoff.snooze();
+                if self.is_disconnected() {
+                    return;
+                }
+                len = self.inner.len.load(Ordering::Relaxed);
+                if len >= self.inner.capacity {
+                    // Full: the guard goes before this send waits.
+                    break;
+                }
             }
-            // Failed to reserve, retry
-            backoff.snooze();
         }
     }
     /// A rendezvous send's ticket, once its slot is reserved.
@@ -246,7 +287,7 @@ impl<T: 'static> Sender<T> {
             // Register unconditionally, then recheck -- the loss-free
             // wakeup protocol documented in `crate::waitlist`.
             let signal = Arc::new(Signal::new());
-            let slot = r.acks.register(signal.clone());
+            let slot = r.acks.register_ticketed(signal.clone(), ticket);
             wakeup_fence();
             if r.is_taken(ticket) || self.is_disconnected() {
                 r.acks.abandon(slot, &*signal);
@@ -313,9 +354,9 @@ impl<T: 'static> Sender<T> {
 
     /// Sends a message into the channel asynchronously.
     pub async fn send_async(&self, t: T) {
-        use std::future::Future;
-        use std::pin::Pin;
-        use std::task::{Context, Poll};
+        use core::future::Future;
+        use core::pin::Pin;
+        use core::task::{Context, Poll};
 
         struct SendFuture<'a, T: 'static> {
             sender: &'a Sender<T>,
@@ -332,24 +373,34 @@ impl<T: 'static> Sender<T> {
             /// Reserves a slot and sends, when there is room.
             fn try_send(&mut self) -> bool {
                 let inner = &self.sender.inner;
-                let len = inner.len.load(Ordering::Acquire);
-                if len < inner.capacity
-                    && inner
-                        .len
-                        .compare_exchange(len, len + 1, Ordering::Acquire, Ordering::Relaxed)
-                        .is_ok()
-                {
-                    self.ticket = self.sender.ticket();
-                    if let Some(t) = self.t.take() {
-                        inner.sender.send(t);
-                    }
-                    // Notify one receiver
-                    wakeup_fence();
-                    inner.receivers.notify_one();
-                    true
-                } else {
-                    false
+                let mut len = inner.len.load(Ordering::Acquire);
+                if len >= inner.capacity {
+                    return false;
                 }
+                // Pinned before the slot is reserved, as in `send`.
+                let guard = pin();
+                // A reservation lost to another sender is made again while
+                // there is room. Only a full channel sends this future to
+                // wait: only then is a receive still to come that wakes it.
+                while let Err(now) =
+                    inner
+                        .len
+                        .compare_exchange(len, len + 1, Ordering::Acquire, Ordering::Acquire)
+                {
+                    if now >= inner.capacity {
+                        return false;
+                    }
+                    len = now;
+                }
+                self.ticket = self.sender.ticket();
+                if let Some(t) = self.t.take() {
+                    inner.sender.send_pinned(t, &guard);
+                }
+                drop(guard);
+                // Notify one receiver
+                wakeup_fence();
+                inner.receivers.notify_one();
+                true
             }
         }
 
@@ -365,7 +416,7 @@ impl<T: 'static> Sender<T> {
                     self.wait.finish(&r.acks);
                     return Poll::Ready(());
                 }
-                self.wait.register(&r.acks, cx.waker());
+                self.wait.register_ticketed(&r.acks, cx.waker(), ticket);
                 wakeup_fence();
                 if r.is_taken(ticket) || self.sender.is_disconnected() {
                     self.wait.finish(&r.acks);
@@ -414,7 +465,8 @@ impl<T: 'static> Sender<T> {
 
         // Dropped while pending: its entry must not take a wakeup meant for
         // a sender that waits. (A rendezvous send dropped after its value
-        // went in leaves the value for a receiver to take.)
+        // went in leaves the value for a receiver to take.) May need a thread
+        // ID ("Drops and thread IDs" in the crate docs).
         impl<'a, T: 'static> Drop for SendFuture<'a, T> {
             fn drop(&mut self) {
                 match (self.ticket, self.sender.inner.rendezvous.as_deref()) {
@@ -509,15 +561,22 @@ impl<T: 'static> Receiver<T> {
             Some(msg) => {
                 // Decrement length
                 self.inner.len.fetch_sub(1, Ordering::Release);
-                // A rendezvous: the send of this value is done.
-                if let Some(r) = &self.inner.rendezvous {
-                    r.taken.fetch_add(1, Ordering::Release);
-                }
+                // A rendezvous: the send of the ticket this counts is done.
+                // (Values are taken in the order of their tickets, so that
+                // send's value is out, whichever receive took it.)
+                let done = self
+                    .inner
+                    .rendezvous
+                    .as_deref()
+                    .map(|r| (r, r.taken.fetch_add(1, Ordering::Release)));
 
                 // Notify one sender
                 wakeup_fence();
-                if let Some(r) = &self.inner.rendezvous {
-                    r.acks.notify_one();
+                if let Some((r, ticket)) = done {
+                    // That send, not the oldest on the list: each waits for
+                    // its own ticket, and one woken for another's value
+                    // waits again and has nothing to pass on.
+                    r.acks.notify_ticket(ticket);
                 }
                 self.inner.senders.notify_one();
 
@@ -699,16 +758,20 @@ impl<T: 'static> Receiver<T> {
     ///
     /// Returns `None` when the channel is empty and all senders have been dropped.
     pub async fn recv_async(&self) -> Option<T> {
-        use std::future::Future;
-        use std::pin::Pin;
-        use std::task::{Context, Poll};
+        use core::future::Future;
+        use core::pin::Pin;
+        use core::task::{Context, Poll};
 
         struct RecvFuture<'a, T: 'static> {
             receiver: &'a Receiver<T>,
             wait: AsyncWait,
-            /// The due time a clock channel's wait last handed the runtime's
-            /// timer, so a poll before it schedules nothing more.
-            scheduled: Option<Instant>,
+            /// What a clock channel's wait last handed the runtime's timer:
+            /// the due time, and which waker (its data and vtable addresses,
+            /// what `Waker::will_wake` compares), so a poll before then with
+            /// that waker schedules nothing more. The timer holds the waker
+            /// until the due time has passed, so the addresses name no other
+            /// waker before then.
+            scheduled: Option<(Instant, usize, usize)>,
         }
 
         impl<'a, T: 'static> Unpin for RecvFuture<'a, T> {}
@@ -727,16 +790,23 @@ impl<T: 'static> Receiver<T> {
                         Some(at) => Poll::Ready(Some(make(at))),
                         // Came due since the take: taken once more first.
                         None if clock.is_disconnected() => Poll::Ready(clock.take().map(make)),
-                        None => match (clock.due(), crate::flavors::clock::timer()) {
-                            (None, _) => Poll::Pending,
-                            (Some(due), Some(timer)) => {
-                                if this.scheduled != Some(due) {
-                                    this.scheduled = Some(due);
-                                    timer(due, cx.waker().clone());
+                        None => match (clock.next(), crate::flavors::clock::timer()) {
+                            // Another receiver took the message since.
+                            (Next::Over, _) => Poll::Ready(None),
+                            (Next::Never, _) => Poll::Pending,
+                            (Next::At(due), Some(timer)) => {
+                                // The timer wakes the waker it was given:
+                                // the task's is the one of its latest poll.
+                                let waker = cx.waker();
+                                let vtable = core::ptr::from_ref(waker.vtable()).addr();
+                                let armed = (due, waker.data().addr(), vtable);
+                                if this.scheduled != Some(armed) {
+                                    this.scheduled = Some(armed);
+                                    timer(due, waker.clone());
                                 }
                                 Poll::Pending
                             }
-                            (Some(_), None) => {
+                            (Next::At(_), None) => {
                                 cx.waker().wake_by_ref();
                                 Poll::Pending
                             }
@@ -780,7 +850,8 @@ impl<T: 'static> Receiver<T> {
         }
 
         // Dropped while pending: its entry must not take a wakeup meant for
-        // a receiver that waits.
+        // a receiver that waits. May need a thread ID ("Drops and thread IDs"
+        // in the crate docs).
         impl<'a, T: 'static> Drop for RecvFuture<'a, T> {
             fn drop(&mut self) {
                 self.wait.finish(&self.receiver.inner.receivers);

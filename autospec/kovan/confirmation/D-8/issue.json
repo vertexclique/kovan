@@ -1,0 +1,77 @@
+{
+  "id": "D-8",
+  "title": "A guard that a destructor keeps during its thread's exit leaves the thread's later guards without a reservation",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "The exit sets the pin count to 0, runs the destructors of what the thread retired, and gives the thread's ID back without a look at the guards those destructors have left.",
+  "trigger": "A value retired by a thread is freed by that thread's exit, and its destructor pins and keeps the guard (in a thread-local, or by forgetting it); a thread-local destructor that runs later pins and loads.",
+  "consequence": "The later pin is taken for a nested one and reserves nothing: what it loads is freed under its live guard. The ID goes to a new thread with its slot still active.",
+  "sites": [
+    "kovan/src/guard.rs:Handle::cleanup"
+  ],
+  "actions": [
+    "CleanupPlace",
+    "Drain",
+    "DtorNext",
+    "OpPin",
+    "CleanupSettle"
+  ],
+  "invariants": [
+    "SlotOwnerOnly",
+    "IdBack",
+    "GuardImpliesActive",
+    "NoFreeUnderGuard"
+  ],
+  "premises": [
+    "An ID is released only when every slot of it has been left (release_tid).",
+    "A Guard's documentation says that its reservation is active while the guard exists."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan/src/guard.rs",
+      "start": "    fn cleanup(&self) {",
+      "end": "    fn exit_held(&self) {"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_firstuse.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_guard.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_retire.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_seeded_exit_drops_kept.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_seeded_exit_drops_kept_free.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "spec/counterexamples/MC_seeded_exit_drops_kept.txt",
+    "spec/counterexamples/MC_seeded_exit_drops_kept_free.txt",
+    "repro/tests/test_bug8_guard_forgotten_in_the_exit.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt"
+  ]
+}

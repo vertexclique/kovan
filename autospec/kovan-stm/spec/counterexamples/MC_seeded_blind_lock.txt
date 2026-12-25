@@ -1,0 +1,16 @@
+Invariant LockOwned is violated
+  1  init
+  2  t2#1   Begin(t2)      top transaction, run
+  3  t1#1   Begin(t1)      top transaction, run
+  4  t1#1   LoadWord(t1,1) run -> ld_ptr; x=1
+  5  t1#1   LoadPtr(t1)    ld_ptr -> ld_again; ptr=Fresh
+  6  t1#1   LoadAgain(t1)  ld_again -> run; rs={[ver: 0, node: Fresh]}
+  7  t1#1   EndOk(t1,{1})  run -> lk_load; x=1; ws={1}
+  8  t1#1   LockLoad(t1)   lk_load -> lk_cas
+  9  t2#1   LoadWord(t2,1) run -> ld_ptr; x=1
+ 10  t2#1   LoadPtr(t2)    ld_ptr -> ld_again; ptr=Fresh
+ 11  t2#1   LoadAgain(t2)  ld_again -> run; rs={[ver: 0, node: Fresh]}
+ 12  t2#1   EndOk(t2,{1})  run -> lk_load; x=1; ws={1}
+ 13  t2#1   LockLoad(t2)   lk_load -> lk_cas
+ 14  t2#1   LockCas(t2)    lk_cas -> clk; held={1}; word[1]=0 locked
+ 15  t1#1   LockCas(t1)    lk_cas -> clk; held={1}

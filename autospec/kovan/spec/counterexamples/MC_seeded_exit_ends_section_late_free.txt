@@ -1,0 +1,106 @@
+Invariant NoFreeUnderPostExitGuard is violated
+  1  init
+  2  t2:     "idle" -> "ct_start" h[t2].pin=1
+  3  t2: "ct_start" -> "gl_load"  
+  4  t2:  "gl_load" -> "at_handed" h[t2].global="before"
+  5  t2: "at_handed" -> "at_word"  
+  6  t2:  "at_word" -> "at_fresh" 
+  7  t2: "at_fresh" -> "pg_load"  
+  8  t2:  "pg_load" -> "at_cas"   
+  9  t2:   "at_cas" -> "ct_done"  nextTid=1
+ 10  t2:  "ct_done" -> "en_act"   h[t2].tid=0; h[t2].sentinel="registered"
+ 11  t2:   "en_act" -> "ac_tag"   
+ 12  t2:   "ac_tag" -> "ac_xchg"  tagged=(0 :> FALSE @@ 1 :> TRUE)
+ 13  t2:  "ac_xchg" -> "en_epoch" first=(0 :> EMPTY @@ 1 :> INV)
+ 14  t2: "en_epoch" -> "en_cold"  
+ 15  t2:  "en_cold" -> "en_cold2" 
+ 16  t2: "en_cold2" -> "up_first" 
+ 17  t2: "up_first" -> "up_store" 
+ 18  t2: "up_store" -> "tn_epoch" era=(0 :> 1 @@ 1 :> 0); h[t2].cBirth=1; h[t2].cEpoch=1
+ 19  t2: "tn_epoch" -> "en_done"  
+ 20  t2:  "en_done" -> "idle"     guards=(t1 :> {} @@ t2 :> {1})
+ 21  t2:     "idle" -> "cu_start" phase=(t1 :> "run" @@ t2 :> "post"); h[t2].sentinel="gone"; h[t2].exitTok=1
+ 22  t2: "cu_start" -> "cu_claimed" h[t2].pin=0; h[t2].exited=TRUE; h[t2].recl=TRUE
+ 23  t2: "cu_claimed" -> "lv_mark"  
+ 24  t2:  "lv_mark" -> "lv_xchg"  tagged=(0 :> TRUE @@ 1 :> TRUE)
+ 25  t2:  "lv_xchg" -> "cu_left"  first=(0 :> INV @@ 1 :> INV)
+ 26  t2:  "cu_left" -> "cu_place" 
+ 27  t2: "cu_place" -> "pa_loop"  
+ 28  t2:  "pa_loop" -> "pa_drain" 
+ 29  t2: "pa_drain" -> "pa_check" 
+ 30  t2: "pa_check" -> "cu_settle" 
+ 31  t2: "cu_settle" -> "ex_done"  released={0}; h[t2].tid=NULL; h[t2].recl=FALSE; h[t2].cEpoch=0
+ 32  t2:  "ex_done" -> "idle"     
+ 33  t2:     "idle" -> "ct_start" h[t2].pin=1
+ 34  t2: "ct_start" -> "at_handed" 
+ 35  t2: "at_handed" -> "at_word"  
+ 36  t2:  "at_word" -> "at_claim" 
+ 37  t2: "at_claim" -> "ct_done"  released={}
+ 38  t2:  "ct_done" -> "en_act"   h[t2].tid=0; h[t2].late=TRUE
+ 39  t2:   "en_act" -> "ac_tag"   
+ 40  t2:   "ac_tag" -> "ac_xchg"  tagged=(0 :> FALSE @@ 1 :> TRUE)
+ 41  t2:  "ac_xchg" -> "en_epoch" first=(0 :> EMPTY @@ 1 :> INV)
+ 42  t2: "en_epoch" -> "en_cold"  
+ 43  t2:  "en_cold" -> "en_cold2" 
+ 44  t2: "en_cold2" -> "up_first" 
+ 45  t2: "up_first" -> "up_store" 
+ 46  t2: "up_store" -> "tn_epoch" h[t2].cEpoch=1
+ 47  t2: "tn_epoch" -> "en_done"  
+ 48  t2:  "en_done" -> "idle"     guards=(t1 :> {} @@ t2 :> {1, 2})
+ 49  t2:     "idle" -> "ld_ptr"   
+ 50  t2:   "ld_ptr" -> "ld_epoch" 
+ 51  t2: "ld_epoch" -> "idle"     held=(t1 :> {} @@ t2 :> {<<2, <<"init", 0>>>>})
+ 52  t2:     "idle" -> "cu_start" guards=(t1 :> {} @@ t2 :> {2}); h[t2].pin=0
+ 53  t2: "cu_start" -> "cu_claimed" h[t2].recl=TRUE
+ 54  t2: "cu_claimed" -> "lv_mark"  
+ 55  t2:  "lv_mark" -> "lv_xchg"  tagged=(0 :> TRUE @@ 1 :> TRUE)
+ 56  t2:  "lv_xchg" -> "cu_left"  first=(0 :> INV @@ 1 :> INV)
+ 57  t2:  "cu_left" -> "cu_place" 
+ 58  t2: "cu_place" -> "pa_loop"  
+ 59  t2:  "pa_loop" -> "pa_drain" 
+ 60  t2: "pa_drain" -> "pa_check" 
+ 61  t2: "pa_check" -> "cu_settle" 
+ 62  t2: "cu_settle" -> "idle"     released={0}; h[t2].tid=NULL; h[t2].late=FALSE; h[t2].recl=FALSE; h[t2].cEpoch=0
+ 63  t1:     "idle" -> "ct_start" h[t1].pin=1
+ 64  t1: "ct_start" -> "gl_load"  
+ 65  t1:  "gl_load" -> "at_handed" h[t1].global="before"
+ 66  t1: "at_handed" -> "at_word"  
+ 67  t1:  "at_word" -> "at_claim" 
+ 68  t1: "at_claim" -> "ct_done"  released={}
+ 69  t1:  "ct_done" -> "en_act"   h[t1].tid=0; h[t1].sentinel="registered"
+ 70  t1:   "en_act" -> "ac_tag"   
+ 71  t1:   "ac_tag" -> "ac_xchg"  tagged=(0 :> FALSE @@ 1 :> TRUE)
+ 72  t1:  "ac_xchg" -> "en_epoch" first=(0 :> EMPTY @@ 1 :> INV)
+ 73  t1: "en_epoch" -> "en_cold"  
+ 74  t1:  "en_cold" -> "en_cold2" 
+ 75  t1: "en_cold2" -> "up_first" 
+ 76  t1: "up_first" -> "up_store" 
+ 77  t1: "up_store" -> "tn_epoch" h[t1].cBirth=1; h[t1].cEpoch=1
+ 78  t1: "tn_epoch" -> "en_done"  
+ 79  t1:  "en_done" -> "idle"     guards=(t1 :> {1} @@ t2 :> {2})
+ 80  t1:     "idle" -> "rp_new"   
+ 81  t1:   "rp_new" -> "rp_swap"  nodeSt=(<<t1, 1>> :> "private" @@ <<t2, 1>> :> "none" @@ <<"init", 0>> :> "linked"); h[t1].nNodes=1
+ 82  t1:  "rp_swap" -> "rt_go"    cell=<<t1, 1>>; nodeSt=(<<t1, 1>> :> "linked" @@ <<t2, 1>> :> "none" @@ <<"init", 0>> :> "unlinked")
+ 83  t1:    "rt_go" -> "rt_enq"   
+ 84  t1:   "rt_enq" -> "ed_count" nodeSt=(<<t1, 1>> :> "linked" @@ <<t2, 1>> :> "none" @@ <<"init", 0>> :> "retired"); refs=(<<t1, 1>> :> 1000 @@ <<t2, 1>> :> 0); bSt=(<<t1, 1>> :> "open" @@ <<t2, 1>> :> "none"); h[t1].bCount=1; h[t1].batch=<<t1, 1>>; h[t1].nBatches=1
+ 85  t1: "ed_count" -> "ed_adv"   h[t1].aCount=1
+ 86  t1:   "ed_adv" -> "ed_drain" epoch=2; h[t1].cBirth=2
+ 87  t1: "ed_drain" -> "idle"     
+ 88  t1:     "idle" -> "lv_mark"  guards=(t1 :> {} @@ t2 :> {2}); h[t1].pin=0
+ 89  t1:  "lv_mark" -> "lv_xchg"  tagged=(0 :> TRUE @@ 1 :> TRUE)
+ 90  t1:  "lv_xchg" -> "dp_left"  first=(0 :> INV @@ 1 :> INV)
+ 91  t1:  "dp_left" -> "dp_drain" 
+ 92  t1: "dp_drain" -> "idle"     
+ 93  t1:     "idle" -> "fl_start" 
+ 94  t1: "fl_start" -> "fl_place" 
+ 95  t1: "fl_place" -> "pa_loop"  h[t1].recl=TRUE
+ 96  t1:  "pa_loop" -> "tr_start" bSt=(<<t1, 1>> :> "submitted" @@ <<t2, 1>> :> "none"); h[t1].bCount=0; h[t1].batch=NULL
+ 97  t1: "tr_start" -> "sc_max"   
+ 98  t1:   "sc_max" -> "sc_first" 
+ 99  t1: "sc_first" -> "sc_first" loc[t1].i=1
+100  t1: "sc_first" -> "in_next"  
+101  t1:  "in_next" -> "in_adj"   
+102  t1:   "in_adj" -> "pa_adv"   refs=(<<t1, 1>> :> 0 @@ <<t2, 1>> :> 0); bSt=(<<t1, 1>> :> "cached" @@ <<t2, 1>> :> "none"); h[t1].cache={<<t1, 1>>}
+103  t1:   "pa_adv" -> "pa_drain" epoch=3; h[t1].cBirth=3
+104  t1: "pa_drain" -> "dr"       
+105  t1:       "dr" -> "dr"       nodeSt=(<<t1, 1>> :> "linked" @@ <<t2, 1>> :> "none" @@ <<"init", 0>> :> "freed"); bSt=(<<t1, 1>> :> "freed" @@ <<t2, 1>> :> "none"); h[t1].cache={}

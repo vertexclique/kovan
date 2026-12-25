@@ -1,0 +1,32 @@
+{
+  "id": "D-3",
+  "title": "HashMap is covariant in K and V, so safe code can read a value back as a type it is not",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "cause": "The table is type-erased and the only field that names the types is PhantomData<(K, V)>, which is covariant, although insert writes a V through a shared reference.",
+  "trigger": "A &HashMap<K, V> is used where a map of a supertype of V (or K) is expected, which the compiler allows; a value of the supertype is inserted through it and read back through the original map.",
+  "consequence": "Safe code holds a value under a type it does not have: in the reproduction a &'static str that points into the memory of a freed String.",
+  "sites": [
+    "kovan-map/src/hashmap.rs:HashMap"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "The compiler derives a type's variance from its fields; a raw or erased pointer field adds none."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-map/src/hashmap.rs",
+      "start": "pub struct HashMap<K: 'static, V: 'static, S = FixedState> {",
+      "end": "    _marker: core::marker::PhantomData<(K, V)>,"
+    }
+  ],
+  "evidence": [
+    "confirmation/D-3/investigation.md",
+    "repro/results/tally.txt",
+    "repro/tests/common/mod.rs",
+    "repro/tests/test_bug3_value_type_narrowed_through_a_shared_map.rs",
+    "repro/src/lib.rs"
+  ]
+}

@@ -1,0 +1,185 @@
+{
+  "defects": [
+    {
+      "id": "D-1",
+      "location": [
+        "kovan-map/src/hashmap.rs:386-398",
+        "kovan-map/src/hashmap/walk.rs:95-118"
+      ],
+      "trigger": "get_or_insert of an absent key whose walk unlinks the chain's last node; that retire advances the epoch; another thread removes the new key and reclaims while the value is cloned",
+      "wrong_behavior": "the value is freed while V::clone reads it",
+      "evidence": "kovan/src/guard.rs:1267-1276, kovan/src/slot.rs:446-448; no load between the retire and the allocation",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "3",
+      "known": null
+    },
+    {
+      "id": "D-2",
+      "location": [
+        "kovan-map/src/hashmap.rs:395-400"
+      ],
+      "trigger": "V::clone panics in get_or_insert after the link",
+      "wrong_behavior": "the entry is in the map and not counted: len() one short, is_empty() true for one entry",
+      "evidence": "on_insert runs before landed",
+      "category": "low-level",
+      "verification": "MC",
+      "scenario": "5",
+      "known": "the audit's F-7, by reading"
+    },
+    {
+      "id": "D-3",
+      "location": [
+        "kovan-map/src/hashmap.rs:110-121"
+      ],
+      "trigger": "a &HashMap<K, V> coerced to a map of a supertype of V or K",
+      "wrong_behavior": "a value of a shorter-lived or narrower type is stored and read back as the original type, from safe code",
+      "evidence": "PhantomData<(K, V)> over a type-erased table; writes through &self",
+      "category": "low-level",
+      "verification": "CR",
+      "scenario": "5",
+      "known": null
+    },
+    {
+      "id": "D-4",
+      "location": [
+        "kovan-map/src/hopscotch/displace.rs:45-47",
+        "kovan-map/src/hopscotch/table.rs:680-684"
+      ],
+      "trigger": "a claim that loses drops its key and value (or a replace retires, by review only) under the home guard; that destructor writes to the map",
+      "wrong_behavior": "the thread waits for its own guard, then every writer of the home and every resize",
+      "evidence": "\"a guard holder never waits for anything\", hopscotch.rs:250-251",
+      "category": "concurrency",
+      "verification": "CR",
+      "scenario": "5",
+      "known": null
+    },
+    {
+      "id": "D-5",
+      "location": [
+        "kovan-map/src/hopscotch/resize.rs:149, 165",
+        "kovan-map/src/hopscotch.rs:511"
+      ],
+      "trigger": "a shrink that does not fit drops its copies (or a clear, a resize retires, by review only) under the latch and the home guards; that destructor writes to the map",
+      "wrong_behavior": "the thread waits for itself, then every writer",
+      "evidence": "same comment, hopscotch/resize.rs:25-26",
+      "category": "concurrency",
+      "verification": "CR",
+      "scenario": "5",
+      "known": null
+    },
+    {
+      "id": "D-6",
+      "location": [
+        "kovan-map/src/hashmap/resize.rs:75-76, 95-96"
+      ],
+      "trigger": "the guard dropped before the latch runs a destructor that clears the map",
+      "wrong_behavior": "the thread waits for its own latch",
+      "evidence": "order of the two lines",
+      "category": "concurrency",
+      "verification": "CR",
+      "scenario": "5",
+      "known": null
+    },
+    {
+      "id": "D-7",
+      "location": [
+        "kovan-map/src/hashmap/resize.rs:45, 56, 84, 91",
+        "kovan-map/src/hopscotch/resize.rs:98, 107",
+        "kovan-map/src/hopscotch.rs:481, 489"
+      ],
+      "trigger": "pin() panics (no thread ID left) after the latch is taken, and the panic is caught",
+      "wrong_behavior": "the latch stays taken: hopscotch writers and every clear wait for good, the chained map never resizes again",
+      "evidence": "no unwind guard before pin()",
+      "category": "concurrency",
+      "verification": "CR",
+      "scenario": "1",
+      "known": null
+    },
+    {
+      "id": "D-8",
+      "location": [
+        "kovan-map/src/hopscotch.rs:383-388"
+      ],
+      "trigger": "more than 32 keys with one hash (or with equal low bits, up to that size)",
+      "wrong_behavior": "the table doubles on every insert until memory ends",
+      "evidence": "no bound on the doubling; the default hasher has a fixed seed",
+      "category": "low-level",
+      "verification": "MC",
+      "scenario": "7",
+      "known": "#24 lists it, the documentation does not"
+    },
+    {
+      "id": "D-9",
+      "location": [
+        "kovan-map/src/hashmap.rs:463-471",
+        "kovan-map/src/hashmap/conditional.rs:332-338",
+        "kovan-map/src/hashmap/resize.rs:57-59",
+        "kovan-map/src/hopscotch.rs:356-378",
+        "kovan-map/src/hopscotch/resize.rs:107-114"
+      ],
+      "trigger": "a resize asked for by a write is delayed past other resizes",
+      "wrong_behavior": "a grow request shrinks a table that has grown meanwhile (or the reverse); content is kept, the work is wasted",
+      "evidence": "the target is computed before the latch",
+      "category": "protocol",
+      "verification": "MC",
+      "scenario": "7",
+      "known": "#28 and proofs/tla/hopscotch/README.md record the late shrink, not the grow that shrinks"
+    },
+    {
+      "id": "D-10",
+      "location": [
+        "kovan-map/src/hopscotch/displace.rs:153-157"
+      ],
+      "trigger": "an insert has to move an entry into a slot another home's compute has reserved",
+      "wrong_behavior": "it fails and tries again until that closure returns",
+      "evidence": "the documentation names only that home's writers and a resize",
+      "category": "protocol",
+      "verification": "MC",
+      "scenario": "4",
+      "known": null
+    },
+    {
+      "id": "D-11",
+      "location": [
+        "kovan-map/src/hopscotch/displace.rs:112-118",
+        "kovan-map/src/hopscotch/conditional.rs:366-384",
+        "kovan-map/src/hopscotch/table.rs:594-604"
+      ],
+      "trigger": "an entry comes to a slot and moves out again between a compute's look at that slot and its claim of it; a lookup of the moved key then reads the compute's entry",
+      "wrong_behavior": "the stamp the lookup reads next may formally be old: it misses a key that is in the map",
+      "evidence": "the claim releases and does not acquire; the compute's store after it is a plain one",
+      "category": "low-level",
+      "verification": "CR",
+      "scenario": "4",
+      "known": null
+    },
+    {
+      "id": "D-12",
+      "location": [
+        "kovan-map/src/hashmap/table.rs:103",
+        "kovan-map/src/hopscotch/table.rs:444"
+      ],
+      "trigger": "with_capacity of more than 2^63 in a release build",
+      "wrong_behavior": "64 buckets instead of a failure",
+      "evidence": "next_power_of_two wraps",
+      "category": "low-level",
+      "verification": "CR",
+      "scenario": "7",
+      "known": null
+    },
+    {
+      "id": "D-13",
+      "location": [
+        "kovan-map/src/hopscotch.rs:498-519"
+      ],
+      "trigger": "a clear of the hopscotch map; a lookup, then a walk, between the slot of a home and the last slot of its neighborhood",
+      "wrong_behavior": "the lookup answers that the key is not there, the walk that starts after it yields the key",
+      "evidence": "the hop bits of home i go with slot i, its entries can sit up to slot i+31; the documentation of iter promises that a lookup finds what the walk finds",
+      "category": "protocol",
+      "verification": "MC",
+      "scenario": "6",
+      "known": "the audit's F-4, by reading"
+    }
+  ]
+}

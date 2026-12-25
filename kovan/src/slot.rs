@@ -4,10 +4,11 @@
 //! for the retirement list and epoch, plus helping state. The global state holds
 //! the epoch counter, slow-path counter, and thread ID allocator.
 
+use crate::atomic::AtomicU64;
 use crate::cache_padded::CachePadded;
 use crate::retired::INVPTR;
 use alloc::boxed::Box;
-use core::sync::atomic::{AtomicPtr, AtomicU64, AtomicUsize, Ordering};
+use core::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
 
 // ---------------------------------------------------------------------------
 // WordPair: split-field (native) vs single-AtomicU128 (fallback)
@@ -363,6 +364,46 @@ const _: () = assert!(
 /// A page of thread slots, allocated on demand.
 struct SlotPage([ThreadSlots; SLOTS_PER_PAGE]);
 
+// A page is its groups and no byte more, so every group written is every byte of it written.
+const _: () = assert!(
+    core::mem::size_of::<SlotPage>() == SLOTS_PER_PAGE * core::mem::size_of::<ThreadSlots>()
+);
+
+impl SlotPage {
+    /// Writes a page of inactive slot groups at `at`, each group where it stays, every byte
+    /// of the page (`ThreadSlots::write_inactive`).
+    ///
+    /// # Safety
+    ///
+    /// `at` is valid for the write of a `SlotPage` and aligned for one. What it held is not
+    /// dropped.
+    unsafe fn write_inactive(at: *mut Self) {
+        // SAFETY: the place of the page's array is inside the page; nothing is read through
+        // the pointer.
+        let groups = unsafe { &raw mut (*at).0 }.cast::<ThreadSlots>();
+        for i in 0..SLOTS_PER_PAGE {
+            // SAFETY: `i` is inside the array, which the caller's contract makes valid for
+            // the write of each of its groups.
+            unsafe { ThreadSlots::write_inactive(groups.add(i)) };
+        }
+    }
+
+    /// A page of inactive slot groups, built in its allocation. Built as a value and moved
+    /// into its box, a page passes over the stack of the thread that makes it, all of its
+    /// `SLOTS_PER_PAGE` groups, and is copied from there, with whatever that stack held in
+    /// the bytes between the words: a thread whose stack is smaller than a page ran off it
+    /// at its first `pin()`.
+    fn boxed() -> Box<Self> {
+        let mut page = Box::<Self>::new_uninit();
+        // SAFETY: the box's memory is a page's and this call alone reaches it;
+        // `write_inactive` writes every byte of it, so what the box holds then is a page.
+        unsafe {
+            Self::write_inactive(page.as_mut_ptr());
+            page.assume_init()
+        }
+    }
+}
+
 /// Batch retirement frequency (try_retire every `freq` retires)
 pub(crate) const RETIRE_FREQ: usize = 64;
 
@@ -426,6 +467,37 @@ pub(crate) struct HelpState {
     pub(crate) parent: AtomicU64,
 }
 
+/// A type with no byte outside its words: written whole, every byte of its place is
+/// written. A type with bytes between its fields is not one: a write of it leaves those
+/// bytes undefined, whatever the place held before, so it is written field by field.
+///
+/// # Safety
+///
+/// The type's size is the sum of the sizes of its fields, all the way down.
+unsafe trait NoPadding: Sized {
+    /// Writes `self` at `at`.
+    ///
+    /// # Safety
+    ///
+    /// `at` is valid for the write of a `Self` and aligned for one. What it held is not
+    /// dropped.
+    #[inline(always)]
+    unsafe fn put(self, at: *mut Self) {
+        // SAFETY: the caller's contract.
+        unsafe { at.write(self) }
+    }
+}
+
+// SAFETY: one 64-bit word and no byte more (asserted below).
+unsafe impl NoPadding for AtomicU64 {}
+// SAFETY: two 64-bit words and no byte more (asserted below).
+unsafe impl NoPadding for WordPair {}
+// SAFETY: an array is its elements, one after the other, and no byte more.
+unsafe impl<T: NoPadding, const N: usize> NoPadding for [T; N] {}
+
+const _: () = assert!(core::mem::size_of::<AtomicU64>() == core::mem::size_of::<u64>());
+const _: () = assert!(core::mem::size_of::<WordPair>() == 2 * core::mem::size_of::<u64>());
+
 impl HelpState {
     const fn new() -> Self {
         Self {
@@ -433,6 +505,33 @@ impl HelpState {
             epoch: AtomicU64::new(0),
             pointer: AtomicU64::new(0),
             parent: AtomicU64::new(0),
+        }
+    }
+
+    /// Moves the state's words to `at`, each to its own place. The bytes between them are
+    /// left as they are: a move of the whole state would leave those undefined, and does
+    /// not compile here (the state is not [`NoPadding`]).
+    ///
+    /// # Safety
+    ///
+    /// `at` is valid for the write of a `HelpState` and aligned for one. What it held is
+    /// not dropped.
+    unsafe fn write_words(self, at: *mut Self) {
+        // Every field is named: one added to the state does not compile until it is moved
+        // here too.
+        let Self {
+            result,
+            epoch,
+            pointer,
+            parent,
+        } = self;
+        // SAFETY: the caller's contract: each place is inside the state at `at`, and nothing
+        // is read through it.
+        unsafe {
+            result.put(&raw mut (*at).result);
+            epoch.put(&raw mut (*at).epoch);
+            pointer.put(&raw mut (*at).pointer);
+            parent.put(&raw mut (*at).parent);
         }
     }
 }
@@ -457,6 +556,36 @@ impl ThreadSlots {
             first: core::array::from_fn(|_| WordPair::new(INVPTR as u64, 0)),
             epoch: core::array::from_fn(|_| WordPair::new(ERA_INACTIVE, 0)),
             state: core::array::from_fn(|_| HelpState::new()),
+        }
+    }
+
+    /// Writes an inactive slot group at `at`, in place: every byte of the group zero first,
+    /// the bytes between its words too, so that nothing the memory held before stays in
+    /// it; then every word of [`new`](Self::new) moved to its place.
+    ///
+    /// # Safety
+    ///
+    /// `at` is valid for the write of a `ThreadSlots` and aligned for one. What it held is
+    /// not dropped.
+    unsafe fn write_inactive(at: *mut Self) {
+        // Every field is named: one added to the group does not compile until it is moved
+        // here too, and `put` takes only what has no byte outside its words.
+        let Self {
+            first,
+            epoch,
+            state,
+        } = Self::new();
+        // SAFETY: the caller's contract: the group at `at` may be written whole, each place
+        // below is inside it, and nothing is read through it. The pairs are written as
+        // arrays, which have no byte outside their pairs; a help state has bytes between
+        // its words, so its words are moved one by one and those bytes stay zero.
+        unsafe {
+            at.write_bytes(0, 1);
+            first.put(&raw mut (*at).first);
+            epoch.put(&raw mut (*at).epoch);
+            for (i, help) in state.into_iter().enumerate() {
+                help.write_words(&raw mut (*at).state[i]);
+            }
         }
     }
 
@@ -523,7 +652,7 @@ pub(crate) struct ASMRState {
     next_tid: AtomicUsize,
     /// Released thread IDs, one bit per ID: set by
     /// [`release_tid`](Self::release_tid), cleared by the
-    /// [`alloc_tid`](Self::alloc_tid) that takes the ID over. An ID never
+    /// [`try_alloc_tid`](Self::try_alloc_tid) that takes the ID over. An ID never
     /// handed out has its bit clear, so only its first owner takes it.
     released: [AtomicU64; MAX_THREADS / 64],
 }
@@ -548,12 +677,12 @@ pub(crate) fn advance_epoch() -> u64 {
     EPOCH.fetch_add(1, Ordering::AcqRel) + 1
 }
 
-/// Null-initialized page table constant for use in array initialization.
-#[allow(clippy::declare_interior_mutable_const)]
-const NULL_PAGE: AtomicPtr<SlotPage> = AtomicPtr::new(core::ptr::null_mut());
-
 impl ASMRState {
-    fn new() -> Self {
+    /// The state a process starts with, built in its allocation: no page, no thread in the
+    /// slow path, no ID handed out and none released. Built as a value and moved into its box
+    /// it would pass over the stack of the thread that first uses kovan, and be copied from
+    /// there.
+    fn boxed() -> Box<Self> {
         // The DCAS protocol mixes sub-word AtomicU64 operations with
         // AtomicU128 compare-exchange on the same 16 bytes. That is only
         // coherent when the 128-bit atomics are genuine hardware atomics.
@@ -567,20 +696,30 @@ impl ASMRState {
             "kovan requires lock-free 128-bit atomics \
              [x86_64: cmpxchg16b; aarch64: ldxp/stxp OR LSE; s390x: cdsg]"
         );
-        Self {
-            pages: [NULL_PAGE; MAX_PAGES],
-            slow_counter: AtomicU64::new(0),
-            next_tid: AtomicUsize::new(0),
-            released: [const { AtomicU64::new(0) }; MAX_THREADS / 64],
-        }
+        // SAFETY: all-zero bytes are that state. `AtomicPtr`, `AtomicU64` and `AtomicUsize` have
+        // the bit validity of the pointer and the integers they hold: a zeroed pointer is null,
+        // a zeroed integer zero, and the state is made of nothing else.
+        let state = unsafe { Box::<Self>::new_zeroed().assume_init() };
+        // Every field is named, with its type: one added to the state, or one whose type
+        // changes, does not compile until it is looked at here, where zero bytes have to be
+        // the value it starts with.
+        let Self {
+            pages,
+            slow_counter,
+            next_tid,
+            released,
+        } = &*state;
+        let _: &[AtomicPtr<SlotPage>; MAX_PAGES] = pages;
+        let _: &AtomicU64 = slow_counter;
+        let _: &AtomicUsize = next_tid;
+        let _: &[AtomicU64; MAX_THREADS / 64] = released;
+        state
     }
 
     /// Ensure the page at `page_idx` is allocated. Uses CAS to handle races.
     fn ensure_page(&self, page_idx: usize) {
         if self.pages[page_idx].load(Ordering::Acquire).is_null() {
-            let page = Box::into_raw(Box::new(SlotPage(core::array::from_fn(|_| {
-                ThreadSlots::new()
-            }))));
+            let page = Box::into_raw(SlotPage::boxed());
             if self.pages[page_idx]
                 .compare_exchange(
                     core::ptr::null_mut(),
@@ -635,44 +774,43 @@ impl ASMRState {
         self.next_tid.load(Ordering::Acquire)
     }
 
-    /// Allocate a thread ID: a released one when there is one, else the next
-    /// one never handed out.
-    ///
-    /// Wait-free, and no step waits for another thread. Step `TidClaim` is
-    /// one pass over the release words of the IDs handed out so far, with at
-    /// most one `fetch_and` per released bit the pass loaded: the bits it
-    /// tries come from its own load of the word, never from a reload, so a
-    /// word costs at most 64 claims whatever other threads release
-    /// meanwhile, and the pass at most `MAX_THREADS` in all. An ID another
-    /// thread claims first is passed over. Step `TidFresh` then takes
-    /// `next_tid` with a compare-exchange that fails only when another thread
-    /// took that ID first, which can happen at most `MAX_THREADS` times in
-    /// the process.
+    /// Allocate a thread ID, panicking when every ID is in use, as a pin
+    /// does (`Handle::tid`). For the tests of the table.
+    #[cfg(test)]
     pub(crate) fn alloc_tid(&self) -> usize {
+        match self.try_alloc_tid() {
+            Some(tid) => tid,
+            None => exhausted(),
+        }
+    }
+
+    /// Allocate a thread ID: a released one when there is one, else the next
+    /// one never handed out, `None` when neither is left. Called as it is by
+    /// what does its work without an ID then (a retire, a flush, a thread's
+    /// exit).
+    ///
+    /// Wait-free while an ID never handed out is left, and no step waits for
+    /// another thread. Step `TidClaim` is one pass over the release words of
+    /// the IDs handed out so far (`claim_released`), at most `MAX_THREADS`
+    /// claims in all. Step `TidFresh` then takes `next_tid` with a
+    /// compare-exchange that fails only when another thread took that ID
+    /// first, which can happen at most `MAX_THREADS` times in the process.
+    /// With no such ID left the claim goes on to `claim_reused`.
+    #[inline]
+    pub(crate) fn try_alloc_tid(&self) -> Option<usize> {
         let handed_out = self.next_tid.load(Ordering::Acquire);
-        for (w, word) in self.released[..handed_out.div_ceil(64)].iter().enumerate() {
-            let mut seen = word.load(Ordering::Relaxed);
-            while seen != 0 {
-                let bit = seen.isolate_lowest_one();
-                seen ^= bit;
-                // Acquire: pairs with the release in `release_tid`, so the
-                // exited owner's last writes to the ID's slots happen before
-                // this thread's first.
-                if word.fetch_and(!bit, Ordering::Acquire) & bit != 0 {
-                    return w * 64 + bit.trailing_zeros() as usize;
-                }
-            }
+        if let Some(tid) = self.claim_released(handed_out, &mut false) {
+            return Some(tid);
         }
         // CAS loop: only increment on success so the counter stays valid
-        // if the assert panics and is caught by catch_unwind.
+        // when no ID is left.
         loop {
             let current = self.next_tid.load(Ordering::Relaxed);
             let page_idx = current >> PAGE_SHIFT;
-            assert!(
-                page_idx < MAX_PAGES,
-                "kovan: exceeded maximum thread count ({})",
-                MAX_PAGES * SLOTS_PER_PAGE,
-            );
+            if page_idx >= MAX_PAGES {
+                let tid = self.claim_reused();
+                return (tid < MAX_THREADS).then_some(tid);
+            }
             // Ensure the page is allocated BEFORE publishing the tid via next_tid.
             // This guarantees concurrent scanners (via max_threads()) never see a
             // tid whose page doesn't exist yet.
@@ -687,7 +825,73 @@ impl ASMRState {
                 .compare_exchange(current, current + 1, Ordering::SeqCst, Ordering::Relaxed)
                 .is_ok()
             {
-                return current;
+                return Some(current);
+            }
+        }
+    }
+
+    /// Step `TidClaim`: one pass over the release words of the first
+    /// `handed_out` IDs, with at most one `fetch_and` per released bit the
+    /// pass loaded. The bits it tries come from its own load of the word,
+    /// never from a reload, so a word costs at most 64 claims whatever other
+    /// threads release meanwhile. An ID another thread claims first is
+    /// passed over. `saw` is set when the pass loaded a released ID, which
+    /// with `None` means that another thread claimed each of them first.
+    #[inline(always)]
+    fn claim_released(&self, handed_out: usize, saw: &mut bool) -> Option<usize> {
+        for (w, word) in self.released[..handed_out.div_ceil(64)].iter().enumerate() {
+            let mut seen = word.load(Ordering::Relaxed);
+            #[cfg(test)]
+            tests::claim::word_loaded(self, w);
+            *saw |= seen != 0;
+            while seen != 0 {
+                // The bit as a shift of one: a clear and test of such a bit
+                // is one instruction where the target has it (`lock btr` on
+                // x86-64), which no other thread's write to the word makes
+                // repeat.
+                let n = seen.trailing_zeros();
+                let bit = 1u64 << n;
+                seen ^= bit;
+                // Acquire: pairs with the release in `release_tid`, so the
+                // exited owner's last writes to the ID's slots happen before
+                // this thread's first.
+                if word.fetch_and(!bit, Ordering::Acquire) & bit != 0 {
+                    return Some(w * 64 + n as usize);
+                }
+            }
+        }
+        None
+    }
+
+    /// Step `TidRescan`: the claim once every ID was handed out (`next_tid`
+    /// is at its maximum and stays there), so that only a released one is
+    /// left to take. The pass is made over every ID, repeated while it
+    /// loaded a released ID and lost each to another thread, and the claim
+    /// gives up after a pass that loaded every word empty. Lock-free: a pass
+    /// that claims nothing is paid for by another thread's claim.
+    ///
+    /// The one pass of `TidClaim` was not enough: an ID released into a word
+    /// that pass was already past, while another thread took the one it was
+    /// heading for, left the claim with nothing and an ID free.
+    ///
+    /// Finding none is exact when the released IDs in play share a word: the
+    /// load of that word saw none. Across words a pass is not a snapshot, so
+    /// finding none with an ID free still takes, within that one pass, a
+    /// release behind it and as many claims by other threads ahead of it as
+    /// IDs were free when it began.
+    ///
+    /// Returns the ID, or `MAX_THREADS` for none: as one word, since an
+    /// `Option` from this call would reach the caller merged with the two
+    /// `Some` of `try_alloc_tid` as one aggregate, which the compiler then
+    /// tests again on the paths that are known to hold an ID.
+    #[cold]
+    fn claim_reused(&self) -> usize {
+        loop {
+            let mut saw = false;
+            match self.claim_released(MAX_THREADS, &mut saw) {
+                Some(tid) => return tid,
+                None if !saw => return MAX_THREADS,
+                None => {}
             }
         }
     }
@@ -718,8 +922,18 @@ use once_cell::race::OnceBox;
 /// Global singleton instance
 static GLOBAL: OnceBox<ASMRState> = OnceBox::new();
 
+/// The panic of a pin that found every thread ID in use (`Handle::no_id`).
+#[cold]
+#[inline(never)]
+pub(crate) fn exhausted() -> ! {
+    panic!("kovan: exceeded maximum thread count ({MAX_THREADS})");
+}
+
 /// Get reference to global ASMR state
 #[inline]
 pub(crate) fn global() -> &'static ASMRState {
-    GLOBAL.get_or_init(|| Box::new(ASMRState::new()))
+    GLOBAL.get_or_init(ASMRState::boxed)
 }
+
+#[cfg(test)]
+mod tests;

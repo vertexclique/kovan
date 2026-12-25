@@ -4,9 +4,16 @@
 //! receives a message that is already there, and wakes early (before the
 //! deadline) when a message arrives mid-wait.
 
-use kovan_channel::{RecvDeadline, bounded, unbounded};
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "support/clock.rs"]
+mod clock;
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
+use kovan_channel::{Instant, RecvDeadline, bounded, unbounded};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 #[test]
 fn unbounded_recv_deadline_times_out_when_empty() {

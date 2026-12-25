@@ -1,0 +1,43 @@
+[package]
+name = "kovan-pbt-ephyra"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99"
+license = "Apache-2.0"
+publish = false
+description = "Property-based tests of the kovan crates, written with ephyra"
+
+[dependencies]
+ephyra = "0.0.1"
+kovan = { path = "../../kovan" }
+kovan-channel = { path = "../../kovan-channel" }
+kovan-map = { path = "../../kovan-map" }
+kovan-mvcc = { path = "../../kovan-mvcc" }
+kovan-stm = { path = "../../kovan-stm" }
+
+[dev-dependencies]
+kovan-queue = { path = "../../kovan-queue" }
+
+[features]
+# The properties over kovan's magazine cache (`kovan/recycle`) instead of the global allocator.
+recycle = [
+    "kovan/recycle",
+    "kovan-channel/recycle",
+    "kovan-map/recycle",
+    "kovan-mvcc/recycle",
+    "kovan-queue/recycle",
+    "kovan-stm/recycle",
+]
+# The properties over kovan's `#[thread_local]` handle; needs the nightly compiler.
+nightly = ["kovan/nightly"]
+# In-process coverage of the crates under test; build with RUSTFLAGS="-C instrument-coverage".
+coverage = ["ephyra/coverage"]
+
+# Not a member of the kovan workspace: its dependencies stay out of the workspace's lock file.
+[workspace]
+
+# The properties run in release as well, and many defects show first as a failed
+# `debug_assert!` or an overflow: both stay on.
+[profile.release]
+debug-assertions = true
+overflow-checks = true

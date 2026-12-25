@@ -1,0 +1,92 @@
+{
+  "id": "STM-4",
+  "title": "A transaction whose closure runs another transaction on a variable it reads never commits, and repeats the inner one for good",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "try_atomically keeps no state of the thread, so a transaction started inside a closure is independent; when it stores what the outer one reads it is a conflicting commit, and the retry runs it again.",
+  "trigger": "A closure calls atomically, and that transaction stores a variable the outer one loads, before or after.",
+  "consequence": "The outer call never returns with nobody else running, and the inner transaction's effect is applied once for each attempt.",
+  "sites": [
+    "kovan-stm/src/lib.rs:Stm::try_atomically",
+    "kovan-stm/src/transaction.rs:Transaction::load",
+    "kovan-stm/src/transaction.rs:Transaction::commit"
+  ],
+  "actions": [
+    "Nest",
+    "LoadWord",
+    "LockCas",
+    "Validate"
+  ],
+  "invariants": [
+    "NoSelfDoom",
+    "Terminates"
+  ],
+  "premises": [
+    "Nothing in the types, at run time or in the documentation forbids a transaction inside a closure.",
+    "The closure is deterministic: it runs the inner transaction at every attempt."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-stm/src/lib.rs",
+      "start": "    pub fn try_atomically<F, T>(&self, mut f: F) -> Result<T, StmError>",
+      "end": "    /// Create a new transactional variable managed by this STM."
+    },
+    {
+      "root": "source",
+      "path": "kovan-stm/src/transaction.rs",
+      "start": "        // 2. A validated read, a repeated one too: a commit may have replaced the value since",
+      "end": "        // Load data from Kovan Atomic"
+    },
+    {
+      "root": "source",
+      "path": "kovan-stm/src/transaction.rs",
+      "start": "            // Check if we read this variable. If so, validate version.",
+      "end": "        // 2. Increment Global Clock"
+    },
+    {
+      "root": "source",
+      "path": "kovan-stm/src/transaction.rs",
+      "start": "        // 3. Validate Read Set",
+      "end": "        // 4. Commit Writes"
+    },
+    {
+      "root": "work",
+      "path": "spec/stm_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/stm_run.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/stm_commit.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_nested.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_nested_live.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/tests/test_bug4_transaction_in_a_closure.rs",
+    "repro/tests/control_ends_of_a_transaction.rs",
+    "spec/counterexamples/MC_hunt_nested.txt",
+    "traces/findings/undone-1.json",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt"
+  ]
+}

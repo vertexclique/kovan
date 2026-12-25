@@ -1,0 +1,100 @@
+{
+  "STM-1": {
+    "id": "STM-1",
+    "title": "A destructor that starts a transaction inside another transaction's commit hangs both for good, and every transaction on the variables that commit has locked",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-stm/src/transaction.rs:Write::commit",
+      "kovan-stm/src/transaction.rs:Transaction::commit",
+      "kovan-stm/src/lib.rs:Stm::try_atomically"
+    ],
+    "actions": [
+      "Retire",
+      "Destructor",
+      "LoadWord",
+      "LockLoad"
+    ],
+    "invariants": [
+      "NoSelfDeadlock",
+      "Terminates"
+    ],
+    "reusable": true,
+    "cause": "Write::commit retires the node it replaced before it unlocks the variable, inside the loop over the write set; kovan runs destructors inside a retire; a transaction such a destructor runs meets a lock of the commit it runs in and is retried"
+  },
+  "STM-2": {
+    "id": "STM-2",
+    "title": "A panic inside a commit leaves variables locked for good, with part of the transaction published",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-stm/src/transaction.rs:Write::commit",
+      "kovan-stm/src/transaction.rs:Transaction::commit"
+    ],
+    "actions": [
+      "RetirePanics"
+    ],
+    "invariants": [
+      "LockOwned"
+    ],
+    "reusable": true,
+    "cause": "Nothing in the loop that publishes the write set runs when a panic passes through it: the remaining entries are dropped with their variables' lock bits set."
+  },
+  "STM-3": {
+    "id": "STM-3",
+    "title": "A variable used by transactions of two Stm engines loses stores, shows torn states, or keeps a lone transaction from ever committing",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-stm/src/lib.rs:Stm::new",
+      "kovan-stm/src/lib.rs:Stm::tvar",
+      "kovan-stm/src/var.rs:TVar::new",
+      "kovan-stm/src/transaction.rs:Transaction::load",
+      "kovan-stm/src/transaction.rs:Transaction::commit"
+    ],
+    "actions": [
+      "Begin",
+      "LoadWord",
+      "LockCas",
+      "ClockBump"
+    ],
+    "invariants": [
+      "NoLostUpdate",
+      "Serializable",
+      "AbortHasCause"
+    ],
+    "reusable": true,
+    "cause": "A version is a number of one engine's clock and the variable does not record which; load and commit compare it with the clock of the engine that runs the transaction."
+  },
+  "STM-4": {
+    "id": "STM-4",
+    "title": "A transaction whose closure runs another transaction on a variable it reads never commits, and repeats the inner one for good",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-stm/src/lib.rs:Stm::try_atomically",
+      "kovan-stm/src/transaction.rs:Transaction::load",
+      "kovan-stm/src/transaction.rs:Transaction::commit"
+    ],
+    "actions": [
+      "Nest",
+      "LoadWord",
+      "LockCas",
+      "Validate"
+    ],
+    "invariants": [
+      "NoSelfDoom",
+      "Terminates"
+    ],
+    "reusable": true,
+    "cause": "try_atomically keeps no state of the thread, so a transaction started inside a closure is independent; when it stores what the outer one reads it is a conflicting commit, and the retry runs it again."
+  },
+  "STM-5": {
+    "id": "STM-5",
+    "title": "A commit hook that panics drops the hooks after it, although the transaction has committed",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-stm/src/transaction.rs:Transaction::commit"
+    ],
+    "actions": [],
+    "invariants": [],
+    "reusable": true,
+    "cause": "The loop that runs the commit hooks is left by the panic, and the vector's iterator drops the rest."
+  }
+}

@@ -1,0 +1,9 @@
+[package]
+name = "kovan-mvcc-autospec-harness"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Scenarios that run an instrumented copy of kovan-mvcc and write its trace (autospec)."
+
+[dependencies]
+kovan-mvcc = { path = "../kovan-mvcc" }

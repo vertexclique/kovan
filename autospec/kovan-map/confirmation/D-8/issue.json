@@ -1,0 +1,77 @@
+{
+  "id": "D-8",
+  "title": "The 33rd key of one hash makes HopscotchMap double its table without end",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "A home's entries live in the 32 slots from it, and an insert that finds no slot doubles the table and tries again, with no bound; keys of one hash share their home at every size.",
+  "trigger": "An insert of a 33rd key whose hash equals that of 32 keys in the hopscotch map.",
+  "consequence": "The insert never returns and doubles the table until memory ends; every other write waits for each of those resizes.",
+  "sites": [
+    "kovan-map/src/hopscotch.rs:HopscotchMap::insert_impl",
+    "kovan-map/src/hopscotch/displace.rs:HopscotchMap::displace"
+  ],
+  "actions": [
+    "Probe",
+    "ResizeLatch",
+    "Publish"
+  ],
+  "invariants": [
+    "Termination"
+  ],
+  "premises": [
+    "The default hasher has a fixed seed, so keys of one hash can be computed in advance."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch.rs",
+      "start": "    fn insert_impl<R>(",
+      "end": "    pub fn get_or_insert(&self, key: K, value: V) -> V {"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/displace.rs",
+      "start": "    fn move_toward(table: &Table<K, V>, free: usize, guard: &kovan::Guard) -> Result<usize, Freed> {",
+      "end": "    fn move_entry("
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_write.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_move.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_read.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_table.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC_hunt_equal_hashes_live.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmation/D-8/investigation.md",
+    "repro/results/tally.txt",
+    "repro/tests/common/mod.rs",
+    "repro/tests/test_bug8_equal_hashes_grow_the_table_without_end.rs",
+    "spec/counterexamples/hopscotch-MC_hunt_equal_hashes_live.txt"
+  ]
+}

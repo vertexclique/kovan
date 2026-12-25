@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "id": "D-6",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-mvcc-db65b61",
+  "source_revision": "a1aa601c2fa44ac73de4c68e1274a179233c03f0",
+  "reusable": true,
+  "title": "Locking again a key the transaction holds can overwrite another transaction's lock",
+  "cause": "try_lock and put_lock claim a key in one step and, when the holder is the caller, write the new lock in a second one that looks at nothing.",
+  "trigger": "A transaction locks a key it holds again while another thread releases that lock and a second transaction takes the key between the two steps.",
+  "consequence": "Both transactions were answered Ok for one key, and the second one's lock is gone.",
+  "sites": [
+    "kovan-mvcc/src/lock_table.rs:LockTable::try_lock",
+    "kovan-mvcc/src/storage.rs:InMemoryStorage::put_lock"
+  ],
+  "actions": [
+    "OpTryLock",
+    "OpUnlock",
+    "Insert"
+  ],
+  "invariants": [
+    "OneHolder"
+  ],
+  "premises": [
+    "Txn never locks a key twice, so only a direct user of LockTable or Storage meets it."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/lock_table.rs",
+      "start": "    pub fn try_lock(&self, key: &[u8], lock_info: LockInfo) -> Result<(), MvccError> {",
+      "end": "    /// Get lock info for a key",
+      "sha256": "262c8ac84862805f2e34198d8295bd5f9f97c884c67b92a502d793ad29359f1c"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/storage.rs",
+      "start": "    fn put_lock(&self, key: &[u8], lock: LockInfo) -> Result<(), MvccError> {",
+      "end": "    fn delete_lock(&self, key: &[u8]) {",
+      "sha256": "df3c864ca3d03e6123984e504e5f2925bbf15bbcd0c2534951d44e3591b393f7"
+    },
+    {
+      "root": "work",
+      "path": "spec/lock_table.tla",
+      "sha256": "0544e71d34f9b4ad8c5262e2bc010cfcada7616c1050e315c32be434157dfe8f"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_locktable.tla",
+      "sha256": "85b8347d27d62eee2966875d8c41a24bc3fb58c5e725d9d31941bb7d1ac21085"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_relock.cfg",
+      "sha256": "78573927a38ae3143b896cfb3c442e3cac9034eae31c27ddd9494fc14dd57dd3"
+    },
+    {
+      "root": "work",
+      "path": "spec/counterexamples/MC_hunt_relock.txt",
+      "sha256": "6f3fbc3a2c29af63fa6477ec874ff159510a4db28567b092ee3207e5e102642c"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmed-bugs.md",
+      "path": "spec/persistent-findings/evidence/D-6/confirmed-bugs.md",
+      "sha256": "c58bb937a41c0e5e511244b96eb8db522f89fadb874eac325663881663b2b471"
+    },
+    {
+      "original": "repro/src/lib.rs",
+      "path": "spec/persistent-findings/evidence/D-6/repro/src/lib.rs",
+      "sha256": "fceb0ee941751af833fad074df9ee536c1ffc35b6cb5a9a5922b34076fdcaf95"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-6/repro/tests/common/mod.rs",
+      "sha256": "c740851dd985df86af93dccc15ef83db57dbd4b35d71b227c746a924241e7945"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-6/repro/results/tally.txt",
+      "sha256": "bc36c61a8b58e84b8332a7c3a5db7ffc3c8ad06453479319214ce10f909b42f5"
+    },
+    {
+      "original": "repro/tests/test_bug6_relock_overwrites.rs",
+      "path": "spec/persistent-findings/evidence/D-6/repro/tests/test_bug6_relock_overwrites.rs",
+      "sha256": "4173dfe5279e07666ea89ab26af50e372a3d45f4d510347a0dcd72566128c585"
+    },
+    {
+      "original": "repro/tests/controls.rs",
+      "path": "spec/persistent-findings/evidence/D-6/repro/tests/controls.rs",
+      "sha256": "6629337f5da59d6d9b28a684f7f804b8407d9ed31811174e69fc60af8c65aab6"
+    }
+  ]
+}

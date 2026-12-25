@@ -1,0 +1,171 @@
+workload,counter,mean,spread_percent
+none,instructions:u,485887,0.00
+none,cycles:u,1410240,21.02
+none,page-faults,140,0.00
+none,minor-faults,140,0.00
+none,major-faults,0,0.00
+none,dTLB-load-misses:u,495,16.97
+none,dTLB-store-misses:u,not measured,
+none,iTLB-load-misses:u,454,9.69
+none,L1-icache-load-misses:u,565,17.52
+none,branch-misses:u,7137,9.19
+idle-threads,instructions:u,967376,0.00
+idle-threads,cycles:u,3749377,47.66
+idle-threads,page-faults,145,0.00
+idle-threads,minor-faults,145,0.00
+idle-threads,major-faults,0,0.00
+idle-threads,dTLB-load-misses:u,2095,41.72
+idle-threads,dTLB-store-misses:u,not measured,
+idle-threads,iTLB-load-misses:u,3863,57.18
+idle-threads,L1-icache-load-misses:u,2893,34.32
+idle-threads,branch-misses:u,20934,40.97
+pin-first,instructions:u,491702,0.00
+pin-first,cycles:u,1334726,22.82
+pin-first,page-faults,152,0.00
+pin-first,minor-faults,152,0.00
+pin-first,major-faults,0,0.00
+pin-first,dTLB-load-misses:u,523,4.40
+pin-first,dTLB-store-misses:u,not measured,
+pin-first,iTLB-load-misses:u,474,9.07
+pin-first,L1-icache-load-misses:u,521,15.93
+pin-first,branch-misses:u,7187,2.42
+pin-loop,instructions:u,65492571,0.00
+pin-loop,cycles:u,23343576,3.14
+pin-loop,page-faults,152,0.00
+pin-loop,minor-faults,152,0.00
+pin-loop,major-faults,0,0.00
+pin-loop,dTLB-load-misses:u,562,5.16
+pin-loop,dTLB-store-misses:u,not measured,
+pin-loop,iTLB-load-misses:u,498,8.63
+pin-loop,L1-icache-load-misses:u,584,24.49
+pin-loop,branch-misses:u,7222,5.57
+atom-load,instructions:u,62493132,0.00
+atom-load,cycles:u,22098448,6.79
+atom-load,page-faults,152,0.00
+atom-load,minor-faults,152,0.00
+atom-load,major-faults,0,0.00
+atom-load,dTLB-load-misses:u,555,14.77
+atom-load,dTLB-store-misses:u,not measured,
+atom-load,iTLB-load-misses:u,517,9.48
+atom-load,L1-icache-load-misses:u,557,15.44
+atom-load,branch-misses:u,7267,1.79
+atom-store,instructions:u,38770656,0.00
+atom-store,cycles:u,18780218,11.18
+atom-store,page-faults,153,0.00
+atom-store,minor-faults,153,0.00
+atom-store,major-faults,0,0.00
+atom-store,dTLB-load-misses:u,2795,82.40
+atom-store,dTLB-store-misses:u,not measured,
+atom-store,iTLB-load-misses:u,541,17.56
+atom-store,L1-icache-load-misses:u,1981,66.83
+atom-store,branch-misses:u,21537,6.67
+threads,instructions:u,1010192,0.00
+threads,cycles:u,3431155,109.19
+threads,page-faults,157,0.00
+threads,minor-faults,157,0.00
+threads,major-faults,0,0.00
+threads,dTLB-load-misses:u,2364,48.90
+threads,dTLB-store-misses:u,not measured,
+threads,iTLB-load-misses:u,4477,51.31
+threads,L1-icache-load-misses:u,3055,33.98
+threads,branch-misses:u,22498,32.73
+map-chained,instructions:u,189617907,0.00
+map-chained,cycles:u,493357394,10.08
+map-chained,page-faults,2109,0.00
+map-chained,minor-faults,2109,0.00
+map-chained,major-faults,0,0.00
+map-chained,dTLB-load-misses:u,73010,39.36
+map-chained,dTLB-store-misses:u,not measured,
+map-chained,iTLB-load-misses:u,3099,21.59
+map-chained,L1-icache-load-misses:u,5070,68.17
+map-chained,branch-misses:u,143109,3.03
+map-hopscotch,instructions:u,374939105,0.00
+map-hopscotch,cycles:u,1068535961,10.60
+map-hopscotch,page-faults,7489,0.00
+map-hopscotch,minor-faults,7489,0.00
+map-hopscotch,major-faults,0,0.00
+map-hopscotch,dTLB-load-misses:u,923220,30.26
+map-hopscotch,dTLB-store-misses:u,not measured,
+map-hopscotch,iTLB-load-misses:u,10122,8.39
+map-hopscotch,L1-icache-load-misses:u,13597,27.16
+map-hopscotch,branch-misses:u,1371341,1.64
+queue-array,instructions:u,87505136,0.00
+queue-array,cycles:u,35416590,13.70
+queue-array,page-faults,144,0.00
+queue-array,minor-faults,144,0.00
+queue-array,major-faults,0,0.00
+queue-array,dTLB-load-misses:u,1326,49.17
+queue-array,dTLB-store-misses:u,not measured,
+queue-array,iTLB-load-misses:u,492,12.80
+queue-array,L1-icache-load-misses:u,618,17.80
+queue-array,branch-misses:u,8189,1.54
+queue-seg,instructions:u,266284392,0.00
+queue-seg,cycles:u,107473105,5.99
+queue-seg,page-faults,162,0.00
+queue-seg,minor-faults,162,0.00
+queue-seg,major-faults,0,0.00
+queue-seg,dTLB-load-misses:u,3512,15.01
+queue-seg,dTLB-store-misses:u,not measured,
+queue-seg,iTLB-load-misses:u,886,19.30
+queue-seg,L1-icache-load-misses:u,3648,75.90
+queue-seg,branch-misses:u,52851,3.78
+disruptor-publish,instructions:u,124508951,0.00
+disruptor-publish,cycles:u,52024234,4.27
+disruptor-publish,page-faults,156,0.00
+disruptor-publish,minor-faults,156,0.00
+disruptor-publish,major-faults,0,0.00
+disruptor-publish,dTLB-load-misses:u,625,14.88
+disruptor-publish,dTLB-store-misses:u,not measured,
+disruptor-publish,iTLB-load-misses:u,546,14.65
+disruptor-publish,L1-icache-load-misses:u,662,42.75
+disruptor-publish,branch-misses:u,7346,4.82
+disruptor-publish-multi,instructions:u,130514230,0.00
+disruptor-publish-multi,cycles:u,55102968,13.26
+disruptor-publish-multi,page-faults,157,0.64
+disruptor-publish-multi,minor-faults,157,0.64
+disruptor-publish-multi,major-faults,0,0.00
+disruptor-publish-multi,dTLB-load-misses:u,690,12.90
+disruptor-publish-multi,dTLB-store-misses:u,not measured,
+disruptor-publish-multi,iTLB-load-misses:u,576,8.16
+disruptor-publish-multi,L1-icache-load-misses:u,719,30.88
+disruptor-publish-multi,branch-misses:u,7463,3.34
+channel-unbounded,instructions:u,539739299,0.00
+channel-unbounded,cycles:u,238590462,4.98
+channel-unbounded,page-faults,154,0.00
+channel-unbounded,minor-faults,154,0.00
+channel-unbounded,major-faults,0,0.00
+channel-unbounded,dTLB-load-misses:u,15835,94.79
+channel-unbounded,dTLB-store-misses:u,not measured,
+channel-unbounded,iTLB-load-misses:u,1122,44.47
+channel-unbounded,L1-icache-load-misses:u,20860,106.27
+channel-unbounded,branch-misses:u,162578,6.79
+channel-bounded,instructions:u,625669795,0.00
+channel-bounded,cycles:u,294582155,3.11
+channel-bounded,page-faults,154,0.65
+channel-bounded,minor-faults,154,0.65
+channel-bounded,major-faults,0,0.00
+channel-bounded,dTLB-load-misses:u,18766,71.98
+channel-bounded,dTLB-store-misses:u,not measured,
+channel-bounded,iTLB-load-misses:u,901,110.65
+channel-bounded,L1-icache-load-misses:u,27838,122.57
+channel-bounded,branch-misses:u,164760,9.61
+stm,instructions:u,130767684,0.00
+stm,cycles:u,64854316,6.44
+stm,page-faults,156,0.64
+stm,minor-faults,156,0.64
+stm,major-faults,0,0.00
+stm,dTLB-load-misses:u,4071,80.91
+stm,dTLB-store-misses:u,not measured,
+stm,iTLB-load-misses:u,772,19.82
+stm,L1-icache-load-misses:u,5473,99.56
+stm,branch-misses:u,28089,20.26
+mvcc,instructions:u,174621715,0.00
+mvcc,cycles:u,102556601,5.06
+mvcc,page-faults,569,0.00
+mvcc,minor-faults,569,0.00
+mvcc,major-faults,0,0.00
+mvcc,dTLB-load-misses:u,3501,34.99
+mvcc,dTLB-store-misses:u,not measured,
+mvcc,iTLB-load-misses:u,1603,52.03
+mvcc,L1-icache-load-misses:u,272677,14.29
+mvcc,branch-misses:u,164193,7.29

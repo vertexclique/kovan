@@ -1,0 +1,12 @@
+Invariant ValueOfPosition is violated
+  1  init
+  2  t1:      idle -> pu_tail
+  3  t1:   pu_tail -> pu_stamp  pos:=28
+  4  t1:  pu_stamp -> pu_cas
+  5  t1:    pu_cas -> pu_set    tail=29; np=1
+  6  t1:    pu_set -> pu_val    stamp[0]=29
+  7  t2:      idle -> po_head
+  8  t2:   po_head -> po_stamp  pos:=28
+  9  t2:  po_stamp -> po_cas
+ 10  t2:    po_cas -> po_val    nq=1; saw[t2]={empty}; head=29
+ 11  t2:    po_val -> po_set    bad={value}

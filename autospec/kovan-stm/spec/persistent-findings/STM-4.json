@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "id": "STM-4",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-stm-pr53-8eba37a",
+  "source_revision": "8eba37a47734e7b9b3ebaa04d07c72f3f6629885",
+  "reusable": true,
+  "title": "A transaction whose closure runs another transaction on a variable it reads never commits, and repeats the inner one for good",
+  "cause": "try_atomically keeps no state of the thread, so a transaction started inside a closure is independent; when it stores what the outer one reads it is a conflicting commit, and the retry runs it again.",
+  "trigger": "A closure calls atomically, and that transaction stores a variable the outer one loads, before or after.",
+  "consequence": "The outer call never returns with nobody else running, and the inner transaction's effect is applied once for each attempt.",
+  "sites": [
+    "kovan-stm/src/lib.rs:Stm::try_atomically",
+    "kovan-stm/src/transaction.rs:Transaction::load",
+    "kovan-stm/src/transaction.rs:Transaction::commit"
+  ],
+  "actions": [
+    "Nest",
+    "LoadWord",
+    "LockCas",
+    "Validate"
+  ],
+  "invariants": [
+    "NoSelfDoom",
+    "Terminates"
+  ],
+  "premises": [
+    "Nothing in the types, at run time or in the documentation forbids a transaction inside a closure.",
+    "The closure is deterministic: it runs the inner transaction at every attempt."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-stm/src/lib.rs",
+      "start": "    pub fn try_atomically<F, T>(&self, mut f: F) -> Result<T, StmError>",
+      "end": "    /// Create a new transactional variable managed by this STM.",
+      "sha256": "5e7ea1b4aa7fbb958c2be93dacbea5cafa21efad874feb71c2f8862b0b3a3c97"
+    },
+    {
+      "root": "source",
+      "path": "kovan-stm/src/transaction.rs",
+      "start": "        // 2. A validated read, a repeated one too: a commit may have replaced the value since",
+      "end": "        // Load data from Kovan Atomic",
+      "sha256": "c55ee6b9e3b3c5c662152e0724be0aaf1db64968b389e3616ab94fe5416c7521"
+    },
+    {
+      "root": "source",
+      "path": "kovan-stm/src/transaction.rs",
+      "start": "            // Check if we read this variable. If so, validate version.",
+      "end": "        // 2. Increment Global Clock",
+      "sha256": "d36f509ae2d540629586cf8e924d1c508d9d3cda30a41b0e88e0e75d5c31a639"
+    },
+    {
+      "root": "source",
+      "path": "kovan-stm/src/transaction.rs",
+      "start": "        // 3. Validate Read Set",
+      "end": "        // 4. Commit Writes",
+      "sha256": "d845227fe07f0f140e3160503c62017b47c8ac9660c77212bca1ee77f426e7b9"
+    },
+    {
+      "root": "work",
+      "path": "spec/stm_state.tla",
+      "sha256": "685d5b9ce7f15ce66b147f17f295f3c8b27e6beed3b4e5e014c7f9576515f694"
+    },
+    {
+      "root": "work",
+      "path": "spec/stm_run.tla",
+      "sha256": "cb2317d11a40b9bf6880bde6536d41d5c251a6756def43ccfc668dfaf708ecc3"
+    },
+    {
+      "root": "work",
+      "path": "spec/stm_commit.tla",
+      "sha256": "4ed7ccb2be7ca35a192883829f99de4f0f9904845cc3c76b03234f8f094e2350"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla",
+      "sha256": "f3331e777ba06115e9136dd144dd322aa5b461fbec5eb8ce2ea3e290d6ef1c73"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla",
+      "sha256": "706aac2ef9d190da0fcb1507f920cae8d73b5dffea61f0994bc2e470a34ba2c5"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_nested.cfg",
+      "sha256": "a87be93afc10555835b5f5448a8ae4a79a2176330956dbbff055d48419538a6a"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_nested_live.cfg",
+      "sha256": "62e32b27bd02c4cbdb461dbeb01f8064718d69dc96976922b66572bf8d1effa4"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmed-bugs.md",
+      "path": "spec/persistent-findings/evidence/STM-4/confirmed-bugs.md",
+      "sha256": "3e7a3c6dac722db52aebbd2fefb2b81509101e461be05d131d5424782d5cf9d4"
+    },
+    {
+      "original": "repro/tests/test_bug4_transaction_in_a_closure.rs",
+      "path": "spec/persistent-findings/evidence/STM-4/repro/tests/test_bug4_transaction_in_a_closure.rs",
+      "sha256": "7b0fd0eb1380daf28fbcf82af828135a32a53c771e25c8c0c338bdc0abafef25"
+    },
+    {
+      "original": "repro/tests/control_ends_of_a_transaction.rs",
+      "path": "spec/persistent-findings/evidence/STM-4/repro/tests/control_ends_of_a_transaction.rs",
+      "sha256": "2ad90bfdb167309b571e74527e98276017e017b639d98a77659ca1dc5684c354"
+    },
+    {
+      "original": "spec/counterexamples/MC_hunt_nested.txt",
+      "path": "spec/persistent-findings/evidence/STM-4/spec/counterexamples/MC_hunt_nested.txt",
+      "sha256": "9e0ba7281787aa20f8897f1781460006cbbb372ff69a819e0765a835f874ed87"
+    },
+    {
+      "original": "traces/findings/undone-1.json",
+      "path": "spec/persistent-findings/evidence/STM-4/traces/findings/undone-1.json",
+      "sha256": "91f0f28a5c94da297b61757135eaee286472667eeb835e802c56d86c814a552f"
+    },
+    {
+      "original": "repro/src/lib.rs",
+      "path": "spec/persistent-findings/evidence/STM-4/repro/src/lib.rs",
+      "sha256": "7238e72c6da46f8f575e8a0fad7bd11644b661952395c4bb39d7fd3fdd0bd147"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/STM-4/repro/tests/common/mod.rs",
+      "sha256": "8a0e8487006aea7fc2670e4d464d281ee9e6fc65d043a466c1707a25464f5e3b"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/STM-4/repro/results/tally.txt",
+      "sha256": "c109a79a5f9d49e3833e41fb24a7428e369f021c161eeafb67a019f03a8b6e91"
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "id": "D-12",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "origin_run": "kovan-map-pr54-db65b61",
+  "source_revision": "5f215e7745063ca178f1e88e0cda2191dc59163e",
+  "reusable": true,
+  "title": "A map asked for more than 2^63 buckets is made with 64",
+  "cause": "Both tables round the capacity with next_power_of_two, which wraps to 0 in a build without overflow checks, and then take the least table.",
+  "trigger": "with_capacity (or with_capacity_and_hasher) of more than 2^63 on a 64-bit target, in a release build.",
+  "consequence": "The constructor returns a map of 64 buckets where every other capacity that cannot be allocated fails.",
+  "sites": [
+    "kovan-map/src/hashmap/table.rs:TableRef::alloc",
+    "kovan-map/src/hopscotch/table.rs:Table::new"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "usize::next_power_of_two wraps to 0 in a build without overflow checks and panics with them."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-map/src/hashmap/table.rs",
+      "start": "    pub(super) fn alloc(capacity: usize) -> Self {",
+      "end": "    pub(super) fn take_proxy(self) -> *mut TableProxy<K, V> {",
+      "sha256": "96f6e4d3309499f4ebe56af37937364e8919b2125ec54d9d2f9b2c4da212acb0"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/table.rs",
+      "start": "    pub(super) fn new(capacity: usize) -> Self {",
+      "end": "    pub(super) fn bucket_index(&self, hash: u64) -> usize {",
+      "sha256": "21003e85b7a5a9def38223ab3b665e8b04e7671d39248c72e2187f047e5cc0c8"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmation/D-12/investigation.md",
+      "path": "spec/persistent-findings/evidence/D-12/confirmation/D-12/investigation.md",
+      "sha256": "9eece4a69d01138ee10f2d984c3009a398cd2a84348dbdf4ccf2a8322e30f7e7"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-12/repro/results/tally.txt",
+      "sha256": "3d2d23178a358a770674552076da173324e0d3d986daab6c5369a7f40bdac92b"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-12/repro/tests/common/mod.rs",
+      "sha256": "f7cf45ab1b378ba9d8654210749ec78d30f1633b4b4d2ed4ea068b8e826fe907"
+    },
+    {
+      "original": "repro/tests/test_bug12_capacity_that_wraps_to_nothing.rs",
+      "path": "spec/persistent-findings/evidence/D-12/repro/tests/test_bug12_capacity_that_wraps_to_nothing.rs",
+      "sha256": "0883080f590bce289ffb14b844fba0676e6e5e7ddf4892c22527323d88e908a0"
+    }
+  ]
+}

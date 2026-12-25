@@ -1,0 +1,196 @@
+{
+  "D-1": {
+    "id": "D-1",
+    "title": "ArrayQueue::is_full answers yes for a queue that was not full at any moment of the call",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-queue/src/array_queue.rs:ArrayQueue::is_full"
+    ],
+    "actions": [
+      "IsFullFirst",
+      "IsFullSecond"
+    ],
+    "invariants": [
+      "IsFullTruthful"
+    ],
+    "reusable": true,
+    "cause": "is_full loads the head before the tail. The comparison of the two holds for one moment only in the other order."
+  },
+  "D-10": {
+    "id": "D-10",
+    "title": "Dropping a SegQueue on a thread that gets no thread ID panics and leaks what is left in it",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-queue/src/seg_queue.rs:SegQueue::drop"
+    ],
+    "actions": [],
+    "invariants": [],
+    "reusable": true,
+    "cause": "The drop pins to read two pointers that nobody else can reach any more."
+  },
+  "D-11": {
+    "id": "D-11",
+    "title": "With many producers and no gating sequence, two producers are given the same slot at once",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-queue/src/disruptor.rs:MultiProducerSequencer::next",
+      "kovan-queue/src/disruptor.rs:RingBuffer::next",
+      "kovan-queue/src/disruptor.rs:RingBuffer::get_unchecked_mut"
+    ],
+    "actions": [
+      "Claim",
+      "LoadList",
+      "Write"
+    ],
+    "invariants": [
+      "NoSlotRace"
+    ],
+    "reusable": true,
+    "cause": "The gate of the many-producer sequencer asks only how far the consumers are. With no gating sequence nobody asks whether the producer of the last turn is done with the slot."
+  },
+  "D-2": {
+    "id": "D-2",
+    "title": "After an event handler panics, publish never returns once the ring is full",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-queue/src/disruptor.rs:BatchEventProcessor::run",
+      "kovan-queue/src/disruptor.rs:SingleProducerSequencer::next",
+      "kovan-queue/src/disruptor.rs:MultiProducerSequencer::next",
+      "kovan-queue/src/disruptor.rs:Producer::drop"
+    ],
+    "actions": [
+      "HandlerPanics",
+      "Gate"
+    ],
+    "invariants": [
+      "NoDeadGate",
+      "AllDone"
+    ],
+    "reusable": true,
+    "cause": "A consumer whose handler panics ends without leaving the gating list, and its sequence never moves again."
+  },
+  "D-3": {
+    "id": "D-3",
+    "title": "A publish that panics for want of a thread ID loses its claimed slot",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-queue/src/disruptor.rs:SingleProducerSequencer::next",
+      "kovan-queue/src/disruptor.rs:MultiProducerSequencer::next"
+    ],
+    "actions": [
+      "LoadList"
+    ],
+    "invariants": [
+      "OnlyPublished",
+      "AlertStops",
+      "AllDone"
+    ],
+    "reusable": true,
+    "cause": "Both sequencers claim the sequence before they load the list of gating sequences, and that load pins, which can panic."
+  },
+  "D-4": {
+    "id": "D-4",
+    "title": "With the many-producer sequencer, an alerted consumer never stops behind a sequence that is never published",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-queue/src/disruptor.rs:MultiProducerSequencer::get_cursor",
+      "kovan-queue/src/disruptor.rs:after_alert"
+    ],
+    "actions": [
+      "AfterAlert",
+      "BarrierCheck",
+      "Abandon"
+    ],
+    "invariants": [
+      "AlertStops",
+      "AllDone"
+    ],
+    "reusable": true,
+    "cause": "after_alert takes the highest claimed sequence, which is what get_cursor of the many-producer sequencer answers, for events that are left."
+  },
+  "D-5": {
+    "id": "D-5",
+    "title": "With the blocking wait strategy, a consumer that waits for another consumer sleeps on with its event ready",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-queue/src/disruptor.rs:BlockingWaitStrategy::wait_for",
+      "kovan-queue/src/disruptor.rs:BatchEventProcessor::run"
+    ],
+    "actions": [
+      "BlockCondition",
+      "BlockSleep",
+      "StoreSequence"
+    ],
+    "invariants": [
+      "NoLostWakeup",
+      "AllDone"
+    ],
+    "reusable": true,
+    "cause": "BlockingWaitStrategy sleeps until the dependent sequencer moves, and the step of a consumer signals nobody."
+  },
+  "D-6": {
+    "id": "D-6",
+    "title": "A start that panics half way leaves the consumers it already started running for good",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-queue/src/disruptor.rs:Disruptor::start"
+    ],
+    "actions": [],
+    "invariants": [],
+    "reusable": true,
+    "cause": "start keeps the barriers and the join handles in local values until every thread runs. Unwinding drops them without an alert."
+  },
+  "D-7": {
+    "id": "D-7",
+    "title": "A wait strategy written in safe code can make a handler read an event while it is written",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-queue/src/disruptor.rs:SingleProducerSequencer::get_highest_published_sequence",
+      "kovan-queue/src/disruptor.rs:ProcessingSequenceBarrier::wait_for",
+      "kovan-queue/src/disruptor.rs:BatchEventProcessor::run"
+    ],
+    "actions": [
+      "SpinCursor",
+      "Handle",
+      "Write"
+    ],
+    "invariants": [
+      "NoSlotRace"
+    ],
+    "reusable": true,
+    "cause": "With one producer the barrier passes the answer of the wait strategy through, and run reads the slots up to it."
+  },
+  "D-8": {
+    "id": "D-8",
+    "title": "A size above half the address space makes a ring, or an array queue, without slots",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-queue/src/disruptor.rs:ring_capacity",
+      "kovan-queue/src/disruptor.rs:RingBuffer::new",
+      "kovan-queue/src/array_queue.rs:ArrayQueue::new"
+    ],
+    "actions": [],
+    "invariants": [],
+    "reusable": true,
+    "cause": "next_power_of_two wraps to 0 without overflow checks, and the mask of a ring of 0 slots is all ones."
+  },
+  "D-9": {
+    "id": "D-9",
+    "title": "With many producers, a consumer of the blocking wait strategy uses a whole processor while an event is written",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-queue/src/disruptor.rs:MultiProducerSequencer::get_cursor",
+      "kovan-queue/src/disruptor.rs:BlockingWaitStrategy::wait_for",
+      "kovan-queue/src/disruptor.rs:ProcessingSequenceBarrier::wait_for"
+    ],
+    "actions": [
+      "BlockFirst",
+      "BarrierCheck"
+    ],
+    "invariants": [
+      "BlockingSleeps"
+    ],
+    "reusable": true,
+    "cause": "The strategy waits for get_cursor, which for many producers is the highest claimed sequence; the barrier then finds nothing published and run asks again at once."
+  }
+}

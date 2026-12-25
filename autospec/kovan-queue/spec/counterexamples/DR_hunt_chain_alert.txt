@@ -1,0 +1,58 @@
+Invariant AllHandledAtDrop is violated
+  1  init
+  2  p1:      idle -> pn_claim
+  3  p1:  pn_claim -> pn_list   claim=0
+  4  p1:   pn_list -> pn_gate
+  5  p1:   pn_gate -> pn_gate   k:=2; min:=-1
+  6  p1:   pn_gate -> pn_write  k:=1; min:=1000
+  7  p1:  pn_write -> pn_pub    slot[0]=0
+  8  p1:    pn_pub -> idle      cursor=0; published={0}
+  9  c1:  ws_alert -> ws_cursor
+ 10  p1:      idle -> pn_claim
+ 11  p1:  pn_claim -> pn_list   claim=1; seq:=1
+ 12  p1:   pn_list -> pn_gate
+ 13  p1:   pn_gate -> pn_gate   k:=2; min:=-1
+ 14  c2:  ws_alert -> ws_cursor
+ 15  p1:   pn_gate -> pn_write  k:=1; min:=1000
+ 16  p1:  pn_write -> pn_pub    slot[1]=1
+ 17  p1:    pn_pub -> idle      cursor=1; published={0, 1}
+ 18  p1:      idle -> pn_claim
+ 19  p1:  pn_claim -> pn_list   claim=2; seq:=2
+ 20  p1:   pn_list -> pn_gate
+ 21  c1: ws_cursor -> cr_read   a:=1
+ 22  c1:   cr_read -> cr_read   handled[c1]=1; next:=1
+ 23  c1:   cr_read -> cr_set    handled[c1]=2; next:=2
+ 24  c1:    cr_set -> ws_alert  cseq[c1]=1; a:=0
+ 25  p1:   pn_gate -> pn_gate   k:=2; min:=1
+ 26  c1:  ws_alert -> ws_cursor
+ 27  c2: ws_cursor -> cr_read   a:=1
+ 28  c2:   cr_read -> cr_read   handled[c2]=1; next:=1
+ 29  c2:   cr_read -> cr_set    handled[c2]=2; next:=2
+ 30  c2:    cr_set -> ws_alert  cseq[c2]=1; a:=0
+ 31  p1:   pn_gate -> pn_write  k:=1; min:=1000
+ 32  p1:  pn_write -> pn_pub    slot[0]=2
+ 33  p1:    pn_pub -> idle      cursor=2; published={0, 1, 2}
+ 34  p1:      idle -> pn_claim
+ 35  p1:  pn_claim -> pn_list   claim=3; seq:=3
+ 36  p1:   pn_list -> pn_gate
+ 37  p1:   pn_gate -> pn_gate   k:=2; min:=1
+ 38  p1:   pn_gate -> pn_write  k:=1; min:=1000
+ 39  p1:  pn_write -> pn_pub    slot[1]=3
+ 40  p1:    pn_pub -> idle      cursor=3; published={0, 1, 2, 3}
+ 41  c1: ws_cursor -> cr_read   a:=3
+ 42  c1:   cr_read -> cr_read   handled[c1]=3; next:=3
+ 43  c1:   cr_read -> cr_set    handled[c1]=4; next:=4
+ 44  m:      idle -> cl_alert
+ 45  m:  cl_alert -> cl_next   alerted[c1]=TRUE
+ 46  m:   cl_next -> cl_alert  k:=2
+ 47  m:  cl_alert -> cl_next   alerted[c2]=TRUE
+ 48  c2:  ws_alert -> wa_cursor
+ 49  c2: wa_cursor -> cr_alerted
+ 50  c1:    cr_set -> ws_alert  cseq[c1]=3; a:=0
+ 51  c1:  ws_alert -> wa_cursor
+ 52  c1: wa_cursor -> cr_alerted
+ 53  c1: cr_alerted -> stopped
+ 54  m:   cl_next -> cl_join   k:=1
+ 55  m:   cl_join -> cl_join   k:=2
+ 56  c2: cr_alerted -> stopped
+ 57  m:   cl_join -> closed    k:=1

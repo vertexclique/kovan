@@ -1,0 +1,204 @@
+{
+  "D-1": {
+    "id": "D-1",
+    "title": "A panic inside commit() leaves the transaction's locks, data and registrations for good",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-mvcc/src/percolator.rs:Txn::commit",
+      "kovan-mvcc/src/percolator.rs:Txn::commit_registered",
+      "kovan-mvcc/src/percolator.rs:Txn::drop"
+    ],
+    "actions": [
+      "OpCommit",
+      "PwLock",
+      "CmTs",
+      "CpPut",
+      "CsPut",
+      "Unwind"
+    ],
+    "invariants": [
+      "NoOrphanLock",
+      "NoOrphanActive",
+      "NoOrphanData",
+      "NoOrphanInflight"
+    ],
+    "reusable": true,
+    "cause": "commit() sets `committed` before its first step, and Drop, the only cleanup when a call unwinds, does nothing for a committed transaction."
+  },
+  "D-10": {
+    "id": "D-10",
+    "title": "Three sentences of the documents say what the code does not do",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-mvcc/src/percolator.rs:KovanMVCC::mark_txn_applied",
+      "kovan-mvcc/src/percolator.rs:KovanMVCC::safe_read_ts",
+      "kovan-mvcc/src/lib.rs:crate document"
+    ],
+    "actions": [],
+    "invariants": [],
+    "reusable": true,
+    "cause": "The sentences were kept when the code beside them changed."
+  },
+  "D-11": {
+    "id": "D-11",
+    "title": "A transaction that ends on a thread without a kovan thread ID ends the process, or stays registered for good",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-mvcc/src/percolator.rs:Txn::commit",
+      "kovan-mvcc/src/percolator.rs:Txn::drop",
+      "kovan-map/src/hopscotch.rs:HopscotchMap::drop"
+    ],
+    "actions": [],
+    "invariants": [],
+    "reusable": true,
+    "cause": "The first map operation of commit() or of Drop panics in kovan's pin; the transaction's own maps (its write buffer, its read set) are then dropped while unwinding, and the drop of a HopscotchMap pins again. Without such a map the panic reac"
+  },
+  "D-2": {
+    "id": "D-2",
+    "title": "A panic of the oracle inside begin() leaves a registration nobody owns",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-mvcc/src/percolator.rs:KovanMVCC::begin_with_isolation"
+    ],
+    "actions": [
+      "OpBegin",
+      "BgReg1",
+      "BgTs",
+      "Unwind"
+    ],
+    "invariants": [
+      "NoOrphanActive"
+    ],
+    "reusable": true,
+    "cause": "begin registers the transaction before it asks the oracle for start_ts, and the Txn whose Drop would unregister it is built after that."
+  },
+  "D-3": {
+    "id": "D-3",
+    "title": "A Serializable commit misses a weaker-level commit whose record comes after its validation",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-mvcc/src/percolator.rs:Txn::commit_registered"
+    ],
+    "actions": [
+      "CmTs",
+      "SsLock",
+      "SsVal",
+      "CpPut",
+      "BgTs"
+    ],
+    "invariants": [
+      "SerialOrder"
+    ],
+    "reusable": true,
+    "cause": "Only Serializable transactions take the commit mutex, and validation looks at commit records, not at locks: a ReadCommitted or RepeatableRead writer that holds a key's lock and already has its commit_ts is invisible to it, and so is one tha"
+  },
+  "D-4": {
+    "id": "D-4",
+    "title": "With external apply, a collection at gc_watermark() removes the version a pinned reader needs",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-mvcc/src/percolator.rs:KovanMVCC::gc_watermark",
+      "kovan-mvcc/src/percolator.rs:KovanMVCC::safe_read_ts",
+      "kovan-mvcc/src/percolator.rs:Txn::commit"
+    ],
+    "actions": [
+      "CmUnreg",
+      "SrWalk",
+      "GcLoad",
+      "GcWalk",
+      "GcMark",
+      "GcWrites"
+    ],
+    "invariants": [
+      "HorizonKept"
+    ],
+    "reusable": true,
+    "cause": "gc_watermark is the least start_ts of the active registry; a reader pinned by safe_read_ts below an in-flight writer reads below its own start_ts, and commit() has already taken that writer out of the active registry."
+  },
+  "D-5": {
+    "id": "D-5",
+    "title": "A commit with nothing buffered keeps the transaction in the in-flight registry",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-mvcc/src/percolator.rs:Txn::commit_registered"
+    ],
+    "actions": [
+      "OpRegister",
+      "OpCommit",
+      "CmUnreg"
+    ],
+    "invariants": [
+      "NoOrphanInflight"
+    ],
+    "reusable": true,
+    "cause": "commit_registered returns early when nothing is buffered, before the lines that unregister the writer."
+  },
+  "D-6": {
+    "id": "D-6",
+    "title": "Locking again a key the transaction holds can overwrite another transaction's lock",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-mvcc/src/lock_table.rs:LockTable::try_lock",
+      "kovan-mvcc/src/storage.rs:InMemoryStorage::put_lock"
+    ],
+    "actions": [
+      "OpTryLock",
+      "OpUnlock",
+      "Insert"
+    ],
+    "invariants": [
+      "OneHolder"
+    ],
+    "reusable": true,
+    "cause": "try_lock and put_lock claim a key in one step and, when the holder is the caller, write the new lock in a second one that looks at nothing."
+  },
+  "D-7": {
+    "id": "D-7",
+    "title": "Rollback records above a key's latest commit are never collected",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-mvcc/src/storage.rs:InMemoryStorage::gc_writes",
+      "kovan-mvcc/src/storage.rs:InMemoryStorage::get_latest_commit",
+      "kovan-mvcc/src/percolator.rs:Txn::rollback"
+    ],
+    "actions": [],
+    "invariants": [],
+    "reusable": true,
+    "cause": "gc_writes removes what lies below the latest commit at or below the watermark; Rollback records above it stay, and all of them when the key was never committed."
+  },
+  "D-8": {
+    "id": "D-8",
+    "title": "A transaction min_active_ts_bounded leaves out reads \"no value\" instead of an error",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-mvcc/src/percolator.rs:ActiveTxnRegistry::min_active_ts_bounded",
+      "kovan-mvcc/src/percolator.rs:Txn::read"
+    ],
+    "actions": [
+      "GcLoad",
+      "GcWalk",
+      "GcMark",
+      "GcWrites",
+      "RdRec"
+    ],
+    "invariants": [
+      "SnapshotRead"
+    ],
+    "reusable": true,
+    "cause": "read answers None when no commit record is at or below its timestamp, whether the key never had one or a collection removed it."
+  },
+  "D-9": {
+    "id": "D-9",
+    "title": "A key once written is never forgotten",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-mvcc/src/storage.rs:InMemoryStorage::put_write",
+      "kovan-mvcc/src/storage.rs:InMemoryStorage::put_data",
+      "kovan-mvcc/src/storage.rs:InMemoryStorage::gc_writes"
+    ],
+    "actions": [],
+    "invariants": [],
+    "reusable": true,
+    "cause": "Nothing removes an entry of the two outer maps, and gc_writes keeps a key's latest commit also when it is a Delete below the watermark."
+  }
+}

@@ -1,0 +1,184 @@
+PASS chained churn-1: all 298 events matched (344 distinct states found, 9s)
+PASS chained churn-2: all 303 events matched (366 distinct states found, 7s)
+PASS chained clear-1: all 436 events matched (459 distinct states found, 7s)
+PASS chained clear-2: all 429 events matched (474 distinct states found, 7s)
+PASS chained clone_panic-1: all 1119 events matched (1254 distinct states found, 23s)
+PASS chained clone_panic-2: all 1133 events matched (1283 distinct states found, 24s)
+PASS chained conditional-1: all 224 events matched (1258 distinct states found, 7s)
+PASS chained conditional-2: all 243 events matched (1821 distinct states found, 6s)
+PASS chained grow-1: all 1013 events matched (3052 distinct states found, 24s)
+PASS chained grow-2: all 998 events matched (1789 distinct states found, 25s)
+PASS chained held-1: all 636 events matched (746 distinct states found, 6s)
+PASS chained held-2: all 1011 events matched (1110 distinct states found, 6s)
+PASS chained iterate-1: all 426 events matched (515 distinct states found, 7s)
+PASS chained iterate-2: all 414 events matched (682 distinct states found, 6s)
+PASS chained iterate_grow-1: all 1069 events matched (1092 distinct states found, 23s)
+PASS chained iterate_grow-2: all 1070 events matched (2213 distinct states found, 22s)
+PASS chained late_grow-1: all 2570 events matched (2571 distinct states found, 99s)
+PASS chained late_read-1: all 230 events matched (236 distinct states found, 3s)
+PASS chained late_write-1: all 953 events matched (954 distinct states found, 12s)
+PASS chained shrink-1: all 1361 events matched (1420 distinct states found, 17s)
+PASS chained shrink-2: all 1349 events matched (1395 distinct states found, 15s)
+validate chained rc=0
+PASS hopscotch churn-1: all 445 events matched (551 distinct states found, 4s)
+PASS hopscotch churn-2: all 476 events matched (1002 distinct states found, 4s)
+PASS hopscotch clear-1: all 720 events matched (889 distinct states found, 4s)
+PASS hopscotch clear-2: all 705 events matched (719 distinct states found, 4s)
+PASS hopscotch clone_panic-1: all 1211 events matched (1412 distinct states found, 5s)
+PASS hopscotch clone_panic-2: all 1194 events matched (1346 distinct states found, 6s)
+PASS hopscotch conditional-1: all 331 events matched (424 distinct states found, 5s)
+PASS hopscotch conditional-2: all 407 events matched (811 distinct states found, 4s)
+PASS hopscotch displace-1: all 898 events matched (1036 distinct states found, 6s)
+PASS hopscotch displace-2: all 847 events matched (1166 distinct states found, 6s)
+PASS hopscotch displace_two-1: all 868 events matched (1453 distinct states found, 4s)
+PASS hopscotch displace_two-2: all 968 events matched (1364 distinct states found, 6s)
+PASS hopscotch grow-1: all 1156 events matched (1222 distinct states found, 8s)
+PASS hopscotch grow-2: all 1163 events matched (1200 distinct states found, 7s)
+PASS hopscotch iterate-1: all 594 events matched (620 distinct states found, 5s)
+PASS hopscotch iterate-2: all 572 events matched (657 distinct states found, 4s)
+PASS hopscotch iterate_grow-1: all 1153 events matched (1165 distinct states found, 8s)
+PASS hopscotch iterate_grow-2: all 1145 events matched (1539 distinct states found, 7s)
+PASS hopscotch iterate_moved-1: all 740 events matched (743 distinct states found, 6s)
+PASS hopscotch iterate_moved-2: all 740 events matched (741 distinct states found, 6s)
+PASS hopscotch late_clear-1: all 617 events matched (618 distinct states found, 4s)
+PASS hopscotch late_grow-1: all 1914 events matched (1915 distinct states found, 14s)
+PASS hopscotch late_move-1: all 721 events matched (722 distinct states found, 6s)
+PASS hopscotch late_read-1: all 649 events matched (650 distinct states found, 6s)
+PASS hopscotch late_write-1: all 1053 events matched (1060 distinct states found, 7s)
+PASS hopscotch reserved-1: all 838 events matched (874 distinct states found, 6s)
+PASS hopscotch reserved-2: all 883 events matched (917 distinct states found, 7s)
+PASS hopscotch shrink-1: all 1344 events matched (1393 distinct states found, 9s)
+PASS hopscotch shrink-2: all 1348 events matched (1373 distinct states found, 9s)
+PASS hopscotch shrink_fails-1: all 1938 events matched (2014 distinct states found, 19s)
+PASS hopscotch shrink_fails-2: all 1916 events matched (1961 distinct states found, 15s)
+validate hopscotch rc=0
+46 tampered copies in ~/kovan-agents/spec-map/tv/controls/tampered-chained
+refused  chained clear-2.clear-latch-missing: 43 of 428 events can be matched
+refused  chained clear-2.freeze-missing: 50 of 428 events can be matched
+refused  chained clear-2.freeze-not-seen: 51 of 429 events can be matched
+refused  chained clear-2.publish-order: 226 of 429 events can be matched
+refused  chained clear-2.publish-other-count: 226 of 429 events can be matched
+refused  chained clear-2.table-retire-missing: 227 of 428 events can be matched
+refused  chained clear-2.unlatch-missing: 228 of 428 events can be matched
+refused  chained clone_panic-1.thaw-missing: 434 of 1118 events can be matched
+refused  chained conditional-1.claim-other: 52 of 224 events can be matched
+refused  chained conditional-1.count-in-other: 4 of 224 events can be matched
+refused  chained conditional-1.count-out-other: 145 of 224 events can be matched
+refused  chained conditional-1.failed-link-live-address: 20 of 224 events can be matched
+refused  chained conditional-1.head-other: 14 of 224 events can be matched
+refused  chained conditional-1.held-refuse-held: 108 of 224 events can be matched
+refused  chained conditional-1.held-write-unmarked: 144 of 224 events can be matched
+refused  chained conditional-1.hold-missing: 143 of 223 events can be matched
+refused  chained conditional-1.link-failed: 3 of 224 events can be matched
+refused  chained conditional-1.link-live-address: 114 of 224 events can be matched
+refused  chained conditional-1.next-marked: 17 of 224 events can be matched
+refused  chained conditional-1.own-value-other: 23 of 224 events can be matched
+refused  chained conditional-1.retire-missing: 147 of 223 events can be matched
+refused  chained conditional-1.retire-other: 147 of 224 events can be matched
+refused  chained conditional-1.retire-twice: 148 of 225 events can be matched
+refused  chained conditional-1.snip-missing: 89 of 223 events can be matched
+refused  chained conditional-1.table-other: 150 of 224 events can be matched
+refused  chained conditional-1.unlink-missing: 146 of 223 events can be matched
+refused  chained conditional-2.insert-other: 154 of 243 events can be matched
+refused  chained conditional-2.replace-failed: 151 of 243 events can be matched
+refused  chained late_read-1.check-missing: 60 of 229 events can be matched
+refused  chained late_read-1.check-other: 60 of 230 events can be matched
+refused  chained late_read-1.check-unmarked: 60 of 230 events can be matched
+refused  chained late_read-1.get-lost: 140 of 230 events can be matched
+refused  chained late_read-1.get-other: 140 of 230 events can be matched
+refused  chained late_read-1.mark-failed: 37 of 230 events can be matched
+refused  chained late_read-1.mark-missing: 37 of 229 events can be matched
+refused  chained late_read-1.remove-other: 41 of 230 events can be matched
+refused  chained late_read-1.stale-head: 138 of 230 events can be matched
+refused  chained late_read-1.yield-missing: 165 of 229 events can be matched
+refused  chained late_read-1.yield-other: 165 of 230 events can be matched
+refused  chained late_read-1.yield-twice: 166 of 231 events can be matched
+refused  chained late_write-1.copy-other-value: 371 of 953 events can be matched
+refused  chained late_write-1.freeze-lost-won: 366 of 953 events can be matched
+refused  chained late_write-1.hold-frozen-not-seen: 674 of 953 events can be matched
+refused  chained late_write-1.latch-missing: 359 of 952 events can be matched
+refused  chained late_write-1.link-frozen-not-seen: 645 of 953 events can be matched
+refused  chained late_write-1.unlink-frozen-won: 661 of 953 events can be matched
+refused  chained chained_copy_unfrozen-clone_panic-1: 434 of 1104 events can be matched
+refused  chained chained_copy_unfrozen-clone_panic-2: 450 of 1094 events can be matched
+refused  chained chained_freeze_heads-grow-1: 357 of 892 events can be matched
+refused  chained chained_freeze_heads-grow-2: 312 of 904 events can be matched
+refused  chained chained_mark_lost-conditional-1: 115 of 214 events can be matched
+refused  chained chained_mark_lost-conditional-2: 146 of 236 events can be matched
+refused  chained chained_no_check-held-1: 49 of 300 events can be matched
+refused  chained chained_no_check-held-2: 48 of 355 events can be matched
+refused  chained chained_no_cleanup-held-1: 44 of 226 events can be matched
+refused  chained chained_no_cleanup-held-2: 44 of 226 events can be matched
+refused  chained chained_no_count-grow-1: 665 of 987 events can be matched
+refused  chained chained_no_count-grow-2: 620 of 1361 events can be matched
+controls chained rc=0
+56 tampered copies in ~/kovan-agents/spec-map/tv/controls/tampered-hopscotch
+refused  hopscotch conditional-1.again-missing: 23 of 330 events can be matched
+refused  hopscotch conditional-1.again-stamp: 22 of 331 events can be matched
+refused  hopscotch conditional-1.bit-missing: 8 of 330 events can be matched
+refused  hopscotch conditional-1.bit-other: 8 of 331 events can be matched
+refused  hopscotch conditional-1.claim-other: 68 of 331 events can be matched
+refused  hopscotch conditional-1.control-bits: 221 of 331 events can be matched
+refused  hopscotch conditional-1.control-stamp: 221 of 331 events can be matched
+refused  hopscotch conditional-1.count-in-other: 10 of 331 events can be matched
+refused  hopscotch conditional-1.count-out-other: 87 of 331 events can be matched
+refused  hopscotch conditional-1.get-lost: 225 of 331 events can be matched
+refused  hopscotch conditional-1.get-other: 225 of 331 events can be matched
+refused  hopscotch conditional-1.guard-failed: 5 of 331 events can be matched
+refused  hopscotch conditional-1.guard-missing: 5 of 330 events can be matched
+refused  hopscotch conditional-1.look-other: 7 of 331 events can be matched
+refused  hopscotch conditional-1.own-value-other: 162 of 331 events can be matched
+refused  hopscotch conditional-1.place-failed: 9 of 331 events can be matched
+refused  hopscotch conditional-1.place-live-address: 167 of 331 events can be matched
+refused  hopscotch conditional-1.place-other-slot: 9 of 331 events can be matched
+refused  hopscotch conditional-1.release-bits: 11 of 331 events can be matched
+refused  hopscotch conditional-1.release-missing: 11 of 330 events can be matched
+refused  hopscotch conditional-1.remove-other: 92 of 331 events can be matched
+refused  hopscotch conditional-1.retire-missing: 91 of 330 events can be matched
+refused  hopscotch conditional-1.retire-twice: 92 of 332 events can be matched
+refused  hopscotch conditional-1.scan-other: 83 of 331 events can be matched
+refused  hopscotch conditional-1.slot-other: 222 of 331 events can be matched
+refused  hopscotch conditional-1.table-other: 220 of 331 events can be matched
+refused  hopscotch conditional-1.unlink-other: 85 of 331 events can be matched
+refused  hopscotch conditional-1.walk-entry-missed: 235 of 331 events can be matched
+refused  hopscotch conditional-1.walk-value-other: 235 of 331 events can be matched
+refused  hopscotch conditional-2.insert-other: 116 of 407 events can be matched
+refused  hopscotch iterate-1.reserved-drop-missing: 132 of 593 events can be matched
+refused  hopscotch iterate_moved-1.walk-entry-twice: 552 of 740 events can be matched
+refused  hopscotch late_clear-1.clear-bits-missing: 153 of 616 events can be matched
+refused  hopscotch late_clear-1.clear-latch-missing: 86 of 616 events can be matched
+refused  hopscotch late_clear-1.clear-slot-other: 154 of 617 events can be matched
+refused  hopscotch late_clear-1.give-missing: 428 of 616 events can be matched
+refused  hopscotch late_clear-1.hold-missing: 88 of 616 events can be matched
+refused  hopscotch late_move-1.move-gone-same: 516 of 721 events can be matched
+refused  hopscotch late_move-1.move-link-won: 535 of 721 events can be matched
+refused  hopscotch late_read-1.again-stamp-old: 501 of 649 events can be matched
+refused  hopscotch late_read-1.move-free-missing: 469 of 648 events can be matched
+refused  hopscotch late_read-1.move-link-missing: 467 of 648 events can be matched
+refused  hopscotch late_read-1.move-order: 468 of 649 events can be matched
+refused  hopscotch late_read-1.move-stamp-missing: 468 of 648 events can be matched
+refused  hopscotch late_read-1.move-stamp-same: 468 of 649 events can be matched
+refused  hopscotch late_read-1.reserved-other-slot: 515 of 649 events can be matched
+refused  hopscotch late_read-1.slot-reserved-free: 510 of 649 events can be matched
+refused  hopscotch late_write-1.copy-did-not-fit: 788 of 1053 events can be matched
+refused  hopscotch late_write-1.copy-one-less: 788 of 1053 events can be matched
+refused  hopscotch late_write-1.copy-other-value: 788 of 1053 events can be matched
+refused  hopscotch late_write-1.latch-missing: 718 of 1052 events can be matched
+refused  hopscotch late_write-1.publish-order: 789 of 1053 events can be matched
+refused  hopscotch late_write-1.table-retire-missing: 790 of 1052 events can be matched
+refused  hopscotch reserved-1.failed-place-live-address: 470 of 838 events can be matched
+refused  hopscotch reserved-1.move-from-reserved-free: 468 of 838 events can be matched
+refused  hopscotch shrink_fails-2.failed-shrink-other: 1205 of 1916 events can be matched
+refused  hopscotch hop_bit_left-shrink-1: 716 of 1360 events can be matched
+refused  hopscotch hop_bit_left-shrink-2: 716 of 1356 events can be matched
+refused  hopscotch hop_copy_unheld-grow-1: 747 of 1153 events can be matched
+refused  hopscotch hop_copy_unheld-grow-2: 792 of 1160 events can be matched
+refused  hopscotch hop_give_old_back-grow-1: 777 of 1211 events can be matched
+refused  hopscotch hop_give_old_back-grow-2: 744 of 1190 events can be matched
+refused  hopscotch hop_no_met-iterate_moved-1: 552 of 740 events can be matched
+refused  hopscotch hop_no_met-iterate_moved-2: 552 of 740 events can be matched
+refused  hopscotch hop_no_second_look-churn-1: 97 of 437 events can be matched
+refused  hopscotch hop_no_second_look-churn-2: 166 of 426 events can be matched
+refused  hopscotch hop_no_stamp-displace-1: 596 of 865 events can be matched
+refused  hopscotch hop_no_stamp-displace-2: 705 of 849 events can be matched
+controls hopscotch rc=0

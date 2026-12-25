@@ -217,7 +217,10 @@ fn an_insert_that_lands_before_a_resize_reports_its_own_insert() {
             })
         };
         arrival.recv_timeout(MEET).expect("the insert landed");
-        map.try_resize(128);
+        map.try_resize(crate::Resize {
+            from: map.capacity(),
+            to: 128,
+        });
         assert_eq!(
             map.capacity(),
             128,
@@ -251,7 +254,12 @@ fn a_resize_waits_for_the_insert_holding_its_home_bucket() {
         .expect("the insert holds its home bucket and found its key absent");
     let (resizer, resizer_arrival, resizer_release) = {
         let map = Arc::clone(&map);
-        stopped_at(Point::ResizerMetHeldGuard, move || map.try_resize(128))
+        stopped_at(Point::ResizerMetHeldGuard, move || {
+            map.try_resize(crate::Resize {
+                from: map.capacity(),
+                to: 128,
+            })
+        })
     };
     resizer_arrival
         .recv_timeout(MEET)
@@ -596,7 +604,10 @@ fn a_held_scan_holds_off_every_writer_that_could_retire_an_entry_it_read() {
             Op::Insert(k, v) => map.insert(k, v),
             Op::Claim(k, v) => map.insert_if_absent(k, v),
             Op::Resize => {
-                map.try_resize(128);
+                map.try_resize(crate::Resize {
+                    from: map.capacity(),
+                    to: 128,
+                });
                 None
             }
             Op::Clear => {
@@ -694,3 +705,35 @@ fn a_held_scan_holds_off_every_writer_that_could_retire_an_entry_it_read() {
 mod conditional;
 mod displacement;
 mod shrink;
+
+/// `try_resize` on a thread with no thread ID panics and lets the resize latch go. A write
+/// can meet this after its thread's exit, where each pin claims an ID anew.
+#[cfg(all(not(miri), not(feature = "shuttle")))]
+mod no_id_left {
+    use super::*;
+    use crate::test_support::no_id::{in_a_process_of_its_own, is_child, use_up_thread_ids};
+    use alloc::sync::Arc;
+
+    #[test]
+    #[ignore = "run by a_resize_with_no_thread_id_leaves_the_latch_free, in a process of its own"]
+    fn case_a_resize_with_no_id_left() {
+        if !is_child() {
+            return;
+        }
+        let map = Arc::new(HopscotchMap::<u64, u64>::with_capacity(64));
+        use_up_thread_ids();
+        let m = Arc::clone(&map);
+        // Written out: reading the capacity pins, and the thread below is to find no ID in the
+        // resize itself, with the latch taken.
+        let request = crate::Resize { from: 64, to: 256 };
+        let resize = std::thread::spawn(move || m.try_resize(request)).join();
+        assert!(resize.is_err(), "the resize found a thread ID");
+        map.try_resize(request);
+        assert_eq!(map.capacity(), 256, "the latch stayed taken");
+    }
+
+    #[test]
+    fn a_resize_with_no_thread_id_leaves_the_latch_free() {
+        in_a_process_of_its_own("hopscotch::tests::no_id_left::case_a_resize_with_no_id_left");
+    }
+}

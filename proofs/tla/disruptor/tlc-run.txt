@@ -1,0 +1,53 @@
+TLC run of every configuration in proofs/tla/disruptor, 2026-12-24 21:16 UTC.
+Written by proofs/tla/run_tlc.sh, not by hand. Version 2.19 of 08 August 2024.
+Java -Xmx8g; -workers 8, or 1 worker where a violation is expected. Limit: 3600 s each.
+
+configuration                         generated   distinct    sec  result                     expected                   match
+DR_single_spin                           369516      94741      2  pass                       pass                       yes
+DR_single_block                         1592977     485715      5  pass                       pass                       yes
+DR_multi_spin                           2476126     519323      8  pass                       pass                       yes
+DR_multi_block                          4537268    1298487     11  pass                       pass                       yes
+DR_size1                                 634314     131609      3  pass                       pass                       yes
+DR_size4                                9680499    2476683     19  pass                       pass                       yes
+DR_chain_spin                              4163       1452      1  pass                       pass                       yes
+DR_chain_last_gates                        3215       1136      1  pass                       pass                       yes
+DR_chain_multi                           152739      39206      2  pass                       pass                       yes
+DR_handler_panic                          22857       8754      2  pass                       pass                       yes
+DR_handler_panic_multi                   872179     247297      3  pass                       pass                       yes
+DR_pin_panic_single                       25705       8873      2  pass                       pass                       yes
+DR_pin_panic_multi                       212829      57535      2  pass                       pass                       yes
+DR_gap_multi                              17845       6545      1  pass                       pass                       yes
+DR_live_single_spin                        7917       2786      2  pass                       pass                       yes
+DR_live_single_block                      35681      14612      2  pass                       pass                       yes
+DR_live_multi_spin                         7020       2542      1  pass                       pass                       yes
+DR_live_multi_block                       59513      23815      2  pass                       pass                       yes
+DR_live_handler_panic                       430        234      1  pass                       pass                       yes
+DR_live_handler_panic_multi             1699026     476913     24  pass                       pass                       yes
+DR_live_pin_panic                          1006        521      1  pass                       pass                       yes
+DR_live_gap                                 573        309      1  pass                       pass                       yes
+DR_wit_chain_alerted_at_once               4821       1721      1  violated:AllHandledAtDrop  violated:AllHandledAtDrop  yes
+DR_mut_claim_first                          149         86      1  violated:OnlyPublished     violated:OnlyPublished     yes
+DR_mut_claim_first_live                    1366        704      2  violated:AllDone           violated:AllDone           yes
+DR_mut_no_end_mark                         1242        494      1  violated:NoDeadGate        violated:NoDeadGate        yes
+DR_mut_no_end_mark_live                     415        219      1  violated:AllDone           violated:AllDone           yes
+DR_mut_empty_goes_on                        546        288      1  violated:AllDone           violated:AllDone           yes
+DR_mut_publish_first                         78         32      1  violated:NoSlotRace        violated:NoSlotRace        yes
+DR_mut_publish_first_event                   96         41      1  violated:EventIntact       violated:EventIntact       yes
+DR_mut_no_gate                              308        135      1  violated:GateHolds         violated:GateHolds         yes
+DR_mut_gate_late                           1113        449      1  violated:NoSlotRace        violated:NoSlotRace        yes
+DR_mut_seq_first                           2216        838      1  violated:NoSlotRace        violated:NoSlotRace        yes
+DR_mut_multi_unchecked                      132         55      1  violated:OnlyPublished     violated:OnlyPublished     yes
+DR_mut_avail_flag                         35880      10563      2  violated:OnlyPublished     violated:OnlyPublished     yes
+DR_mut_skip_batch                           534        220      1  violated:InOrderOnce       violated:InOrderOnce       yes
+DR_mut_signal_no_lock                       781        389      1  violated:NoLostWakeup      violated:NoLostWakeup      yes
+DR_mut_alert_no_signal                    36184      14582      2  violated:NoLostWakeup      violated:NoLostWakeup      yes
+DR_mut_alert_drops                        10205       3685      1  violated:AllHandledAtDrop  violated:AllHandledAtDrop  yes
+DR_mut_behind_ring                          115         48      1  violated:StageOrder        violated:StageOrder        yes
+DR_open_chain_block                        1258        614      1  violated:NoLostWakeup      violated:NoLostWakeup      yes
+DR_open_chain_block_live                  17477       7583      3  violated:AllDone           violated:AllDone           yes
+DR_open_over_answer                          35         24      1  violated:NoSlotRace        violated:NoSlotRace        yes
+DR_open_over_answer_chain                 18319       5339      1  violated:NoSlotRace        violated:NoSlotRace        yes
+DR_open_block_spins                          49         29      1  violated:BlockingSleeps    violated:BlockingSleeps    yes
+DR_open_no_gate                              84         50      1  violated:NoSlotRace        violated:NoSlotRace        yes
+
+results matching EXPECTED.txt: 46 of 46

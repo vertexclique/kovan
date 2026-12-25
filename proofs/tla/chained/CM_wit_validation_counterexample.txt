@@ -1764,4 +1764,4 @@ State 12: <G2 line 685, col 5 to line 701, col 68 of module ChainedMap>
         runs |-> 0 ] )
 /\ cur = 1
 
-3280 states generated, 1239 distinct states found, 415 states left on queue.
+1472 states generated, 569 distinct states found, 156 states left on queue.

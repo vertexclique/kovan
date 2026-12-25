@@ -1,0 +1,137 @@
+Reproduction runs of autospec/kovan-map/repro, 20 runs a tree, each: cargo test --release --features variance --no-fail-fast (run.sh)
+rustc 1.100.0 (0ef1bc386 2026-11-09), Linux 7.3.8-1-cachyos x86_64
+
+== this tree (db65b61): number of runs with each result
+     20 test a_clear_whose_guard_drops_a_value_that_clears_the_map_returns ... FAILED
+     20 test a_losing_claim_of_the_hopscotch_map_returns ... FAILED
+     20 test a_map_has_the_capacity_asked_for_or_is_not_made ... FAILED
+     20 test a_map_works_on_after_a_clear_that_found_no_thread_id ... FAILED
+     20 test an_insert_does_not_shrink_the_chained_map ... FAILED
+     20 test an_insert_does_not_shrink_the_hopscotch_map ... FAILED
+     20 test an_insert_of_another_home_returns_while_a_compute_runs ... FAILED
+     20 test a_remove_whose_shrink_does_not_fit_returns ... FAILED
+     20 test a_static_str_points_to_memory_that_is_never_freed ... FAILED
+     20 test a_walk_yields_nothing_that_a_get_before_it_did_not_find ... FAILED
+     20 test control_a_clear_of_the_chained_map_returns ... ok
+     20 test control_a_clear_of_the_hopscotch_map_returns ... ok
+     20 test control_a_compute_elsewhere_stops_no_insert ... ok
+     20 test control_a_losing_claim_of_the_chained_map_returns ... ok
+     20 test control_a_losing_claim_whose_value_writes_nothing_returns ... ok
+     20 test control_a_remove_whose_shrink_fits_returns ... ok
+     20 test control_a_request_in_time_grows_the_table ... ok
+     20 test control_a_small_capacity_is_made ... ok
+     20 test control_a_thread_that_retired_before_protects_the_value ... ok
+     20 test control_it_moves_an_entry_when_slot_2_holds_one ... ok
+     20 test control_the_chained_map_clears_at_once ... ok
+     20 test control_the_chained_map_takes_it ... ok
+     20 test control_the_hopscotch_map_counts_it ... ok
+     20 test control_the_largest_power_of_two_is_refused ... ok
+     20 test len_counts_the_entry_a_panicking_clone_left_in_the_chained_map ... FAILED
+     20 test src/lib.rs - (line 10) - compile fail ... FAILED
+     20 test src/lib.rs - (line 23) - compile fail ... ok
+     20 test the_33rd_key_of_a_hash_goes_into_the_hopscotch_map ... FAILED
+     20 test the_value_lives_while_get_or_insert_clones_it ... FAILED
+
+== this tree (db65b61): the messages of the failing tests, with the number of times each was printed
+     20 110 entries: an insert replaced the 256 buckets by 128
+     20 2000 entries: an insert replaced the 4096 buckets by 128
+      1 33 keys of one hash: the table has 131072 buckets and the insert goes on
+     19 33 keys of one hash: the table has 65536 buckets and the insert goes on
+     20 after 5s not done: ["a clear of the chained map", "an insert into the hopscotch map", "the growth of the chained map past 64 buckets at 10,000 entries"]
+     20 after 5s: the clears returned: false; another clear returns: false
+     20 after 5s the insert of a key of home 0 waits for the compute of a key of home 1
+     20 after 5s: the losing claim returned: false; another key of its home can be inserted: false
+     20 after 5s: the remove returned: false; another remove returns: false
+     20 asked for 9223372036854775809 buckets, got (chained, hopscotch) [Some(..), Some(..)]
+     20 assertion `left == right` failed: get answered None, and a walk started after it yielded the key, with no insert between
+     20 assertion `left == right` failed: len and is_empty against the 1 entries the map holds
+     20 assertion `left != right` failed: safe code holds a &'static str into the memory of a freed String
+     40 kovan: exceeded maximum thread count (65536)
+     20   left: (0, true)
+     40   left: Some(..)
+     20  right: (1, false)
+     20  right: None
+     20  right: Some(..)
+     20 the test ends this insert
+     20 the value was freed while the get_or_insert that linked it was cloning it
+     20 this clone panics
+
+== this tree (db65b61): clears until the walk of D-13 yielded the key, one number a run
+7 206 311 1117 2041 2294 2603 2640 2643 3179 3618 4627 4629 4638 5023 6236 6551 7809 9178 13228
+
+== kovan 0.2.6 (7355dc8): number of runs with each result
+     20 test a_clear_whose_guard_drops_a_value_that_clears_the_map_returns ... FAILED
+     20 test a_losing_claim_of_the_hopscotch_map_returns ... FAILED
+     20 test a_map_has_the_capacity_asked_for_or_is_not_made ... FAILED
+     20 test a_map_works_on_after_a_clear_that_found_no_thread_id ... FAILED
+     20 test an_insert_does_not_shrink_the_chained_map ... FAILED
+     20 test an_insert_does_not_shrink_the_hopscotch_map ... FAILED
+     20 test an_insert_of_another_home_returns_while_a_compute_runs ... FAILED
+     20 test a_remove_whose_shrink_does_not_fit_returns ... FAILED
+     20 test a_static_str_points_to_memory_that_is_never_freed ... FAILED
+     20 test a_walk_yields_nothing_that_a_get_before_it_did_not_find ... FAILED
+     20 test control_a_clear_of_the_chained_map_returns ... ok
+     20 test control_a_clear_of_the_hopscotch_map_returns ... ok
+     20 test control_a_compute_elsewhere_stops_no_insert ... ok
+     20 test control_a_losing_claim_of_the_chained_map_returns ... ok
+     20 test control_a_losing_claim_whose_value_writes_nothing_returns ... ok
+     20 test control_a_remove_whose_shrink_fits_returns ... ok
+     20 test control_a_request_in_time_grows_the_table ... ok
+     20 test control_a_small_capacity_is_made ... ok
+     20 test control_a_thread_that_retired_before_protects_the_value ... ok
+     20 test control_it_moves_an_entry_when_slot_2_holds_one ... ok
+     20 test control_the_chained_map_clears_at_once ... ok
+     20 test control_the_chained_map_takes_it ... ok
+     20 test control_the_hopscotch_map_counts_it ... ok
+     20 test control_the_largest_power_of_two_is_refused ... ok
+     20 test len_counts_the_entry_a_panicking_clone_left_in_the_chained_map ... FAILED
+     20 test src/lib.rs - (line 10) - compile fail ... FAILED
+     20 test src/lib.rs - (line 23) - compile fail ... ok
+     20 test the_33rd_key_of_a_hash_goes_into_the_hopscotch_map ... FAILED
+     20 test the_value_lives_while_get_or_insert_clones_it ... FAILED
+
+== kovan 0.2.6 (7355dc8): the messages of the failing tests, with the number of times each was printed
+     20 110 entries: an insert replaced the 256 buckets by 128
+     20 2000 entries: an insert replaced the 4096 buckets by 128
+     20 33 keys of one hash: the table has 65536 buckets and the insert goes on
+     20 after 5s not done: ["a clear of the chained map", "an insert into the hopscotch map", "the growth of the chained map past 64 buckets at 10,000 entries"]
+     20 after 5s: the clears returned: false; another clear returns: false
+     20 after 5s the insert of a key of home 0 waits for the compute of a key of home 1
+     20 after 5s: the losing claim returned: false; another key of its home can be inserted: false
+     20 after 5s: the remove returned: false; another remove returns: false
+     20 asked for 9223372036854775809 buckets, got (chained, hopscotch) [Some(..), Some(..)]
+     20 assertion `left == right` failed: get answered None, and a walk started after it yielded the key, with no insert between
+     20 assertion `left == right` failed: len and is_empty against the 1 entries the map holds
+     20 assertion `left != right` failed: safe code holds a &'static str into the memory of a freed String
+     40 kovan: exceeded maximum thread count (65536)
+     20   left: (0, true)
+     40   left: Some(..)
+     20  right: (1, false)
+     20  right: None
+     20  right: Some(..)
+     20 the test ends this insert
+     20 the value was freed while the get_or_insert that linked it was cloning it
+     20 this clone panics
+
+== kovan 0.2.6 (7355dc8): clears until the walk of D-13 yielded the key, one number a run
+3 4 5 66 375 769 859 1973 2225 2329 2679 4212 4285 4832 5553 7828 11078 11315 17652 56354
+
+== this tree (db65b61): D-11 under Miri, a private copy with one stop (gated/run.sh)
+miri 0.1.0 (bd0fb336e8 2026-12-21)
+the crate as it is, with the stop:
+  a_lookup_finds_a_key_whose_old_slot_a_compute_took: 5 of 100 seeds failed
+    get answered None for a key that was in the map from before the call to after it
+  control_an_insert_that_takes_the_slot_hides_nothing: 0 of 100 seeds failed
+  control_flags_that_order_the_threads_hide_nothing: 0 of 100 seeds failed
+with a claim that acquires as well:
+  a_lookup_finds_a_key_whose_old_slot_a_compute_took: 0 of 100 seeds failed
+
+== kovan 0.2.6 (7355dc8): D-11 under Miri, a private copy with one stop (gated/run.sh)
+miri 0.1.0 (bd0fb336e8 2026-12-21)
+the crate as it is, with the stop:
+  a_lookup_finds_a_key_whose_old_slot_a_compute_took: 7 of 100 seeds failed
+    get answered None for a key that was in the map from before the call to after it
+  control_an_insert_that_takes_the_slot_hides_nothing: 0 of 100 seeds failed
+  control_flags_that_order_the_threads_hide_nothing: 0 of 100 seeds failed
+with a claim that acquires as well:
+  a_lookup_finds_a_key_whose_old_slot_a_compute_took: 0 of 100 seeds failed

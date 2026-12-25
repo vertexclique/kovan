@@ -6,8 +6,8 @@
 //! still complete.
 //!
 //! Each test runs on fresh threads (their own slots, released at exit) and
-//! the tests are serialized: the slots of every thread in the process
-//! decide which batches wait for which traversal.
+//! the tests are serialized, exits included (`serial`): the slots of every
+//! thread in the process decide which batches wait for which traversal.
 
 use super::{Handle, flush, pin, retire, with_handle};
 use crate::reclaim::MAX_CACHE;
@@ -15,21 +15,27 @@ use crate::retired::{INVPTR, RetiredNode};
 use crate::slot::{EPOCH_FREQ, EPOCH_UNCONDITIONAL, ERA_INACTIVE, RETIRE_FREQ};
 use crate::stall::{self, Step};
 use std::boxed::Box;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
 
-static LOCK: Mutex<()> = Mutex::new(());
-
-fn lock() -> MutexGuard<'static, ()> {
-    LOCK.lock().unwrap_or_else(|e| e.into_inner())
-}
+use serial::lock;
 
 /// Whether this thread's exit has run and is over: the handle takes no
 /// retire, which goes through a handle of its own.
 fn exit_over() -> bool {
     with_handle(Handle::exit_over)
+}
+
+/// Whether this thread's exit ran to its end. With `std` it is then over for
+/// good; without it the handle has started over as a new one
+/// (`exit_finished`).
+fn exit_ended() -> bool {
+    #[cfg(any(feature = "std", not(feature = "no-std")))]
+    return exit_over();
+    #[cfg(all(feature = "no-std", not(feature = "std")))]
+    return with_handle(|h| h.tid.get().is_none() && !h.exited.get() && !h.late.get());
 }
 
 /// The epoch this thread's reservation slot publishes.
@@ -889,9 +895,16 @@ fn flush_without_a_tid_or_a_batch_claims_none() {
 }
 
 mod era;
+mod held;
+// Without `std` no section comes after an exit: the handle starts over
+// (`local`).
+#[cfg(any(feature = "std", not(feature = "no-std")))]
 mod late;
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+mod local;
 mod nesting;
 mod progress;
+mod serial;
 mod tag;
 
 /// A thread-local destructor that runs after the thread's exit retires a
@@ -901,7 +914,11 @@ mod tag;
 /// own, whose exit places it, and it is freed.
 ///
 /// Before the fix the value was dropped unfreed, and this test failed.
+///
+/// Without `std` a retire after an exit joins the batch of a handle that
+/// started over, which the thread's next exit submits (`local`).
 #[test]
+#[cfg(any(feature = "std", not(feature = "no-std")))]
 #[cfg_attr(miri, ignore)] // multi-threaded: hits the intentional mixed-size DCAS, outside Miri's model
 fn a_retire_after_the_exit_is_freed() {
     struct Late {

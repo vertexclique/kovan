@@ -87,18 +87,37 @@
 //! them; on the others its entry no longer waits, and a registration that
 //! finds it there takes the slot over, so it holds no slot even before
 //! `select!` takes it back.
+//!
+//! ## Waiters of one event each
+//!
+//! All of that is for a list whose waiters can use one another's wakeup:
+//! whichever is woken takes the message, or the room, and one that cannot
+//! use its wakeup passes it on. The sends of a rendezvous that wait for
+//! their value to be taken cannot: each waits for its own value, and one
+//! woken for another's has nothing to pass on. Their list is ticketed: a
+//! waiter registers under the number of its event
+//! ([`WaitList::register_ticketed`]), and the producer of an event wakes the
+//! entry of that number and no other ([`WaitList::notify_ticket`]), after
+//! the same publish and fence. That scan reads every slot: one that stopped
+//! at the count, as `notify_one`'s does, could end before the entry it is
+//! for, and no other waiter would make up for it. The TLA+ model of the
+//! slots, `proofs/tla/waitslots`, has both.
 
+use crate::drops::release_all;
 use crate::signal::{AsyncSignal, Notifier};
-use kovan::{Atomic, Guard, RetiredNode, Shared, alloc_node, drop_node, pin, retire_node};
-use std::ptr;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::task::Waker;
+use alloc::boxed::Box;
+use alloc::sync::Arc;
+use core::ptr;
+use core::sync::atomic::Ordering;
+use core::task::Waker;
+use kovan::{
+    Atomic, AtomicU64, Guard, RetiredNode, Shared, alloc_node, drop_node, pin, retire_node,
+};
 
+#[cfg(not(feature = "shuttle"))]
+use core::sync::atomic::{AtomicPtr, AtomicUsize};
 #[cfg(feature = "shuttle")]
 use shuttle::sync::atomic::{AtomicPtr, AtomicUsize};
-#[cfg(not(feature = "shuttle"))]
-use std::sync::atomic::{AtomicPtr, AtomicUsize};
 
 // Shuttle's own `fence` is (as of shuttle 0.9) a documented no-op under the
 // checker -- shuttle already treats every atomic operation as `SeqCst`, so
@@ -107,10 +126,10 @@ use std::sync::atomic::{AtomicPtr, AtomicUsize};
 // which are what actually make the register/publish race explorable.
 // Swapped anyway so this module consistently reaches for shuttle's atomic
 // API under the feature, matching every other call site.
+#[cfg(not(feature = "shuttle"))]
+use core::sync::atomic::fence;
 #[cfg(feature = "shuttle")]
 use shuttle::sync::atomic::fence;
-#[cfg(not(feature = "shuttle"))]
-use std::sync::atomic::fence;
 
 /// The `SeqCst` fence pairing registration with recheck, and publish with
 /// notify. Named (rather than inlined at each call site) so every use sites
@@ -131,6 +150,8 @@ const SLOTS: usize = 8;
 struct Entry {
     retired: RetiredNode,
     /// Its place in the order of registration: `notify_one` wakes the lowest.
+    /// Registered ticketed, the number of the event its waiter waits for:
+    /// `notify_ticket` wakes that one.
     ticket: u64,
     notifier: Arc<dyn Notifier>,
 }
@@ -143,7 +164,7 @@ struct Chunk {
 impl Chunk {
     fn new() -> Self {
         Self {
-            slots: std::array::from_fn(|_| Atomic::null()),
+            slots: core::array::from_fn(|_| Atomic::null()),
             next: AtomicPtr::new(ptr::null_mut()),
         }
     }
@@ -215,7 +236,7 @@ impl WaitList {
     /// Every slot, in order, chunk after chunk.
     fn slots(&self) -> impl Iterator<Item = &Atomic<Entry>> {
         let mut chunk = Some(&self.first);
-        std::iter::from_fn(move || {
+        core::iter::from_fn(move || {
             let current = chunk?;
             let next = current.next.load(Ordering::Acquire);
             // SAFETY: a linked chunk stays until the list drops.
@@ -242,8 +263,29 @@ impl WaitList {
     /// Must be paired with [`wakeup_fence`] and a recheck of the condition
     /// being waited on -- see the module docs.
     pub(crate) fn register(&self, notifier: Arc<dyn Notifier>) -> usize {
+        // Pinned before anything is counted or made: a pin that finds no
+        // thread ID panics, and leaves the list as it was.
+        let guard = pin();
         self.count.fetch_add(1, Ordering::SeqCst);
         let ticket = self.tickets.fetch_add(1, Ordering::Relaxed);
+        self.place(notifier, ticket, &guard)
+    }
+
+    /// Registers a waiter for an event of its own, under that event's
+    /// number, which `notify_ticket` wakes it by: what a list uses whose
+    /// waiters cannot use one another's wakeup. Paired with the fence and
+    /// the recheck as `register` is.
+    pub(crate) fn register_ticketed(&self, notifier: Arc<dyn Notifier>, ticket: u64) -> usize {
+        // Pinned first, as in `register`.
+        let guard = pin();
+        self.count.fetch_add(1, Ordering::SeqCst);
+        self.place(notifier, ticket, &guard)
+    }
+
+    /// Puts a counted registration into a slot, and answers which. Inlined:
+    /// each of its two callers is one call, as `register` was before it.
+    #[inline(always)]
+    fn place(&self, notifier: Arc<dyn Notifier>, ticket: u64, guard: &Guard) -> usize {
         // SAFETY: a fresh node, put in one slot below.
         let entry = unsafe {
             Shared::from_raw(alloc_node(Entry {
@@ -252,12 +294,11 @@ impl WaitList {
                 notifier,
             }))
         };
-        let guard = pin();
         let mut chunk = &self.first;
         let mut base = 0;
         loop {
             for (i, slot) in chunk.slots.iter().enumerate() {
-                let current = slot.load(Ordering::Acquire, &guard);
+                let current = slot.load(Ordering::Acquire, guard);
                 // A free slot, or one whose entry no longer waits (its signal
                 // was notified through another list, or withdrawn): take it.
                 // SAFETY: loaded under the guard.
@@ -265,7 +306,7 @@ impl WaitList {
                     continue;
                 }
                 if slot
-                    .compare_exchange(current, entry, Ordering::AcqRel, Ordering::Acquire, &guard)
+                    .compare_exchange(current, entry, Ordering::AcqRel, Ordering::Acquire, guard)
                     .is_ok()
                 {
                     if !current.is_null() {
@@ -335,6 +376,39 @@ impl WaitList {
         }
     }
 
+    /// Wakes the waiter registered under `ticket`, if one is. Inlined to the
+    /// count's load, so a notify that has nobody to wake is no call.
+    #[inline]
+    pub(crate) fn notify_ticket(&self, ticket: u64) {
+        if self.count.load(Ordering::SeqCst) != 0 {
+            self.wake_ticket(ticket);
+        }
+    }
+
+    /// `notify_ticket` past its count. The scan does not stop at the count
+    /// as `notify_one`'s does: the entry may sit past any number of others,
+    /// and no other waiter can use its wakeup, or pass it on.
+    #[inline(never)]
+    fn wake_ticket(&self, ticket: u64) {
+        let guard = pin();
+        for slot in self.slots() {
+            let entry = slot.load(Ordering::Acquire, &guard);
+            // SAFETY: loaded under the guard.
+            if entry.is_null() || unsafe { entry.deref() }.ticket != ticket {
+                continue;
+            }
+            // Lost: its owner withdrew it, or a wakeup passed on took it:
+            // either way its waiter looks again.
+            if self.take(slot, entry, &guard) {
+                // SAFETY: loaded under the guard, and taken out by this call.
+                unsafe { entry.deref() }.notifier.try_notify();
+                // SAFETY: taken out of its slot by this call, retired once.
+                unsafe { retire_node(entry.as_raw()) };
+            }
+            return;
+        }
+    }
+
     /// Withdraws the entry its owner registered at `slot` and no longer
     /// waits on; when a notifier woke it first, passes that wakeup on to the
     /// next waiter. See the module docs.
@@ -396,22 +470,43 @@ impl WaitList {
     }
 }
 
-impl Drop for WaitList {
-    fn drop(&mut self) {
-        let guard = pin();
-        for slot in self.slots() {
-            let entry = slot.load(Ordering::Acquire, &guard);
-            if !entry.is_null() {
-                // SAFETY: `&mut self`: no thread reaches the list, and so the entry, any more.
-                unsafe { drop_node(entry.as_raw()) };
+/// Drops the entries left in `slots`, each taken out before it is dropped.
+fn drop_entries(slots: &mut [Atomic<Entry>]) {
+    for slot in slots {
+        let entry = slot.load_mut();
+        if !entry.is_null() {
+            *slot = Atomic::null();
+            // SAFETY: `&mut`: no thread reaches the list, and so the entry, any more.
+            unsafe { drop_node(entry) };
+        }
+    }
+}
+
+impl WaitList {
+    /// Drops every entry, and frees each linked chunk once its entries are
+    /// gone. For `drop`.
+    fn release(&mut self) {
+        drop_entries(&mut self.first.slots);
+        loop {
+            let next = self.first.next.load(Ordering::Acquire);
+            if next.is_null() {
+                return;
             }
+            // SAFETY: linked by `next_chunk`; `&mut self`: no other thread reaches it.
+            let chunk = unsafe { &mut *next };
+            drop_entries(&mut chunk.slots);
+            let after = chunk.next.load(Ordering::Acquire);
+            self.first.next.store(after, Ordering::Release);
+            // SAFETY: unlinked just above, freed here once.
+            drop(unsafe { Box::from_raw(next) });
         }
-        let mut next = self.first.next.load(Ordering::Acquire);
-        while !next.is_null() {
-            // SAFETY: linked by `next_chunk`, freed here once.
-            let chunk = unsafe { Box::from_raw(next) };
-            next = chunk.next.load(Ordering::Acquire);
-        }
+    }
+}
+
+impl Drop for WaitList {
+    // No pin: `&mut self` owns the list, so a drop needs no thread ID.
+    fn drop(&mut self) {
+        release_all(self, Self::release);
     }
 }
 
@@ -448,16 +543,40 @@ impl AsyncWait {
     /// Registers for a wakeup on `list`: the waker updated, and an entry
     /// queued unless one already is. The caller fences and re-checks after.
     pub(crate) fn register(&mut self, list: &WaitList, waker: &Waker) {
+        if self.store(waker) {
+            self.slot = list.register(self.signal.clone());
+            self.queued = true;
+        }
+    }
+
+    /// As `register`, on a list of ticketed waiters.
+    pub(crate) fn register_ticketed(&mut self, list: &WaitList, waker: &Waker, ticket: u64) {
+        if self.store(waker) {
+            self.slot = list.register_ticketed(self.signal.clone(), ticket);
+            self.queued = true;
+        }
+    }
+
+    /// Stores the waker, in a fresh signal if the last one was used up, and
+    /// answers whether an entry is still to be queued.
+    #[inline(always)]
+    fn store(&mut self, waker: &Waker) -> bool {
         if self.queued {
             self.signal.register(waker);
-            return;
+            // A notifier that woke the signal before `waker` was stored woke
+            // the waker of an earlier poll, which need not be this one's.
+            // The waker just stored is woken in its place: the task is
+            // polled again, and that poll begins with the wakeup.
+            if self.signal.was_woken() {
+                self.signal.rewake();
+            }
+            return false;
         }
         if self.signal.is_notified() {
             self.signal = Arc::new(AsyncSignal::new());
         }
         self.signal.register(waker);
-        self.slot = list.register(self.signal.clone());
-        self.queued = true;
+        true
     }
 
     /// The operation completes, or is dropped, while an entry may be queued
@@ -512,6 +631,157 @@ mod tests {
         assert_eq!(list.count.load(Ordering::SeqCst), 0);
         assert_eq!(entries(&list), 0);
         assert_eq!(chunks(&list), 1);
+    }
+
+    /// Counts the wakes of the waker made from it.
+    struct Wakes(AtomicUsize);
+
+    impl std::task::Wake for Wakes {
+        fn wake(self: Arc<Self>) {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    fn counting_waker() -> (Arc<Wakes>, Waker) {
+        let wakes = Arc::new(Wakes(AtomicUsize::new(0)));
+        (wakes.clone(), Waker::from(wakes))
+    }
+
+    /// A poll that brings another waker, with a notify between its start
+    /// and its registration: the notify woke the first poll's waker and took
+    /// the entry. The registration wakes the waker of this poll, and the
+    /// poll that wake asks for begins with the wakeup and registers anew.
+    #[test]
+    fn a_wakeup_that_went_to_an_earlier_waker_wakes_the_new_one() {
+        let list = WaitList::new();
+        let mut wait = AsyncWait::new();
+        let (first, first_waker) = counting_waker();
+        wait.begin_poll();
+        wait.register(&list, &first_waker);
+        assert_eq!(entries(&list), 1);
+
+        let (second, second_waker) = counting_waker();
+        wait.begin_poll();
+        list.notify_one();
+        assert_eq!(first.0.load(Ordering::SeqCst), 1);
+        assert_eq!(entries(&list), 0);
+        wait.register(&list, &second_waker);
+        assert_eq!(second.0.load(Ordering::SeqCst), 1);
+        assert_eq!(first.0.load(Ordering::SeqCst), 1);
+        assert_eq!(entries(&list), 0);
+
+        wait.begin_poll();
+        wait.register(&list, &second_waker);
+        assert_eq!(entries(&list), 1);
+        assert_eq!(list.count.load(Ordering::SeqCst), 1);
+        list.notify_one();
+        assert_eq!(second.0.load(Ordering::SeqCst), 2);
+        assert_eq!(first.0.load(Ordering::SeqCst), 1);
+        wait.begin_poll();
+        wait.finish(&list);
+        assert_eq!(list.count.load(Ordering::SeqCst), 0);
+    }
+
+    /// The wait that ends in that poll instead (its operation done at the
+    /// re-check, or its future dropped) passes the wakeup on, as any wakeup
+    /// it did not use.
+    #[test]
+    fn a_wait_that_ends_after_a_wakeup_to_an_earlier_waker_passes_it_on() {
+        let list = WaitList::new();
+        let mut wait = AsyncWait::new();
+        let (first, first_waker) = counting_waker();
+        wait.begin_poll();
+        wait.register(&list, &first_waker);
+        let mut other = AsyncWait::new();
+        let (next, next_waker) = counting_waker();
+        other.begin_poll();
+        other.register(&list, &next_waker);
+
+        let (second, second_waker) = counting_waker();
+        wait.begin_poll();
+        list.notify_one();
+        assert_eq!(first.0.load(Ordering::SeqCst), 1);
+        wait.register(&list, &second_waker);
+        assert_eq!(second.0.load(Ordering::SeqCst), 1);
+        assert_eq!(next.0.load(Ordering::SeqCst), 0);
+        wait.finish(&list);
+        assert_eq!(next.0.load(Ordering::SeqCst), 1);
+        other.begin_poll();
+        other.finish(&list);
+        assert_eq!(list.count.load(Ordering::SeqCst), 0);
+    }
+
+    /// The same on a ticketed list: the wake by ticket went to the first
+    /// poll's waker, and the registration wakes the waker of this poll.
+    #[test]
+    fn a_ticketed_wakeup_that_went_to_an_earlier_waker_wakes_the_new_one() {
+        let list = WaitList::new();
+        let mut wait = AsyncWait::new();
+        let (first, first_waker) = counting_waker();
+        wait.begin_poll();
+        wait.register_ticketed(&list, &first_waker, 3);
+
+        let (second, second_waker) = counting_waker();
+        wait.begin_poll();
+        list.notify_ticket(3);
+        assert_eq!(first.0.load(Ordering::SeqCst), 1);
+        wait.register_ticketed(&list, &second_waker, 3);
+        assert_eq!(second.0.load(Ordering::SeqCst), 1);
+        assert_eq!(entries(&list), 0);
+
+        wait.begin_poll();
+        wait.register_ticketed(&list, &second_waker, 3);
+        assert_eq!(entries(&list), 1);
+        list.notify_ticket(3);
+        assert_eq!(second.0.load(Ordering::SeqCst), 2);
+        assert_eq!(first.0.load(Ordering::SeqCst), 1);
+        assert_eq!(entries(&list), 0);
+    }
+
+    /// A poll that brings another waker while its entry still waits keeps
+    /// the entry: one notify wakes the new waker, once.
+    #[test]
+    fn a_new_waker_on_a_waiting_entry_is_the_one_woken() {
+        let list = WaitList::new();
+        let mut wait = AsyncWait::new();
+        let (first, first_waker) = counting_waker();
+        wait.begin_poll();
+        wait.register(&list, &first_waker);
+        let (second, second_waker) = counting_waker();
+        wait.begin_poll();
+        wait.register(&list, &second_waker);
+        assert_eq!(entries(&list), 1);
+        list.notify_one();
+        assert_eq!(first.0.load(Ordering::SeqCst), 0);
+        assert_eq!(second.0.load(Ordering::SeqCst), 1);
+        assert_eq!(entries(&list), 0);
+    }
+
+    /// `notify_ticket` wakes the waiter of that ticket and no other,
+    /// wherever its entry sits, and nobody once it is gone.
+    #[test]
+    fn notify_ticket_wakes_the_waiter_of_that_ticket() {
+        let list = WaitList::new();
+        let waiters: Vec<_> = [7, 5, 6].map(|ticket| (ticket, signal())).into();
+        for (ticket, s) in &waiters {
+            list.register_ticketed(s.clone(), *ticket);
+        }
+        let woken = || -> Vec<u64> {
+            waiters
+                .iter()
+                .filter(|(_, s)| s.is_notified())
+                .map(|(ticket, _)| *ticket)
+                .collect()
+        };
+        list.notify_ticket(9);
+        assert!(woken().is_empty());
+        list.notify_ticket(6);
+        assert_eq!(woken(), [6]);
+        list.notify_ticket(6);
+        list.notify_ticket(7);
+        assert_eq!(woken(), [7, 6]);
+        assert_eq!(list.count.load(Ordering::SeqCst), 1);
+        assert_eq!(entries(&list), 1);
     }
 
     /// `notify_one` wakes the waiters in the order they registered, by

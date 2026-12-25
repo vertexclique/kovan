@@ -1,5 +1,9 @@
 //! Tests for force_remove: exhaustive eviction of all versions of a key.
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 use kovan_map::{HashMap, HopscotchMap};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

@@ -1,0 +1,113 @@
+# The configurations of the check, one a line. configs.py writes <name>.cfg from it, and
+# check.sh runs them in this order and compares what TLC finds with `expected`:
+#   none   the search is complete and every invariant (and the temporal property) holds
+#   walks  random walks, stopped by the time limit, that violate nothing
+#   other  the invariant (or Temporal, the temporal property) that has to be violated
+# A `case` is a program of MC_cases.tla or of clock.tla; `planted` a defect planted in the
+# model (Seeded), `fix` a suggested fix switched on (Fix). `seconds` is the time limit.
+#
+# name                       module  case        planted              fix            expected          seconds  more TLC arguments
+
+# The defects of ../defect-ledger.json, each found, and then gone with its suggested fix
+MC_hunt_send_async_room      MC      room        -                    -              NoLostWakeup      600
+MC_fix_send_async_room       MC      room        -                    send_retry     none              600
+MC_hunt_rendezvous_ack       MC      ack         -                    -              NoLostWakeup      600
+MC_fix_rendezvous_ack        MC      ack         -                    ack_all        none              600
+MC_hunt_rendezvous_async     MC      aack        -                    -              NoLostWakeup      600
+MC_fix_rendezvous_async      MC      aack        -                    ack_all        none              600
+MC_hunt_rendezvous_turns     MC      ackturns    -                    -              NoLostWakeup      600
+MC_hunt_rendezvous_swap      MC      ackturns    -                    ack_swap       NoLostWakeup      600
+MC_fix_rendezvous_turns      MC      ackturns    -                    ack_all        none              600
+MC_hunt_new_waker            MC      waker       -                    -              NoLostWakeup      600
+MC_fix_new_waker             MC      waker       -                    waker_recheck  none              600
+MC_hunt_kept_values          MC      kept        -                    -              NothingKept       600
+MC_fix_kept_values           MC      kept        -                    drain_bounded  none              600
+clock_hunt_new_waker         clock   waker       -                    -              NoLostWakeup      600
+clock_fix_new_waker          clock   waker       -                    timer_waker    none              600
+clock_hunt_taken_recv        clock   takenrecv   -                    -              NoLostWakeup      600
+clock_fix_taken_recv         clock   takenrecv   -                    due_first      none              600
+clock_hunt_taken_async       clock   takenasync  -                    -              NoLostWakeup      600
+clock_fix_taken_async        clock   takenasync  -                    due_first      none              600
+clock_hunt_taken_select      clock   takenselect -                    -              NoLostWakeup      600
+clock_fix_taken_select       clock   takenselect -                    due_first      none              600
+
+# One planted defect for each invariant (and for each part of the wakeup protocol)
+MC_planted_uncount_twice     MC      one         uncount_twice        -              TypeOK            600
+MC_planted_head_store        MC      take        head_store           -              TakenOnce         600
+MC_planted_link_front        MC      lone        link_front           -              FifoPerSender     600
+MC_planted_link_store        MC      race        link_store           -              NoLoss            600
+MC_planted_pass_tail         MC      race        pass_tail            -              TailAhead         600
+MC_planted_retire_new        MC      fifo        retire_new           -              RetiredOnce       600
+MC_planted_cap_off           MC      slot        cap_off              -              Capacity          600
+MC_planted_no_last_look      MC      last        no_last_look         -              NoneIsSound       600
+MC_planted_count_late        MC      one         count_late           -              CountCovers       600
+MC_planted_keep_entry        MC      one         keep_entry           -              OneEntry          600
+MC_planted_cell_open         MC      task        cell_open            -              CellExclusive     600
+MC_planted_ack_early         MC      ack1        ack_early            -              AckedOnlyIfTaken  600
+MC_planted_select_two        MC      both        select_two           -              SelectTakesOne    600
+MC_planted_no_recheck        MC      one         no_recheck           -              NoLostWakeup      600
+MC_planted_notify_first      MC      one         notify_first         -              NoLostWakeup      600
+MC_planted_no_pass_on        MC      two         no_pass_on           -              NoLostWakeup      600
+MC_planted_takeover_live     MC      two         takeover_live        -              NoLostWakeup      600
+MC_planted_disc_one          MC      close       disc_one             -              NoLostWakeup      600
+MC_planted_waker_drop        MC      again       waker_drop           -              NoLostWakeup      600
+MC_planted_select_keeps      MC      passon      select_keeps_wakeup  -              NoLostWakeup      600
+clock_planted_no_cap         clock   far         no_cap               -              TypeOK            600
+clock_planted_store          clock   after       due_store            -              ClockOnce         600
+clock_planted_early          clock   after       early                -              NeverEarly        600
+clock_planted_no_last_take   clock   after       no_last_take         -              EndIsSound        600
+clock_planted_deaf_deadline  clock   never       deaf_deadline        -              NoLostWakeup      600
+
+# The code as it is
+MC_queue                     MC      queue       -                    -              none              600
+MC_recv                      MC      recv        -                    -              none              600
+MC_recv_three                MC      three       -                    -              none              600
+MC_disc                      MC      disc        -                    -              none              600
+MC_gone                      MC      gone        -                    -              none              600
+MC_until                     MC      until       -                    -              none              600
+MC_task                      MC      atask       -                    -              none              600
+MC_task_again                MC      again       -                    -              none              600
+MC_full                      MC      full        -                    -              none              600
+MC_full_gone                 MC      fullgone    -                    -              none              600
+MC_full_disc                 MC      bdisc       -                    -              none              600
+MC_full_task                 MC      afull       -                    -              none              600
+MC_full_task_again           MC      sagain      -                    -              none              600
+MC_rendezvous                MC      ack1        -                    -              none              600
+MC_rendezvous_task           MC      aack1       -                    -              none              600
+MC_rendezvous_gone           MC      ackgone     -                    -              none              600
+MC_select                    MC      select      -                    -              none              600
+MC_select_pass               MC      passon      -                    -              none              600
+MC_select_same               MC      selectsame  -                    -              none              600
+MC_select_disc               MC      selectdisc  -                    -              none              600
+MC_chunks                    MC      chunks      -                    -              none              600
+clock_tick                   clock   tick        -                    -              none              600
+clock_select_tick            clock   selecttick  -                    -              none              600
+clock_never                  clock   never       -                    -              none              600
+
+# The premises: the runs of a case do get to their end, and a bound on the slots that is too
+# small is noticed
+MC_premise_done              MC      recv        -                    -              NeverDone         600
+MC_premise_one_chunk         MC      tight       -                    -              OneChunkEnough    600
+clock_premise_done           clock   tick        -                    -              NeverDone         600
+
+# No lost wakeup as a temporal property, each party going on as long as it can (weak
+# fairness): in a case whose operations can all end, they all do
+MC_live_recv                 MC      one         -                    -              none              600
+MC_live_close                MC      close       -                    -              none              600
+MC_live_full                 MC      livefull    -                    -              none              600
+MC_live_rendezvous           MC      ack1        -                    -              none              600
+MC_live_task                 MC      livetask    -                    -              none              600
+MC_live_planted_no_recheck   MC      one         no_recheck           -              Temporal          600
+MC_live_planted_notify_first MC      one         notify_first         -              Temporal          600
+
+# Random walks over larger mixes, with the suggested fixes on: what no smaller case reaches
+MC_walks_queue               MC      mixqueue    -                    waker_recheck  walks             180  -simulate -depth 1000
+MC_walks_full                MC      mixfull     -                    send_retry+waker_recheck+drain_bounded walks 180 -simulate -depth 1000
+MC_walks_rendezvous          MC      mixrendezvous -                  send_retry+ack_all+waker_recheck+drain_bounded walks 180 -simulate -depth 1000
+MC_walks_select              MC      mixselect   -                    waker_recheck+drain_bounded walks 180 -simulate -depth 1000
+
+# The code with the suggested fixes, on cases that the defects of the code reach
+clock_fixed_after            clock   after       -                    due_first      none              600
+clock_fixed_select           clock   select      -                    due_first      none              600
+clock_fixed_no_timer         clock   notimer     -                    due_first      none              600
+clock_fixed_two_tasks        clock   wakertick   -                    timer_waker+due_first none       600

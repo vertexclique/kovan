@@ -4,9 +4,14 @@ WS_three                           WaitSlots          pass
 WS_deadline                        WaitSlots          pass
 WS_disc                            WaitSlots          pass
 WS_mixed                           WaitSlots          pass
+WS_ticket                          WaitSlots          pass
+WS_ticket_three                    WaitSlots          pass
+WS_ticket_disc                     WaitSlots          pass
 WS_mut_no_count                    WaitSlots          violated:NoLostWakeup
 WS_mut_abandon_keeps_entry         WaitSlots          violated:OneEntryPerWaiter
 WS_mut_takeover_live               WaitSlots          violated:NoLostWakeup
 WS_mut_no_pass_on                  WaitSlots          violated:NoLostWakeup
 WS_mut_decrement_first             WaitSlots          violated:CountCovers
 WS_mut_scan_stops_short            WaitSlots          violated:NoLostWakeup
+WS_mut_ticket_scan_counted         WaitSlots          violated:NoLostWakeup
+WS_mut_ticket_any_entry            WaitSlots          violated:NoLostWakeup

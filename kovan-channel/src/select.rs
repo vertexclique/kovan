@@ -18,6 +18,10 @@
 /// }
 /// ```
 ///
+/// It works in a `no_std` caller. Without `std` a wait polls (see
+/// [`Signal`](crate::signal::Signal)); a `clock!` line is needed only by a
+/// program that makes a channel of `after` or `tick`.
+///
 /// Without a `default` arm, `select!` waits until an arm can run. Once every
 /// channel is disconnected and empty none ever can: a `disconnected` arm then
 /// runs, and without one `select!` panics rather than wait for good.
@@ -74,8 +78,11 @@ macro_rules! select {
     };
     (@wait $($name:pat = $rx:expr => $body:expr),* ; $disconnected_body:block) => {
         {
-            use std::sync::Arc;
-            use std::sync::atomic::{Ordering, fence};
+            // In scope for the arms, as they always were: an arm written
+            // against an earlier release may name them without an import.
+            #[allow(unused_imports)]
+            use $crate::__private::{Arc, Ordering, fence};
+            #[allow(unused_imports)]
             use $crate::signal::Signal;
 
             // A wakeup this select! took, which may have been meant for a
@@ -128,7 +135,7 @@ macro_rules! select {
                 // A wakeup taken by an earlier pass found nothing: none is
                 // owed now.
                 woken = false;
-                let signal = Arc::new(Signal::new());
+                let signal = $crate::__private::Arc::new($crate::signal::Signal::new());
                 let mut live = 0usize;
                 $(
                     if !$rx.is_disconnected() {
@@ -141,7 +148,19 @@ macro_rules! select {
                 // below (a sender that publishes after we start step 1
                 // must still see this registration). See the
                 // `crate::waitlist` module docs for the full proof.
-                fence(Ordering::SeqCst);
+                $crate::__private::fence($crate::__private::Ordering::SeqCst);
+
+                // The earliest message a clock (`after`, `tick`) has due,
+                // which no channel wakes the signal for. Read before the
+                // re-check: a message another receiver takes after this read
+                // was due, so the wait ends at once; one taken before it is
+                // an `after` the re-check finds disconnected.
+                let mut due: ::core::option::Option<$crate::Instant> = ::core::option::Option::None;
+                $(
+                    if let Some(at) = $rx.next_due() {
+                        due = Some(due.map_or(at, |due| due.min(at)));
+                    }
+                )*
 
                 // 3. Re-check all: a value, or a channel that disconnected
                 // since it was registered on, ends the wait.
@@ -174,14 +193,7 @@ macro_rules! select {
                 }
 
                 // 4. Wait: until a channel wakes the signal, or until the
-                // earliest message a clock (`after`, `tick`) has due, which
-                // no channel wakes it for.
-                let mut due: Option<std::time::Instant> = None;
-                $(
-                    if let Some(at) = $rx.next_due() {
-                        due = Some(due.map_or(at, |due| due.min(at)));
-                    }
-                )*
+                // earliest message a clock has due.
                 match due {
                     Some(due) => {
                         signal.wait_deadline(due);

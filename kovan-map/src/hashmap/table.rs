@@ -12,8 +12,7 @@ extern crate alloc;
 use super::MIN_CAPACITY;
 use super::node::{Node, ptr};
 use crate::sync::AtomicIsize;
-use core::sync::atomic::Ordering;
-use kovan::{Atomic, CachePadded, RetiredNode, alloc_node, drop_node, free_node, pin};
+use kovan::{Atomic, CachePadded, RetiredNode, alloc_node, drop_node, free_node};
 
 // ---------------------------------------------------------------------------
 // Single-allocation table: [TableHeader][Atomic<Node>; capacity]
@@ -100,7 +99,7 @@ impl<K: 'static, V: 'static> TableRef<K, V> {
     /// same guarantee `HopscotchMap::try_resize` gets for free by retiring
     /// its table struct directly (`RetiredNode` embedded at construction).
     pub(super) fn alloc(capacity: usize) -> Self {
-        let capacity = capacity.next_power_of_two().max(MIN_CAPACITY);
+        let capacity = crate::buckets_for(capacity, MIN_CAPACITY);
         let (layout, _) = Self::layout(capacity);
         // SAFETY: layout is non-zero sized; zeroed AtomicUsize == null bucket.
         let header = unsafe { alloc::alloc::alloc_zeroed(layout) as *mut TableHeader };
@@ -180,23 +179,12 @@ impl<K: 'static, V: 'static> TableRef<K, V> {
     /// after guard quiescence).
     pub(super) unsafe fn free(self) {
         unsafe { self.drop_unused_proxy() };
-        let capacity = unsafe { (*self.header).capacity };
-        let guard = pin();
-        for i in 0..capacity {
-            let mut current = ptr(self.bucket(i).load(Ordering::Relaxed, &guard).as_raw());
-            while !current.is_null() {
-                // SAFETY: exclusive access; a node is in one chain, once.
-                unsafe {
-                    let next = ptr((*current).next.load(Ordering::Relaxed, &guard).as_raw());
-                    drop_node(current);
-                    current = next;
-                }
-            }
-        }
-        drop(guard);
-        unsafe { self.drop_words(capacity) };
-        let (layout, _) = Self::layout(capacity);
-        unsafe { alloc::alloc::dealloc(self.header as *mut u8, layout) };
+        let mut chains = Chains {
+            table: self,
+            bucket: 0,
+            current: core::ptr::null_mut(),
+        };
+        chains.drop_nodes();
     }
 
     /// Drop the table's atomics in place: nothing to do for `core`'s, while shuttle's own their
@@ -259,12 +247,59 @@ impl<K: 'static, V: 'static> TableRef<K, V> {
         unsafe { &*self.buckets().add(idx) }
     }
 
-    /// Bucket `idx` for its in-place construction or destruction.
-    #[cfg(feature = "shuttle")]
+    /// Bucket `idx` for exclusive access: its in-place construction or destruction, and the
+    /// read of its word when the table is freed.
     #[inline(always)]
-    fn bucket_mut(self, idx: usize) -> *mut Atomic<Node<K, V>> {
+    pub(super) fn bucket_mut(self, idx: usize) -> *mut Atomic<Node<K, V>> {
         // SAFETY: idx is bounded by capacity.
         unsafe { self.buckets().add(idx) }
+    }
+}
+
+/// The nodes a table being freed has yet to drop. Dropped itself, it drops the ones left (there
+/// are some only when a key's or a value's destructor panicked) and frees the table.
+struct Chains<K: 'static, V: 'static> {
+    table: TableRef<K, V>,
+    /// The next bucket whose chain to take up.
+    bucket: usize,
+    /// The next node of the chain taken up.
+    current: *mut Node<K, V>,
+}
+
+impl<K: 'static, V: 'static> Chains<K, V> {
+    #[inline(always)]
+    fn drop_nodes(&mut self) {
+        let capacity = self.table.capacity();
+        loop {
+            while self.current.is_null() {
+                if self.bucket == capacity {
+                    return;
+                }
+                // SAFETY: the exclusive access `free` asks for: no other thread reaches the
+                // table, so no guard is needed to read its links.
+                self.current = ptr(unsafe { (*self.table.bucket_mut(self.bucket)).load_mut() });
+                self.bucket += 1;
+            }
+            let node = self.current;
+            // SAFETY: exclusive access; a node is in one chain, once, and the walk is past it
+            // before it is dropped.
+            unsafe {
+                self.current = ptr((*node).next.load_mut());
+                drop_node(node);
+            }
+        }
+    }
+}
+
+impl<K: 'static, V: 'static> Drop for Chains<K, V> {
+    fn drop(&mut self) {
+        self.drop_nodes();
+        let capacity = self.table.capacity();
+        // SAFETY: exclusive access, once, right before the allocation is freed.
+        unsafe { self.table.drop_words(capacity) };
+        let (layout, _) = TableRef::<K, V>::layout(capacity);
+        // SAFETY: the allocation `TableRef::alloc` made with this layout.
+        unsafe { alloc::alloc::dealloc(self.table.header as *mut u8, layout) };
     }
 }
 

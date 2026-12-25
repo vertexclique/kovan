@@ -1,0 +1,36 @@
+Invariant NeverDone is violated
+  1  init
+  2  -: now=1
+  3  1:       "idle" -> "tk_load"    loc[1].op="recv"; loc[1].ret="first"
+  4  1:    "tk_load" -> "tk_now"     loc[1].d=1
+  5  1:     "tk_now" -> "tk_swap"    loc[1].n=1
+  6  -: now=2
+  7  -: now=3
+  8  1:    "tk_swap" -> "first"      loc[1].d=0; loc[1].n=0; loc[1].msg=1; due=3; given={1}
+  9  1:      "first" -> "op_end"     loc[1].res="msg"
+ 10  1:     "op_end" -> "idle"       loc[1].op="none"; loc[1].ret="none"; loc[1].res="none"; loc[1].msg=NULL
+ 11  2:       "idle" -> "po_take"    loc[2].op="async"; loc[2].ret="first"
+ 12  2:    "po_take" -> "tk_load"    loc[2].ret="po_took"
+ 13  3:       "idle" -> "tk_load"    loc[3].op="until"; loc[3].deadline=2; loc[3].ret="first"
+ 14  2:    "tk_load" -> "tk_now"     loc[2].d=3
+ 15  2:     "tk_now" -> "tk_swap"    loc[2].n=3
+ 16  2:    "tk_swap" -> "po_took"    loc[2].d=0; loc[2].n=0; loc[2].msg=3; due=5; given={1, 3}
+ 17  2:    "po_took" -> "op_end"     loc[2].res="msg"
+ 18  3:    "tk_load" -> "tk_now"     loc[3].d=5
+ 19  3:     "tk_now" -> "first"      loc[3].d=0
+ 20  3:      "first" -> "wt_take"
+ 21  3:    "wt_take" -> "tk_load"    loc[3].ret="wt_took"
+ 22  3:    "tk_load" -> "tk_now"     loc[3].d=5
+ 23  3:     "tk_now" -> "wt_took"    loc[3].d=0
+ 24  3:    "wt_took" -> "wt_done"
+ 25  3:    "wt_done" -> "wt_now"
+ 26  3:     "wt_now" -> "ud_load"
+ 27  3:    "ud_load" -> "ud_over"
+ 28  3:    "ud_over" -> "op_end"     loc[3].res="timeout"
+ 29  3:     "op_end" -> "idle"       loc[3].op="none"; loc[3].deadline=0; loc[3].ret="none"; loc[3].res="none"
+ 30  3:       "idle" -> "tk_load"    loc[3].op="try"; loc[3].ret="first"
+ 31  3:    "tk_load" -> "tk_now"     loc[3].d=5
+ 32  3:     "tk_now" -> "first"      loc[3].d=0
+ 33  3:      "first" -> "op_end"
+ 34  3:     "op_end" -> "idle"       loc[3].op="none"; loc[3].ret="none"
+ 35  2:     "op_end" -> "idle"       loc[2].op="none"; loc[2].ret="none"; loc[2].res="none"; loc[2].msg=NULL

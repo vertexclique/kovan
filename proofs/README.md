@@ -78,12 +78,19 @@ Lean: install elan once (`proofs/lean/README.md` says how). The recipes run
   the guard's drop, which leaves the slot and frees what it held, retire, the traversal, flush
   and a thread's exit, which place the partial batch padded with fillers, the hand-over of a
   thread's id, the exit of a thread that never pinned, a value retired after a thread's exit, a
-  critical section after a thread's exit,
-  the recycling of retired nodes, the epoch's advance at a thread's first retire, the leave
-  against a concurrent insert and its rollback, a parked reader that never pins again, a writer
-  against two readers on the pin's fast path), 149 configurations: 79 that must pass and 70
-  mutations and witnesses that must fail (the era tag and the pin's activation add 3 and 4, the
-  writer and two readers 3 and 3; the count of the last CI run is the one that counts).
+  critical section after a thread's exit, a guard that outlives its thread's exit, a pin, a
+  retire, a flush and an exit with every thread ID in use, the recycling of retired nodes, the
+  epoch's advance at a thread's first retire, the leave against a concurrent insert and its
+  rollback, a parked reader that never pins again, a writer against two readers on the pin's
+  fast path), 215 configurations: 115 that must pass and 100 mutations and witnesses that must
+  fail (the era tag and the pin's activation add 3 and 4, the writer and two readers 3 and 3,
+  the scenarios checked in parts 14 and 14, every thread ID in use and the guard that outlives
+  the exit 22 and 16; the count of the last CI run is the one that counts).
+- `tla/firstuse/`: the first use of `kovan` (the table a process makes once, the pages of slot
+  groups made on demand, each built in its own allocation and published by a compare-and-swap
+  whose loser frees what it built, the IDs handed out over the pages, a thread's read of its
+  slots and a retire's scan), 17 configurations: 5 that must pass and 12 mutations and witnesses
+  that must fail.
 - `tla/chained/`: `kovan_map::HashMap`, the chained map (the link words, the writes, the walks,
   the conditional writes, the freezing migration and clear), 47 configurations: 26 that must
   pass and 21 that must fail.
@@ -111,11 +118,14 @@ Lean: install elan once (`proofs/lean/README.md` says how). The recipes run
   and its watermark), 53 configurations: 17 that must pass and 36 that must fail.
 - `tla/channel/`: `kovan_channel` (both flavors' list and counts, the wait lists and their
   cancel, the signals and the `AtomicWaker`, every wait, the bounded sends and the receiver count,
-  the disconnect, `select!`, the rendezvous), 95 configurations: 34 that must pass and 61 that
-  must fail.
+  the disconnect and the last receiver's drain, `select!`, the rendezvous and its wake by ticket,
+  a poll with another waker), 112 configurations: 43 that must pass and 69 that must fail.
 - `tla/waitslots/`: `kovan_channel`'s wait list at its atomic steps (the slots, the count, the
-  scans, the takeover, the abandon, `notify_one` and `notify_all`), 11 configurations: 5 that must
-  pass and 6 that must fail.
+  scans, the takeover, the abandon, `notify_one`, `notify_ticket` and `notify_all`), 16
+  configurations: 8 that must pass and 8 that must fail.
+- `tla/clock/`: `kovan_channel`'s `after` and `tick` (the due word, `Clock::take` and `wait`, the
+  clock branches of every receive and of `select!`, the runtime's timer and a poll with another
+  waker), 22 configurations: 12 that must pass and 10 that must fail.
 - `tla/ordering/`: the memory orders of the reclamation's pin, protected load, leave and retire
   scan, under SC, x86-TSO, C11 (views over message histories) and C11 with ARM's load buffering:
   under C11 every read of a node happens before its free, on the hardware models no read returns
@@ -136,12 +146,12 @@ Lean: install elan once (`proofs/lean/README.md` says how). The recipes run
   loads, retires and frees: with the header re-initialised on every take, no batch skips a reader
   that holds one of its nodes and no reader ever holds a node back in the pool; with the take that
   keeps a stale birth, a concrete run frees a node a reader holds.
-- `lean/Kovan/FlushExit.lean`: flush and the exit, for one thread and every sequence of
-  retires, flushes, pins and its exit: exactly when each returns at once, claims a tid or runs;
-  every value the thread retired is submitted once it has exited, a flush and the exit leave
-  the batch empty whatever the destructors they ran retired (and with the exit as it was before
-  0.2.1, a value can be kept nowhere; with the placement as it was before 0.2.4, a flush could
-  return holding its batch).
+- `lean/Kovan/FlushExit.lean`: flush and the exit, for one thread and every sequence of retires,
+  flushes, pins and its exit: exactly when each returns at once, claims a tid or runs; every
+  value the thread retired is submitted once it has exited, a flush and the exit leave the batch
+  empty whatever the destructors they ran retired, each with a tid to claim or with every tid in
+  use (and with the exit as it was before 0.2.1, a value can be kept nowhere; with the placement
+  as it was before 0.2.4, a flush could return holding its batch).
 - `lean/Kovan/Leave.lean`: the leave at the outermost drop, for every size: the padded
   placement assigns a node to every eligible slot with exactly the fillers needed, and freeing
   the batch frees every node once and runs no user destructor for a filler; a batch's count on

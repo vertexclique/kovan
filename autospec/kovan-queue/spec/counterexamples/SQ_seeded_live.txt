@@ -1,0 +1,25 @@
+Temporal property OpsFinish was violated
+  1  init
+  2  t2:      idle -> pu_tseg   op:=push
+  3  t1:      idle -> pu_tseg   op:=push
+  4  t2:   pu_tseg -> pu_claim  prot[t2]={1}; tail:=1
+  5  t1:   pu_tseg -> pu_claim  prot[t1]={1}; tail:=1
+  6  t3:      idle -> po_v1     saw[t3]={empty}; op:=pop
+  7  t3:     po_v1 -> po_v2     s:=0
+  8  t3:     po_v2 -> idle      saw[t3]={}
+  9  t1:  pu_claim -> pu_write  tw[i]=1; tail:=NULL; seg:=1
+ 10  t1:  pu_write -> pu_land   nval[1]=[0:TRUE]
+ 11  t3:      idle -> po_v1     saw[t3]={empty}; op:=pop
+ 12  t3:     po_v1 -> po_v2     s:=0
+ 13  t3:     po_v2 -> pp_hseg   s:=-1
+ 14  t2:  pu_claim -> pu_next   tw[i]=2; s:=0; seg:=1
+ 15  t2:   pu_next -> pu_link   ncell[2]=[0:F]; nval[2]=[0:TRUE]; nst[2]=priv; nid[2]=1; spare:=2
+ 16  t2:   pu_link -> aw_load   bal=1; prot[t2]={1, 2}; nst[2]=linked; nnext[1]=2; seg:=NULL; nxt:=2; to:=fin; at:=1; spare:=NULL
+ 17  t2:   aw_load -> aw_cas    w:=[a:0 i:2]
+ 18  t2:    aw_cas -> at_cas    tw[a]=1; tw[i]=1; w:=[a:-1 i:0]; s:=-1
+ 19  t2:    at_cas -> idle      prot[t2]={}; maxdone=1; tp=2
+ 20  t3:   pp_hseg -> pp_v1     prot[t3]={1}; seg:=1
+ 21  t3:     pp_v1 -> pp_v2     s:=0
+ 22  t3:     pp_v2 -> pp_claim
+ 23  t3:  pp_claim -> pp_take   hw[i]=1; s:=-1
+     State 24: Stuttering

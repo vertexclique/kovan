@@ -1,0 +1,62 @@
+property Ends was violated
+  1  init
+  2  b1:   off -> bg_reg1           tx.b1.lvl=SER
+  3  b1:   bg_reg1 -> bg_ts         active.b1=0
+  4  b1:   bg_ts -> bg_max          oracle=1; tx.b1.start=1
+  5  b1:   bg_max -> bg_reg2        issued=1
+  6  b1:   bg_reg2 -> run           active.b1=1
+  7  b1:   run -> rd_lock           tx.b1.k=1; tx.b1.tmp=1
+  8  a1:   off -> bg_reg1           tx.a1.lvl=SER; tx.a1.tmp=1
+  9  a1:   bg_reg1 -> bg_ts         active.a1=1
+ 10  a1:   bg_ts -> bg_max          oracle=2; tx.a1.start=2; tx.a1.tmp=0
+ 11  a1:   bg_max -> bg_reg2        issued=2
+ 12  a1:   bg_reg2 -> run           active.a1=2
+ 13  a1:   run -> rd_lock           tx.a1.k=1; tx.a1.tmp=2
+ 14  b1:   rd_lock -> rd_rec
+ 15  b1:   rd_rec -> run            reads.b1={[k=1 ts=1 val=0 ver=0]}; tx.b1.k=0; tx.b1.tmp=0
+ 16  b1:   run -> run               tx.b1.prim=2; tx.b1.buf.2=put
+ 17  b1:   run -> pw_lock           tx.b1.flag=TRUE
+ 18  a1:   rd_lock -> rd_rec
+ 19  b1:   pw_lock -> pw_check      locks.2.t=b1; locks.2.kind=put; locks.2.start=1
+ 20  a1:   rd_rec -> run            reads.a1={[k=1 ts=2 val=0 ver=0]}; tx.a1.k=0; tx.a1.tmp=0
+ 21  a1:   run -> run               tx.a1.prim=1; tx.a1.buf.1=put
+ 22  a1:   run -> pw_lock           tx.a1.flag=TRUE
+ 23  a1:   pw_lock -> pw_check      locks.1.t=a1; locks.1.kind=put; locks.1.start=2
+ 24  a1:   pw_check -> pw_data
+ 25  a1:   pw_data -> ss_lock       data.1={2}
+ 26  b1:   pw_check -> pw_data
+ 27  b1:   pw_data -> ss_lock       data.2={1}
+ 28  a1:   ss_lock -> ss_val        ssi=a1
+ 29  a1:   ss_val -> cm_ts
+ 30  a1:   cm_ts -> cm_max          oracle=3; tx.a1.commit=3
+ 31  a1:   cm_max -> cp_get         issued=3
+ 32  a1:   cp_get -> cp_put
+ 33  a1:   cp_put -> cp_del         recs.1={[kind=put ts=3 start=2]}; tx.a1.pt=TRUE
+ 34  a1:   cp_del -> cm_inflight    locks.1.t=NULL; locks.1.kind=none; locks.1.start=0
+ 35  a1:   cm_inflight -> cm_sunlock
+ 36  a1:   cm_sunlock -> cm_unreg   ssi=NULL
+ 37  a1:   cm_unreg -> done         active.a1=-1
+ 38  b1:   ss_lock -> ss_val        ssi=b1
+ 39  b1:   ss_val -> rb_inflight    tx.b1.err=SerializationFailure
+ 40  b1:   rb_inflight -> rb_get
+ 41  b1:   rb_get -> rb_dlock       tx.b1.k=2
+ 42  a2:   off -> bg_reg1           tx.a2.lvl=SER; tx.a2.tmp=3
+ 43  a2:   bg_reg1 -> bg_ts         active.a2=3
+ 44  a2:   bg_ts -> bg_max          oracle=4; tx.a2.start=4; tx.a2.tmp=0
+ 45  a2:   bg_max -> bg_reg2        issued=4
+ 46  a2:   bg_reg2 -> run           active.a2=4
+ 47  a2:   run -> rd_lock           tx.a2.k=1; tx.a2.tmp=4
+ 48  a2:   rd_lock -> rd_rec
+ 49  b1:   rb_dlock -> rb_ddata     locks.2.t=NULL; locks.2.kind=none; locks.2.start=0
+ 50  b1:   rb_ddata -> rb_rec       data.2={}
+ 51  a2:   rd_rec -> rd_data        tx.a2.rec.kind=put; tx.a2.rec.ts=3; tx.a2.rec.start=2
+ 52  a2:   rd_data -> run           reads.a2={[k=1 ts=4 val=2 ver=3]}; tx.a2.k=0; tx.a2.tmp=0; tx.a2.rec.kind=none; tx.a2.rec.ts=0; tx.a2.rec.start=0
+ 53  a2:   run -> run               tx.a2.prim=1; tx.a2.buf.1=put
+ 54  a2:   run -> pw_lock           tx.a2.flag=TRUE
+ 55  a2:   pw_lock -> pw_check      locks.1.t=a2; locks.1.kind=put; locks.1.start=4
+ 56  b1:   rb_rec -> cm_sunlock     recs.2={[kind=rb ts=1 start=1]}; tx.b1.k=0
+ 57  b1:   cm_sunlock -> cm_unreg
+ 58  b1:   cm_unreg -> done         active.b1=-1
+ 59  a2:   pw_check -> pw_data
+ 60  a2:   pw_data -> ss_lock       data.1={2, 4}
+ 61  ?:                             =[]

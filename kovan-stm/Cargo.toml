@@ -8,25 +8,32 @@ license.workspace = true
 repository.workspace = true
 description = "Software Transactional Memory (STM) implementation using Kovan for memory reclamation"
 keywords = ["concurrency", "stm", "transaction", "atomic"]
-categories = ["concurrency", "data-structures"]
+categories = ["concurrency", "data-structures", "no-std"]
 readme.workspace = true
 # Shares kovan's test harnesses by path (kovan/tests/support), which a
 # published package of this crate does not hold.
-exclude = ["tests/thread_exit.rs", "tests/steady_memory.rs", "tests/ownership.rs"]
+exclude = ["tests/thread_exit.rs", "tests/steady_memory.rs", "tests/ownership.rs", "tests/no_id.rs"]
 
 [lib]
 name = "kovan_stm"
 path = "src/lib.rs"
 
 [features]
+default = ["std"]
+std = ["kovan/std", "kovan-map/std"]
+# Builds without the standard library (it needs `alloc`), with
+# `default-features = false, features = ["no-std"]`: what a thread runs while
+# it waits to retry is then `kovan::yield_now()` (see kovan's crate docs).
+# `std` wins if both are on.
+no-std = ["kovan/no-std", "kovan-map/no-std"]
 # Takes the memory of the variables' nodes from kovan's magazine cache
 # (`kovan/recycle`): see kovan's crate docs.
-recycle = ["kovan/recycle", "kovan-map/recycle"]
+recycle = ["std", "kovan/recycle", "kovan-map/recycle"]
 # See `kovan`'s `shuttle` feature doc. Cascades so `TVarInner::data`
 # (`kovan::Atomic<StmNode<T>>`) is shuttle-instrumented; also swaps this
 # crate's own `version_lock`/`lock_atomic` (see `var.rs`, `transaction.rs`),
 # the commit-time lock CAS these tests target.
-shuttle = ["kovan/shuttle", "kovan-map/shuttle", "dep:shuttle"]
+shuttle = ["std", "kovan/shuttle", "kovan-map/shuttle", "dep:shuttle"]
 
 [dependencies]
 kovan = { workspace = true }

@@ -18,6 +18,7 @@ CH_live_recv                       MC_Channel         pass
 CH_live_async                      MC_Channel         pass
 CH_live_bounded                    MC_Channel         pass
 CH_live_select                     MC_Channel         pass
+CH_live_async_room                 MC_Channel         pass
 CH_recv_stale                      MC_Channel         pass
 CH_send_stale                      MC_Channel         pass
 CH_select_stale                    MC_Channel         pass
@@ -94,3 +95,19 @@ CH_rdv                             MC_Channel         pass
 CH_rdv_gone                        MC_Channel         pass
 CH_mut_rdv_no_wait                 MC_Channel         violated:RdvSound
 CH_mut_rdv_no_ack_notify           MC_Channel         violated:NoLostWakeup
+CH_mut_async_send_gives_up         MC_Channel         violated:NoLostWakeup
+CH_rdv_two                         MC_Channel         pass
+CH_rdv_two_try                     MC_Channel         pass
+CH_rdv_async                       MC_Channel         pass
+CH_rdv_two_async                   MC_Channel         pass
+CH_mut_rdv_ack_one_async           MC_Channel         violated:NoLostWakeup
+CH_async_new_waker                 MC_Channel         pass
+CH_bounded_async_new_waker         MC_Channel         pass
+CH_rdv_async_new_waker             MC_Channel         pass
+CH_mut_waker_no_recheck            MC_Channel         violated:NoLostWakeup
+CH_mut_waker_no_recheck_send       MC_Channel         violated:NoLostWakeup
+CH_wit_old_waker                   MC_Channel         violated:NoOldWakerW
+CH_mut_rdv_ack_one                 MC_Channel         violated:NoLostWakeup
+CH_mut_rdv_ack_next                MC_Channel         violated:NoLostWakeup
+CH_bounded_send_gone               MC_Channel         pass
+CH_mut_bounded_no_drain            MC_Channel         violated:NoneKeptForNoReceiver

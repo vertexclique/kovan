@@ -1,0 +1,18 @@
+# configuration                  module             expected
+FU_two                             FirstUse           pass
+FU_race                            FirstUse           pass
+FU_reuse                           FirstUse           pass
+FU_three                           FirstUse           pass
+FU_live                            FirstUse           pass
+FU_wit_out_of_ids                  FirstUse           violated:Fits
+FU_wit_page_loser                  FirstUse           violated:NoPageLoser
+FU_wit_table_loser                 FirstUse           violated:NoTableLoser
+FU_wit_reuse                       FirstUse           violated:NoReuse
+FU_mut_publish_first               FirstUse           violated:PublishedWhole
+FU_mut_publish_first_read          FirstUse           violated:ReadsWhole
+FU_mut_count_first                 FirstUse           violated:TidHasPage
+FU_mut_count_first_read            FirstUse           violated:ReadsWhole
+FU_mut_loser_keeps                 FirstUse           violated:NothingLost
+FU_mut_store_page                  FirstUse           violated:OnePagePerIndex
+FU_mut_free_winner                 FirstUse           violated:PublishedLive
+FU_mut_own_table                   FirstUse           violated:OneTable

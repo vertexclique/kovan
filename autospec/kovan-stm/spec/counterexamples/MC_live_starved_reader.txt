@@ -1,0 +1,48 @@
+property Terminates was violated
+  1  init
+  2  t2#1   Begin(t2)      top transaction, run
+  3  t2#1   EndOk(t2,{1, 2}) run -> lk_load; x=1; ws={1, 2}
+  4  t2#1   LockLoad(t2)   lk_load -> lk_cas
+  5  t2#1   LockCas(t2)    lk_cas -> lk_load; x=2; held={1}; word[1]=0 locked
+  6  t2#1   LockLoad(t2)   lk_load -> lk_cas
+  7  t2#1   LockCas(t2)    lk_cas -> clk; held={1, 2}; word[2]=0 locked
+  8  t2#1   ClockBump(t2)  clk -> swap; x=1; wv=1; clock=1
+  9  t2#1   Swap(t2)       swap -> retire; olds={{1, Fresh}}
+ 10  t1#1   Begin(t1)      top transaction, run
+ 11  t2#1   Retire(t2)     retire -> unlock
+ 12  t2#1   Unlock(t2)     unlock -> swap; x=2; held={2}; word[1]=1
+ 13  t2#1   Swap(t2)       swap -> retire; olds={{2, Fresh}}
+ 14  t1#1   LoadWord(t1,1) run -> ld_ptr; x=1; seen=1
+ 15  t1#1   LoadPtr(t1)    ld_ptr -> ld_again
+ 16  t1#1   LoadAgain(t1)  ld_again -> run; rs={[ver: 1, node: NULL]}
+ 17  t1#1   LoadWord(t1,2) run -> rb
+ 18  t2#1   Retire(t2)     retire -> unlock
+ 19  t2#1   Unlock(t2)     unlock -> fin; word[2]=1
+ 20  t2#1   CommitEnd(t2)  top transaction over
+ 21  t2#1   Begin(t2)      top transaction, run
+ 22  t2#1   EndOk(t2,{1, 2}) run -> lk_load; x=1; ws={1, 2}
+ 23  t2#1   LockLoad(t2)   lk_load -> lk_cas; seen=1
+ 24  t2#1   LockCas(t2)    lk_cas -> lk_load; x=2; held={1}; word[1]=1 locked
+ 25  t2#1   LockLoad(t2)   lk_load -> lk_cas; seen=1
+ 26  t2#1   LockCas(t2)    lk_cas -> clk; held={1, 2}; word[2]=1 locked
+ 27  t2#1   ClockBump(t2)  clk -> swap; x=1; wv=2; clock=2
+ 28  t1#1   AbortEnd(t1)   top transaction over
+ 29  t2#1   Swap(t2)       swap -> retire; olds={{1, Fresh}}
+ 30  t2#1   Retire(t2)     retire -> unlock
+ 31  t1#1   Begin(t1)      top transaction, run
+ 32  t2#1   Unlock(t2)     unlock -> swap; x=2; held={2}; word[1]=2
+ 33  t2#1   Swap(t2)       swap -> retire; olds={{2, Fresh}}
+ 34  t1#1   LoadWord(t1,1) run -> ld_ptr; x=1; seen=2
+ 35  t2#1   Retire(t2)     retire -> unlock
+ 36  t1#1   LoadPtr(t1)    ld_ptr -> ld_again
+ 37  t2#1   Unlock(t2)     unlock -> fin; word[2]=2
+ 38  t1#1   LoadAgain(t1)  ld_again -> run; rs={[ver: 2, node: NULL]}
+ 39  t2#1   CommitEnd(t2)  top transaction over
+ 40  t2#1   Begin(t2)      top transaction, run
+ 41  t2#1   EndOk(t2,{1, 2}) run -> lk_load; x=1; ws={1, 2}
+ 42  t2#1   LockLoad(t2)   lk_load -> lk_cas; seen=2
+ 43  t2#1   LockCas(t2)    lk_cas -> lk_load; x=2; held={1}; word[1]=2 locked
+ 44  t2#1   LockLoad(t2)   lk_load -> lk_cas; seen=2
+ 45  t2#1   LockCas(t2)    lk_cas -> clk; held={1, 2}; word[2]=2 locked
+ 46  t2#1   ClockBump(t2)  clk -> swap; x=1; wv=2; word[1]=1 locked; word[2]=1 locked
+     Back to state 27

@@ -1,0 +1,32 @@
+Invariant NoLostUpdate is violated
+  1  init
+  2  t2#1   Begin(t2)      top transaction, run
+  3  t1#1   Begin(t1)      top transaction, run
+  4  t1#1   LoadWord(t1,1) run -> ld_ptr; x=1
+  5  t1#1   LoadPtr(t1)    ld_ptr -> ld_again; ptr=Fresh
+  6  t1#1   LoadAgain(t1)  ld_again -> run; rs={[ver: 0, node: Fresh]}
+  7  t1#1   EndOk(t1,{1})  run -> lk_load; x=1; ws={1}
+  8  t1#1   LockLoad(t1)   lk_load -> lk_cas
+  9  t1#1   LockCas(t1)    lk_cas -> clk; held={1}; word[1]=0 locked
+ 10  t1#1   ClockBump(t1)  clk -> swap; x=1; wv=1; clock of engine 1=1
+ 11  t1#1   Swap(t1)       swap -> retire; olds={{1, Fresh}}; node[1]=t1#1
+ 12  t1#1   Retire(t1)     retire -> unlock; retired: variable 1's node Fresh
+ 13  t1#1   Unlock(t1)     unlock -> fin; word[1]=1
+ 14  t1#1   CommitEnd(t1)  top transaction over
+ 15  t1#2   Begin(t1)      top transaction, run
+ 16  t1#2   LoadWord(t1,1) run -> ld_ptr; x=1; seen=1
+ 17  t1#2   LoadPtr(t1)    ld_ptr -> ld_again; ptr=t1#1
+ 18  t1#2   LoadAgain(t1)  ld_again -> run; rs={[ver: 1, node: t1#1]}
+ 19  t1#2   EndOk(t1,{1})  run -> lk_load; x=1; ws={1}
+ 20  t2#1   EndOk(t2,{1})  run -> lk_load; x=1; ws={1}
+ 21  t2#1   LockLoad(t2)   lk_load -> lk_cas; seen=1
+ 22  t1#2   LockLoad(t1)   lk_load -> lk_cas; seen=1
+ 23  t2#1   LockCas(t2)    lk_cas -> clk; held={1}; word[1]=1 locked
+ 24  t2#1   ClockBump(t2)  clk -> swap; x=1; wv=1; clock of engine 2=1
+ 25  t2#1   Swap(t2)       swap -> retire; olds={{1, t1#1}}; node[1]=t2#1
+ 26  t2#1   Retire(t2)     retire -> unlock; retired: variable 1's node t1#1
+ 27  t2#1   Unlock(t2)     unlock -> fin; word[1]=1; *** a version did not grow
+ 28  t2#1   CommitEnd(t2)  top transaction over
+ 29  t1#2   LockCas(t1)    lk_cas -> clk; held={1}; word[1]=1 locked
+ 30  t1#2   ClockBump(t1)  clk -> swap; x=1; wv=2; clock of engine 1=2
+ 31  t1#2   Swap(t1)       swap -> retire; olds={{1, t2#1}}; node[1]=t1#2; *** an update was lost

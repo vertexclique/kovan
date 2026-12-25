@@ -1,0 +1,164 @@
+{
+  "defects": [
+    {
+      "id": "CH-1",
+      "location": [
+        "kovan-channel/src/flavors/bounded.rs:333-353",
+        "kovan-channel/src/flavors/bounded.rs:388-411"
+      ],
+      "trigger": "Several send_async on one bounded channel at once",
+      "wrong_behavior": "A send that loses the exchange of len twice in one poll answers Pending with room free, and only a later receive wakes it",
+      "evidence": "bounded.rs:229-230 (the blocking send retries); try_send answers one false for two causes",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "3",
+      "known": null
+    },
+    {
+      "id": "CH-2",
+      "location": [
+        "kovan-channel/src/flavors/bounded.rs:244-257",
+        "kovan-channel/src/flavors/bounded.rs:359-375",
+        "kovan-channel/src/flavors/bounded.rs:509-521",
+        "kovan-channel/src/waitlist.rs:287-336"
+      ],
+      "trigger": "Two sends under way on bounded(0), and one receive: the second send waits for its value to be taken before the first does (the slot is given back before the value is counted), or notify_one's scan ends at the second send's entry and passes the first's over",
+      "wrong_behavior": "The wakeup for one send's value goes to another send, which waits again and passes nothing on; the send whose value was taken stays parked until another receive or a disconnection",
+      "evidence": "the wait is for taken > ticket, a condition of one sender; notify_one wakes one entry, the oldest it saw (waitlist.rs:287-336), and the argument for its early stop (292-297) needs an event that any waiter can take",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "2",
+      "known": null
+    },
+    {
+      "id": "CH-3",
+      "location": [
+        "kovan-channel/src/waitlist.rs:442-454"
+      ],
+      "trigger": "A pending recv_async or send_async is polled again with another waker while a notifier wakes it",
+      "wrong_behavior": "The old waker is woken, the entry is gone, the poll answers Pending: nothing ever wakes the new waker",
+      "evidence": "begin_poll looks at the signal before register stores the waker, and nothing looks after",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "2",
+      "known": null
+    },
+    {
+      "id": "CH-4",
+      "location": [
+        "kovan-channel/src/flavors/bounded.rs:709-711",
+        "kovan-channel/src/flavors/bounded.rs:732-737"
+      ],
+      "trigger": "recv_async on after or tick with a timer installed, polled twice before the due time with different wakers",
+      "wrong_behavior": "The timer wakes the first waker only",
+      "evidence": "scheduled holds the due time and not the waker",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "6",
+      "known": null
+    },
+    {
+      "id": "CH-5",
+      "location": [
+        "kovan-channel/src/select.rs:96",
+        "kovan-channel/src/select.rs:134-135",
+        "kovan-channel/src/select.rs:181"
+      ],
+      "trigger": "A select! arm whose channel expression makes a channel, as after(limit)",
+      "wrong_behavior": "Each use of the expression makes a new channel: a timeout arm never fires and the select! waits for good",
+      "evidence": "macro expansion: $rx is an expression repeated at every use",
+      "category": "control flow",
+      "verification": "CR",
+      "scenario": "5",
+      "known": null
+    },
+    {
+      "id": "CH-6",
+      "location": [
+        "kovan-channel/src/select.rs:45-56",
+        "kovan-channel/src/select.rs:93-197"
+      ],
+      "trigger": "An unlabelled break or continue in the body of a select! arm",
+      "wrong_behavior": "It acts on the macro's own loop: the caller's loop goes on, or the select! runs again",
+      "evidence": "macro expansion: the body sits inside loop { ... break $body; }",
+      "category": "control flow",
+      "verification": "CR",
+      "scenario": "5",
+      "known": null
+    },
+    {
+      "id": "CH-7",
+      "location": [
+        "kovan-channel/src/select.rs:48",
+        "kovan-channel/src/select.rs:96",
+        "kovan-channel/src/select.rs:110"
+      ],
+      "trigger": "A select! arm with a pattern that can fail to match",
+      "wrong_behavior": "A message that does not match is received and dropped",
+      "evidence": "if let Some($name) = $rx.try_recv()",
+      "category": "data loss",
+      "verification": "CR",
+      "scenario": "5",
+      "known": null
+    },
+    {
+      "id": "CH-8",
+      "location": [
+        "kovan-channel/src/flavors/bounded.rs:122-135"
+      ],
+      "trigger": "The last receiver of a bounded channel goes while values are queued and a sender lives",
+      "wrong_behavior": "The values are kept until the last sender goes, not dropped as in the unbounded flavor; a queued request that holds the sender of its answer keeps its client waiting",
+      "evidence": "unbounded.rs:153-164 drains; docs/REGRESSIONS.md R12: both flavors of a structure share one contract",
+      "category": "resource",
+      "verification": "MC",
+      "scenario": "4",
+      "known": null
+    },
+    {
+      "id": "CH-9",
+      "location": [
+        "kovan-channel/src/flavors/bounded.rs:207-218",
+        "kovan-channel/src/flavors/bounded.rs:333-348",
+        "kovan-channel/src/flavors/unbounded.rs:201",
+        "kovan-channel/src/waitlist.rs:381-385"
+      ],
+      "trigger": "pin() panics (every thread ID handed out) inside a bounded send, or inside the drop of the last sender or receiver, and the program lives on",
+      "wrong_behavior": "The slot stays reserved for good, so an empty channel is full; the waiters are not woken by the end of the channel",
+      "evidence": "len, sent and the flags are changed before the pin",
+      "category": "low-level",
+      "verification": "CR",
+      "scenario": "7",
+      "known": null
+    },
+    {
+      "id": "CH-10",
+      "location": [
+        "kovan-channel/src/select.rs:77-79"
+      ],
+      "trigger": "The body of a select! arm uses its own Arc, Ordering, fence or Signal",
+      "wrong_behavior": "The macro's imports shadow them: Ordering::Less in a body does not compile",
+      "evidence": "use items in a macro are not hygienic",
+      "category": "low-level",
+      "verification": "CR",
+      "scenario": "5",
+      "known": null
+    },
+    {
+      "id": "CH-11",
+      "location": [
+        "kovan-channel/src/flavors/clock.rs:145-166",
+        "kovan-channel/src/flavors/clock.rs:133-135",
+        "kovan-channel/src/flavors/bounded.rs:726-743",
+        "kovan-channel/src/select.rs:162",
+        "kovan-channel/src/select.rs:179-190"
+      ],
+      "trigger": "Two receivers of one after channel: one takes the message between the other's look for the end and its look for the due time",
+      "wrong_behavior": "The other's recv, recv_async or select! waits for good, on a channel that is disconnected",
+      "evidence": "the due word is loaded once for each question, and due() answers None both for never and for taken",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "6",
+      "known": null
+    }
+  ]
+}

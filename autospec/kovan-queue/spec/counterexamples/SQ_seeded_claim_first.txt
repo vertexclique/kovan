@@ -1,0 +1,60 @@
+Invariant FreedHoldsNothing is violated
+  1  init
+  2  t1:      idle -> pu_tseg   op:=push
+  3  t1:   pu_tseg -> pu_claim  prot[t1]={1}; tail:=1
+  4  t1:  pu_claim -> pu_write  tw[i]=1; tail:=NULL; seg:=1
+  5  t1:  pu_write -> pu_land   nval[1]=[0:TRUE]
+  6  t2:      idle -> po_v1     saw[t2]={empty}; op:=pop
+  7  t2:     po_v1 -> po_v2     s:=0
+  8  t2:     po_v2 -> pp_hseg   s:=-1
+  9  t2:   pp_hseg -> pp_v1     prot[t2]={1}; seg:=1
+ 10  t2:     pp_v1 -> pp_v2     s:=0
+ 11  t2:     pp_v2 -> pp_take   hw[i]=1; s:=-1
+ 12  t2:   pp_take -> pp_hseg   ncell[1]=[0:T]; prot[t2]={}; seg:=NULL
+ 13  t1:   pu_land -> pu_tseg   prot[t1]={}; nval[1]=[0:FALSE]; seg:=NULL
+ 14  t1:   pu_tseg -> pu_claim  prot[t1]={1}; tail:=1
+ 15  t1:  pu_claim -> pu_next   tw[i]=2; s:=0; seg:=1
+ 16  t1:   pu_next -> pu_link   ncell[2]=[0:F]; nval[2]=[0:TRUE]; nst[2]=priv; nid[2]=1; spare:=2
+ 17  t1:   pu_link -> aw_load   bal=1; prot[t1]={1, 2}; nst[2]=linked; nnext[1]=2; seg:=NULL; nxt:=2; to:=fin; at:=1; spare:=NULL
+ 18  t1:   aw_load -> aw_cas    w:=[a:0 i:2]
+ 19  t1:    aw_cas -> at_cas    tw[a]=1; tw[i]=1; w:=[a:-1 i:0]; s:=-1
+ 20  t1:    at_cas -> idle      prot[t1]={}; maxdone=1; tp=2
+ 21  t1:      idle -> pu_tseg   op:=push; floor:=1
+ 22  t1:   pu_tseg -> pu_claim  prot[t1]={2}; tail:=2
+ 23  t1:  pu_claim -> pu_next   tw[i]=2; s:=1; seg:=2
+ 24  t1:   pu_next -> pu_link   ncell[3]=[0:F]; nval[3]=[0:TRUE]; nst[3]=priv; nid[3]=2; spare:=3
+ 25  t1:   pu_link -> aw_load   bal=2; prot[t1]={2, 3}; nst[3]=linked; nnext[2]=3; seg:=NULL; nxt:=3; to:=fin; at:=2; spare:=NULL
+ 26  t1:   aw_load -> aw_cas    w:=[a:1 i:2]
+ 27  t1:    aw_cas -> at_cas    tw[a]=2; tw[i]=1; w:=[a:-1 i:0]; s:=-1
+ 28  t1:    at_cas -> idle      prot[t1]={}; maxdone=2; tp=3
+ 29  t2:   pp_hseg -> pp_v1     prot[t2]={1}; seg:=1
+ 30  t2:     pp_v1 -> pp_v2     i:=1; s:=0
+ 31  t2:     pp_v2 -> dr_next   i:=0
+ 32  t2:   dr_next -> dw_load   prot[t2]={}; seg:=NULL
+ 33  t2:   dw_load -> dw_cas    w:=[a:0 i:1]
+ 34  t2:    dw_cas -> ch_hseg   hw[a]=1; hw[i]=0; w:=[a:-1 i:0]; s:=-1
+ 35  t2:   ch_hseg -> ch_word   prot[t2]={1}; h:=1
+ 36  t2:   ch_word -> ch_next
+ 37  t3:      idle -> po_v1     op:=pop
+ 38  t3:     po_v1 -> po_v2     s:=1
+ 39  t3:     po_v2 -> pp_hseg   s:=-1
+ 40  t3:   pp_hseg -> pp_v1     prot[t3]={1}; seg:=1
+ 41  t2:   ch_next -> ch_tseg   prot[t2]={1, 2}; nxt:=2
+ 42  t3:     pp_v1 -> pp_v2     s:=1
+ 43  t2:   ch_tseg -> ch_hcas
+ 44  t2:   ch_hcas -> ch_hseg   prot[t2]={}; nst[1]=retired; hp=2; h:=NULL; nxt:=NULL
+ 45  t2:   ch_hseg -> ch_word   prot[t2]={2}; h:=2
+ 46  t2:   ch_word -> pp_hseg   prot[t2]={}; h:=NULL
+ 47  t2:   pp_hseg -> pp_v1     prot[t2]={2}; seg:=2
+ 48  t3:     pp_v2 -> lo_next   hw[i]=1; to:=take
+ 49  t2:     pp_v1 -> pp_v2     i:=1; s:=1
+ 50  t2:     pp_v2 -> dr_next   i:=0
+ 51  t2:   dr_next -> dw_load   prot[t2]={}; seg:=NULL
+ 52  t2:   dw_load -> dw_cas    w:=[a:1 i:1]
+ 53  t2:    dw_cas -> ch_hseg   hw[a]=2; hw[i]=0; w:=[a:-1 i:0]; s:=-1
+ 54  t2:   ch_hseg -> ch_word   prot[t2]={2}; h:=2
+ 55  t2:   ch_word -> ch_next
+ 56  t2:   ch_next -> ch_tseg   prot[t2]={2, 3}; nxt:=3
+ 57  t2:   ch_tseg -> ch_hcas
+ 58  t2:   ch_hcas -> ch_hseg   prot[t2]={}; nst[2]=retired; hp=3; h:=NULL; nxt:=NULL
+ 59  -:           ->           bad={freed_full}; ncell[2]=[0:E]; nval[2]=[0:FALSE]; nst[2]=free; nnext[2]=NULL; nid[2]=-1

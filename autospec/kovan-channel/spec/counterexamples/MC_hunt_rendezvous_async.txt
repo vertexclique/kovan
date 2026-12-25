@@ -1,0 +1,89 @@
+Invariant NoLostWakeup is violated
+  1  init
+  2  1:       "idle" -> "po_begin"   sig=[<<1, 1>> |-> [st |-> "W", bits |-> 0, async |-> TRUE, cell |-> NULL]]; vst=[101 |-> "new"]; loc[1].op="send_async"; loc[1].v=101; loc[1].c=1; loc[1].sg=<<1, 1>>
+  3  1:   "po_begin" -> "sa_gone"
+  4  1:    "sa_gone" -> "sa_len"
+  5  2:       "idle" -> "po_begin"   sig[<<2, 1>>]=[st |-> "W", bits |-> 0, async |-> TRUE, cell |-> NULL]; vst[201]="new"; loc[2].op="send_async"; loc[2].v=201; loc[2].c=1; loc[2].sg=<<2, 1>>
+  6  2:   "po_begin" -> "sa_gone"
+  7  2:    "sa_gone" -> "sa_len"
+  8  3:       "idle" -> "tr_head"    loc[3].op="try_recv"; loc[3].c=1
+  9  1:     "sa_len" -> "sa_reserve"
+ 10  1: "sa_reserve" -> "sa_ticket"  len[1]=1
+ 11  1:  "sa_ticket" -> "qs_tail"    sent[1]=1; loc[1].tkt=0
+ 12  1:    "qs_tail" -> "qs_next"    loc[1].tl=0
+ 13  1:    "qs_next" -> "qs_link"
+ 14  1:    "qs_link" -> "qs_swing"   vst[101]="in"; nxt[1][0]=101; nxt[1][101]=NULL
+ 15  1:   "qs_swing" -> "sa_sent"    tail[1]=101; loc[1].tl=NULL
+ 16  1:    "sa_sent" -> "no_count"   loc[1].l=<<1, "R">>
+ 17  1:   "no_count" -> "sa_done"    loc[1].l=NULL
+ 18  1:    "sa_done" -> "pt_begin"
+ 19  1:   "pt_begin" -> "pt_taken"
+ 20  1:   "pt_taken" -> "pt_gone"
+ 21  1:    "pt_gone" -> "ar_start"   loc[1].l=<<1, "A">>; loc[1].second=TRUE
+ 22  1:   "ar_start" -> "aw_take"
+ 23  1:    "aw_take" -> "aw_back"    sig[<<1, 1>>].bits=1
+ 24  1:    "aw_back" -> "ar_list"    sig[<<1, 1>>].bits=0; sig[<<1, 1>>].cell=1
+ 25  1:    "ar_list" -> "rg_count"   loc[1].queued=TRUE
+ 26  1:   "rg_count" -> "rg_ticket"  count[<<1, "A">>]=1
+ 27  3:    "tr_head" -> "tr_tail"    loc[3].h=0
+ 28  3:    "tr_tail" -> "tr_next"    loc[3].tl=101
+ 29  3:    "tr_next" -> "tr_take"    loc[3].n=101
+ 30  3:    "tr_take" -> "tr_len"     head[1]=101; ret={<<1, 0>>}; vst[101]="out"; loc[3].h=NULL; loc[3].tl=NULL; loc[3].n=NULL; loc[3].msg=101; loc[3].got={101}
+ 31  3:     "tr_len" -> "tr_taken"   len[1]=0
+ 32  2:     "sa_len" -> "sa_reserve"
+ 33  2: "sa_reserve" -> "sa_ticket"  len[1]=1
+ 34  2:  "sa_ticket" -> "qs_tail"    sent[1]=2; loc[2].tkt=1
+ 35  2:    "qs_tail" -> "qs_next"    loc[2].tl=101
+ 36  2:    "qs_next" -> "qs_link"
+ 37  2:    "qs_link" -> "qs_swing"   vst[201]="in"; nxt[1][101]=201; nxt[1][201]=NULL
+ 38  2:   "qs_swing" -> "sa_sent"    tail[1]=201; loc[2].tl=NULL
+ 39  2:    "sa_sent" -> "no_count"   loc[2].l=<<1, "R">>
+ 40  2:   "no_count" -> "sa_done"    loc[2].l=NULL
+ 41  2:    "sa_done" -> "pt_begin"
+ 42  2:   "pt_begin" -> "pt_taken"
+ 43  2:   "pt_taken" -> "pt_gone"
+ 44  2:    "pt_gone" -> "ar_start"   loc[2].l=<<1, "A">>; loc[2].second=TRUE
+ 45  2:   "ar_start" -> "aw_take"
+ 46  2:    "aw_take" -> "aw_back"    sig[<<2, 1>>].bits=1
+ 47  2:    "aw_back" -> "ar_list"    sig[<<2, 1>>].bits=0; sig[<<2, 1>>].cell=1
+ 48  2:    "ar_list" -> "rg_count"   loc[2].queued=TRUE
+ 49  2:   "rg_count" -> "rg_ticket"  count[<<1, "A">>]=2
+ 50  2:  "rg_ticket" -> "rg_slot"    tick[<<1, "A">>]=1; loc[2].i=1
+ 51  1:  "rg_ticket" -> "rg_slot"    tick[<<1, "A">>]=2; loc[1].i=1; loc[1].tk=1
+ 52  2:    "rg_slot" -> "rg_take"
+ 53  2:    "rg_take" -> "pt_taken"   slot[<<1, "A">>][1]=[sg |-> <<2, 1>>, tk |-> 0]; loc[2].i=0; loc[2].l=NULL; loc[2].at=1
+ 54  1:    "rg_slot" -> "rg_state"   loc[1].cur=[sg |-> <<2, 1>>, tk |-> 0]
+ 55  1:   "rg_state" -> "rg_slot"    loc[1].i=2; loc[1].cur=NULL
+ 56  1:    "rg_slot" -> "rg_take"
+ 57  1:    "rg_take" -> "pt_taken"   slot[<<1, "A">>][2]=[sg |-> <<1, 1>>, tk |-> 1]; loc[1].i=0; loc[1].l=NULL; loc[1].at=2; loc[1].tk=0
+ 58  1:   "pt_taken" -> "pt_gone"
+ 59  1:    "pt_gone" -> "pending"
+ 60  2:   "pt_taken" -> "pt_gone"
+ 61  2:    "pt_gone" -> "pending"
+ 62  3:   "tr_taken" -> "no_count"   taken[1]=1; loc[3].l=<<1, "A">>
+ 63  3:   "no_count" -> "no_slot"    loc[3].i=1; loc[3].pres=2
+ 64  -: loc[3].i=2; loc[3].old=[i |-> 1, e |-> [sg |-> <<2, 1>>, tk |-> 0]]; loc[3].seen=1
+ 65  3:    "no_slot" -> "no_take"    loc[3].seen=2
+ 66  3:    "no_take" -> "no_uncount" slot[<<1, "A">>][1]=NULL; loc[3].old=NULL; loc[3].ws=<<2, 1>>
+ 67  3: "no_uncount" -> "no_try"     count[<<1, "A">>]=1
+ 68  3:     "no_try" -> "wk_or"      sig[<<2, 1>>].st="N"
+ 69  3:      "wk_or" -> "wk_and"     sig[<<2, 1>>].bits=2
+ 70  3:     "wk_and" -> "wk_wake"    sig[<<2, 1>>].bits=0; sig[<<2, 1>>].cell=NULL; loc[3].w=1
+ 71  3:    "wk_wake" -> "tr_acked"   wok[2]=TRUE; loc[3].i=0; loc[3].l=NULL; loc[3].ws=NULL; loc[3].seen=0; loc[3].w=NULL; loc[3].pres=0
+ 72  3:   "tr_acked" -> "no_count"   loc[3].l=<<1, "S">>
+ 73  2:    "pending" -> "po_begin"   wok[2]=FALSE
+ 74  2:   "po_begin" -> "pt_taken"   loc[2].queued=FALSE; loc[2].second=FALSE
+ 75  2:   "pt_taken" -> "pt_gone"
+ 76  2:    "pt_gone" -> "ar_start"   loc[2].l=<<1, "A">>; loc[2].second=TRUE
+ 77  2:   "ar_start" -> "aw_take"    sig[<<2, 2>>]=[st |-> "W", bits |-> 0, async |-> TRUE, cell |-> NULL]; loc[2].sg=<<2, 2>>
+ 78  2:    "aw_take" -> "aw_back"    sig[<<2, 2>>].bits=1
+ 79  2:    "aw_back" -> "ar_list"    sig[<<2, 2>>].bits=0; sig[<<2, 2>>].cell=1
+ 80  2:    "ar_list" -> "rg_count"   loc[2].queued=TRUE
+ 81  2:   "rg_count" -> "rg_ticket"  count[<<1, "A">>]=2
+ 82  2:  "rg_ticket" -> "rg_slot"    tick[<<1, "A">>]=3; loc[2].i=1; loc[2].tk=2
+ 83  2:    "rg_slot" -> "rg_take"
+ 84  2:    "rg_take" -> "pt_taken"   slot[<<1, "A">>][1]=[sg |-> <<2, 2>>, tk |-> 2]; loc[2].i=0; loc[2].l=NULL; loc[2].tk=0
+ 85  2:   "pt_taken" -> "pt_gone"
+ 86  2:    "pt_gone" -> "pending"
+ 87  3:   "no_count" -> "op_end"     loc[3].l=NULL
+ 88  3:     "op_end" -> "idle"       loc[3].op="none"; loc[3].c=NULL; loc[3].msg=NULL; loc[3].got={}

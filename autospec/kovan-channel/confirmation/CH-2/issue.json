@@ -1,0 +1,109 @@
+{
+  "id": "CH-2",
+  "title": "A send on a rendezvous channel can stay parked after a receiver took its value",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "The acks' wait is for a condition of one sender (taken > ticket), and a receive wakes one entry, the oldest it saw.",
+  "trigger": "Two sends under way on bounded(0), and one receive: the second send waits for its value to be taken before the first does (the slot is given back before the value is counted), or notify_one's scan ends at the second send's entry and passes the first's over",
+  "consequence": "The wakeup for one send's value goes to another send, which waits again and passes nothing on; the send whose value was taken stays parked until another receive or a disconnect.",
+  "sites": [
+    "kovan-channel/src/flavors/bounded.rs:244-257",
+    "kovan-channel/src/flavors/bounded.rs:359-375",
+    "kovan-channel/src/flavors/bounded.rs:509-521",
+    "kovan-channel/src/waitlist.rs:287-336"
+  ],
+  "actions": [],
+  "invariants": [
+    "NoLostWakeup"
+  ],
+  "premises": [
+    "the wait is for taken > ticket, a condition of one sender; notify_one wakes one entry, the oldest it saw (waitlist.rs:287-336), and the argument for its early stop (292-297) needs an event that any waiter can take"
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-channel/src/flavors/bounded.rs"
+    },
+    {
+      "root": "source",
+      "path": "kovan-channel/src/waitlist.rs"
+    },
+    {
+      "root": "work",
+      "path": "spec/chan_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chan_queue.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chan_wait.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chan_block.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chan_async.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chan_select.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_cases.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_rendezvous_ack.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_rendezvous_async.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_rendezvous_turns.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_rendezvous_swap.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_fix_rendezvous_ack.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_fix_rendezvous_async.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_fix_rendezvous_turns.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/tests/test_bug2_rendezvous_send_stays_parked.rs",
+    "repro/shuttle/tests/test_bug2_rendezvous_send_stays_parked.rs",
+    "repro/tests/stress_bug2_rendezvous_on_real_threads.rs",
+    "spec/counterexamples/MC_hunt_rendezvous_ack.txt",
+    "spec/counterexamples/MC_hunt_rendezvous_async.txt",
+    "spec/counterexamples/MC_hunt_rendezvous_turns.txt",
+    "spec/counterexamples/MC_hunt_rendezvous_swap.txt",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt"
+  ]
+}

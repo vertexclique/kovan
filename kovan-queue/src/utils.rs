@@ -1,4 +1,4 @@
-use std::ops::{Deref, DerefMut};
+use core::ops::{Deref, DerefMut};
 
 /// Contention backoff for a spin/retry loop. Under a normal build, plain
 /// `crossbeam_utils::Backoff`'s usual exponential spin-then-yield. Under
@@ -12,7 +12,10 @@ use std::ops::{Deref, DerefMut};
 /// unfair schedule, not a real bug -- see `array_queue.rs` and
 /// `seg_queue.rs`, the two callers). `shuttle::hint::spin_loop` (which
 /// calls `shuttle::thread::yield_now`) is the explicit signal PCT/random
-/// need to guarantee the other side a turn.
+/// need to guarantee the other side a turn. Without `std`, `snooze` only
+/// spins, so the step is the backoff's bounded spin and then
+/// [`kovan::yield_now`]: a retry that lost to another thread still backs
+/// off, and one that waits for a thread of lower priority lets it run.
 #[inline(always)]
 pub(crate) fn backoff_hint(backoff: &crossbeam_utils::Backoff) {
     #[cfg(feature = "shuttle")]
@@ -20,10 +23,39 @@ pub(crate) fn backoff_hint(backoff: &crossbeam_utils::Backoff) {
         let _ = backoff;
         shuttle::hint::spin_loop();
     }
-    #[cfg(not(feature = "shuttle"))]
+    #[cfg(all(
+        any(feature = "std", not(feature = "no-std")),
+        not(feature = "shuttle")
+    ))]
     {
         backoff.snooze();
     }
+    #[cfg(all(feature = "no-std", not(feature = "std")))]
+    {
+        backoff.spin();
+        kovan::yield_now();
+    }
+}
+
+/// The number of slots a ring or an array queue of `size` has: `size` rounded
+/// up to a power of two, at least one. Every place that sizes or masks one
+/// asks here, so they agree on every slot.
+///
+/// # Panics
+///
+/// When no power of two holds `size`. An unchecked rounding wraps to 0 there:
+/// a ring with no slot and a mask of all ones, which no index check stops.
+pub(crate) fn slots_for(size: usize) -> usize {
+    match size.max(1).checked_next_power_of_two() {
+        Some(slots) => slots,
+        None => too_large(size),
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn too_large(size: usize) -> ! {
+    panic!("a size of {size} slots is too large: no power of two holds it")
 }
 
 // Cache line sizes per architecture.
@@ -72,5 +104,16 @@ impl<T> DerefMut for CacheAligned<T> {
 impl<T> CacheAligned<T> {
     pub fn new(t: T) -> Self {
         Self { data: t }
+    }
+}
+
+#[cfg(all(test, feature = "no-std", not(feature = "std")))]
+mod tests {
+    #[test]
+    fn a_queue_retry_waits_through_the_yield_hook() {
+        let backoff = crossbeam_utils::Backoff::new();
+        let before = crate::test_local::yields();
+        super::backoff_hint(&backoff);
+        assert_eq!(crate::test_local::yields() - before, 1);
     }
 }

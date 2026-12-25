@@ -1,44 +1,86 @@
-use crate::utils::CacheAligned;
-use kovan::Atom;
-use std::cell::UnsafeCell;
-use std::marker::PhantomData as marker;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use crate::utils::{CacheAligned, slots_for};
+use alloc::boxed::Box;
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+use core::cell::UnsafeCell;
+use core::marker::PhantomData as marker;
+use core::sync::atomic::{AtomicBool, Ordering};
+use kovan::{Atom, AtomicI64};
+#[cfg(any(feature = "std", not(feature = "no-std")))]
 use std::thread;
+
+mod wait;
+
+pub use wait::{
+    AlertException, BlockingWaitStrategy, BusySpinWaitStrategy, WaitStrategy, YieldingWaitStrategy,
+};
 
 /// A sequence number in the Disruptor.
 ///
 /// Padded to prevent false sharing.
 #[derive(Debug)]
 pub struct Sequence {
-    value: CacheAligned<AtomicI64>,
+    inner: CacheAligned<SequenceInner>,
+}
+
+/// A sequence's value and, on the same cache line, whether the consumer it
+/// belongs to has ended in a panic. Only a producer that waits for room reads
+/// the second.
+#[derive(Debug)]
+struct SequenceInner {
+    value: AtomicI64,
+    ended: AtomicBool,
 }
 
 impl Sequence {
     /// Creates a new sequence with the given initial value.
     pub fn new(initial: i64) -> Self {
         Sequence {
-            value: CacheAligned::new(AtomicI64::new(initial)),
+            inner: CacheAligned::new(SequenceInner {
+                value: AtomicI64::new(initial),
+                ended: AtomicBool::new(false),
+            }),
         }
     }
 
     /// Gets the current value of the sequence.
     pub fn get(&self) -> i64 {
-        self.value.load(Ordering::Acquire)
+        self.inner.value.load(Ordering::Acquire)
     }
 
     /// Sets the value of the sequence.
     pub fn set(&self, value: i64) {
-        self.value.store(value, Ordering::Release);
+        self.inner.value.store(value, Ordering::Release);
     }
 
     /// Atomically compares and sets the value of the sequence.
     ///
     /// Returns `true` if the swap occurred.
     pub fn compare_and_set(&self, current: i64, new: i64) -> bool {
-        self.value
+        self.inner
+            .value
             .compare_exchange(current, new, Ordering::SeqCst, Ordering::Relaxed)
             .is_ok()
+    }
+
+    /// Records that the consumer of this sequence, one that a `Disruptor`
+    /// started, ended in a panic: the sequence stays where it is for good.
+    fn end(&self) {
+        self.inner.ended.store(true, Ordering::Release);
+    }
+
+    fn has_ended(&self) -> bool {
+        self.inner.ended.load(Ordering::Acquire)
+    }
+}
+
+/// Ends a producer's wait for room when a consumer it waits for has ended in
+/// a panic: that consumer reads nothing more, so the wait would have no end.
+/// Called in the wait only, so a producer that finds room never looks.
+#[cold]
+fn stop_if_a_consumer_ended(gating_sequences: &[Arc<Sequence>]) {
+    if gating_sequences.iter().any(|s| s.has_ended()) {
+        panic!("an event handler of this disruptor panicked and its ring buffer is full");
     }
 }
 
@@ -81,18 +123,15 @@ pub struct SingleProducerSequencer {
 // AtomicI64/usize are Send+Sync, Arc<dyn WaitStrategy> is Send+Sync.
 // All fields' auto-trait impls make these bounds satisfied without unsafe overrides.
 
-/// The capacity a ring of `size` slots has: rounded up to a power of two,
-/// at least one, as [`RingBuffer::new`] rounds it, so the sequencer and the
-/// ring agree on every slot.
-fn ring_capacity(size: usize) -> usize {
-    size.max(1).next_power_of_two()
-}
-
 impl SingleProducerSequencer {
     /// A sequencer for a ring of `buffer_size` slots (rounded up as the
     /// ring rounds them, see [`RingBuffer::new`]).
+    ///
+    /// # Panics
+    ///
+    /// When `buffer_size` is above the largest power of two a `usize` holds.
     pub fn new(buffer_size: usize, wait_strategy: Arc<dyn WaitStrategy>) -> Self {
-        let buffer_size = ring_capacity(buffer_size);
+        let buffer_size = slots_for(buffer_size);
         Self {
             cursor: Arc::new(Sequence::new(-1)),
             next_sequence: Sequence::new(-1),
@@ -105,14 +144,16 @@ impl SingleProducerSequencer {
 
 impl Sequencer for SingleProducerSequencer {
     fn next(&self) -> i64 {
+        // Pinned before the claim: a pin that panics (no thread ID left)
+        // claims nothing.
+        let guard = kovan::pin();
         let next = self.next_sequence.get() + 1;
         self.next_sequence.set(next);
 
         let wrap_point = next - self.buffer_size as i64;
-        // Load the gating-sequence list once; the AtomGuard keeps the
-        // snapshot alive (epoch-protected) for the duration of this call.
-        let gating_guard = self.gating_sequences.load();
-        let gating_sequences: &[Arc<Sequence>] = gating_guard.as_slice();
+        // Load the gating-sequence list once; the guard keeps the snapshot
+        // alive (epoch-protected) for the duration of this call.
+        let gating_sequences: &[Arc<Sequence>] = self.gating_sequences.load_with(&guard).as_slice();
 
         let min_seq =
             |seqs: &[Arc<Sequence>]| seqs.iter().map(|s| s.get()).min().unwrap_or(i64::MAX);
@@ -120,7 +161,8 @@ impl Sequencer for SingleProducerSequencer {
         let mut min_gating_sequence = min_seq(gating_sequences);
 
         while wrap_point > min_gating_sequence {
-            thread::yield_now();
+            stop_if_a_consumer_ended(gating_sequences);
+            kovan::yield_now();
             min_gating_sequence = min_seq(gating_sequences);
         }
 
@@ -177,8 +219,12 @@ impl MultiProducerSequencer {
     /// A sequencer for a ring of `buffer_size` slots (rounded up as the
     /// ring rounds them, see [`RingBuffer::new`]): its availability record
     /// has one entry per slot, indexed by the same mask.
+    ///
+    /// # Panics
+    ///
+    /// When `buffer_size` is above the largest power of two a `usize` holds.
     pub fn new(buffer_size: usize, wait_strategy: Arc<dyn WaitStrategy>) -> Self {
-        let buffer_size = ring_capacity(buffer_size);
+        let buffer_size = slots_for(buffer_size);
         let mut available_buffer = Vec::with_capacity(buffer_size);
         for _ in 0..buffer_size {
             available_buffer.push(AtomicI64::new(-1));
@@ -197,12 +243,13 @@ impl MultiProducerSequencer {
 
 impl Sequencer for MultiProducerSequencer {
     fn next(&self) -> i64 {
+        // Pinned before the claim, as for one producer.
+        let guard = kovan::pin();
         let current = self.claim_sequence.fetch_add(1, Ordering::SeqCst);
         let next = current + 1;
 
         let wrap_point = next - self.buffer_size as i64;
-        let gating_guard = self.gating_sequences.load();
-        let gating_sequences: &[Arc<Sequence>] = gating_guard.as_slice();
+        let gating_sequences: &[Arc<Sequence>] = self.gating_sequences.load_with(&guard).as_slice();
 
         let min_seq =
             |seqs: &[Arc<Sequence>]| seqs.iter().map(|s| s.get()).min().unwrap_or(i64::MAX);
@@ -210,7 +257,8 @@ impl Sequencer for MultiProducerSequencer {
         let mut min_gating_sequence = min_seq(gating_sequences);
 
         while wrap_point > min_gating_sequence {
-            thread::yield_now();
+            stop_if_a_consumer_ended(gating_sequences);
+            kovan::yield_now();
             min_gating_sequence = min_seq(gating_sequences);
         }
 
@@ -257,168 +305,6 @@ impl MultiProducerSequencer {
     }
 }
 
-/// Strategy for waiting for a sequence to be available.
-pub trait WaitStrategy: Send + Sync {
-    /// Waits for the given sequence to be available.
-    fn wait_for(
-        &self,
-        sequence: i64,
-        cursor: &Arc<dyn Sequencer>,
-        dependent: &Arc<dyn Sequencer>,
-        barrier: &ProcessingSequenceBarrier,
-    ) -> Result<i64, AlertException>;
-
-    /// Signals all waiting threads that the cursor has advanced.
-    fn signal_all_when_blocking(&self);
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct AlertException;
-
-/// What a waiter for `sequence` answers once its barrier is alerted: the
-/// events published before the alert, if any is left, else the alert. A
-/// producer publishes and then alerts (its drop), so the cursor read after
-/// the alert holds every event it published, and a consumer stops only once
-/// it has handed all of them to its handler.
-fn after_alert(sequence: i64, dependent: &Arc<dyn Sequencer>) -> Result<i64, AlertException> {
-    let available = dependent.get_cursor();
-    if available >= sequence {
-        Ok(available)
-    } else {
-        Err(AlertException)
-    }
-}
-
-/// Busy Spin Wait Strategy.
-///
-/// Low latency but high CPU usage.
-pub struct BusySpinWaitStrategy;
-
-impl WaitStrategy for BusySpinWaitStrategy {
-    fn wait_for(
-        &self,
-        sequence: i64,
-        _cursor: &Arc<dyn Sequencer>,
-        dependent: &Arc<dyn Sequencer>,
-        barrier: &ProcessingSequenceBarrier,
-    ) -> Result<i64, AlertException> {
-        let mut available_sequence;
-        loop {
-            if barrier.is_alerted() {
-                return after_alert(sequence, dependent);
-            }
-            available_sequence = dependent.get_cursor();
-            if available_sequence >= sequence {
-                return Ok(available_sequence);
-            }
-            std::hint::spin_loop();
-        }
-    }
-
-    fn signal_all_when_blocking(&self) {}
-}
-
-/// Yielding Wait Strategy.
-///
-/// Compromise between latency and CPU usage.
-pub struct YieldingWaitStrategy;
-
-impl WaitStrategy for YieldingWaitStrategy {
-    fn wait_for(
-        &self,
-        sequence: i64,
-        _cursor: &Arc<dyn Sequencer>,
-        dependent: &Arc<dyn Sequencer>,
-        barrier: &ProcessingSequenceBarrier,
-    ) -> Result<i64, AlertException> {
-        let mut counter = 100;
-        let mut available_sequence;
-        loop {
-            if barrier.is_alerted() {
-                return after_alert(sequence, dependent);
-            }
-            available_sequence = dependent.get_cursor();
-            if available_sequence >= sequence {
-                return Ok(available_sequence);
-            }
-
-            counter -= 1;
-            if counter == 0 {
-                thread::yield_now();
-                counter = 100;
-            } else {
-                std::hint::spin_loop();
-            }
-        }
-    }
-
-    fn signal_all_when_blocking(&self) {}
-}
-
-/// Blocking Wait Strategy.
-///
-/// Uses a lock and condition variable. Lowest CPU usage.
-pub struct BlockingWaitStrategy {
-    mutex: std::sync::Mutex<()>,
-    condvar: std::sync::Condvar,
-}
-
-impl Default for BlockingWaitStrategy {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl BlockingWaitStrategy {
-    /// Creates a new blocking wait strategy.
-    pub fn new() -> Self {
-        Self {
-            mutex: std::sync::Mutex::new(()),
-            condvar: std::sync::Condvar::new(),
-        }
-    }
-}
-
-impl WaitStrategy for BlockingWaitStrategy {
-    fn wait_for(
-        &self,
-        sequence: i64,
-        _cursor: &Arc<dyn Sequencer>,
-        dependent: &Arc<dyn Sequencer>,
-        barrier: &ProcessingSequenceBarrier,
-    ) -> Result<i64, AlertException> {
-        let mut available_sequence = dependent.get_cursor();
-        if available_sequence < sequence {
-            let mut guard = self.mutex.lock().unwrap();
-            while dependent.get_cursor() < sequence {
-                if barrier.is_alerted() {
-                    return after_alert(sequence, dependent);
-                }
-                guard = self.condvar.wait(guard).unwrap();
-                // Re-acquire guard is automatic
-                // Loop continues to check condition
-            }
-            available_sequence = dependent.get_cursor();
-        }
-
-        while available_sequence < sequence {
-            if barrier.is_alerted() {
-                return after_alert(sequence, dependent);
-            }
-            available_sequence = dependent.get_cursor();
-            // Busy spin fallback or check again
-            thread::yield_now();
-        }
-
-        Ok(available_sequence)
-    }
-
-    fn signal_all_when_blocking(&self) {
-        let _guard = self.mutex.lock().unwrap();
-        self.condvar.notify_all();
-    }
-}
-
 /// Coordination barrier for tracking dependencies.
 pub struct ProcessingSequenceBarrier {
     /// Strategy for waiting.
@@ -459,6 +345,13 @@ impl ProcessingSequenceBarrier {
         Ok(self
             .cursor_sequencer
             .get_highest_published_sequence(sequence, available))
+    }
+
+    /// Whether the ring's sequencer has `sequence` published.
+    fn is_published(&self, sequence: i64) -> bool {
+        self.cursor_sequencer
+            .get_highest_published_sequence(sequence, sequence)
+            >= sequence
     }
 
     /// Returns true if the barrier has been alerted.
@@ -504,11 +397,15 @@ impl<T> RingBuffer<T> {
     /// The size is rounded up to a power of two, at least one; the sequencer
     /// must be made for the same size (both sequencers round it the same
     /// way).
+    ///
+    /// # Panics
+    ///
+    /// When `size` is above the largest power of two a `usize` holds.
     pub fn new<F>(factory: F, size: usize, sequencer: Arc<dyn Sequencer>) -> Self
     where
         F: Fn() -> T,
     {
-        let capacity = ring_capacity(size);
+        let capacity = slots_for(size);
         let mut buffer = Vec::with_capacity(capacity);
         for _ in 0..capacity {
             buffer.push(UnsafeCell::new(factory()));
@@ -590,13 +487,24 @@ impl<T> RingBuffer<T> {
 
 /// Producer handle.
 ///
-/// When dropped, alerts all consumer barriers and joins the consumer threads,
-/// ensuring a clean shutdown of the disruptor pipeline.
+/// When dropped, alerts all consumer barriers. A producer made by
+/// `Disruptor::start` then joins the consumer threads, ensuring a clean
+/// shutdown of the disruptor pipeline; one made by
+/// [`Disruptor::start_with`] returns at once.
+///
+/// # A handler that panics
+///
+/// The panic ends that handler's consumer, and stops the pipeline: once the
+/// ring is full, [`publish`](Self::publish) panics. The drop of a producer
+/// made by `Disruptor::start` then panics with the handler's own panic, unless
+/// its thread is unwinding already. With [`Disruptor::start_with`] the panic
+/// leaves the closure that the program spawned.
 pub struct Producer<T> {
     ring_buffer: Arc<RingBuffer<T>>,
     /// Barriers for each consumer - used to alert them on shutdown.
     barriers: Vec<Arc<ProcessingSequenceBarrier>>,
     /// Join handles for consumer threads, taken during drop.
+    #[cfg(any(feature = "std", not(feature = "no-std")))]
     join_handles: Vec<Option<thread::JoinHandle<()>>>,
 }
 
@@ -608,6 +516,12 @@ impl<T> Producer<T> {
     /// and the panic goes on: the consumers read every sequence in order, so
     /// one claimed and never published would stop them, and once the ring
     /// wrapped, every producer.
+    ///
+    /// # Panics
+    ///
+    /// If the ring is full and an event handler has panicked: that handler's
+    /// consumer reads nothing more, so no room would ever come. Until the
+    /// ring is full, `publish` goes on and the other handlers get its events.
     pub fn publish<F>(&mut self, update: F)
     where
         F: FnOnce(&mut T),
@@ -641,10 +555,23 @@ impl<T> Drop for Producer<T> {
         for barrier in &self.barriers {
             barrier.alert();
         }
-        // Join all consumer threads to ensure clean shutdown.
-        for handle in &mut self.join_handles {
-            if let Some(h) = handle.take() {
-                let _ = h.join();
+        // Join all consumer threads to ensure clean shutdown, then pass on
+        // the panic of a handler, the first if several panicked. Not while
+        // this thread unwinds: a second panic would end the program.
+        #[cfg(any(feature = "std", not(feature = "no-std")))]
+        {
+            let mut panicked = None;
+            for handle in &mut self.join_handles {
+                if let Some(h) = handle.take()
+                    && let Err(panic) = h.join()
+                {
+                    panicked.get_or_insert(panic);
+                }
+            }
+            if let Some(panic) = panicked
+                && !thread::panicking()
+            {
+                std::panic::resume_unwind(panic);
             }
         }
     }
@@ -683,11 +610,28 @@ impl<T> BatchEventProcessor<T> {
     }
 
     /// Runs the processor loop.
+    ///
+    /// If the handler panics, the panic leaves this call with the processor's
+    /// sequence at the end of the last batch it handled whole. The program
+    /// may call `run` again, and until it does a producer that waits for
+    /// this processor waits on. A processor that a [`Disruptor`] started
+    /// cannot be run again, and stops its producer instead
+    /// ([`Producer`], "A handler that panics").
     pub fn run(&self) {
         let mut next_sequence = self.sequence.get() + 1;
         loop {
             match self.barrier.wait_for(next_sequence) {
                 Ok(available_sequence) => {
+                    if next_sequence > available_sequence {
+                        // Nothing to read: with many producers, a sequence that is
+                        // claimed and not published yet. Once alerted, one that is
+                        // still not published was not published before the alert,
+                        // and never may be: the consumer stops here.
+                        if self.barrier.is_alerted() && !self.barrier.is_published(next_sequence) {
+                            break;
+                        }
+                        continue;
+                    }
                     while next_sequence <= available_sequence {
                         // SAFETY: The barrier guarantees that the sequence is available for reading.
                         let event = unsafe { self.ring_buffer.get_unchecked(next_sequence) };
@@ -707,6 +651,22 @@ impl<T> BatchEventProcessor<T> {
                 }
             }
         }
+    }
+
+    /// `run` for a processor that a [`Disruptor`] started. Nothing runs it
+    /// again, so a panic of its handler is its end: the sequence is marked
+    /// while the panic unwinds, and a producer that waits for it stops.
+    fn run_to_its_end(&self) {
+        struct Ended<'a>(&'a Sequence);
+        impl Drop for Ended<'_> {
+            fn drop(&mut self) {
+                self.0.end();
+            }
+        }
+        let ended = Ended(&self.sequence);
+        self.run();
+        // Alerted: an end that no producer has to hear of.
+        core::mem::forget(ended);
     }
 }
 
@@ -755,6 +715,8 @@ where
     }
 
     /// Sets the buffer size, rounded up to a power of two (at least one).
+    /// [`build`](Self::build) panics for a size above the largest power of
+    /// two a `usize` holds.
     pub fn buffer_size(mut self, size: usize) -> Self {
         self.buffer_size = size;
         self
@@ -836,29 +798,69 @@ impl<T: Send + Sync + 'static> Disruptor<T> {
     /// Consumer threads are spawned for each registered handler. When the
     /// returned `Producer` is dropped, it alerts all consumer barriers and
     /// joins the threads, ensuring a clean shutdown.
-    pub fn start(mut self) -> Producer<T> {
-        let mut gating_sequences = Vec::new();
-        let mut barriers = Vec::new();
-        let mut join_handles = Vec::new();
+    #[cfg(any(feature = "std", not(feature = "no-std")))]
+    pub fn start(self) -> Producer<T> {
+        self.launch(|producer, p| {
+            producer.join_handles.push(Some(thread::spawn(move || {
+                p.run_to_its_end();
+            })));
+        })
+    }
+
+    /// Starts the Disruptor on tasks or threads that the program spawns, and
+    /// returns a Producer.
+    ///
+    /// `spawn` is called once for each registered handler, with the closure
+    /// that runs that handler's processor to its end. Each closure needs a
+    /// task or thread of its own, and `spawn` must not run it before it
+    /// returns: the closure ends only once the `Producer` is dropped. A
+    /// closure that never runs holds the producer up once the ring is full.
+    ///
+    /// Dropping the returned `Producer` alerts the consumer barriers and
+    /// returns without waiting. Each closure then handles what was published
+    /// and returns; the program waits for its tasks.
+    pub fn start_with<F>(self, mut spawn: F) -> Producer<T>
+    where
+        F: FnMut(Box<dyn FnOnce() + Send + 'static>),
+    {
+        self.launch(|_, p| spawn(Box::new(move || p.run_to_its_end())))
+    }
+
+    /// What `start` and [`start_with`](Self::start_with) share: gates the
+    /// producer on the processors' sequences, then hands each processor to
+    /// `spawn`.
+    ///
+    /// The producer is made first. If a later step panics (the gating list's
+    /// pin finds no thread ID, the system refuses a thread, the program's
+    /// `spawn` fails), the unwinding drops it, and its drop ends the
+    /// consumers that were started.
+    fn launch(
+        mut self,
+        mut spawn: impl FnMut(&mut Producer<T>, Arc<BatchEventProcessor<T>>),
+    ) -> Producer<T> {
+        let mut producer = Producer {
+            ring_buffer: self.ring_buffer.clone(),
+            barriers: self.processors.iter().map(|p| p.barrier.clone()).collect(),
+            #[cfg(any(feature = "std", not(feature = "no-std")))]
+            join_handles: Vec::new(),
+        };
+
+        // Before any consumer runs: this pins, and a pin that panics starts
+        // none. RingBuffer::add_gating_sequences uses interior mutability in
+        // the Sequencer.
+        producer.ring_buffer.add_gating_sequences(
+            self.processors
+                .iter()
+                .map(|processor| processor.get_sequence())
+                .collect(),
+        );
 
         for processor in &self.processors {
-            gating_sequences.push(processor.get_sequence());
-            barriers.push(processor.barrier.clone());
-            let p = processor.clone();
-            join_handles.push(Some(thread::spawn(move || {
-                p.run();
-            })));
+            spawn(&mut producer, processor.clone());
         }
-
-        // RingBuffer::add_gating_sequences uses interior mutability in the Sequencer.
-        self.ring_buffer.add_gating_sequences(gating_sequences);
 
         self.started = true;
 
-        Producer {
-            ring_buffer: self.ring_buffer,
-            barriers,
-            join_handles,
-        }
+        producer
     }
 }

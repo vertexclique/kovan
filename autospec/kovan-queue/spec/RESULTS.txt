@@ -1,0 +1,115 @@
+AQ_cap1                        as-expected  no violation, search complete; expected none; 3313286 distinct states found; 44s
+AQ_cap2                        as-expected  no violation, search complete; expected none; 4294720 distinct states found; 58s
+AQ_cap4                        as-expected  no violation, search complete; expected none; 1501307 distinct states found; 20s
+AQ_four                        as-expected  no violation, search complete; expected none; 12198618 distinct states found; 284s
+AQ_weak                        as-expected  no violation, search complete; expected none; 1251464 distinct states found; 21s
+AQ_is_empty                    as-expected  no violation, search complete; expected none; 84446 distinct states found; 3s
+AQ_fixed_is_full               as-expected  no violation, search complete; expected none; 87278 distinct states found; 3s
+AQ_live                        as-expected  no violation, search complete; expected none; 510532 distinct states found; 48s
+AQ_hunt_is_full                as-expected  violated IsFullTruthful; expected IsFullTruthful; 4975 distinct states found; 1s
+AQ_seeded_old_lap              as-expected  violated NeverOverFull; expected NeverOverFull; 611 distinct states found; 1s
+AQ_seeded_full_no_recheck      as-expected  violated FullTruthful; expected FullTruthful; 5829 distinct states found; 2s
+AQ_seeded_empty_no_recheck     as-expected  violated EmptyTruthful; expected EmptyTruthful; 205 distinct states found; 0s
+AQ_seeded_tail_store           as-expected  violated SlotExclusive; expected SlotExclusive; 337 distinct states found; 1s
+AQ_seeded_head_store           as-expected  violated SlotExclusive; expected SlotExclusive; 2531 distinct states found; 2s
+AQ_seeded_stamp_first          as-expected  violated SlotExclusive; expected SlotExclusive; 492 distinct states found; 1s
+AQ_seeded_stamp_first_value    as-expected  violated ValueOfPosition; expected ValueOfPosition; 689 distinct states found; 0s
+AQ_seeded_free_first           as-expected  violated SlotExclusive; expected SlotExclusive; 10574 distinct states found; 2s
+AQ_seeded_free_first_lost      as-expected  violated NothingLost; expected NothingLost; 38602 distinct states found; 2s
+AQ_seeded_no_jump              as-expected  violated PositionsInOrder; expected PositionsInOrder; 295 distinct states found; 1s
+AQ_seeded_is_empty_order       as-expected  violated IsEmptyTruthful; expected IsEmptyTruthful; 7961 distinct states found; 1s
+AQ_seeded_drop_one             as-expected  violated DropTakesAll; expected DropTakesAll; 246902 distinct states found; 5s
+AQ_seeded_live                 as-expected  violated progress; expected progress; 33270 distinct states found; 4s
+SQ_two                         as-expected  no violation, search complete; expected none; 2300 distinct states found; 1s
+SQ_push2                       as-expected  no violation, search complete; expected none; 4527152 distinct states found; 144s
+SQ_pop2                        as-expected  no violation, search complete; expected none; 666589 distinct states found; 26s
+SQ_k2                          as-expected  no violation, search complete; expected none; 1951339 distinct states found; 56s
+SQ_try                         as-expected  no violation, search complete; expected none; 100213 distinct states found; 5s
+SQ_ask                         as-expected  no violation, search complete; expected none; 181317 distinct states found; 8s
+SQ_wrap                        as-expected  no violation, search complete; expected none; 4527152 distinct states found; 151s
+SQ_four                        as-expected  no violation, search complete; expected none; 1774306 distinct states found; 81s
+SQ_both                        as-expected  no violation, search complete; expected none; 1762027 distinct states found; 50s
+SQ_k2_end                      as-expected  no violation, search complete; expected none; 1753518 distinct states found; 54s
+SQ_try2                        as-expected  no violation, search complete; expected none; 167430 distinct states found; 9s
+SQ_live                        as-expected  no violation, search complete; expected none; 42316 distinct states found; 7s
+SQ_live_pop                    as-expected  no violation, search complete; expected none; 32923 distinct states found; 7s
+SQ_seeded_walk_unchecked       as-expected  violated NoFreedAccess; expected NoFreedAccess; 1223291 distinct states found; 39s
+SQ_seeded_head_first           as-expected  violated EndsLinked; expected EndsLinked; 27242 distinct states found; 3s
+SQ_seeded_head_first_order     as-expected  violated TailNotBehindHead; expected TailNotBehindHead; 26956 distinct states found; 2s
+SQ_seeded_retire_all           as-expected  violated RetiredOnce; expected RetiredOnce; 62568 distinct states found; 4s
+SQ_seeded_retire_early         as-expected  violated RetiredUnreachable; expected RetiredUnreachable; 821 distinct states found; 1s
+SQ_seeded_no_swap              as-expected  violated NothingLost; expected NothingLost; 2902 distinct states found; 1s
+SQ_seeded_no_swap_freed        as-expected  violated FreedHoldsNothing; expected FreedHoldsNothing; 83398 distinct states found; 6s
+SQ_seeded_claim_first          as-expected  violated FreedHoldsNothing; expected FreedHoldsNothing; 230524 distinct states found; 11s
+SQ_seeded_tail_store           as-expected  violated PushOrder; expected PushOrder; 380595 distinct states found; 10s
+SQ_seeded_word_zero            as-expected  violated CellOnce; expected CellOnce; 2056 distinct states found; 1s
+SQ_seeded_link_store           as-expected  violated NothingLost; expected NothingLost; 5369 distinct states found; 2s
+SQ_seeded_empty_early          as-expected  violated EmptyTruthful; expected EmptyTruthful; 647 distinct states found; 1s
+SQ_seeded_empty_early_ask      as-expected  violated IsEmptyTruthful; expected IsEmptyTruthful; 3599 distinct states found; 2s
+SQ_seeded_busy_blind           as-expected  violated BusyTruthful; expected BusyTruthful; 172 distinct states found; 1s
+SQ_seeded_len_index            as-expected  violated LenExact; expected LenExact; 1933 distinct states found; 1s
+SQ_seeded_claim_again          as-expected  violated TailIndexBound; expected TailIndexBound; 296 distinct states found; 1s
+SQ_seeded_drop_from_tail       as-expected  violated DropTakesAll; expected DropTakesAll; 1280 distinct states found; 1s
+SQ_seeded_word_first           as-expected  violated SuccessorThere; expected SuccessorThere; 452 distinct states found; 1s
+SQ_seeded_live                 as-expected  violated progress; expected progress; 2518 distinct states found; 3s
+DR_single_spin                 as-expected  no violation, search complete; expected none; 94741 distinct states found; 3s
+DR_single_block                as-expected  no violation, search complete; expected none; 485715 distinct states found; 10s
+DR_multi_spin                  as-expected  no violation, search complete; expected none; 782634 distinct states found; 19s
+DR_multi_block                 as-expected  no violation, search complete; expected none; 1503429 distinct states found; 24s
+DR_size1                       as-expected  no violation, search complete; expected none; 208267 distinct states found; 6s
+DR_size4                       as-expected  no violation, search complete; expected none; 3002900 distinct states found; 46s
+DR_chain_spin                  as-expected  no violation, search complete; expected none; 1452 distinct states found; 1s
+DR_chain_last_gates            as-expected  no violation, search complete; expected none; 1136 distinct states found; 1s
+DR_chain_multi                 as-expected  no violation, search complete; expected none; 46239 distinct states found; 2s
+DR_fixed_chain_block           as-expected  no violation, search complete; expected none; 13147 distinct states found; 2s
+DR_fixed_handler_panic         as-expected  no violation, search complete; expected none; 9199 distinct states found; 1s
+DR_fixed_no_gate               as-expected  no violation, search complete; expected none; 4369 distinct states found; 2s
+DR_fixed_handler_panic_multi   as-expected  no violation, search complete; expected none; 300171 distinct states found; 6s
+DR_fixed_handler_panic_stop    as-expected  no violation, search complete; expected none; 8754 distinct states found; 1s
+DR_fixed_handler_panic_stop_multi as-expected  no violation, search complete; expected none; 307270 distinct states found; 7s
+DR_fixed_handler_panic_stop_chain as-expected  no violation, search complete; expected none; 2068 distinct states found; 0s
+DR_fixed_claim_panic_single    as-expected  no violation, search complete; expected none; 8873 distinct states found; 2s
+DR_fixed_claim_panic_multi     as-expected  no violation, search complete; expected none; 56634 distinct states found; 2s
+DR_fixed_alert_multi           as-expected  no violation, search complete; expected none; 7727 distinct states found; 1s
+DR_fixed_over_answer           as-expected  no violation, search complete; expected none; 409 distinct states found; 1s
+DR_fixed_over_answer_chain     as-expected  no violation, search complete; expected none; 16901 distinct states found; 2s
+DR_fixed_block_sleeps          as-expected  no violation, search complete; expected none; 200332 distinct states found; 4s
+DR_fixed_all                   as-expected  no violation, search complete; expected none; 544675 distinct states found; 14s
+DR_fixed_all_chain             as-expected  no violation, search complete; expected none; 203658 distinct states found; 7s
+DR_live_single_spin            as-expected  no violation, search complete; expected none; 2786 distinct states found; 2s
+DR_live_single_block           as-expected  no violation, search complete; expected none; 14612 distinct states found; 3s
+DR_live_multi_block            as-expected  no violation, search complete; expected none; 26602 distinct states found; 3s
+DR_live_multi_spin             as-expected  no violation, search complete; expected none; 3131 distinct states found; 3s
+DR_live_fixed_chain            as-expected  no violation, search complete; expected none; 9053 distinct states found; 2s
+DR_live_fixed_sleeps           as-expected  no violation, search complete; expected none; 12062 distinct states found; 3s
+DR_live_fixed_handler_panic_stop as-expected  no violation, search complete; expected none; 598973 distinct states found; 61s
+DR_live_fixed_all              as-expected  no violation, search complete; expected none; 22146 distinct states found; 6s
+DR_hunt_chain_block            as-expected  violated NoLostWakeup; expected NoLostWakeup; 822 distinct states found; 1s
+DR_hunt_chain_alert            as-expected  violated AllHandledAtDrop; expected AllHandledAtDrop; 1835 distinct states found; 2s
+DR_hunt_handler_panic          as-expected  violated NoDeadGate; expected NoDeadGate; 593 distinct states found; 1s
+DR_hunt_no_gate                as-expected  violated NoSlotRace; expected NoSlotRace; 162 distinct states found; 1s
+DR_hunt_skip_dead_alone        as-expected  violated NoSlotRace; expected NoSlotRace; 62852 distinct states found; 2s
+DR_hunt_skip_dead_last_gate    as-expected  violated NoSlotRace; expected NoSlotRace; 1565 distinct states found; 1s
+DR_hunt_claim_panic_single     as-expected  violated OnlyPublished; expected OnlyPublished; 142 distinct states found; 1s
+DR_hunt_claim_panic_multi      as-expected  violated AlertStops; expected AlertStops; 542 distinct states found; 1s
+DR_hunt_alert_multi            as-expected  violated AlertStops; expected AlertStops; 2608 distinct states found; 2s
+DR_hunt_over_answer            as-expected  violated NoSlotRace; expected NoSlotRace; 191 distinct states found; 1s
+DR_hunt_over_answer_chain      as-expected  violated NoSlotRace; expected NoSlotRace; 6337 distinct states found; 1s
+DR_hunt_block_spins            as-expected  violated BlockingSleeps; expected BlockingSleeps; 42 distinct states found; 1s
+DR_hunt_live_handler_panic     as-expected  violated progress; expected progress; 219 distinct states found; 1s
+DR_hunt_live_skip_dead_chain   as-expected  violated progress; expected progress; 1641 distinct states found; 2s
+DR_hunt_live_claim_panic       as-expected  violated progress; expected progress; 709 distinct states found; 1s
+DR_hunt_live_alert             as-expected  violated progress; expected progress; 319 distinct states found; 1s
+DR_hunt_live_chain_block       as-expected  violated progress; expected progress; 7583 distinct states found; 2s
+DR_seeded_publish_first        as-expected  violated NoSlotRace; expected NoSlotRace; 132 distinct states found; 1s
+DR_seeded_publish_first_event  as-expected  violated EventIntact; expected EventIntact; 62 distinct states found; 1s
+DR_seeded_no_gate              as-expected  violated GateHolds; expected GateHolds; 217 distinct states found; 1s
+DR_seeded_gate_late            as-expected  violated NoSlotRace; expected NoSlotRace; 514 distinct states found; 1s
+DR_seeded_seq_first            as-expected  violated NoSlotRace; expected NoSlotRace; 905 distinct states found; 1s
+DR_seeded_multi_unchecked      as-expected  violated OnlyPublished; expected OnlyPublished; 72 distinct states found; 1s
+DR_seeded_avail_flag           as-expected  violated OnlyPublished; expected OnlyPublished; 12191 distinct states found; 2s
+DR_seeded_skip_batch           as-expected  violated InOrderOnce; expected InOrderOnce; 267 distinct states found; 1s
+DR_seeded_signal_no_lock       as-expected  violated NoLostWakeup; expected NoLostWakeup; 527 distinct states found; 1s
+DR_seeded_alert_no_signal      as-expected  violated NoLostWakeup; expected NoLostWakeup; 15214 distinct states found; 1s
+DR_seeded_alert_drops          as-expected  violated AllHandledAtDrop; expected AllHandledAtDrop; 4232 distinct states found; 2s
+DR_seeded_behind_ring          as-expected  violated StageOrder; expected StageOrder; 70 distinct states found; 0s

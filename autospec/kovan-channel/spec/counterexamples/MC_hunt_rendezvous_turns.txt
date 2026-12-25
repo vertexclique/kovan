@@ -1,0 +1,77 @@
+Invariant NoLostWakeup is violated
+  1  init
+  2  1:       "idle" -> "bs_gone"    vst=[101 |-> "new"]; loc[1].op="send"; loc[1].v=101; loc[1].c=1
+  3  1:    "bs_gone" -> "bs_len"
+  4  2:       "idle" -> "bs_gone"    vst[201]="new"; loc[2].op="send"; loc[2].v=201; loc[2].c=1
+  5  2:    "bs_gone" -> "bs_len"
+  6  3:       "idle" -> "tr_head"    loc[3].op="try_recv"; loc[3].c=1
+  7  3:    "tr_head" -> "tr_tail"    loc[3].h=0
+  8  1:     "bs_len" -> "bs_reserve"
+  9  1: "bs_reserve" -> "bs_ticket"  len[1]=1
+ 10  1:  "bs_ticket" -> "qs_tail"    sent[1]=1; loc[1].tkt=0
+ 11  1:    "qs_tail" -> "qs_next"    loc[1].tl=0
+ 12  3:    "tr_tail" -> "tr_next"    loc[3].tl=0
+ 13  3:    "tr_next" -> "op_end"     loc[3].h=NULL; loc[3].tl=NULL
+ 14  3:     "op_end" -> "idle"       loc[3].op="none"; loc[3].c=NULL
+ 15  3:       "idle" -> "tr_head"    loc[3].op="try_recv"; loc[3].c=1
+ 16  1:    "qs_next" -> "qs_link"
+ 17  1:    "qs_link" -> "qs_swing"   vst[101]="in"; nxt[1][0]=101; nxt[1][101]=NULL
+ 18  1:   "qs_swing" -> "bs_sent"    tail[1]=101; loc[1].tl=NULL
+ 19  1:    "bs_sent" -> "no_count"   loc[1].l=<<1, "R">>
+ 20  3:    "tr_head" -> "tr_tail"    loc[3].h=0
+ 21  3:    "tr_tail" -> "tr_next"    loc[3].tl=101
+ 22  3:    "tr_next" -> "tr_take"    loc[3].n=101
+ 23  3:    "tr_take" -> "tr_len"     head[1]=101; ret={<<1, 0>>}; vst[101]="out"; loc[3].h=NULL; loc[3].tl=NULL; loc[3].n=NULL; loc[3].msg=101; loc[3].got={101}
+ 24  3:     "tr_len" -> "tr_taken"   len[1]=0
+ 25  1:   "no_count" -> "ws_taken"   loc[1].l=NULL
+ 26  2:     "bs_len" -> "bs_reserve"
+ 27  2: "bs_reserve" -> "bs_ticket"  len[1]=1
+ 28  1:   "ws_taken" -> "ws_gone"
+ 29  1:    "ws_gone" -> "rg_count"   sig=[<<1, 1>> |-> [st |-> "W", bits |-> 0, async |-> FALSE, cell |-> NULL]]; loc[1].l=<<1, "A">>; loc[1].sg=<<1, 1>>
+ 30  2:  "bs_ticket" -> "qs_tail"    sent[1]=2; loc[2].tkt=1
+ 31  2:    "qs_tail" -> "qs_next"    loc[2].tl=101
+ 32  2:    "qs_next" -> "qs_link"
+ 33  2:    "qs_link" -> "qs_swing"   vst[201]="in"; nxt[1][101]=201; nxt[1][201]=NULL
+ 34  2:   "qs_swing" -> "bs_sent"    tail[1]=201; loc[2].tl=NULL
+ 35  2:    "bs_sent" -> "no_count"   loc[2].l=<<1, "R">>
+ 36  1:   "rg_count" -> "rg_ticket"  count[<<1, "A">>]=1
+ 37  2:   "no_count" -> "ws_taken"   loc[2].l=NULL
+ 38  2:   "ws_taken" -> "ws_gone"
+ 39  2:    "ws_gone" -> "rg_count"   sig[<<2, 1>>]=[st |-> "W", bits |-> 0, async |-> FALSE, cell |-> NULL]; loc[2].l=<<1, "A">>; loc[2].sg=<<2, 1>>
+ 40  2:   "rg_count" -> "rg_ticket"  count[<<1, "A">>]=2
+ 41  2:  "rg_ticket" -> "rg_slot"    tick[<<1, "A">>]=1; loc[2].i=1
+ 42  1:  "rg_ticket" -> "rg_slot"    tick[<<1, "A">>]=2; loc[1].i=1; loc[1].tk=1
+ 43  2:    "rg_slot" -> "rg_take"
+ 44  1:    "rg_slot" -> "rg_take"
+ 45  2:    "rg_take" -> "ws_again"   slot[<<1, "A">>][1]=[sg |-> <<2, 1>>, tk |-> 0]; loc[2].i=0; loc[2].l=NULL; loc[2].at=1
+ 46  1:    "rg_take" -> "rg_slot"    loc[1].i=2
+ 47  1:    "rg_slot" -> "rg_take"
+ 48  1:    "rg_take" -> "ws_again"   slot[<<1, "A">>][2]=[sg |-> <<1, 1>>, tk |-> 1]; loc[1].i=0; loc[1].l=NULL; loc[1].at=2; loc[1].tk=0
+ 49  1:   "ws_again" -> "ws_again2"
+ 50  1:  "ws_again2" -> "wt_state"
+ 51  1:   "wt_state" -> "wt_park"
+ 52  2:   "ws_again" -> "ws_again2"
+ 53  2:  "ws_again2" -> "wt_state"
+ 54  2:   "wt_state" -> "wt_park"
+ 55  3:   "tr_taken" -> "no_count"   taken[1]=1; loc[3].l=<<1, "A">>
+ 56  3:   "no_count" -> "no_slot"    loc[3].i=1; loc[3].pres=2
+ 57  -: loc[3].i=2; loc[3].old=[i |-> 1, e |-> [sg |-> <<2, 1>>, tk |-> 0]]; loc[3].seen=1
+ 58  3:    "no_slot" -> "no_take"    loc[3].seen=2
+ 59  3:    "no_take" -> "no_uncount" slot[<<1, "A">>][1]=NULL; loc[3].old=NULL; loc[3].ws=<<2, 1>>
+ 60  3: "no_uncount" -> "no_try"     count[<<1, "A">>]=1
+ 61  3:     "no_try" -> "wk_unpark"  sig[<<2, 1>>].st="N"
+ 62  3:  "wk_unpark" -> "tr_acked"   loc[3].i=0; loc[3].l=NULL; loc[3].ws=NULL; loc[3].seen=0; loc[3].pres=0; tok[2]=TRUE
+ 63  3:   "tr_acked" -> "no_count"   loc[3].l=<<1, "S">>
+ 64  2:    "wt_park" -> "wt_state"   tok[2]=FALSE
+ 65  2:   "wt_state" -> "ws_taken"
+ 66  2:   "ws_taken" -> "ws_gone"    loc[2].sg=NULL; loc[2].at=0
+ 67  2:    "ws_gone" -> "rg_count"   sig[<<2, 1>>].st="W"; loc[2].l=<<1, "A">>; loc[2].sg=<<2, 1>>
+ 68  2:   "rg_count" -> "rg_ticket"  count[<<1, "A">>]=2
+ 69  2:  "rg_ticket" -> "rg_slot"    tick[<<1, "A">>]=3; loc[2].i=1; loc[2].tk=2
+ 70  2:    "rg_slot" -> "rg_take"
+ 71  2:    "rg_take" -> "ws_again"   slot[<<1, "A">>][1]=[sg |-> <<2, 1>>, tk |-> 2]; loc[2].i=0; loc[2].l=NULL; loc[2].at=1; loc[2].tk=0
+ 72  2:   "ws_again" -> "ws_again2"
+ 73  2:  "ws_again2" -> "wt_state"
+ 74  2:   "wt_state" -> "wt_park"
+ 75  3:   "no_count" -> "op_end"     loc[3].l=NULL
+ 76  3:     "op_end" -> "idle"       loc[3].op="none"; loc[3].c=NULL; loc[3].msg=NULL; loc[3].got={}

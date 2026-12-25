@@ -1,0 +1,125 @@
+{
+  "schema_version": "2",
+  "system": "kovan-mvcc",
+  "generated_by": "validation-workflow",
+  "workflow_complete": true,
+  "findings": [
+    {
+      "id": "MC-1",
+      "title": "A panic inside commit() leaves the transaction's locks, data and registrations for good",
+      "source": "model-checking",
+      "scenario": "3, a transaction that stops or unwinds",
+      "invariant": "NoOrphanLock",
+      "config": "MC_hunt_panic_commit.cfg",
+      "counterexample": "spec/counterexamples/MC_hunt_panic_commit.txt",
+      "affected_code": [
+        "kovan-mvcc/src/percolator.rs:661",
+        "kovan-mvcc/src/percolator.rs:900-908"
+      ],
+      "ledger_ids": [
+        "D-1"
+      ],
+      "summary": "commit() marks the transaction committed before its first step, and Drop does nothing for a committed transaction. A panic of the timestamp oracle or of a storage inside commit() therefore skips every cleanup. The locks it took, the values it wrote and its registrations in the active and in-flight registries stay. No lock has a lifetime and nothing in the crate removes another transaction's lock, so the keys stay locked for good and gc_watermark never passes the transaction's start_ts. After the commit point the primary's record is there and the other keys are locked: half of the commit can be read. Drop itself unregisters only after its rollback has returned, so a storage that panics there leaves the registration."
+    },
+    {
+      "id": "MC-2",
+      "title": "A panic of the oracle inside begin() leaves a registration nobody owns",
+      "source": "model-checking",
+      "scenario": "3",
+      "invariant": "NoOrphanActive",
+      "config": "MC_hunt_panic_begin.cfg",
+      "counterexample": "spec/counterexamples/MC_hunt_panic_begin.txt",
+      "affected_code": [
+        "kovan-mvcc/src/percolator.rs:424-427"
+      ],
+      "ledger_ids": [
+        "D-2"
+      ],
+      "summary": "begin_with_isolation registers the transaction in the active registry before it asks the oracle for the start timestamp, on purpose, so that no watermark passes it in between. The Txn whose Drop would unregister it is built after that. When the oracle panics between the two, the registration has no owner. Its key is a random ID nobody else knows, so it stays, and gc_watermark never passes its bound."
+    },
+    {
+      "id": "MC-3",
+      "title": "A Serializable commit misses a weaker-level commit whose record comes after its validation",
+      "source": "model-checking",
+      "scenario": "2, Serializable validation",
+      "invariant": "SerialOrder",
+      "config": "MC_hunt_mixed.cfg",
+      "counterexample": "spec/counterexamples/MC_hunt_mixed.txt",
+      "affected_code": [
+        "kovan-mvcc/src/percolator.rs:688-710",
+        "kovan-mvcc/src/percolator.rs:718"
+      ],
+      "ledger_ids": [
+        "D-3"
+      ],
+      "summary": "Only Serializable commits take the commit mutex, and their validation looks for commit records of the keys read, not for locks. A writer at ReadCommitted or RepeatableRead that holds a key's lock and has its commit_ts already, but no record yet, is not seen. The validator then takes a later commit_ts and commits over a stale read. A whole commit of such a writer also fits between the validation and the validator's own commit_ts. A third Serializable transaction can see the writer's version and not the validator's, so the three have no serial order."
+    },
+    {
+      "id": "MC-4",
+      "title": "With external apply, a collection at gc_watermark() removes the version a pinned reader needs",
+      "source": "model-checking",
+      "scenario": "4 and 5, garbage collection and external apply",
+      "invariant": "HorizonKept",
+      "config": "MC_hunt_horizon.cfg",
+      "counterexample": "spec/counterexamples/MC_hunt_horizon.txt",
+      "affected_code": [
+        "kovan-mvcc/src/percolator.rs:393-398",
+        "kovan-mvcc/src/percolator.rs:347-382"
+      ],
+      "ledger_ids": [
+        "D-4"
+      ],
+      "summary": "gc_watermark is the least start_ts in the active registry. With external apply a writer leaves that registry when commit() returns, while it stays in the in-flight registry until it is marked applied. safe_read_ts pins a reader below such a writer, at a horizon that is older than the reader's own start_ts. Nothing tells the active registry about the horizon, so a collection at gc_watermark() removes the version the reader needs there."
+    },
+    {
+      "id": "MC-5",
+      "title": "A commit with nothing buffered keeps the transaction in the in-flight registry",
+      "source": "model-checking",
+      "scenario": "5",
+      "invariant": "NoOrphanInflight",
+      "config": "MC_hunt_empty_commit.cfg",
+      "counterexample": "spec/counterexamples/MC_hunt_empty_commit.txt",
+      "affected_code": [
+        "kovan-mvcc/src/percolator.rs:670-672"
+      ],
+      "ledger_ids": [
+        "D-5"
+      ],
+      "summary": "commit_registered returns early when nothing is buffered, before the lines that unregister the writer from the in-flight registry. A transaction that was registered in flight and commits without a write stays there in standalone mode, where no one calls mark_txn_applied. Every later safe_read_ts waits through its looks and answers a horizon below that transaction, for good."
+    },
+    {
+      "id": "MC-6",
+      "title": "Locking again a key the transaction holds can overwrite another transaction's lock",
+      "source": "model-checking",
+      "scenario": "6, the lock table",
+      "invariant": "OneHolder",
+      "config": "MC_hunt_relock.cfg",
+      "counterexample": "spec/counterexamples/MC_hunt_relock.txt",
+      "affected_code": [
+        "kovan-mvcc/src/lock_table.rs:51-67",
+        "kovan-mvcc/src/storage.rs:120-136"
+      ],
+      "ledger_ids": [
+        "D-6"
+      ],
+      "summary": "try_lock and put_lock claim a key with insert_if_absent and, when the lock they find is the caller's own, write the new lock with an unconditional insert. Between the two steps another thread can release the lock and a second transaction can take the key. The insert then writes over that transaction's lock. Both were answered Ok, and the second one's lock is gone."
+    },
+    {
+      "id": "MC-7",
+      "title": "A transaction min_active_ts_bounded leaves out reads \"no value\" instead of an error",
+      "source": "model-checking",
+      "scenario": "4",
+      "invariant": "SnapshotRead",
+      "config": "MC_hunt_max_age.cfg",
+      "counterexample": "spec/counterexamples/MC_hunt_max_age.txt",
+      "affected_code": [
+        "kovan-mvcc/src/percolator.rs:62-77",
+        "kovan-mvcc/src/percolator.rs:589-629"
+      ],
+      "ledger_ids": [
+        "D-8"
+      ],
+      "summary": "min_active_ts_bounded answers a watermark that leaves out transactions older than max_age, so that a long one does not hold collection back. A collection at that watermark removes versions such a transaction still reads. read() finds no commit record at or below its timestamp and answers None, as for a key that was never written: it cannot tell the two apart."
+    }
+  ]
+}

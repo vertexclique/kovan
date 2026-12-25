@@ -32,8 +32,15 @@ Grow == <<[kind |-> "resize", cap |-> 2]>>
 Shrink == <<[kind |-> "resize", cap |-> 1]>>
 Clear == <<[kind |-> "clear", cap |-> 0]>>
 NoRz == <<>>
+\* Two grows, to two buckets and to four, then the request of a write that saw one bucket and
+\* asks for two.
+LateGrow == <<[kind |-> "resize", cap |-> 2], [kind |-> "resize", cap |-> 4],
+              [kind |-> "resize", cap |-> 2, from |-> 1]>>
 
 \* ---------------------------------------------------------------- programs
+
+\* A replace racing two grows and a late request for the capacity the first of them made.
+P_late == [w \in {1} |-> <<Ins(2, 2)>>]
 
 \* Two inserts of one key (one new, then a replace) racing a grow.
 P_ins_ins == [w \in {1, 2} |-> IF w = 1 THEN <<Ins(1, 1)>> ELSE <<Ins(1, 2)>>]

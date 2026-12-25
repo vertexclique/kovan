@@ -1,0 +1,53 @@
+{
+  "id": "D-1",
+  "title": "ArrayQueue::is_full answers yes for a queue that was not full at any moment of the call",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "is_full loads the head before the tail. The comparison of the two holds for one moment only in the other order.",
+  "trigger": "is_full runs beside a thread that pushes and pops, and the tail advances by the number of free slots between the two loads.",
+  "consequence": "The caller is told that the queue is full although it had room at every moment of the call.",
+  "sites": [
+    "kovan-queue/src/array_queue.rs:ArrayQueue::is_full"
+  ],
+  "actions": [
+    "IsFullFirst",
+    "IsFullSecond"
+  ],
+  "invariants": [
+    "IsFullTruthful"
+  ],
+  "premises": [
+    "The head only grows, and the tail is never more than one ring ahead of it."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-queue/src/array_queue.rs",
+      "start": "    /// Returns `true` if the queue is full.",
+      "end": "/// Drop all remaining values in the queue when it is dropped."
+    },
+    {
+      "root": "work",
+      "path": "spec/array_queue.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_array.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/AQ_hunt_is_full.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/AQ_fixed_is_full.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmation/D-1/investigation.md",
+    "repro/results/tally.txt",
+    "repro/shuttle/tests/test_bug1_every_schedule.rs",
+    "repro/tests/test_bug1_is_full.rs",
+    "spec/counterexamples/AQ_hunt_is_full.txt"
+  ]
+}

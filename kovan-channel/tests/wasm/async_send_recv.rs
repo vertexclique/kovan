@@ -23,6 +23,13 @@
 
 #![cfg(target_arch = "wasm32")]
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../support/clock.rs"]
+mod clock;
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../../kovan/tests/support/local.rs"]
+mod local;
+
 // On wasm32 there is no libtest runner; the wasm-bindgen harness supplies one.
 // Aliasing its attribute to `test` lets every case below run unmodified on both
 // native (libtest) and wasm32-unknown-unknown (wasm-bindgen-test).

@@ -10,7 +10,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.2.6"
+version = "0.2.7"
 edition = "2024"
 rust-version = "1.99"
 authors = ["Theo M. Bulut <vertexclique@gmail.com>"]
@@ -19,12 +19,15 @@ repository = "https://github.com/vertexclique/kovan"
 readme = "README.md"
 
 [workspace.dependencies]
-kovan = { version = "0.2.6", path = "kovan" }
-kovan-channel = { version = "0.2.6", path = "kovan-channel" }
-kovan-map = { version = "0.2.6", path = "kovan-map" }
-kovan-mvcc = { version = "0.2.6", path = "kovan-mvcc" }
-kovan-stm = { version = "0.2.6", path = "kovan-stm" }
-kovan-queue = { version = "0.2.6", path = "kovan-queue" }
+# kovan and kovan-map without their default features, so that a member's `no-std` feature can
+# build them without `std`: each member turns `std` on through a feature of its own, or names
+# it here.
+kovan = { version = "0.2.7", path = "kovan", default-features = false }
+kovan-channel = { version = "0.2.7", path = "kovan-channel" }
+kovan-map = { version = "0.2.7", path = "kovan-map", default-features = false }
+kovan-mvcc = { version = "0.2.7", path = "kovan-mvcc" }
+kovan-stm = { version = "0.2.7", path = "kovan-stm" }
+kovan-queue = { version = "0.2.7", path = "kovan-queue" }
 
 [workspace.metadata.docs.rs]
 rustdoc-args = ["-C", "target-feature=+cmpxchg16b"]

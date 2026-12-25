@@ -1,0 +1,38 @@
+{
+  "id": "D-6",
+  "title": "A start that panics half way leaves the consumers it already started running for good",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "cause": "start keeps the barriers and the join handles in local values until every thread runs. Unwinding drops them without an alert.",
+  "trigger": "The system refuses a thread, or the calling thread gets no thread ID, after the first consumer was started; the process goes on.",
+  "consequence": "The consumers already started, their ring and their handlers stay for the rest of the process.",
+  "sites": [
+    "kovan-queue/src/disruptor.rs:Disruptor::start"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "thread::spawn panics when the system refuses a thread.",
+    "add_gating_sequences pins, and pin panics when no thread ID is left."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "    /// Starts the Disruptor and returns a Producer.",
+      "end": "            join_handles,"
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl<T> Drop for Producer<T> {",
+      "end": "/// Batch Event Processor."
+    }
+  ],
+  "evidence": [
+    "confirmation/D-6/investigation.md",
+    "repro/results/tally.txt",
+    "repro/tests/test_bug6_start_fails_half_way.rs",
+    "repro/tests/common/mod.rs"
+  ]
+}

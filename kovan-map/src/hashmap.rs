@@ -41,11 +41,11 @@
 
 extern crate alloc;
 
-#[cfg(feature = "std")]
+#[cfg(any(feature = "std", not(feature = "no-std")))]
 extern crate std;
 
-use crate::MaybeSend;
 use crate::sync::AtomicBool;
+use crate::{MaybeSend, Resize};
 use core::borrow::Borrow;
 use core::hash::{BuildHasher, Hash};
 use core::sync::atomic::Ordering;
@@ -90,6 +90,9 @@ impl Backoff {
         Self { step: 0 }
     }
 
+    /// Spins, longer at each call up to a limit. Without `std` the spins are followed by one
+    /// [`kovan::yield_now`]: on one core with task priorities, a waiter above the thread it
+    /// waits for must let it run.
     #[inline(always)]
     fn spin(&mut self) {
         // Under shuttle, one yield: a writer whose CAS failed on a held link waits for the
@@ -100,13 +103,23 @@ impl Backoff {
         for _ in 0..(1 << self.step.min(6)) {
             core::hint::spin_loop();
         }
+        #[cfg(all(feature = "no-std", not(feature = "std")))]
+        kovan::yield_now();
         if self.step <= 6 {
             self.step += 1;
         }
     }
 }
 
+/// What the map's marker names: the keys and values it owns, as its auto
+/// traits and its drop see them, and a function of both, which makes the map
+/// invariant in each.
+type Marked<K, V> = (K, V, fn(K, V));
+
 /// High-Performance Lock-Free Map with automatic grow/shrink.
+///
+/// The map is invariant in `K` and `V`: a value goes in through `&self`, so a
+/// map of one value type is never taken for a map of another.
 pub struct HashMap<K: 'static, V: 'static, S = FixedState> {
     table: Atomic<TableHeader>,
     /// Single-resizer latch, held by a resize or a clear from before it
@@ -117,8 +130,39 @@ pub struct HashMap<K: 'static, V: 'static, S = FixedState> {
     /// the historical fixed-table behavior for `new()`).
     floor: usize,
     hasher: S,
-    _marker: core::marker::PhantomData<(K, V)>,
+    /// The map owns keys and values, and `fn(K, V)` makes it invariant in
+    /// both: the table's pointer is type-erased, so nothing else would.
+    _marker: core::marker::PhantomData<Marked<K, V>>,
 }
+
+/// A `&HashMap<K, V>` does not turn into the map of a wider value type: a
+/// value of the wider type put in through that view would be read back as the
+/// original one. This program is refused:
+///
+/// ```compile_fail,E0308
+/// use kovan_map::HashMap;
+///
+/// type AnyStr = for<'a> fn(&'a str);
+/// type StaticStr = fn(&'static str);
+///
+/// fn widened(map: &HashMap<u32, AnyStr>) -> &HashMap<u32, StaticStr> {
+///     map
+/// }
+/// ```
+///
+/// The same program with one value type builds:
+///
+/// ```
+/// use kovan_map::HashMap;
+///
+/// type AnyStr = for<'a> fn(&'a str);
+///
+/// fn same(map: &HashMap<u32, AnyStr>) -> &HashMap<u32, AnyStr> {
+///     map
+/// }
+/// ```
+#[cfg(doctest)]
+struct Invariant;
 
 /// The node an insert links: its key and value until an attempt needs the allocation, then that
 /// allocation, carried across the attempts that fail to link it, so a retry neither clones the
@@ -134,6 +178,14 @@ impl<K, V> Pending<K, V> {
         match self {
             Self::Parts { key, .. } => key,
             Self::Built(node) => &node.key,
+        }
+    }
+
+    #[inline(always)]
+    fn value(&self) -> &V {
+        match self {
+            Self::Parts { value, .. } => value,
+            Self::Built(node) => &node.value,
         }
     }
 
@@ -180,6 +232,10 @@ impl<K: 'static, V: 'static, S> HashMap<K, V, S> {
     ///
     /// The map grows when its load factor exceeds 0.75 and shrinks when it
     /// falls below 0.25 - but never below `capacity`.
+    ///
+    /// # Panics
+    ///
+    /// When `capacity` is above the largest power of two a `usize` holds.
     pub fn with_capacity_and_hasher(capacity: usize, hasher: S) -> Self {
         let table = TableRef::<K, V>::alloc(capacity);
         let floor = table.capacity();
@@ -224,7 +280,6 @@ impl<K: 'static, V: 'static, S> HashMap<K, V, S> {
 
 // Construction with the built-in hasher never hashes either: the struct's own `'static` only,
 // as std's `HashMap::new`/`with_capacity` carry no bound.
-#[cfg(feature = "std")]
 impl<K: 'static, V: 'static> HashMap<K, V, FixedState> {
     /// Creates a new empty hash map with FoldHash (FixedState).
     pub fn new() -> Self {
@@ -232,6 +287,10 @@ impl<K: 'static, V: 'static> HashMap<K, V, FixedState> {
     }
 
     /// Creates a new empty hash map with at least `capacity` buckets.
+    ///
+    /// # Panics
+    ///
+    /// When `capacity` is above the largest power of two a `usize` holds.
     pub fn with_capacity(capacity: usize) -> Self {
         Self::with_capacity_and_hasher(capacity, FixedState::default())
     }
@@ -358,7 +417,10 @@ where
     /// Linearizable and exact: of the callers racing for an absent key, the
     /// one whose CAS links the key's node gets its own value back, and every
     /// other gets the value it found live (the winner's, unless a later
-    /// write already replaced it). One clone of the value either way.
+    /// write already replaced it). One clone of the value, made before the
+    /// key's node is linked: a call that then loses the key to another call
+    /// drops it and clones the value it finds, and a clone that panics leaves
+    /// the key absent.
     pub fn get_or_insert(&self, key: K, value: V) -> V {
         match self.claim(key, value, V::clone) {
             Claim::Inserted(own) | Claim::Present(own) => own,
@@ -367,10 +429,20 @@ where
 
     /// The conditional insert both `insert_if_absent` and `get_or_insert`
     /// are: link the key's node unless the key is present. `on_insert` reads
-    /// the value this call linked, under its guard.
+    /// the value this call is about to link, before its first attempt. Not
+    /// after: once the node is linked another thread may remove and retire
+    /// it, and this call's guard covers only the nodes born by the epoch it
+    /// published, which a node allocated after a retire of its own walk is
+    /// not.
     fn claim<R>(&self, key: K, value: V, on_insert: impl FnOnce(&V) -> R) -> Claim<R, V> {
+        /// The answer of a claim that links its node, made once.
+        enum Answer<F, R> {
+            Unmade(F),
+            Made(R),
+        }
         let hash = self.hasher.hash_one(&key);
         let mut pending = Pending::Parts { key, value };
+        let mut answer = Answer::Unmade(on_insert);
         let mut backoff = Backoff::new();
         loop {
             let guard = pin();
@@ -383,6 +455,10 @@ where
                 // Present: the node was not deleted when the walk read its `next`.
                 Found::Hit { node, .. } => return Claim::Present(node.value.clone()),
                 Found::Miss { tail } => {
+                    let own = match answer {
+                        Answer::Unmade(on_insert) => on_insert(pending.value()),
+                        Answer::Made(own) => own,
+                    };
                     let node = pending.into_node(hash, core::ptr::null_mut());
                     // Release: a reader that acquires the link sees the node's fields.
                     match tail.compare_exchange(
@@ -393,14 +469,12 @@ where
                         &guard,
                     ) {
                         Ok(_) => {
-                            // SAFETY: this call allocated and linked it under `guard`, which
-                            // keeps it from being freed.
-                            let answer = on_insert(unsafe { &(*node).value });
                             self.landed(table, guard);
-                            return Claim::Inserted(answer);
+                            return Claim::Inserted(own);
                         }
                         Err(_) => {
                             pending = Pending::back(node);
+                            answer = Answer::Made(own);
                             backoff.spin();
                         }
                     }
@@ -466,7 +540,7 @@ where
         // Integer load-factor check: count/cap > 3/4.
         if 4 * (count.max(0) as usize) > 3 * capacity {
             drop(guard);
-            self.try_resize(capacity * 2);
+            self.try_resize(Resize::grow(capacity));
         }
     }
 
@@ -523,9 +597,7 @@ impl<K: 'static, V: 'static, S> Drop for HashMap<K, V, S> {
         // readers can exist. Rust's type system enforces this: `Iter<'a, ...>` borrows
         // `&'a HashMap`, so it cannot outlive the `HashMap`. The Table's destructor
         // frees its chains.
-        let guard = pin();
-        let table = TableRef::<K, V>::from_raw(self.table.load(Ordering::Relaxed, &guard).as_raw());
-        drop(guard);
+        let table = TableRef::<K, V>::from_raw(self.table.load_mut());
         // SAFETY: exclusive access; frees remaining chains + the allocation.
         unsafe { table.free() };
 

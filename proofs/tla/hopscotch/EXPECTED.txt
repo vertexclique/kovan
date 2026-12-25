@@ -42,9 +42,13 @@ HS_cond_iter                       MC_HopscotchMap    pass
 HS_big_cond                        MC_HopscotchMap    pass
 HS_live_cond                       MC_HopscotchMap    pass
 HS_live_reader_cond                MC_HopscotchMap    pass
+HS_live_beside_compute             MC_HopscotchMap    pass
+HS_late_grow                       MC_HopscotchMap    pass
 HS_mut_unguarded_check             MC_HopscotchMap    violated:CondExact
 HS_wit_reserved_meet               MC_HopscotchMap    violated:NoReservedMeet
 HS_wit_cond_resize                 MC_HopscotchMap    violated:NoResizeWaitsForClosure
+HS_wit_reserved_passed             MC_HopscotchMap    violated:NoReservedPassed
+HS_wit_late_request                MC_HopscotchMap    violated:NoLateRequest
 HS_mut_held_scan_cond              MC_HopscotchMap    violated:NoUseAfterFree
 HS_shrink_fail                     MC_HopscotchMap    pass
 HS_shrink_race                     MC_HopscotchMap    pass
@@ -68,3 +72,5 @@ HS_mut_clear_keeps_bound_reset     MC_HopscotchMap    violated:ShrinkReset
 HS_mut_insert_skips_lookup         MC_HopscotchMap    violated:NoDuplicate
 HS_mut_get_waits_for_guard         MC_HopscotchMap    violated:ReaderEnds
 HS_mut_insert_keeps_guard          MC_HopscotchMap    violated:Termination
+HS_mut_move_takes_reserved         MC_HopscotchMap    violated:ReaderEnds
+HS_mut_late_resize                 MC_HopscotchMap    violated:NoResizeBackward

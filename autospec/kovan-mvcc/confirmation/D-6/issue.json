@@ -1,0 +1,62 @@
+{
+  "id": "D-6",
+  "title": "Locking again a key the transaction holds can overwrite another transaction's lock",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "try_lock and put_lock claim a key in one step and, when the holder is the caller, write the new lock in a second one that looks at nothing.",
+  "trigger": "A transaction locks a key it holds again while another thread releases that lock and a second transaction takes the key between the two steps.",
+  "consequence": "Both transactions were answered Ok for one key, and the second one's lock is gone.",
+  "sites": [
+    "kovan-mvcc/src/lock_table.rs:LockTable::try_lock",
+    "kovan-mvcc/src/storage.rs:InMemoryStorage::put_lock"
+  ],
+  "actions": [
+    "OpTryLock",
+    "OpUnlock",
+    "Insert"
+  ],
+  "invariants": [
+    "OneHolder"
+  ],
+  "premises": [
+    "Txn never locks a key twice, so only a direct user of LockTable or Storage meets it."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/lock_table.rs",
+      "start": "    pub fn try_lock(&self, key: &[u8], lock_info: LockInfo) -> Result<(), MvccError> {",
+      "end": "    /// Get lock info for a key"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/storage.rs",
+      "start": "    fn put_lock(&self, key: &[u8], lock: LockInfo) -> Result<(), MvccError> {",
+      "end": "    fn delete_lock(&self, key: &[u8]) {"
+    },
+    {
+      "root": "work",
+      "path": "spec/lock_table.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_locktable.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_relock.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/counterexamples/MC_hunt_relock.txt"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt",
+    "repro/tests/test_bug6_relock_overwrites.rs",
+    "repro/tests/controls.rs"
+  ]
+}

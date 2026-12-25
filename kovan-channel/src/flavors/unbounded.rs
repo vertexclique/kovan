@@ -1,17 +1,18 @@
-use kovan::{Atomic, RetiredNode, Shared, alloc_node, pin, retire_node};
-use std::ptr;
-use std::sync::Arc;
-use std::sync::atomic::Ordering;
-use std::time::Instant;
+use crate::Instant;
+use crate::drops::release_all;
+use alloc::sync::Arc;
+use core::ptr;
+use core::sync::atomic::Ordering;
+use kovan::{Atomic, Guard, RetiredNode, Shared, alloc_node, pin, retire_node};
 
 // Shuttle-instrumented so `sender_count`/`disconnected` -- raced by a
 // blocking `recv`'s register/recheck against `Sender::drop`'s
 // disconnect-then-wake, see `crate::waitlist` -- are checker scheduling
 // points, matching `signal.rs`'s `Signal` swap.
+#[cfg(not(feature = "shuttle"))]
+use core::sync::atomic::{AtomicBool, AtomicUsize};
 #[cfg(feature = "shuttle")]
 use shuttle::sync::atomic::{AtomicBool, AtomicUsize};
-#[cfg(not(feature = "shuttle"))]
-use std::sync::atomic::{AtomicBool, AtomicUsize};
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::flavors::RecvDeadline;
@@ -76,6 +77,23 @@ impl<T: 'static> Channel<T> {
     }
 }
 
+impl<T: 'static> Channel<T> {
+    /// Drops the nodes from `head` on, each unlinked before its value is
+    /// dropped. For `drop`.
+    fn release(&mut self) {
+        loop {
+            let curr = self.head.load_mut();
+            if curr.is_null() {
+                return;
+            }
+            // SAFETY: linked, never retired, and unreachable by any other thread (see `drop`).
+            self.head = Atomic::new(unsafe { (*curr).next.load_mut() });
+            // SAFETY: as above, and unlinked, so dropped once.
+            unsafe { kovan::drop_node(curr) };
+        }
+    }
+}
+
 impl<T: 'static> Drop for Channel<T> {
     fn drop(&mut self) {
         // At creation time `head == tail == sentinel` (a dummy `Node` with
@@ -91,20 +109,11 @@ impl<T: 'static> Drop for Channel<T> {
         // these nodes: each is dropped and freed here, the values still
         // inside on this thread (retiring them would run a value's
         // destructor on whichever thread kovan frees it on, which needs
-        // `T: Send`).
-        let guard = pin();
-        let mut curr = self.head.load(Ordering::Relaxed, &guard);
-
-        while !curr.is_null() {
-            let next = unsafe { curr.deref().next.load(Ordering::Relaxed, &guard) };
-            // SAFETY: linked, never retired, and unreachable by any other thread (see above).
-            unsafe { kovan::drop_node(curr.as_raw()) };
-            curr = next;
-        }
+        // `T: Send`). `&mut self` needs no pin, so no thread ID either.
+        release_all(self, Self::release);
 
         // Submit the old heads this thread retired, so they do not wait for
         // its next batch.
-        drop(guard);
         kovan::flush_pending();
     }
 }
@@ -123,6 +132,8 @@ impl<T: 'static> Clone for Sender<T> {
     }
 }
 
+/// May need a thread ID: the drop of the last sender while receivers wait
+/// ("Drops and thread IDs" in the crate docs).
 impl<T: 'static> Drop for Sender<T> {
     fn drop(&mut self) {
         if self.inner.sender_count.fetch_sub(1, Ordering::AcqRel) == 1 {
@@ -150,6 +161,8 @@ impl<T: 'static> Clone for Receiver<T> {
     }
 }
 
+/// May need a thread ID: the drop of the last receiver while a sender lives
+/// ("Drops and thread IDs" in the crate docs).
 impl<T: 'static> Drop for Receiver<T> {
     fn drop(&mut self) {
         if self.inner.receiver_count.fetch_sub(1, Ordering::AcqRel) == 1 {
@@ -158,7 +171,15 @@ impl<T: 'static> Drop for Receiver<T> {
             // the last sender goes. A send that read the flag before this
             // store may still link one value; the channel's drop drops it.
             self.inner.receivers_gone.store(true, Ordering::Release);
-            while self.try_recv().is_some() {}
+            // With no other handle left the channel drops next, and drops
+            // what is queued with no pin, so with no thread ID.
+            if Arc::get_mut(&mut self.inner).is_none() {
+                // Entered before the drain: a thread with no ID panics here,
+                // once. Inside `release_all` the drain's second run would
+                // panic again while the first unwinds, which aborts.
+                let _guard = pin();
+                release_all(self, |receiver| while receiver.try_recv().is_some() {});
+            }
         }
     }
 }
@@ -197,12 +218,20 @@ impl<T: 'static> Sender<T> {
             drop(t);
             return;
         }
+        // Pinned before the node is made: a pin that finds no thread ID
+        // panics, and `t` is then dropped, not left in a node nobody frees.
+        self.send_pinned(t, &pin());
+    }
+
+    /// Links `t` at the tail and wakes a receiver, under the caller's guard:
+    /// the bounded channel pins before it reserves a slot.
+    #[inline]
+    pub(crate) fn send_pinned(&self, t: T, guard: &Guard) {
         let node = Node::new(Some(t));
-        let guard = pin();
 
         loop {
-            let tail = self.inner.tail.load(Ordering::Acquire, &guard);
-            let next = unsafe { tail.deref().next.load(Ordering::Acquire, &guard) };
+            let tail = self.inner.tail.load(Ordering::Acquire, guard);
+            let next = unsafe { tail.deref().next.load(Ordering::Acquire, guard) };
 
             if next.is_null() {
                 // Tail is pointing to the last node
@@ -214,7 +243,7 @@ impl<T: 'static> Sender<T> {
                         node_shared,
                         Ordering::Release,
                         Ordering::Relaxed,
-                        &guard,
+                        guard,
                     )
                 } {
                     Ok(_) => {
@@ -224,7 +253,7 @@ impl<T: 'static> Sender<T> {
                             node_shared,
                             Ordering::Release,
                             Ordering::Relaxed,
-                            &guard,
+                            guard,
                         );
 
                         // Notify one receiver
@@ -242,7 +271,7 @@ impl<T: 'static> Sender<T> {
                     next,
                     Ordering::Release,
                     Ordering::Relaxed,
-                    &guard,
+                    guard,
                 );
             }
         }
@@ -535,9 +564,9 @@ impl<T: 'static> Receiver<T> {
     ///
     /// Returns `None` when the channel is empty and all senders have been dropped.
     pub async fn recv_async(&self) -> Option<T> {
-        use std::future::Future;
-        use std::pin::Pin;
-        use std::task::{Context, Poll};
+        use core::future::Future;
+        use core::pin::Pin;
+        use core::task::{Context, Poll};
 
         struct RecvFuture<'a, T: 'static> {
             receiver: &'a Receiver<T>,
@@ -587,7 +616,8 @@ impl<T: 'static> Receiver<T> {
         }
 
         // Dropped while pending: its entry must not take a wakeup meant for
-        // a receiver that waits.
+        // a receiver that waits. May need a thread ID ("Drops and thread IDs"
+        // in the crate docs).
         impl<'a, T: 'static> Drop for RecvFuture<'a, T> {
             fn drop(&mut self) {
                 self.wait.finish(&self.receiver.inner.receivers);

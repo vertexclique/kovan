@@ -46,15 +46,17 @@ jobs:
       - name: Build workspace
         run: cargo build --workspace --target wasm32-unknown-unknown
 
-      # `--no-default-features` is what proves the no_std + alloc path still
-      # builds at 32 bits; `std` is on by default. kovan-map carries the same
-      # `std` feature (it stores its table behind `kovan::Atomic<T>`), so it
-      # gets the same check; the other crates have no `std` feature to drop.
-      - name: Build kovan (no_std, no default features)
-        run: cargo build -p kovan --target wasm32-unknown-unknown --no-default-features
+      # `--no-default-features --features no-std` is what proves the no_std +
+      # alloc path still builds at 32 bits; `std` is on by default, and is
+      # the build without `no-std`. kovan-map carries the same feature (it
+      # stores its table behind `kovan::Atomic<T>`), so it gets the same
+      # check. The std-free builds of the other crates are
+      # checked for bare-metal targets by no-std.sh.
+      - name: Build kovan (no_std)
+        run: cargo build -p kovan --target wasm32-unknown-unknown --no-default-features --features no-std
 
-      - name: Build kovan-map (no_std, no default features)
-        run: cargo build -p kovan-map --target wasm32-unknown-unknown --no-default-features
+      - name: Build kovan-map (no_std)
+        run: cargo build -p kovan-map --target wasm32-unknown-unknown --no-default-features --features no-std
 
       # `--lib` deliberately: `--all-targets` would also build the pristine
       # tests/*.rs, which are native-only by design (threads, and native-only

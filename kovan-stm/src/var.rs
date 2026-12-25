@@ -1,7 +1,7 @@
 use super::node::StmNode;
+use alloc::sync::Arc;
+use core::sync::atomic::Ordering;
 use kovan::Atomic;
-use std::sync::Arc;
-use std::sync::atomic::Ordering;
 
 // vertexia: `version_lock` is the commit protocol's whole concurrency
 // surface for a single TVar (lock bit in bit 0, version in the rest) --
@@ -11,10 +11,10 @@ use std::sync::atomic::Ordering;
 // `&tvar.0.version_lock`), so it re-imports this identical conditional
 // alias rather than assuming `core`'s type -- the pointer is dereferenced
 // as whichever concrete type is in scope there, and the two must agree.
+#[cfg(not(feature = "shuttle"))]
+use kovan::AtomicU64;
 #[cfg(feature = "shuttle")]
 use shuttle::sync::atomic::AtomicU64;
-#[cfg(not(feature = "shuttle"))]
-use std::sync::atomic::AtomicU64;
 
 /// Heap-allocated interior of a [`TVar`].
 ///
@@ -55,12 +55,13 @@ impl<T: Send + Sync + 'static> TVarInner<T> {
 /// that loaded the pointer while holding a pin remain safe.
 impl<T: Send + Sync + 'static> Drop for TVarInner<T> {
     fn drop(&mut self) {
-        let guard = kovan::pin();
-        let node = self.data.load(Ordering::Acquire, &guard);
+        // `&mut self`: no other handle of the variable is left, so the read
+        // needs no pin, and the drop no thread ID.
+        let node = self.data.load_mut();
         if !node.is_null() {
             // SAFETY: every node of `data` comes from `alloc_node`; StmNode is
             // #[repr(C)] with RetiredNode at offset 0, as retire_node requires.
-            unsafe { kovan::retire_node(node.as_raw()) };
+            unsafe { kovan::retire_node(node) };
         }
     }
 }

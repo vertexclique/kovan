@@ -1,6 +1,10 @@
 //! Exact create/drop accounting across resizes: nothing may leak and
 //! nothing may double-free when tables grow, shrink, and get retired.
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 

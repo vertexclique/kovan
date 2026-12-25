@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "id": "D-3",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-pr54-db65b61",
+  "source_revision": "db65b61517116346f1f7228f3c3d55dd06b8d04f",
+  "reusable": true,
+  "title": "A publish that panics for want of a thread ID loses its claimed slot",
+  "cause": "Both sequencers claim the sequence before they load the list of gating sequences, and that load pins, which can panic.",
+  "trigger": "A thread without a thread ID publishes while all 65,536 IDs are in use, and the caller catches the panic and keeps the producer.",
+  "consequence": "One producer: the next publish hands the handlers an event that nobody wrote. Many producers: no later event is handled and the drop never returns.",
+  "sites": [
+    "kovan-queue/src/disruptor.rs:SingleProducerSequencer::next",
+    "kovan-queue/src/disruptor.rs:MultiProducerSequencer::next"
+  ],
+  "actions": [
+    "LoadList"
+  ],
+  "invariants": [
+    "OnlyPublished",
+    "AlertStops",
+    "AllDone"
+  ],
+  "premises": [
+    "Atom::load pins, and pin panics when no thread ID is left.",
+    "The panic is meant to be caught (kovan/src/slot.rs:804-805)."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl Sequencer for SingleProducerSequencer {",
+      "end": "/// Multi Producer Sequencer.",
+      "sha256": "122afbd60f59228ed75054a57ca1a0251ae706e4f56ca187e8d90971988a2eb0"
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl Sequencer for MultiProducerSequencer {",
+      "end": "/// Strategy for waiting for a sequence to be available.",
+      "sha256": "e6f2ead6ca7169a1054a5981c09cb00a2451d136cadbb8837ccdc5e5786fe693"
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl<T> Producer<T> {",
+      "end": "impl<T> Drop for Producer<T> {",
+      "sha256": "f51f2ada449e4495c1fb8a05802695a20770758f6db499d1f4edb3c83f2e1720"
+    },
+    {
+      "root": "work",
+      "path": "spec/disruptor.tla",
+      "sha256": "7e9214975e3f8c5d82b0bb4f0dde24896126b380d54945a5dc8b6eb8c940845f"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_disruptor.tla",
+      "sha256": "dbe24b3f600a975576809eb932075191e40b9d63b4dda54ab5cc30ebd03cb9a0"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_claim_panic_single.cfg",
+      "sha256": "f80e6fc19dd4ced3325073d9bea29e1572dfea6f8fc7ca356df3bbeb68da44db"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_claim_panic_multi.cfg",
+      "sha256": "def9c6b02707fbcdedd85a17afbef53138dea7b4903a7fbdffbdd166a75f151a"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_live_claim_panic.cfg",
+      "sha256": "53cfb5d7e33aacfe12a60f4ff15b6920629597c8b6f0560d647f5c7479e5073b"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_claim_panic_single.cfg",
+      "sha256": "46dad03b3c158d713f18e112527b8619c95c7a409d98965b4c88f0a8a5656c27"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_claim_panic_multi.cfg",
+      "sha256": "6073a46a36fbd05648e51ed86abba3f59b35d3b9bd130796db3ff7dfee99e2c0"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmation/D-3/investigation.md",
+      "path": "spec/persistent-findings/evidence/D-3/confirmation/D-3/investigation.md",
+      "sha256": "c1861dbc3673694bbc90bac15dbeb3296c6978040cafcf57ab980f3b0ba81df5"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-3/repro/results/tally.txt",
+      "sha256": "af9144b5c95fb78d0198f6792b8d6d7e98604db7d97fa848ba211d66cb6777c6"
+    },
+    {
+      "original": "repro/tests/test_bug3_lost_claim_one_producer.rs",
+      "path": "spec/persistent-findings/evidence/D-3/repro/tests/test_bug3_lost_claim_one_producer.rs",
+      "sha256": "cef49d95076b26cbd2fbaffec8420f506b6be961b525dd54bf093f97a0a24a43"
+    },
+    {
+      "original": "repro/tests/test_bug3_lost_claim_many_producers.rs",
+      "path": "spec/persistent-findings/evidence/D-3/repro/tests/test_bug3_lost_claim_many_producers.rs",
+      "sha256": "08b07e8ae1e284f54115780fa75c0e2d07ebef2b9e917d4bb235e70e786b849a"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-3/repro/tests/common/mod.rs",
+      "sha256": "f2c8d0a9f1164c63ceab30ad729d2f0f3f9f565c0fde67535eaa111f802905c2"
+    },
+    {
+      "original": "spec/counterexamples/DR_hunt_claim_panic_single.txt",
+      "path": "spec/persistent-findings/evidence/D-3/spec/counterexamples/DR_hunt_claim_panic_single.txt",
+      "sha256": "c2695cb54789d8d8e5ccc9d32da9f7c62d6a5971196b6b5d5ff6a691c3c5f1ab"
+    },
+    {
+      "original": "spec/counterexamples/DR_hunt_claim_panic_multi.txt",
+      "path": "spec/persistent-findings/evidence/D-3/spec/counterexamples/DR_hunt_claim_panic_multi.txt",
+      "sha256": "b36255c3eefd500dd77b26f1c4882a57f38168619b95e4d6a479678f304bbe70"
+    },
+    {
+      "original": "spec/counterexamples/DR_hunt_live_claim_panic.txt",
+      "path": "spec/persistent-findings/evidence/D-3/spec/counterexamples/DR_hunt_live_claim_panic.txt",
+      "sha256": "765dd184246278349dd9a555162ebebf872899c96418d32a5a94ae4c712ea23a"
+    }
+  ]
+}

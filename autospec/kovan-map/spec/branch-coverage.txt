@@ -1,0 +1,11 @@
+chained: 4 complete searches took 119 of 124 branches, but not:
+  chained/chained_table.tla:35: OutOfNodes(p, mem, l, g)
+  chained/chained_table.tla:58: OutOfNodes(p, m, l, g)
+  chained/chained_write.tla:31: OutOfNodes(p, m, l, g)
+  chained/chained_write.tla:267: OutOfNodes(p, mem, l, gh)
+  chained/chained_write.tla:281: OutOfNodes(p, mem, l, gh)
+hopscotch: 7 complete searches took 148 of 152 branches, but not:
+  hopscotch/hop_table.tla:79: OutOfNodes(p, mem, l, gh)
+  hopscotch/hop_write.tla:89: OutOfNodes(p, mem, l, gh)
+  hopscotch/hop_write.tla:133: OutOfNodes(p, mem, l, gh)
+  hopscotch/hop_write.tla:263: OutOfNodes(p, mem, l, gh)

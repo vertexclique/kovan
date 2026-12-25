@@ -25,7 +25,7 @@ use kovan::{NodeBox, pin, retire_node};
 
 #[cfg(test)]
 use super::pause;
-use crate::MaybeSend;
+use crate::{MaybeSend, Resize};
 
 impl<K, V, S> HopscotchMap<K, V, S>
 where
@@ -143,9 +143,13 @@ where
             // Cloned before the write: a panicking clone leaves the map as it was.
             let old = found.value.clone();
             // SAFETY: the word names the entry of the slot `offset` past the held home.
-            unsafe {
+            let replaced = unsafe {
                 table.replace_held(&home, offset, word.ptr(), Entry::boxed(hash, key, value))
             };
+            drop(home);
+            // SAFETY: unlinked above under its home guard, so no other thread unlinks or
+            // retires it; a reader that loaded it holds a guard that keeps it alive.
+            unsafe { retire_node(replaced) };
             return Ok(old);
         }
     }
@@ -180,7 +184,9 @@ where
     /// `f` runs exactly once, under the key's home guard, so no write of the key lands between
     /// what `f` saw and what it wrote: the operation is linearizable. A slow `f` stalls every
     /// writer of that home (and a resize) until it returns, and `f` must not write to this map
-    /// (a write to a key of the same home would wait for itself). An `f` that panics leaves the
+    /// (a write to a key of the same home would wait for itself). While `f` runs for an absent
+    /// key, a slot is kept for its answer: an insert of a home nearby whose neighborhood is full
+    /// moves an entry past that slot, and waits for `f` only when no other entry can move. An `f` that panics leaves the
     /// map unchanged. Allocates only when it links an entry (`f` answered `Some`).
     ///
     /// # Examples
@@ -230,14 +236,19 @@ where
                         let answer = new.clone();
                         // SAFETY: `found_ptr` is the entry of the slot `offset` past the held
                         // home.
-                        unsafe {
+                        let replaced = unsafe {
                             table.replace_held(
                                 &home,
                                 offset,
                                 found_ptr,
                                 Entry::boxed(hash, key, new),
-                            );
-                        }
+                            )
+                        };
+                        drop(home);
+                        // SAFETY: unlinked above under its home guard, so no other thread
+                        // unlinks or retires it; a reader that loaded it holds a guard that
+                        // keeps it alive.
+                        unsafe { retire_node(replaced) };
                         Some(answer)
                     }
                     None => {
@@ -247,9 +258,9 @@ where
                         // unlinks or retires it; a reader that loaded it holds a guard that
                         // keeps it alive.
                         unsafe { retire_node(found_ptr) };
-                        if let Some(capacity) = shrink_to {
+                        if let Some(request) = shrink_to {
                             drop(guard);
-                            self.try_resize(capacity);
+                            self.try_resize(request);
                         }
                         None
                     }
@@ -267,10 +278,10 @@ where
                     continue;
                 }
                 Placed::Full => {
-                    let capacity = table.capacity * 2;
+                    let request = Resize::grow(table.capacity);
                     drop(home);
                     drop(guard);
-                    self.try_resize(capacity);
+                    self.try_resize(request);
                     continue;
                 }
             };
@@ -287,9 +298,9 @@ where
             reserved.fill(Entry::boxed(hash, key, new));
             let grow_to = self.count_in(table);
             drop(home);
-            if let Some(capacity) = grow_to {
+            if let Some(request) = grow_to {
                 drop(guard);
-                self.try_resize(capacity);
+                self.try_resize(request);
             }
             return Some(answer);
         }
@@ -340,9 +351,9 @@ where
             // SAFETY: unlinked above under its home guard, so no other thread unlinks or
             // retires it; a reader that loaded it holds a guard that keeps it alive.
             unsafe { retire_node(entry_ptr) };
-            if let Some(capacity) = shrink_to {
+            if let Some(request) = shrink_to {
                 drop(guard);
-                self.try_resize(capacity);
+                self.try_resize(request);
             }
             return Some(old_value);
         }

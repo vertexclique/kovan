@@ -1,0 +1,45 @@
+{
+  "id": "D-8",
+  "title": "A size above half the address space makes a ring, or an array queue, without slots",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "cause": "next_power_of_two wraps to 0 without overflow checks, and the mask of a ring of 0 slots is all ones.",
+  "trigger": "A size above half of what usize holds, in a release build.",
+  "consequence": "The first publish writes outside the ring, or with a handler never returns; an array queue of capacity 0 panics at every push and at its drop.",
+  "sites": [
+    "kovan-queue/src/disruptor.rs:ring_capacity",
+    "kovan-queue/src/disruptor.rs:RingBuffer::new",
+    "kovan-queue/src/array_queue.rs:ArrayQueue::new"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "The build has no overflow checks, which is the default of the release profile."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "/// The capacity a ring of `size` slots has: rounded up to a power of two,",
+      "end": "impl SingleProducerSequencer {"
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl<T> RingBuffer<T> {",
+      "end": "/// Producer handle."
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/array_queue.rs",
+      "start": "impl<T> ArrayQueue<T> {",
+      "end": "    /// The head/tail value that starts the lap after the one containing"
+    }
+  ],
+  "evidence": [
+    "confirmation/D-8/investigation.md",
+    "repro/results/tally.txt",
+    "repro/tests/test_bug8_huge_sizes.rs",
+    "repro/tests/common/mod.rs"
+  ]
+}

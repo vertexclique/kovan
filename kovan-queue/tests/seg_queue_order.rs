@@ -4,6 +4,10 @@
 //! Every pushed value is `producer << 32 | sequence`, so a consumer can tell
 //! whose value it got and where in that producer's sequence it was.
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 use kovan_queue::seg_queue::{SegQueue, TryPopError};
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};

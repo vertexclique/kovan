@@ -1,0 +1,27 @@
+Temporal property AllDone was violated
+  1  init
+  2  p1:      idle -> pn_claim
+  3  p1:  pn_claim -> pn_list   claim=0
+  4  p1:   pn_list -> pn_gate
+  5  p1:   pn_gate -> pn_write
+  6  p1:  pn_write -> pn_pub    slot[0]=0
+  7  p1:    pn_pub -> idle      published={0}; avail[0]=0
+  8  p1:      idle -> pn_claim
+  9  c1:  ws_alert -> ws_cursor
+ 10  c1: ws_cursor -> cb_check
+ 11  c1:  cb_check -> cr_read
+ 12  p1:  pn_claim -> pn_list   claim=1; seq:=1
+ 13  c1:   cr_read -> cr_set    handled[c1]=1; next:=1
+ 14  p1:   pn_list -> pn_gate
+ 15  c1:    cr_set -> ws_alert  cseq[c1]=0
+ 16  p1:   pn_gate -> pn_write
+ 17  p1:  pn_write -> idle      gave={1}
+ 18  m:      idle -> cl_alert
+ 19  m:  cl_alert -> cl_next   alerted[c1]=TRUE
+ 20  m:   cl_next -> cl_join
+ 21  c1:  ws_alert -> wa_cursor
+ 22  c1: wa_cursor -> cb_check  bad={alert}; a:=1; s:=1
+ 23  c1:  cb_check -> cr_set    a:=0; s:=0
+ 24  c1:    cr_set -> ws_alert
+ 25  c1:  ws_alert -> wa_cursor
+     Back to state 22: <MCNext line 29, col 29 to line 29, col 60 of module MC_disruptor>

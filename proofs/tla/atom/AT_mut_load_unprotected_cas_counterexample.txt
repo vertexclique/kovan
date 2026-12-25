@@ -73,7 +73,7 @@ State 1: <Initial predicate>
 /\ seen = <<{}, {}>>
 /\ cell = 1
 
-State 2: <OP line 743, col 13 to line 1078, col 51 of module Atom>
+State 2: <OP line 746, col 13 to line 1063, col 55 of module Atom>
 /\ node = << [ st |-> "live",
      ver |-> 0,
      own |-> TRUE,
@@ -146,7 +146,80 @@ State 2: <OP line 743, col 13 to line 1078, col 51 of module Atom>
 /\ seen = <<{0}, {}>>
 /\ cell = 1
 
-State 3: <OP line 743, col 13 to line 1078, col 51 of module Atom>
+State 3: <OP line 746, col 13 to line 1063, col 55 of module Atom>
+/\ node = << [ st |-> "live",
+     ver |-> 0,
+     own |-> TRUE,
+     kind |-> "none",
+     val |-> 0,
+     birth |-> 1,
+     hold |-> {} ],
+   [ st |-> "free",
+     ver |-> -1,
+     own |-> FALSE,
+     kind |-> "none",
+     val |-> -2,
+     birth |-> 0,
+     hold |-> {} ],
+   [ st |-> "free",
+     ver |-> -1,
+     own |-> FALSE,
+     kind |-> "none",
+     val |-> -2,
+     birth |-> 0,
+     hold |-> {} ],
+   [ st |-> "free",
+     ver |-> -1,
+     own |-> FALSE,
+     kind |-> "none",
+     val |-> -2,
+     birth |-> 0,
+     hold |-> {} ],
+   [ st |-> "free",
+     ver |-> -1,
+     own |-> FALSE,
+     kind |-> "none",
+     val |-> -2,
+     birth |-> 0,
+     hold |-> {} ],
+   [ st |-> "free",
+     ver |-> -1,
+     own |-> FALSE,
+     kind |-> "none",
+     val |-> -2,
+     birth |-> 0,
+     hold |-> {} ] >>
+/\ lp = <<<<0, -1>>, <<0, -1>>>>
+/\ cbirth = <<1, 1>>
+/\ ag = <<<<0, -1>>, <<0, -1>>>>
+/\ E = 1
+/\ nw = <<0, 0>>
+/\ alive = TRUE
+/\ said = {}
+/\ cg = <<<<0, -1>>, <<0, -1>>>>
+/\ wsince = <<FALSE, FALSE>>
+/\ pc = (0 :> "RC1" @@ 1 :> "LD2" @@ 2 :> "ST1")
+/\ pinc = <<1, 1>>
+/\ ep = <<<<0, -1>>, <<0, -1>>>>
+/\ rem = << [v |-> -1, a |-> 0, copy |-> FALSE, b |-> 0],
+   [v |-> -1, a |-> 0, copy |-> FALSE, b |-> 0] >>
+/\ errs = {}
+/\ vst = ( 0 :> "live" @@
+  11 :> "none" @@
+  12 :> "none" @@
+  13 :> "none" @@
+  14 :> "none" @@
+  21 :> "live" @@
+  22 :> "none" @@
+  23 :> "none" @@
+  24 :> "none" )
+/\ ix = <<1, 1>>
+/\ mailbox = <<0, -1>>
+/\ era = <<1, 1>>
+/\ seen = <<{0}, {}>>
+/\ cell = 1
+
+State 4: <ST1 line 1098, col 14 to line 1109, col 76 of module Atom>
 /\ node = << [ st |-> "live",
      ver |-> 0,
      own |-> TRUE,
@@ -219,7 +292,7 @@ State 3: <OP line 743, col 13 to line 1078, col 51 of module Atom>
 /\ seen = <<{0}, {}>>
 /\ cell = 1
 
-State 4: <ST2 line 1120, col 14 to line 1129, col 68 of module Atom>
+State 5: <ST2 line 1118, col 14 to line 1127, col 68 of module Atom>
 /\ node = << [ st |-> "live",
      ver |-> 0,
      own |-> TRUE,
@@ -292,7 +365,7 @@ State 4: <ST2 line 1120, col 14 to line 1129, col 68 of module Atom>
 /\ seen = <<{0, 21}, {}>>
 /\ cell = 2
 
-State 5: <ST3 line 1146, col 14 to line 1167, col 39 of module Atom>
+State 6: <ST3 line 1144, col 14 to line 1165, col 39 of module Atom>
 /\ node = << [ st |-> "retired",
      ver |-> 0,
      own |-> TRUE,
@@ -365,7 +438,80 @@ State 5: <ST3 line 1146, col 14 to line 1167, col 39 of module Atom>
 /\ seen = <<{0, 21}, {}>>
 /\ cell = 2
 
-State 6: <OP line 743, col 13 to line 1078, col 51 of module Atom>
+State 7: <OP line 746, col 13 to line 1063, col 55 of module Atom>
+/\ node = << [ st |-> "retired",
+     ver |-> 0,
+     own |-> TRUE,
+     kind |-> "drop",
+     val |-> 0,
+     birth |-> 1,
+     hold |-> {1} ],
+   [ st |-> "live",
+     ver |-> 21,
+     own |-> TRUE,
+     kind |-> "none",
+     val |-> 21,
+     birth |-> 1,
+     hold |-> {} ],
+   [ st |-> "free",
+     ver |-> -1,
+     own |-> FALSE,
+     kind |-> "none",
+     val |-> -2,
+     birth |-> 0,
+     hold |-> {} ],
+   [ st |-> "free",
+     ver |-> -1,
+     own |-> FALSE,
+     kind |-> "none",
+     val |-> -2,
+     birth |-> 0,
+     hold |-> {} ],
+   [ st |-> "free",
+     ver |-> -1,
+     own |-> FALSE,
+     kind |-> "none",
+     val |-> -2,
+     birth |-> 0,
+     hold |-> {} ],
+   [ st |-> "free",
+     ver |-> -1,
+     own |-> FALSE,
+     kind |-> "none",
+     val |-> -2,
+     birth |-> 0,
+     hold |-> {} ] >>
+/\ lp = <<<<0, -1>>, <<0, -1>>>>
+/\ cbirth = <<1, 2>>
+/\ ag = <<<<0, -1>>, <<0, -1>>>>
+/\ E = 2
+/\ nw = <<0, 0>>
+/\ alive = TRUE
+/\ said = {}
+/\ cg = <<<<0, -1>>, <<0, -1>>>>
+/\ wsince = <<FALSE, FALSE>>
+/\ pc = (0 :> "RC1" @@ 1 :> "LD2" @@ 2 :> "ST1")
+/\ pinc = <<1, 1>>
+/\ ep = <<<<0, -1>>, <<0, -1>>>>
+/\ rem = << [v |-> -1, a |-> 0, copy |-> FALSE, b |-> 0],
+   [v |-> -1, a |-> 0, copy |-> FALSE, b |-> 0] >>
+/\ errs = {}
+/\ vst = ( 0 :> "live" @@
+  11 :> "none" @@
+  12 :> "none" @@
+  13 :> "none" @@
+  14 :> "none" @@
+  21 :> "live" @@
+  22 :> "live" @@
+  23 :> "none" @@
+  24 :> "none" )
+/\ ix = <<1, 2>>
+/\ mailbox = <<0, -1>>
+/\ era = <<1, 2>>
+/\ seen = <<{0, 21}, {}>>
+/\ cell = 2
+
+State 8: <ST1 line 1098, col 14 to line 1109, col 76 of module Atom>
 /\ node = << [ st |-> "retired",
      ver |-> 0,
      own |-> TRUE,
@@ -438,7 +584,7 @@ State 6: <OP line 743, col 13 to line 1078, col 51 of module Atom>
 /\ seen = <<{0, 21}, {}>>
 /\ cell = 2
 
-State 7: <ST2 line 1120, col 14 to line 1129, col 68 of module Atom>
+State 9: <ST2 line 1118, col 14 to line 1127, col 68 of module Atom>
 /\ node = << [ st |-> "retired",
      ver |-> 0,
      own |-> TRUE,
@@ -511,7 +657,7 @@ State 7: <ST2 line 1120, col 14 to line 1129, col 68 of module Atom>
 /\ seen = <<{0, 21, 22}, {}>>
 /\ cell = 3
 
-State 8: <LD2 line 1080, col 14 to line 1099, col 47 of module Atom>
+State 10: <LD2 line 1065, col 14 to line 1084, col 47 of module Atom>
 /\ node = << [ st |-> "retired",
      ver |-> 0,
      own |-> TRUE,
@@ -584,7 +730,7 @@ State 8: <LD2 line 1080, col 14 to line 1099, col 47 of module Atom>
 /\ seen = <<{}, {}>>
 /\ cell = 3
 
-State 9: <OP line 743, col 13 to line 1078, col 51 of module Atom>
+State 11: <OP line 746, col 13 to line 1063, col 55 of module Atom>
 /\ node = << [ st |-> "retired",
      ver |-> 0,
      own |-> TRUE,
@@ -606,12 +752,12 @@ State 9: <OP line 743, col 13 to line 1078, col 51 of module Atom>
      val |-> 22,
      birth |-> 2,
      hold |-> {} ],
-   [ st |-> "live",
-     ver |-> 12,
-     own |-> TRUE,
+   [ st |-> "free",
+     ver |-> -1,
+     own |-> FALSE,
      kind |-> "none",
-     val |-> 12,
-     birth |-> 1,
+     val |-> -2,
+     birth |-> 0,
      hold |-> {} ],
    [ st |-> "free",
      ver |-> -1,
@@ -631,7 +777,7 @@ State 9: <OP line 743, col 13 to line 1078, col 51 of module Atom>
 /\ cbirth = <<1, 2>>
 /\ ag = <<<<3, 22>>, <<0, -1>>>>
 /\ E = 2
-/\ nw = <<4, 3>>
+/\ nw = <<0, 3>>
 /\ alive = TRUE
 /\ said = {}
 /\ cg = <<<<0, -1>>, <<0, -1>>>>
@@ -657,7 +803,7 @@ State 9: <OP line 743, col 13 to line 1078, col 51 of module Atom>
 /\ seen = <<{}, {}>>
 /\ cell = 3
 
-State 10: <ST3 line 1146, col 14 to line 1167, col 39 of module Atom>
+State 12: <ST3 line 1144, col 14 to line 1165, col 39 of module Atom>
 /\ node = << [ st |-> "retired",
      ver |-> 0,
      own |-> TRUE,
@@ -679,12 +825,12 @@ State 10: <ST3 line 1146, col 14 to line 1167, col 39 of module Atom>
      val |-> 22,
      birth |-> 2,
      hold |-> {} ],
-   [ st |-> "live",
-     ver |-> 12,
-     own |-> TRUE,
+   [ st |-> "free",
+     ver |-> -1,
+     own |-> FALSE,
      kind |-> "none",
-     val |-> 12,
-     birth |-> 1,
+     val |-> -2,
+     birth |-> 0,
      hold |-> {} ],
    [ st |-> "free",
      ver |-> -1,
@@ -704,7 +850,7 @@ State 10: <ST3 line 1146, col 14 to line 1167, col 39 of module Atom>
 /\ cbirth = <<1, 2>>
 /\ ag = <<<<3, 22>>, <<0, -1>>>>
 /\ E = 2
-/\ nw = <<4, 0>>
+/\ nw = <<0, 0>>
 /\ alive = TRUE
 /\ said = {}
 /\ cg = <<<<0, -1>>, <<0, -1>>>>
@@ -730,7 +876,80 @@ State 10: <ST3 line 1146, col 14 to line 1167, col 39 of module Atom>
 /\ seen = <<{}, {}>>
 /\ cell = 3
 
-State 11: <OP line 743, col 13 to line 1078, col 51 of module Atom>
+State 13: <OP line 746, col 13 to line 1063, col 55 of module Atom>
+/\ node = << [ st |-> "retired",
+     ver |-> 0,
+     own |-> TRUE,
+     kind |-> "drop",
+     val |-> 0,
+     birth |-> 1,
+     hold |-> {1} ],
+   [ st |-> "retired",
+     ver |-> 21,
+     own |-> TRUE,
+     kind |-> "drop",
+     val |-> 21,
+     birth |-> 1,
+     hold |-> {1} ],
+   [ st |-> "live",
+     ver |-> 22,
+     own |-> TRUE,
+     kind |-> "none",
+     val |-> 22,
+     birth |-> 2,
+     hold |-> {} ],
+   [ st |-> "free",
+     ver |-> -1,
+     own |-> FALSE,
+     kind |-> "none",
+     val |-> -2,
+     birth |-> 0,
+     hold |-> {} ],
+   [ st |-> "free",
+     ver |-> -1,
+     own |-> FALSE,
+     kind |-> "none",
+     val |-> -2,
+     birth |-> 0,
+     hold |-> {} ],
+   [ st |-> "free",
+     ver |-> -1,
+     own |-> FALSE,
+     kind |-> "none",
+     val |-> -2,
+     birth |-> 0,
+     hold |-> {} ] >>
+/\ lp = <<<<0, -1>>, <<0, -1>>>>
+/\ cbirth = <<1, 2>>
+/\ ag = <<<<3, 22>>, <<0, -1>>>>
+/\ E = 2
+/\ nw = <<0, 0>>
+/\ alive = TRUE
+/\ said = {}
+/\ cg = <<<<0, -1>>, <<0, -1>>>>
+/\ wsince = <<FALSE, FALSE>>
+/\ pc = (0 :> "RC1" @@ 1 :> "CS2" @@ 2 :> "ST1")
+/\ pinc = <<2, 1>>
+/\ ep = <<<<0, -1>>, <<0, -1>>>>
+/\ rem = << [v |-> -1, a |-> 0, copy |-> FALSE, b |-> 0],
+   [v |-> -1, a |-> 0, copy |-> FALSE, b |-> 0] >>
+/\ errs = {}
+/\ vst = ( 0 :> "live" @@
+  11 :> "none" @@
+  12 :> "live" @@
+  13 :> "none" @@
+  14 :> "none" @@
+  21 :> "live" @@
+  22 :> "live" @@
+  23 :> "live" @@
+  24 :> "none" )
+/\ ix = <<2, 3>>
+/\ mailbox = <<0, -1>>
+/\ era = <<1, 2>>
+/\ seen = <<{}, {}>>
+/\ cell = 3
+
+State 14: <ST1 line 1098, col 14 to line 1109, col 76 of module Atom>
 /\ node = << [ st |-> "retired",
      ver |-> 0,
      own |-> TRUE,
@@ -753,13 +972,6 @@ State 11: <OP line 743, col 13 to line 1078, col 51 of module Atom>
      birth |-> 2,
      hold |-> {} ],
    [ st |-> "live",
-     ver |-> 12,
-     own |-> TRUE,
-     kind |-> "none",
-     val |-> 12,
-     birth |-> 1,
-     hold |-> {} ],
-   [ st |-> "live",
      ver |-> 23,
      own |-> TRUE,
      kind |-> "none",
@@ -772,12 +984,19 @@ State 11: <OP line 743, col 13 to line 1078, col 51 of module Atom>
      kind |-> "none",
      val |-> -2,
      birth |-> 0,
+     hold |-> {} ],
+   [ st |-> "free",
+     ver |-> -1,
+     own |-> FALSE,
+     kind |-> "none",
+     val |-> -2,
+     birth |-> 0,
      hold |-> {} ] >>
 /\ lp = <<<<0, -1>>, <<0, -1>>>>
 /\ cbirth = <<1, 2>>
 /\ ag = <<<<3, 22>>, <<0, -1>>>>
 /\ E = 2
-/\ nw = <<4, 5>>
+/\ nw = <<0, 4>>
 /\ alive = TRUE
 /\ said = {}
 /\ cg = <<<<0, -1>>, <<0, -1>>>>
@@ -803,7 +1022,7 @@ State 11: <OP line 743, col 13 to line 1078, col 51 of module Atom>
 /\ seen = <<{}, {}>>
 /\ cell = 3
 
-State 12: <ST2 line 1120, col 14 to line 1129, col 68 of module Atom>
+State 15: <ST2 line 1118, col 14 to line 1127, col 68 of module Atom>
 /\ node = << [ st |-> "retired",
      ver |-> 0,
      own |-> TRUE,
@@ -826,18 +1045,18 @@ State 12: <ST2 line 1120, col 14 to line 1129, col 68 of module Atom>
      birth |-> 2,
      hold |-> {} ],
    [ st |-> "live",
-     ver |-> 12,
-     own |-> TRUE,
-     kind |-> "none",
-     val |-> 12,
-     birth |-> 1,
-     hold |-> {} ],
-   [ st |-> "live",
      ver |-> 23,
      own |-> TRUE,
      kind |-> "none",
      val |-> 23,
      birth |-> 2,
+     hold |-> {} ],
+   [ st |-> "free",
+     ver |-> -1,
+     own |-> FALSE,
+     kind |-> "none",
+     val |-> -2,
+     birth |-> 0,
      hold |-> {} ],
    [ st |-> "free",
      ver |-> -1,
@@ -850,7 +1069,7 @@ State 12: <ST2 line 1120, col 14 to line 1129, col 68 of module Atom>
 /\ cbirth = <<1, 2>>
 /\ ag = <<<<3, 22>>, <<0, -1>>>>
 /\ E = 2
-/\ nw = <<4, 5>>
+/\ nw = <<0, 4>>
 /\ alive = TRUE
 /\ said = {}
 /\ cg = <<<<0, -1>>, <<0, -1>>>>
@@ -874,9 +1093,9 @@ State 12: <ST2 line 1120, col 14 to line 1129, col 68 of module Atom>
 /\ mailbox = <<0, -1>>
 /\ era = <<1, 2>>
 /\ seen = <<{}, {}>>
-/\ cell = 5
+/\ cell = 4
 
-State 13: <ST3 line 1146, col 14 to line 1167, col 39 of module Atom>
+State 16: <ST3 line 1144, col 14 to line 1165, col 39 of module Atom>
 /\ node = << [ st |-> "retired",
      ver |-> 0,
      own |-> TRUE,
@@ -899,13 +1118,6 @@ State 13: <ST3 line 1146, col 14 to line 1167, col 39 of module Atom>
      birth |-> 2,
      hold |-> {} ],
    [ st |-> "live",
-     ver |-> 12,
-     own |-> TRUE,
-     kind |-> "none",
-     val |-> 12,
-     birth |-> 1,
-     hold |-> {} ],
-   [ st |-> "live",
      ver |-> 23,
      own |-> TRUE,
      kind |-> "none",
@@ -918,12 +1130,19 @@ State 13: <ST3 line 1146, col 14 to line 1167, col 39 of module Atom>
      kind |-> "none",
      val |-> -2,
      birth |-> 0,
+     hold |-> {} ],
+   [ st |-> "free",
+     ver |-> -1,
+     own |-> FALSE,
+     kind |-> "none",
+     val |-> -2,
+     birth |-> 0,
      hold |-> {} ] >>
 /\ lp = <<<<0, -1>>, <<0, -1>>>>
 /\ cbirth = <<1, 2>>
 /\ ag = <<<<3, 22>>, <<0, -1>>>>
 /\ E = 2
-/\ nw = <<4, 0>>
+/\ nw = <<0, 0>>
 /\ alive = TRUE
 /\ said = {}
 /\ cg = <<<<0, -1>>, <<0, -1>>>>
@@ -947,9 +1166,9 @@ State 13: <ST3 line 1146, col 14 to line 1167, col 39 of module Atom>
 /\ mailbox = <<0, -1>>
 /\ era = <<1, 2>>
 /\ seen = <<{}, {}>>
-/\ cell = 5
+/\ cell = 4
 
-State 14: <RC1 line 1361, col 8 to line 1375, col 56 of module Atom>
+State 17: <RC1 line 1367, col 8 to line 1381, col 56 of module Atom>
 /\ node = << [ st |-> "retired",
      ver |-> 0,
      own |-> TRUE,
@@ -972,13 +1191,6 @@ State 14: <RC1 line 1361, col 8 to line 1375, col 56 of module Atom>
      birth |-> 2,
      hold |-> {} ],
    [ st |-> "live",
-     ver |-> 12,
-     own |-> TRUE,
-     kind |-> "none",
-     val |-> 12,
-     birth |-> 1,
-     hold |-> {} ],
-   [ st |-> "live",
      ver |-> 23,
      own |-> TRUE,
      kind |-> "none",
@@ -991,12 +1203,19 @@ State 14: <RC1 line 1361, col 8 to line 1375, col 56 of module Atom>
      kind |-> "none",
      val |-> -2,
      birth |-> 0,
+     hold |-> {} ],
+   [ st |-> "free",
+     ver |-> -1,
+     own |-> FALSE,
+     kind |-> "none",
+     val |-> -2,
+     birth |-> 0,
      hold |-> {} ] >>
 /\ lp = <<<<0, -1>>, <<0, -1>>>>
 /\ cbirth = <<1, 2>>
 /\ ag = <<<<3, 22>>, <<0, -1>>>>
 /\ E = 2
-/\ nw = <<4, 0>>
+/\ nw = <<0, 0>>
 /\ alive = TRUE
 /\ said = {}
 /\ cg = <<<<0, -1>>, <<0, -1>>>>
@@ -1020,9 +1239,82 @@ State 14: <RC1 line 1361, col 8 to line 1375, col 56 of module Atom>
 /\ mailbox = <<0, -1>>
 /\ era = <<1, 2>>
 /\ seen = <<{}, {}>>
-/\ cell = 5
+/\ cell = 4
 
-State 15: <OP line 743, col 13 to line 1078, col 51 of module Atom>
+State 18: <OP line 746, col 13 to line 1063, col 55 of module Atom>
+/\ node = << [ st |-> "retired",
+     ver |-> 0,
+     own |-> TRUE,
+     kind |-> "drop",
+     val |-> 0,
+     birth |-> 1,
+     hold |-> {1} ],
+   [ st |-> "retired",
+     ver |-> 21,
+     own |-> TRUE,
+     kind |-> "drop",
+     val |-> 21,
+     birth |-> 1,
+     hold |-> {1} ],
+   [ st |-> "free",
+     ver |-> 22,
+     own |-> FALSE,
+     kind |-> "none",
+     val |-> 22,
+     birth |-> 2,
+     hold |-> {} ],
+   [ st |-> "live",
+     ver |-> 23,
+     own |-> TRUE,
+     kind |-> "none",
+     val |-> 23,
+     birth |-> 2,
+     hold |-> {} ],
+   [ st |-> "free",
+     ver |-> -1,
+     own |-> FALSE,
+     kind |-> "none",
+     val |-> -2,
+     birth |-> 0,
+     hold |-> {} ],
+   [ st |-> "free",
+     ver |-> -1,
+     own |-> FALSE,
+     kind |-> "none",
+     val |-> -2,
+     birth |-> 0,
+     hold |-> {} ] >>
+/\ lp = <<<<0, -1>>, <<0, -1>>>>
+/\ cbirth = <<1, 2>>
+/\ ag = <<<<3, 22>>, <<0, -1>>>>
+/\ E = 2
+/\ nw = <<0, 0>>
+/\ alive = TRUE
+/\ said = {}
+/\ cg = <<<<0, -1>>, <<0, -1>>>>
+/\ wsince = <<FALSE, FALSE>>
+/\ pc = (0 :> "RC1" @@ 1 :> "CS2" @@ 2 :> "ST1")
+/\ pinc = <<2, 1>>
+/\ ep = <<<<0, -1>>, <<0, -1>>>>
+/\ rem = << [v |-> -1, a |-> 0, copy |-> FALSE, b |-> 0],
+   [v |-> -1, a |-> 0, copy |-> FALSE, b |-> 0] >>
+/\ errs = {}
+/\ vst = ( 0 :> "live" @@
+  11 :> "none" @@
+  12 :> "live" @@
+  13 :> "none" @@
+  14 :> "none" @@
+  21 :> "live" @@
+  22 :> "dropped" @@
+  23 :> "live" @@
+  24 :> "live" )
+/\ ix = <<2, 4>>
+/\ mailbox = <<0, -1>>
+/\ era = <<1, 2>>
+/\ seen = <<{}, {}>>
+/\ cell = 4
+
+State 19: <ST1 line 1098, col 14 to line 1109, col 76 of module Atom>
 /\ node = << [ st |-> "retired",
      ver |-> 0,
      own |-> TRUE,
@@ -1045,13 +1337,6 @@ State 15: <OP line 743, col 13 to line 1078, col 51 of module Atom>
      birth |-> 2,
      hold |-> {} ],
    [ st |-> "live",
-     ver |-> 12,
-     own |-> TRUE,
-     kind |-> "none",
-     val |-> 12,
-     birth |-> 1,
-     hold |-> {} ],
-   [ st |-> "live",
      ver |-> 23,
      own |-> TRUE,
      kind |-> "none",
@@ -1064,12 +1349,19 @@ State 15: <OP line 743, col 13 to line 1078, col 51 of module Atom>
      kind |-> "none",
      val |-> -2,
      birth |-> 0,
+     hold |-> {} ],
+   [ st |-> "free",
+     ver |-> -1,
+     own |-> FALSE,
+     kind |-> "none",
+     val |-> -2,
+     birth |-> 0,
      hold |-> {} ] >>
 /\ lp = <<<<0, -1>>, <<0, -1>>>>
 /\ cbirth = <<1, 2>>
 /\ ag = <<<<3, 22>>, <<0, -1>>>>
 /\ E = 2
-/\ nw = <<4, 3>>
+/\ nw = <<0, 3>>
 /\ alive = TRUE
 /\ said = {}
 /\ cg = <<<<0, -1>>, <<0, -1>>>>
@@ -1093,9 +1385,9 @@ State 15: <OP line 743, col 13 to line 1078, col 51 of module Atom>
 /\ mailbox = <<0, -1>>
 /\ era = <<1, 2>>
 /\ seen = <<{}, {}>>
-/\ cell = 5
+/\ cell = 4
 
-State 16: <ST2 line 1120, col 14 to line 1129, col 68 of module Atom>
+State 20: <ST2 line 1118, col 14 to line 1127, col 68 of module Atom>
 /\ node = << [ st |-> "retired",
      ver |-> 0,
      own |-> TRUE,
@@ -1118,13 +1410,6 @@ State 16: <ST2 line 1120, col 14 to line 1129, col 68 of module Atom>
      birth |-> 2,
      hold |-> {} ],
    [ st |-> "live",
-     ver |-> 12,
-     own |-> TRUE,
-     kind |-> "none",
-     val |-> 12,
-     birth |-> 1,
-     hold |-> {} ],
-   [ st |-> "live",
      ver |-> 23,
      own |-> TRUE,
      kind |-> "none",
@@ -1137,12 +1422,19 @@ State 16: <ST2 line 1120, col 14 to line 1129, col 68 of module Atom>
      kind |-> "none",
      val |-> -2,
      birth |-> 0,
+     hold |-> {} ],
+   [ st |-> "free",
+     ver |-> -1,
+     own |-> FALSE,
+     kind |-> "none",
+     val |-> -2,
+     birth |-> 0,
      hold |-> {} ] >>
-/\ lp = <<<<0, -1>>, <<5, 23>>>>
+/\ lp = <<<<0, -1>>, <<4, 23>>>>
 /\ cbirth = <<1, 2>>
 /\ ag = <<<<3, 22>>, <<0, -1>>>>
 /\ E = 2
-/\ nw = <<4, 3>>
+/\ nw = <<0, 3>>
 /\ alive = TRUE
 /\ said = {}
 /\ cg = <<<<0, -1>>, <<0, -1>>>>
@@ -1168,7 +1460,7 @@ State 16: <ST2 line 1120, col 14 to line 1129, col 68 of module Atom>
 /\ seen = <<{}, {}>>
 /\ cell = 3
 
-State 17: <CS2 line 1224, col 14 to line 1243, col 47 of module Atom>
+State 21: <CS2 line 1222, col 14 to line 1240, col 47 of module Atom>
 /\ node = << [ st |-> "retired",
      ver |-> 0,
      own |-> TRUE,
@@ -1191,13 +1483,6 @@ State 17: <CS2 line 1224, col 14 to line 1243, col 47 of module Atom>
      birth |-> 2,
      hold |-> {} ],
    [ st |-> "live",
-     ver |-> 12,
-     own |-> TRUE,
-     kind |-> "none",
-     val |-> 12,
-     birth |-> 1,
-     hold |-> {} ],
-   [ st |-> "live",
      ver |-> 23,
      own |-> TRUE,
      kind |-> "none",
@@ -1210,12 +1495,92 @@ State 17: <CS2 line 1224, col 14 to line 1243, col 47 of module Atom>
      kind |-> "none",
      val |-> -2,
      birth |-> 0,
+     hold |-> {} ],
+   [ st |-> "free",
+     ver |-> -1,
+     own |-> FALSE,
+     kind |-> "none",
+     val |-> -2,
+     birth |-> 0,
      hold |-> {} ] >>
-/\ lp = <<<<3, 24>>, <<5, 23>>>>
+/\ lp = <<<<3, 24>>, <<4, 23>>>>
 /\ cbirth = <<1, 2>>
 /\ ag = <<<<3, 22>>, <<0, -1>>>>
 /\ E = 2
-/\ nw = <<4, 3>>
+/\ nw = <<0, 3>>
+/\ alive = TRUE
+/\ said = {}
+/\ cg = <<<<0, -1>>, <<0, -1>>>>
+/\ wsince = <<FALSE, FALSE>>
+/\ pc = (0 :> "RC1" @@ 1 :> "CS2a" @@ 2 :> "ST3")
+/\ pinc = <<2, 1>>
+/\ ep = <<<<0, -1>>, <<0, -1>>>>
+/\ rem = << [v |-> -1, a |-> 0, copy |-> FALSE, b |-> 0],
+   [v |-> -1, a |-> 0, copy |-> FALSE, b |-> 0] >>
+/\ errs = {}
+/\ vst = ( 0 :> "live" @@
+  11 :> "none" @@
+  12 :> "live" @@
+  13 :> "none" @@
+  14 :> "none" @@
+  21 :> "live" @@
+  22 :> "dropped" @@
+  23 :> "live" @@
+  24 :> "live" )
+/\ ix = <<2, 4>>
+/\ mailbox = <<0, -1>>
+/\ era = <<2, 2>>
+/\ seen = <<{}, {}>>
+/\ cell = 3
+
+State 22: <CS2a line 1242, col 15 to line 1249, col 77 of module Atom>
+/\ node = << [ st |-> "retired",
+     ver |-> 0,
+     own |-> TRUE,
+     kind |-> "drop",
+     val |-> 0,
+     birth |-> 1,
+     hold |-> {1} ],
+   [ st |-> "retired",
+     ver |-> 21,
+     own |-> TRUE,
+     kind |-> "drop",
+     val |-> 21,
+     birth |-> 1,
+     hold |-> {1} ],
+   [ st |-> "live",
+     ver |-> 24,
+     own |-> TRUE,
+     kind |-> "none",
+     val |-> 24,
+     birth |-> 2,
+     hold |-> {} ],
+   [ st |-> "live",
+     ver |-> 23,
+     own |-> TRUE,
+     kind |-> "none",
+     val |-> 23,
+     birth |-> 2,
+     hold |-> {} ],
+   [ st |-> "live",
+     ver |-> 12,
+     own |-> TRUE,
+     kind |-> "none",
+     val |-> 12,
+     birth |-> 1,
+     hold |-> {} ],
+   [ st |-> "free",
+     ver |-> -1,
+     own |-> FALSE,
+     kind |-> "none",
+     val |-> -2,
+     birth |-> 0,
+     hold |-> {} ] >>
+/\ lp = <<<<3, 24>>, <<4, 23>>>>
+/\ cbirth = <<1, 2>>
+/\ ag = <<<<3, 22>>, <<0, -1>>>>
+/\ E = 2
+/\ nw = <<5, 3>>
 /\ alive = TRUE
 /\ said = {}
 /\ cg = <<<<0, -1>>, <<0, -1>>>>
@@ -1241,7 +1606,7 @@ State 17: <CS2 line 1224, col 14 to line 1243, col 47 of module Atom>
 /\ seen = <<{}, {}>>
 /\ cell = 3
 
-State 18: <CS3 line 1245, col 14 to line 1266, col 75 of module Atom>
+State 23: <CS3 line 1251, col 14 to line 1272, col 75 of module Atom>
 /\ node = << [ st |-> "retired",
      ver |-> 0,
      own |-> TRUE,
@@ -1264,18 +1629,18 @@ State 18: <CS3 line 1245, col 14 to line 1266, col 75 of module Atom>
      birth |-> 2,
      hold |-> {} ],
    [ st |-> "live",
-     ver |-> 12,
-     own |-> TRUE,
-     kind |-> "none",
-     val |-> 12,
-     birth |-> 1,
-     hold |-> {} ],
-   [ st |-> "live",
      ver |-> 23,
      own |-> TRUE,
      kind |-> "none",
      val |-> 23,
      birth |-> 2,
+     hold |-> {} ],
+   [ st |-> "live",
+     ver |-> 12,
+     own |-> TRUE,
+     kind |-> "none",
+     val |-> 12,
+     birth |-> 1,
      hold |-> {} ],
    [ st |-> "free",
      ver |-> -1,
@@ -1284,14 +1649,14 @@ State 18: <CS3 line 1245, col 14 to line 1266, col 75 of module Atom>
      val |-> -2,
      birth |-> 0,
      hold |-> {} ] >>
-/\ lp = <<<<3, 24>>, <<5, 23>>>>
+/\ lp = <<<<3, 24>>, <<4, 23>>>>
 /\ cbirth = <<1, 2>>
 /\ ag = <<<<3, 22>>, <<0, -1>>>>
 /\ E = 2
 /\ nw = <<0, 3>>
 /\ alive = TRUE
 /\ said = {}
-/\ cg = <<<<4, 12>>, <<0, -1>>>>
+/\ cg = <<<<5, 12>>, <<0, -1>>>>
 /\ wsince = <<FALSE, FALSE>>
 /\ pc = (0 :> "RC1" @@ 1 :> "CS4" @@ 2 :> "ST3")
 /\ pinc = <<2, 1>>
@@ -1312,6 +1677,6 @@ State 18: <CS3 line 1245, col 14 to line 1266, col 75 of module Atom>
 /\ mailbox = <<0, -1>>
 /\ era = <<2, 2>>
 /\ seen = <<{}, {}>>
-/\ cell = 4
+/\ cell = 5
 
-111277 states generated, 58940 distinct states found, 23530 states left on queue.
+170749 states generated, 82765 distinct states found, 25833 states left on queue.

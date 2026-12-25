@@ -1,0 +1,29 @@
+Invariant SelectTakesOne is violated
+  1  init
+  2  1:       "idle" -> "us_gone"    vst=[101 |-> "new"]; loc[1].op="send"; loc[1].v=101; loc[1].c=1
+  3  1:    "us_gone" -> "qs_tail"
+  4  2:       "idle" -> "sl_start"   loc[2].op="select"; loc[2].arms=<<1, 2>>
+  5  2:   "sl_start" -> "tr_head"    loc[2].c=1; loc[2].k=1
+  6  2:    "tr_head" -> "tr_tail"    loc[2].h=0
+  7  1:    "qs_tail" -> "qs_next"    loc[1].tl=0
+  8  1:    "qs_next" -> "qs_link"
+  9  1:    "qs_link" -> "qs_swing"   vst[101]="in"; nxt[1][0]=101; nxt[1][101]=NULL
+ 10  1:   "qs_swing" -> "us_sent"    tail[1]=101; loc[1].tl=NULL
+ 11  1:    "us_sent" -> "no_count"   loc[1].l=<<1, "R">>
+ 12  1:   "no_count" -> "op_end"     loc[1].l=NULL
+ 13  1:     "op_end" -> "idle"       loc[1].op="none"; loc[1].v=NULL; loc[1].c=NULL
+ 14  1:       "idle" -> "us_gone"    vst[102]="new"; loc[1].op="send"; loc[1].v=102; loc[1].c=2
+ 15  1:    "us_gone" -> "qs_tail"
+ 16  2:    "tr_tail" -> "tr_next"    loc[2].tl=101
+ 17  2:    "tr_next" -> "tr_take"    loc[2].n=101
+ 18  2:    "tr_take" -> "sl_got"     head[1]=101; ret={<<1, 0>>}; vst[101]="out"; loc[2].h=NULL; loc[2].tl=NULL; loc[2].n=NULL; loc[2].msg=101; loc[2].got={101}
+ 19  2:     "sl_got" -> "tr_head"    loc[2].c=2; loc[2].k=2
+ 20  1:    "qs_tail" -> "qs_next"    loc[1].tl=0
+ 21  1:    "qs_next" -> "qs_link"
+ 22  2:    "tr_head" -> "tr_tail"    loc[2].h=0; loc[2].msg=NULL
+ 23  1:    "qs_link" -> "qs_swing"   vst[102]="in"; nxt[2][0]=102; nxt[2][102]=NULL
+ 24  1:   "qs_swing" -> "us_sent"    tail[2]=102; loc[1].tl=NULL
+ 25  1:    "us_sent" -> "no_count"   loc[1].l=<<2, "R">>
+ 26  2:    "tr_tail" -> "tr_next"    loc[2].tl=102
+ 27  2:    "tr_next" -> "tr_take"    loc[2].n=102
+ 28  2:    "tr_take" -> "sl_got"     head[2]=102; ret={<<1, 0>>, <<2, 0>>}; vst[102]="out"; loc[2].h=NULL; loc[2].tl=NULL; loc[2].n=NULL; loc[2].msg=102; loc[2].got={101, 102}

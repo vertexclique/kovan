@@ -23,15 +23,15 @@
 
 extern crate alloc;
 
-use crate::MaybeSend;
-use crate::sync::spin_hint;
 use crate::sync::{AtomicBool, AtomicUsize};
+use crate::sync::{Latch, spin_hint};
+use crate::{MaybeSend, Resize};
 use core::borrow::Borrow;
 use core::hash::{BuildHasher, Hash};
 use core::sync::atomic::Ordering;
 use displace::{InsertResult, Pending};
 use foldhash::fast::FixedState;
-use kovan::{Atomic, CachePadded, alloc_node, drop_node, pin, retire_node};
+use kovan::{Atomic, CachePadded, alloc_node, pin, retire_node};
 use table::{HOP_MASK, HomeGuard, Table, Word, hop_bits};
 
 pub use iter::{HopscotchIntoIter, HopscotchIter, HopscotchKeys, HopscotchValues};
@@ -75,6 +75,16 @@ const MIN_CAPACITY: usize = 64;
 const MAX_PROBE_DISTANCE: usize = 512;
 
 /// A concurrent, lock-free hash map based on Hopscotch Hashing.
+///
+/// # Keys of one hash
+///
+/// A key lives within 32 buckets of the bucket its hash names, so the map
+/// holds at most 32 keys that share one full 64-bit hash. An insert of a 33rd
+/// doubles the table until memory runs out, and does not return. A hasher that
+/// spreads its keys does not get there by chance. Where keys come from
+/// outside the program, give the map a hasher seeded at random
+/// ([`with_hasher`](Self::with_hasher)): the built-in one has a fixed seed.
+/// Or use [`HashMap`](crate::HashMap), whose chains have no such limit.
 pub struct HopscotchMap<K: 'static, V: 'static, S = FixedState> {
     table: Atomic<Table<K, V>>,
     /// The entries in the map, on a cache line of its own: every write that links or unlinks an
@@ -139,6 +149,10 @@ impl<K: 'static, V: 'static, S> HopscotchMap<K, V, S> {
     }
 
     /// Creates a new `HopscotchMap` with the specified capacity and hasher.
+    ///
+    /// # Panics
+    ///
+    /// When `capacity` is above the largest power of two a `usize` holds.
     pub fn with_capacity_and_hasher(capacity: usize, hasher: S) -> Self {
         let table = Table::new(capacity);
         Self {
@@ -174,7 +188,6 @@ impl<K: 'static, V: 'static, S> HopscotchMap<K, V, S> {
 
 // Construction with the built-in hasher never hashes either: the struct's own `'static` only,
 // as std's `HashMap::new`/`with_capacity` carry no bound.
-#[cfg(feature = "std")]
 impl<K: 'static, V: 'static> HopscotchMap<K, V, FixedState> {
     /// Creates a new `HopscotchMap` with default capacity and hasher.
     pub fn new() -> Self {
@@ -182,6 +195,10 @@ impl<K: 'static, V: 'static> HopscotchMap<K, V, FixedState> {
     }
 
     /// Creates a new `HopscotchMap` with the specified capacity and default hasher.
+    ///
+    /// # Panics
+    ///
+    /// When `capacity` is above the largest power of two a `usize` holds.
     pub fn with_capacity(capacity: usize) -> Self {
         Self::with_capacity_and_hasher(capacity, FixedState::default())
     }
@@ -229,6 +246,9 @@ where
     ///
     /// Linearizable at the write under the key's home guard; the answer is
     /// exactly the value that write replaced.
+    ///
+    /// At most 32 keys may share one full hash ("Keys of one hash" on
+    /// [`HopscotchMap`]), for this and every other call that adds a key.
     pub fn insert(&self, key: K, value: V) -> Option<V> {
         let hash = self.hasher.hash_one(&key);
         match self.insert_impl(hash, key, value, false, |_| ()) {
@@ -273,16 +293,16 @@ where
 
     /// Count in an entry this call linked, before its home guard is released: concurrent removes
     /// cannot decrement the count below the true entry count, and a clear (which resets the count
-    /// while it holds every home guard) never sees the entry without its count. The capacity to
-    /// grow the table to when it is more than three quarters full.
+    /// while it holds every home guard) never sees the entry without its count. The growth
+    /// to ask for when the table is more than three quarters full.
     #[inline(always)]
-    fn count_in(&self, table: &Table<K, V>) -> Option<usize> {
+    fn count_in(&self, table: &Table<K, V>) -> Option<Resize> {
         let count = self.count.fetch_add(1, Ordering::Relaxed) + 1;
-        overfull(count, table.capacity).then_some(table.capacity * 2)
+        overfull(count, table.capacity).then_some(Resize::grow(table.capacity))
     }
 
     /// Unlink the entry in the slot `offset` past the home `home` holds, and count it out before
-    /// the guard is released: the capacity to shrink the table to when the count it leaves is
+    /// the guard is released: the shrink to ask for when the count it leaves is
     /// below the table's [`shrink_at`](Table::shrink_at). The caller retires the entry once it
     /// released the guard.
     #[inline(always)]
@@ -291,7 +311,7 @@ where
         table: &Table<K, V>,
         home: &mut HomeGuard<'_>,
         offset: usize,
-    ) -> Option<usize> {
+    ) -> Option<Resize> {
         // A store, not a CAS: no other thread writes an occupied slot of a home whose guard this
         // call holds. Release: a reader that acquires the free slot sees everything this call
         // wrote before it.
@@ -310,7 +330,8 @@ where
         // One load and one compare: the quarter-full test and a failed shrink's threshold are
         // folded into the table's word. Read under this remove's home guard, which every write
         // of the word holds too (see `Table::shrink_at`).
-        (prev - 1 < table.shrink_at.load(Ordering::Relaxed)).then_some(table.capacity / 2)
+        (prev - 1 < table.shrink_at.load(Ordering::Relaxed))
+            .then_some(Resize::shrink(table.capacity))
     }
 
     /// The one write path of `insert`, `insert_if_absent` and `get_or_insert`: link the key's
@@ -372,19 +393,29 @@ where
                     // SAFETY: linked by this call under `guard`, which keeps it (and its table)
                     // from being freed even if a writer unlinks it now.
                     let answer = on_insert(unsafe { &(*entry).value });
-                    if let Some(capacity) = grow_to {
+                    if let Some(request) = grow_to {
                         drop(guard);
-                        self.try_resize(capacity);
+                        self.try_resize(request);
                     }
                     return Outcome::Linked(answer);
                 }
-                InsertResult::Replaced(old) => return Outcome::Replaced(old),
-                InsertResult::Exists(existing) => return Outcome::Present(existing),
+                InsertResult::Replaced(old, replaced) => {
+                    // SAFETY: unlinked by `try_insert` under the home guard, which is given
+                    // back, so no other thread unlinks or retires it; a reader that loaded it
+                    // holds a guard that keeps it alive.
+                    unsafe { retire_node(replaced) };
+                    return Outcome::Replaced(old);
+                }
+                // The key and value that were not used are dropped here, after the home guard.
+                InsertResult::Exists(existing, _unused) => return Outcome::Present(existing),
                 InsertResult::NeedResize(back) => {
+                    // vertexia: a 33rd key of one full hash finds its home full at every
+                    // size, so this doubles without end (stated on the type); an overflow
+                    // list for a full home lifts it, if it costs the other paths nothing.
                     pending = back;
-                    let current_capacity = table.capacity;
+                    let request = Resize::grow(table.capacity);
                     drop(guard);
-                    self.try_resize(current_capacity * 2);
+                    self.try_resize(request);
                 }
                 InsertResult::Retry(back) => {
                     pending = back;
@@ -485,6 +516,7 @@ where
         {
             spin_hint();
         }
+        let latch = Latch(&self.resizing);
 
         let guard = pin();
         let table_ptr = self.table.load(Ordering::Acquire, &guard);
@@ -511,9 +543,14 @@ where
                 unsafe { retire_node(word.ptr()) };
             }
 
-            if i < table.capacity {
+            // The hop bits of the home whose last slot this was: a home's
+            // entries sit in its own slot and the 31 after it, and a lookup
+            // finds a key through them until the key's slot is emptied. One
+            // compare: for a slot before the 32nd the difference wraps.
+            let home = i.wrapping_sub(NEIGHBORHOOD_SIZE - 1);
+            if home < table.capacity {
                 // Keeps the guard (held by this clear) and the move stamp.
-                let b = table.get_bucket(i);
+                let b = table.get_bucket(home);
                 b.control.fetch_and(!HOP_MASK, Ordering::Release);
             }
         }
@@ -525,7 +562,7 @@ where
             .shrink_at
             .store(shrink_at(table.capacity), Ordering::Relaxed);
         Self::release_writers(table);
-        self.resizing.store(false, Ordering::Release);
+        drop(latch);
     }
 
     /// Returns `true` if the key is present.
@@ -554,16 +591,12 @@ impl<K, V, S> Drop for HopscotchMap<K, V, S> {
     fn drop(&mut self) {
         // SAFETY: `drop(&mut self)` guarantees exclusive ownership - no concurrent
         // readers can exist. The Table's destructor frees the remaining entries.
-        let guard = pin();
-        let table_ptr = self.table.load(Ordering::Acquire, &guard);
-
+        // SAFETY: the map's own table, reached by nobody else.
         unsafe {
-            drop_node(table_ptr.as_raw());
+            kovan::drop_node(self.table.load_mut());
         }
 
-        // Flush nodes previously retired by concurrent operations (insert/remove/resize)
-        // to prevent use-after-free during process teardown.
-        drop(guard);
+        // Submit what this thread retired (its batch), if anything.
         kovan::flush_pending();
     }
 }

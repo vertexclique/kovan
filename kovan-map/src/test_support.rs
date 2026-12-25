@@ -54,3 +54,46 @@ pub(crate) fn stalled<T>(arrived: SyncSender<()>, go: Receiver<()>, then: T) -> 
         then
     }
 }
+
+/// Every thread ID in use, for what the private methods of a map do on a thread that has none.
+/// The integration tests use kovan's harness (`kovan/tests/support/no_id.rs`), which needs the
+/// standard prelude, so a `no_std` library's own tests cannot include it.
+#[cfg(all(not(miri), not(feature = "shuttle")))]
+pub(crate) mod no_id {
+    use std::process::Command;
+    use std::string::String;
+
+    /// Set in the process a case runs in.
+    const CHILD: &str = "KOVAN_NO_ID_CHILD";
+
+    /// Claims an ID for this thread, then gives out every other one for good: a thread whose
+    /// guard is never dropped keeps its ID, and the first pin that finds none panics.
+    pub(crate) fn use_up_thread_ids() {
+        drop(kovan::pin());
+        let used_up = (0..=65_536).any(|_| {
+            std::thread::spawn(|| core::mem::forget(kovan::pin()))
+                .join()
+                .is_err()
+        });
+        assert!(used_up, "a pin still finds a thread ID");
+    }
+
+    /// Whether this process is the one a case runs in.
+    pub(crate) fn is_child() -> bool {
+        std::env::var_os(CHILD).is_some()
+    }
+
+    /// Runs the ignored test `case` in a process of its own, as the IDs handed out stay so.
+    pub(crate) fn in_a_process_of_its_own(case: &str) {
+        let out = Command::new(std::env::current_exe().expect("the test's own path"))
+            .args(["--exact", case, "--ignored"])
+            .env(CHILD, "1")
+            .output()
+            .expect("the process of the case did not start");
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            out.status.success() && stdout.contains("1 passed"),
+            "the case failed: {stdout}"
+        );
+    }
+}

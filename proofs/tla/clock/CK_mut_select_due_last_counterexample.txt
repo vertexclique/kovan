@@ -1,0 +1,975 @@
+Error: Invariant NoLostWakeup is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"idle", "idle">>
+/\ wkr = <<1, 1>>
+/\ due = 1
+/\ ip = <<1, 1>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 2: <Start line 379, col 5 to line 389, col 54 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "first",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"sl_take", "idle">>
+/\ wkr = <<1, 1>>
+/\ due = 1
+/\ ip = <<2, 1>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 3: <SelTake line 317, col 15 to line 317, col 81 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"tk_load", "idle">>
+/\ wkr = <<1, 1>>
+/\ due = 1
+/\ ip = <<2, 1>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 4: <TakeLoad line 135, col 5 to line 139, col 32 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 1,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"tk_now", "idle">>
+/\ wkr = <<1, 1>>
+/\ due = 1
+/\ ip = <<2, 1>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 5: <TakeNow line 144, col 5 to line 148, col 32 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"sl_took", "idle">>
+/\ wkr = <<1, 1>>
+/\ due = 1
+/\ ip = <<2, 1>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 6: <Took line 204, col 5 to line 206, col 32 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"sl_disc", "idle">>
+/\ wkr = <<1, 1>>
+/\ due = 1
+/\ ip = <<2, 1>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 7: <DiscLoad line 181, col 5 to line 183, col 41 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"sl_disc_due", "idle">>
+/\ wkr = <<1, 1>>
+/\ due = 1
+/\ ip = <<2, 1>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 8: <IsDue line 187, col 5 to line 191, col 32 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 1,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"sl_disc_now", "idle">>
+/\ wkr = <<1, 1>>
+/\ due = 1
+/\ ip = <<2, 1>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 9: <IsDueNow line 194, col 5 to line 197, col 32 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"sl_reg", "idle">>
+/\ wkr = <<1, 1>>
+/\ due = 1
+/\ ip = <<2, 1>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 10: <DiscLoad line 181, col 5 to line 183, col 41 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"sl_reg_due", "idle">>
+/\ wkr = <<1, 1>>
+/\ due = 1
+/\ ip = <<2, 1>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 11: <IsDue line 187, col 5 to line 191, col 32 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 1,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"sl_reg_now", "idle">>
+/\ wkr = <<1, 1>>
+/\ due = 1
+/\ ip = <<2, 1>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 12: <IsDueNow line 194, col 5 to line 197, col 32 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"sl_live", "idle">>
+/\ wkr = <<1, 1>>
+/\ due = 1
+/\ ip = <<2, 1>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 13: <SelReg line 333, col 8 to line 335, col 35 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> TRUE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"sl_keep", "idle">>
+/\ wkr = <<1, 1>>
+/\ due = 1
+/\ ip = <<2, 1>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 14: <SelKeep line 338, col 5 to line 341, col 32 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> TRUE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"sl_empty", "idle">>
+/\ wkr = <<1, 1>>
+/\ due = 1
+/\ ip = <<2, 1>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 15: <IsDue line 187, col 5 to line 191, col 32 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 1,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> TRUE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"sl_empty_now", "idle">>
+/\ wkr = <<1, 1>>
+/\ due = 1
+/\ ip = <<2, 1>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 16: <IsDueNow line 194, col 5 to line 197, col 32 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> TRUE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"sl_disc2", "idle">>
+/\ wkr = <<1, 1>>
+/\ due = 1
+/\ ip = <<2, 1>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 17: <Tick line 416, col 9 to line 417, col 75 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> TRUE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 1
+/\ pc = <<"sl_disc2", "idle">>
+/\ wkr = <<1, 1>>
+/\ due = 1
+/\ ip = <<2, 1>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 18: <DiscLoad line 181, col 5 to line 183, col 41 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> TRUE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 1
+/\ pc = <<"sl_disc2_due", "idle">>
+/\ wkr = <<1, 1>>
+/\ due = 1
+/\ ip = <<2, 1>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 19: <Start line 379, col 5 to line 389, col 54 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> TRUE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "try",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "first",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 1
+/\ pc = <<"sl_disc2_due", "tk_load">>
+/\ wkr = <<1, 1>>
+/\ due = 1
+/\ ip = <<2, 2>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 20: <TakeLoad line 135, col 5 to line 139, col 32 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> TRUE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "try",
+     deadline |-> 0,
+     d |-> 1,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "first",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 1
+/\ pc = <<"sl_disc2_due", "tk_now">>
+/\ wkr = <<1, 1>>
+/\ due = 1
+/\ ip = <<2, 2>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 21: <TakeNow line 144, col 5 to line 148, col 32 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> TRUE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "try",
+     deadline |-> 0,
+     d |-> 1,
+     n |-> 1,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "first",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 1
+/\ pc = <<"sl_disc2_due", "tk_swap">>
+/\ wkr = <<1, 1>>
+/\ due = 1
+/\ ip = <<2, 2>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 22: <TakeSwap line 154, col 5 to line 172, col 50 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> TRUE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "try",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "first",
+     res |-> "none",
+     msg |-> 1 ] >>
+/\ now = 1
+/\ pc = <<"sl_disc2_due", "first">>
+/\ wkr = <<1, 1>>
+/\ due = 1000
+/\ ip = <<2, 2>>
+/\ given = {1}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 23: <IsDue line 187, col 5 to line 191, col 32 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> TRUE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "try",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "first",
+     res |-> "none",
+     msg |-> 1 ] >>
+/\ now = 1
+/\ pc = <<"sl_quit", "first">>
+/\ wkr = <<1, 1>>
+/\ due = 1000
+/\ ip = <<2, 2>>
+/\ given = {1}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 24: <SelQuit line 356, col 5 to line 365, col 32 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "try",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "first",
+     res |-> "none",
+     msg |-> 1 ] >>
+/\ now = 1
+/\ pc = <<"sl_due", "first">>
+/\ wkr = <<1, 1>>
+/\ due = 1000
+/\ ip = <<2, 2>>
+/\ given = {1}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 25: <SelDue line 368, col 5 to line 372, col 32 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "try",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "first",
+     res |-> "none",
+     msg |-> 1 ] >>
+/\ now = 1
+/\ pc = <<"wt_sleep", "first">>
+/\ wkr = <<1, 1>>
+/\ due = 1000
+/\ ip = <<2, 2>>
+/\ given = {1}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 26: <First line 392, col 5 to line 396, col 32 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "try",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "first",
+     res |-> "msg",
+     msg |-> 1 ] >>
+/\ now = 1
+/\ pc = <<"wt_sleep", "op_end">>
+/\ wkr = <<1, 1>>
+/\ due = 1000
+/\ ip = <<2, 2>>
+/\ given = {1}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+State 27: <Finish line 399, col 5 to line 402, col 32 of module Clock>
+/\ xp = <<0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "select",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "sl_took",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 1
+/\ pc = <<"wt_sleep", "idle">>
+/\ wkr = <<1, 1>>
+/\ due = 1000
+/\ ip = <<2, 2>>
+/\ given = {1}
+/\ wok = <<FALSE, FALSE>>
+/\ err = {}
+
+1169 states generated, 591 distinct states found, 7 states left on queue.

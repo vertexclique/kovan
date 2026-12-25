@@ -3,6 +3,10 @@
 //! many threads, and after a thread's exit, leave the bytes held at a quiet
 //! point where they were.
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 #[path = "../../kovan/tests/support/steady_memory.rs"]
 mod steady_memory;
 #[path = "../../kovan/tests/support/thread_exit.rs"]

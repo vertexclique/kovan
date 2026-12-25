@@ -36,8 +36,8 @@ clippy:
 # Lint kovan and kovan-map built without the standard library, warnings as errors (CI: test.yml, clippy)
 [group("lint")]
 clippy-no-std:
-    RUSTFLAGS="{{ cmpxchg }}" cargo clippy -p kovan --no-default-features --lib -- -D warnings
-    RUSTFLAGS="{{ cmpxchg }}" cargo clippy -p kovan-map --no-default-features --lib -- -D warnings
+    RUSTFLAGS="{{ cmpxchg }}" cargo clippy -p kovan --no-default-features --features no-std --lib -- -D warnings
+    RUSTFLAGS="{{ cmpxchg }}" cargo clippy -p kovan-map --no-default-features --features no-std --lib -- -D warnings
 
 # Build the API documentation with and without `recycle`, failing on any warning such as a broken link (CI: test.yml, doc)
 [group("lint")]
@@ -117,14 +117,49 @@ shuttle-target crate target:
 miri:
     MIRIFLAGS="-Zmiri-disable-isolation -Zmiri-permissive-provenance -Zmiri-ignore-leaks -Zmiri-tree-borrows" RUSTFLAGS="{{ cmpxchg }}" RUSTUP_TOOLCHAIN=nightly bash .github/workflows/miri.sh
 
+# Count the instructions and allocations the first use of kovan takes, under callgrind, against first-use-budget.txt; needs valgrind (CI: test.yml, first-use)
+[group("test")]
+first-use:
+    RUSTFLAGS="{{ cmpxchg }}" bash .github/workflows/first-use.sh
+
+# Build the crates for targets without the standard library and run their tests through the std-free paths; needs the targets x86_64-unknown-none and thumbv7em-none-eabihf (CI: test.yml, no-std)
+[group("test")]
+no-std:
+    RUSTFLAGS="{{ cmpxchg }}" bash .github/workflows/no-std.sh
+
+# Check every crate's properties on generated inputs (pbt/ephyra): format, lint, then the properties over the global allocator and over `recycle` (CI: test.yml, pbt)
+[group("test")]
+pbt:
+    cd pbt/ephyra && cargo fmt -- --check
+    cd pbt/ephyra && RUSTFLAGS="{{ cmpxchg }}" cargo clippy --all-targets --features recycle -- -D warnings
+    cd pbt/ephyra && RUSTFLAGS="{{ cmpxchg }}" cargo test --release
+    cd pbt/ephyra && RUSTFLAGS="{{ cmpxchg }}" cargo test --release --features recycle
+
+# Check the same properties with kovan's `nightly` feature (CI: test.yml, pbt)
+[group("test")]
+pbt-nightly:
+    cd pbt/ephyra && RUSTFLAGS="{{ cmpxchg }}" cargo +nightly test --release --features nightly
+
+# Check the same properties at 32 bits, on Linux with gcc-multilib (CI: test.yml, pbt)
+[group("test")]
+pbt-32:
+    cd pbt/ephyra && RUSTFLAGS="" cargo test --release --target i686-unknown-linux-gnu
+    cd pbt/ephyra && RUSTFLAGS="" cargo test --release --features recycle --target i686-unknown-linux-gnu
+
+# Check the same properties under AddressSanitizer, with the nightly compiler (CI: test.yml, pbt-asan)
+[group("test")]
+pbt-asan:
+    cd pbt/ephyra && RUSTFLAGS="{{ cmpxchg }} -Zsanitizer=address" cargo +nightly test --release --target x86_64-unknown-linux-gnu
+    cd pbt/ephyra && RUSTFLAGS="{{ cmpxchg }} -Zsanitizer=address" cargo +nightly test --release --features recycle --target x86_64-unknown-linux-gnu
+
 # ---------------------------------------------------------------- wasm and 32-bit
 
 # Build every crate for both wasm targets, and kovan and kovan-map without the standard library (CI: wasm.yml)
 [group("wasm")]
 wasm-build:
     cargo build --workspace --target wasm32-unknown-unknown
-    cargo build -p kovan --target wasm32-unknown-unknown --no-default-features
-    cargo build -p kovan-map --target wasm32-unknown-unknown --no-default-features
+    cargo build -p kovan --target wasm32-unknown-unknown --no-default-features --features no-std
+    cargo build -p kovan-map --target wasm32-unknown-unknown --no-default-features --features no-std
     cargo build --workspace --target wasm32-wasip1
 
 # Lint every library for both wasm targets, warnings as errors (CI: wasm.yml)
@@ -188,17 +223,17 @@ bench-ab *args:
 
 # ---------------------------------------------------------------- proofs
 
-# Model-check one TLA+ family (reclaim, chained, hopscotch, segqueue, magazine, slab, atom, stm, mvcc, channel, waitslots), all its configurations or the ones named
+# Model-check one TLA+ family (reclaim, firstuse, chained, hopscotch, segqueue, arrayqueue, disruptor, magazine, slab, atom, stm, mvcc, channel, waitslots, ordering), all its configurations or the ones named
 [group("proofs")]
 tla family *configs:
     bash proofs/tla/run_tlc.sh {{ family }} {{ configs }}
 
-# Refresh proofs/tla/ci-seconds.txt, the seconds each configuration took on a CI runner, from a TLA+ run (the latest on master by default); CI's shares are dealt by them
+# Refresh proofs/tla/ci-seconds.txt, the seconds each configuration took on a CI runner, from TLA+ runs (the latest on master by default; the longest time of each configuration when several are given); CI's shares are dealt by them
 [group("proofs")]
 tla-ci-seconds *run:
     bash tools/tla-ci-seconds.sh {{ run }}
 
-# Model-check every TLA+ family in 16 shares at once, one worker each at the lowest priority, within an hour (CI: tla.yml, the same 16 shares within an hour); rewrites every tlc-run.txt
+# Model-check every TLA+ family in 16 shares at once, one worker each at the lowest priority, within an hour (CI: tla.yml, 24 shares, each within an hour); rewrites every tlc-run.txt
 [group("proofs")]
 tla-all:
     bash proofs/tla/run_tlc.sh local
@@ -230,4 +265,4 @@ proofs: tla-all lean-check-sorry lean lean-check-axioms
 # ---------------------------------------------------------------- all of CI
 
 # Run what CI runs, one job after another, on this machine; miri last, since it cleans the build directory (hours)
-ci: fmt-check clippy clippy-no-std build test-release bench-build test test-nightly shuttle semver wasm-build wasm-clippy wasm-test-all test-i686 width-check tla-all lean-check-sorry lean lean-check-axioms miri
+ci: fmt-check clippy clippy-no-std build test-release bench-build test test-nightly shuttle first-use no-std pbt pbt-nightly pbt-32 pbt-asan semver wasm-build wasm-clippy wasm-test-all test-i686 width-check tla-all lean-check-sorry lean lean-check-axioms miri

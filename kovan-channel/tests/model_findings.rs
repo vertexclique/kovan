@@ -5,6 +5,13 @@
 //! disconnected. (The windows inside one blocking call are in
 //! `tests/shuttle_channel.rs`.)
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "support/clock.rs"]
+mod clock;
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 use kovan_channel::signal::Signal;
 use kovan_channel::{bounded, select, unbounded};
 use std::future::Future;

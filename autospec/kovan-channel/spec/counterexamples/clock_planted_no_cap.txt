@@ -1,0 +1,8 @@
+Invariant TypeOK is violated
+  1  init
+  2  1:       "idle" -> "tk_load"    loc[1].op="try"; loc[1].ret="first"
+  3  1:    "tk_load" -> "tk_now"     loc[1].d=2
+  4  -: now=1
+  5  -: now=2
+  6  1:     "tk_now" -> "tk_swap"    loc[1].n=2
+  7  1:    "tk_swap" -> "first"      loc[1].d=0; loc[1].n=0; loc[1].msg=2; due=1002; given={2}

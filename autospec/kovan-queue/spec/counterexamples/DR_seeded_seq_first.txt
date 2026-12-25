@@ -1,0 +1,27 @@
+Invariant NoSlotRace is violated
+  1  init
+  2  p1:      idle -> pn_claim
+  3  p1:  pn_claim -> pn_list   claim=0
+  4  c1:  ws_alert -> ws_cursor
+  5  c2:  ws_alert -> ws_cursor
+  6  p1:   pn_list -> pn_gate
+  7  p1:   pn_gate -> pn_gate   k:=2; min:=-1
+  8  p1:   pn_gate -> pn_write  k:=1; min:=1000
+  9  p1:  pn_write -> pn_pub    slot[0]=0
+ 10  p1:    pn_pub -> idle      cursor=0; published={0}
+ 11  p1:      idle -> pn_claim
+ 12  p1:  pn_claim -> pn_list   claim=1; seq:=1
+ 13  p1:   pn_list -> pn_gate
+ 14  p1:   pn_gate -> pn_gate   k:=2; min:=-1
+ 15  p1:   pn_gate -> pn_write  k:=1; min:=1000
+ 16  c1: ws_cursor -> cr_set
+ 17  p1:  pn_write -> pn_pub    slot[1]=1
+ 18  p1:    pn_pub -> idle      cursor=1; published={0, 1}
+ 19  p1:      idle -> pn_claim
+ 20  p1:  pn_claim -> pn_list   claim=2; seq:=2
+ 21  p1:   pn_list -> pn_gate
+ 22  c1:    cr_set -> cr_read   cseq[c1]=0
+ 23  p1:   pn_gate -> pn_gate   k:=2; min:=0
+ 24  c2: ws_cursor -> cr_set    a:=1
+ 25  c2:    cr_set -> cr_read   cseq[c2]=1
+ 26  p1:   pn_gate -> pn_write  k:=1; min:=1000

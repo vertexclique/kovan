@@ -21,14 +21,17 @@ claims a tid, as a first pin does, when its own batch holds a value, and otherwi
 at once, claiming nothing. The exit of a thread with no tid whose batch holds a value claims a
 tid and runs the exit every thread runs. Before 0.2.4 a batch the submission could not place was
 kept (merged back, or parked on the tid for a later flush to adopt); now it is padded and placed.
+When every tid is in use the claim finds none: a pin then fails, and a flush and the exit place
+the batch all the same, without a tid.
 
 This file proves:
 
 1. exactly when `flush()` and the exit each return at once, claim a tid, or run with the tid
    the thread has (`flush_returns_iff`, `flush_claims_iff`, `exit_returns_iff`, ...);
 2. over any sequence of retires, flushes, pins and an exit on one thread, with any outcome for
-   every retire's submission and any values the destructors retire during a flush or the exit,
-   every value the thread retired is submitted once it has exited (`leak_free`,
+   every claim of a tid and every retire's submission, and any values the destructors retire
+   during a flush or the exit, every value the thread retired is submitted once it has exited
+   (`leak_free`,
    `retired_is_kept`), a flush made before the exit leaves the batch empty
    (`flush_leaves_nothing`) and so does the exit (`exit_empties`); with the exit as it was
    before 0.2.1, a thread that retires one value and exits keeps it nowhere (`old_exit_loses`);
@@ -43,7 +46,10 @@ other threads, so it is a free choice made with each retire at a batch boundary;
 an exit's placement is padded and always places (`Leave.lean`). A placed batch counts its
 values as submitted, whether they then wait in slots or are freed at once. The destructors a
 flush or an exit runs are given as the values they retire. The runs are calls made outside any
-reclamation (`in_reclaim` false) and before the exit has run.
+reclamation (`in_reclaim` false) and before the exit has run. Guards are not modelled: the exit
+here is the one a thread runs with no guard of it live. An exit that finds a guard live submits
+the batch as a flush does, keeps the tid, and is run by the drop of the last guard: the TLA+
+model checks that part.
 -/
 
 namespace Kovan.FlushExit
@@ -54,7 +60,8 @@ namespace Kovan.FlushExit
 inductive Start where
   /-- It returns at once and does nothing. -/
   | returns
-  /-- It claims a tid first (`alloc_tid`, the claim a first pin makes), then runs. -/
+  /-- It claims a tid first (`try_tid`, the claim a first pin makes), then runs: with that tid,
+  or without one when every tid is in use. -/
   | claims
   /-- It runs with the tid the thread already has. -/
   | runs
@@ -76,9 +83,9 @@ def flushStart (hasTid batchEmpty exitPending inReclaim : Bool) : Start :=
   else if !hasTid then .claims
   else .runs
 
-/-- The start of `Handle::cleanup`, the exit: with no tid and a value in its batch it claims a
-tid (`claim_tid`), then it runs if the thread has a tid; a thread with no tid and an empty
-batch has nothing to leave, and returns.
+/-- The start of `Handle::cleanup`, the exit, with no guard of the thread live: with no tid and a
+value in its batch it claims a tid (`exit_no_id`), then it runs, with that tid or without one; a
+thread with no tid and an empty batch has nothing to leave, and returns.
 Examples: `exitStart false true = .returns`; `exitStart false false = .claims`. -/
 def exitStart (hasTid batchEmpty : Bool) : Start :=
   if !hasTid && batchEmpty then .returns
@@ -145,14 +152,17 @@ theorem exit_runs_iff (hasTid batchEmpty : Bool) :
 * `retire v boundary placed`: `retire` of the value `v`; at a batch boundary (`boundary`,
   every 64th retire in the code) the retire submits the batch, and `placed` says whether
   `try_retire` could place it (a retire's placement is not padded), a choice left free;
-* `flush dtor`: `flush()`, called outside any reclamation; `dtor` are the values the
-  destructors it runs retire, which its loop places too;
-* `pin`: an outermost `pin()`, which claims a tid when the thread has none;
-* `exit dtor`: the thread's exit, `dtor` as for a flush. -/
+* `flush dtor free`: `flush()`, called outside any reclamation; `dtor` are the values the
+  destructors it runs retire, which its loop places too; `free` says whether a claim would find
+  a tid (either way is allowed);
+* `pin free`: an outermost `pin()`, which claims a tid when the thread has none (`free` as for a
+  flush: with no tid free it fails, and the thread goes on without one);
+* `exit dtor`: the thread's exit, `dtor` as for a flush. Its claim needs no `free`: found or
+  not, it places the same values and ends with no tid. -/
 inductive Op where
   | retire (v : Nat) (boundary placed : Bool)
-  | flush (dtor : List Nat)
-  | pin
+  | flush (dtor : List Nat) (free : Bool)
+  | pin (free : Bool)
   | exit (dtor : List Nat)
 
 /-- What the model keeps of the thread.
@@ -204,26 +214,26 @@ def placeOld (placed : Bool) (batch submitted : List Nat) : List Nat × List Nat
   submit placed batch submitted
 
 /-- A flush, called outside any reclamation before the exit: it starts by `flushStart`. Unless
-it returns at once, the thread holds a tid from then on (the one it had, or the one it claims)
-and the loop places its batch and what the destructors retire. Nothing happens once it has
-exited. Example: from `init` with `[3]` retired, a flush submits `[3]`. -/
-def flushStep (s : St) (dtor : List Nat) : St :=
+it returns at once, the thread holds from then on the tid it had, or the one it claims if one is
+`free`, and the loop places its batch and what the destructors retire either way. Nothing happens
+once it has exited. Example: from `init` with `[3]` retired, a flush submits `[3]`. -/
+def flushStep (s : St) (dtor : List Nat) (free : Bool) : St :=
   if s.exited then s
   else if flushStart s.hasTid s.batch.isEmpty true false = .returns then s
   else
-    { s with hasTid := true,
+    { s with hasTid := s.hasTid || free,
              batch := (placeAll s.batch dtor s.submitted).1,
              submitted := (placeAll s.batch dtor s.submitted).2,
              owned := dtor ++ s.owned }
 
-/-- An outermost pin: it claims a tid if the thread has none. Nothing happens once the thread
-has exited. -/
-def pinStep (s : St) : St :=
-  if s.exited then s else { s with hasTid := true }
+/-- An outermost pin: it claims a tid if the thread has none and one is `free`. Nothing happens
+once the thread has exited. -/
+def pinStep (s : St) (free : Bool) : St :=
+  if s.exited then s else { s with hasTid := s.hasTid || free }
 
 /-- The exit, starting by the rule `exitRule` (`exitStart` now, `exitStartOld` before 0.2.1).
 Unless it returns at once, its loop places the batch and what the destructors retire, and the
-thread releases its tid; either way the thread has exited.
+thread releases its tid, if it had or could claim one; either way the thread has exited.
 Example: with `exitStart`, a thread with no tid and `[7]` in its batch submits `[7]`. -/
 def exitStep (exitRule : Bool → Bool → Start) (s : St) (dtor : List Nat) : St :=
   if s.exited then s
@@ -236,8 +246,8 @@ def exitStep (exitRule : Bool → Bool → Start) (s : St) (dtor : List Nat) : S
 /-- What one operation does, the exit starting by the rule `exitRule`. -/
 def step (exitRule : Bool → Bool → Start) (s : St) : Op → St
   | .retire v boundary placed => retireStep s v boundary placed
-  | .flush dtor => flushStep s dtor
-  | .pin => pinStep s
+  | .flush dtor free => flushStep s dtor free
+  | .pin free => pinStep s free
   | .exit dtor => exitStep exitRule s dtor
 
 /-- A run: the operations `ops`, one after another, from the state `s`. -/
@@ -320,8 +330,8 @@ theorem step_good (s : St) (op : Op) (h : Good s) : Good (step exitStart s op) :
       · rcases hk w hw with hb | hs
         · exact Or.inl (List.mem_cons_of_mem _ hb)
         · exact Or.inr hs
-  | flush dtor =>
-    show Good (flushStep s dtor)
+  | flush dtor free =>
+    show Good (flushStep s dtor free)
     unfold flushStep
     split
     · -- The thread has exited: nothing changes.
@@ -338,13 +348,13 @@ theorem step_good (s : St) (op : Op) (h : Good s) : Good (step exitStart s op) :
       · rcases hk w hw with hb | hs
         · exact Or.inr (placeAll_keeps _ _ _ _ (Or.inl hb))
         · exact Or.inr (placeAll_keeps _ _ _ _ (Or.inr (Or.inr hs)))
-  | pin =>
-    show Good (pinStep s)
+  | pin free =>
+    show Good (pinStep s free)
     unfold pinStep
     split
     · -- The thread has exited: nothing changes.
       exact ⟨hk, hx⟩
-    · -- A pin claims a tid; the values do not move.
+    · -- A pin claims a tid or finds none; the values do not move.
       exact ⟨hk, hx⟩
   | exit dtor =>
     show Good (exitStep exitStart s dtor)
@@ -378,8 +388,8 @@ theorem run_good (ops : List Op) (s : St) (h : Good s) : Good (run exitStart s o
     exact ih (step exitStart s op) (step_good s op h)
 
 /-- Leak freedom: once a thread has exited, every value it retired, over any run of retires,
-flushes, pins and its exit, with any outcome for every retire's submission and any values the
-destructors retired, is submitted. -/
+flushes, pins and its exit, with any outcome for every claim of a tid and every retire's
+submission, and any values the destructors retired, is submitted. -/
 theorem leak_free (ops : List Op) (hex : (run exitStart init ops).exited = true) (v : Nat)
     (hv : v ∈ (run exitStart init ops).owned) : v ∈ (run exitStart init ops).submitted := by
   -- The invariant holds at the end of the run.
@@ -403,16 +413,16 @@ theorem step_owned (e : Bool → Bool → Start) (s : St) (op : Op) (v : Nat)
     split
     · exact List.mem_cons_of_mem _ h
     · exact List.mem_cons_of_mem _ h
-  | flush dtor =>
-    show v ∈ (flushStep s dtor).owned
+  | flush dtor free =>
+    show v ∈ (flushStep s dtor free).owned
     unfold flushStep
     split
     · exact h
     split
     · exact h
     · exact List.mem_append_right _ h
-  | pin =>
-    show v ∈ (pinStep s).owned
+  | pin free =>
+    show v ∈ (pinStep s free).owned
     unfold pinStep
     split <;> exact h
   | exit dtor =>
@@ -453,10 +463,11 @@ theorem retired_is_kept (pre post : List Op) (v : Nat) (boundary placed : Bool)
   exact run_owned _ post _ v (retire_owned _ _ v boundary placed hpre)
 
 /-- A flush made before the exit leaves the batch empty, whatever the destructors it ran
-retired: it either placed everything or returned at once, and it returns at once only on a
-thread with no tid and an empty batch. `flush()` never returns holding a retired value. -/
-theorem flush_leaves_nothing (s : St) (dtor : List Nat) (hx : s.exited = false) :
-    (flushStep s dtor).batch = [] := by
+retired and whether or not it found a tid: it either placed everything or returned at once, and
+it returns at once only on a thread with no tid and an empty batch. `flush()` never returns
+holding a retired value. -/
+theorem flush_leaves_nothing (s : St) (dtor : List Nat) (free : Bool) (hx : s.exited = false) :
+    (flushStep s dtor free).batch = [] := by
   unfold flushStep
   simp only [hx, Bool.false_eq_true, ↓reduceIte]
   split

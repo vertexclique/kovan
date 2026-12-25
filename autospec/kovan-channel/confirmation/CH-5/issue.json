@@ -1,0 +1,32 @@
+{
+  "id": "CH-5",
+  "title": "A timeout made in place in a `select!` never fires",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "cause": "The macro writes an arm's channel expression at each of its uses, so an expression that makes a channel makes a new one each time.",
+  "trigger": "A select! arm whose channel expression makes a channel, as after(limit)",
+  "consequence": "A timeout arm written in place never fires and the select! waits for good; an expression with an effect has it several times a pass.",
+  "sites": [
+    "kovan-channel/src/select.rs:96",
+    "kovan-channel/src/select.rs:134-135",
+    "kovan-channel/src/select.rs:181"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "macro expansion: $rx is an expression repeated at every use"
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-channel/src/select.rs"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/tests/test_bug5_select_evaluates_its_channels_again.rs",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt"
+  ]
+}

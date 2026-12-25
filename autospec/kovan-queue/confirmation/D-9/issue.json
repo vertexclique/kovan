@@ -1,0 +1,71 @@
+{
+  "id": "D-9",
+  "title": "With many producers, a consumer of the blocking wait strategy uses a whole processor while an event is written",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "The strategy waits for get_cursor, which for many producers is the highest claimed sequence; the barrier then finds nothing published and run asks again at once.",
+  "trigger": "multi_producer() with BlockingWaitStrategy, while an event is claimed and not yet published.",
+  "consequence": "Each waiting consumer uses one whole processor for that time. No event is lost, late or wrong.",
+  "sites": [
+    "kovan-queue/src/disruptor.rs:MultiProducerSequencer::get_cursor",
+    "kovan-queue/src/disruptor.rs:BlockingWaitStrategy::wait_for",
+    "kovan-queue/src/disruptor.rs:ProcessingSequenceBarrier::wait_for"
+  ],
+  "actions": [
+    "BlockFirst",
+    "BarrierCheck"
+  ],
+  "invariants": [
+    "BlockingSleeps"
+  ],
+  "premises": [
+    "The closure of publish takes time, or its thread is held up."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl Sequencer for MultiProducerSequencer {",
+      "end": "/// Strategy for waiting for a sequence to be available."
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl WaitStrategy for BlockingWaitStrategy {",
+      "end": "/// Coordination barrier for tracking dependencies."
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "/// Coordination barrier for tracking dependencies.",
+      "end": "/// Event Handler trait."
+    },
+    {
+      "root": "work",
+      "path": "spec/disruptor.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_disruptor.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_block_spins.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_block_sleeps.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_live_fixed_sleeps.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmation/D-9/investigation.md",
+    "repro/results/tally.txt",
+    "repro/tests/test_bug9_blocking_strategy_spins.rs",
+    "repro/tests/common/mod.rs",
+    "spec/counterexamples/DR_hunt_block_spins.txt"
+  ]
+}

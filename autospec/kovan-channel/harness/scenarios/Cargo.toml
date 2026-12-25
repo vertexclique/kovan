@@ -1,0 +1,9 @@
+[package]
+name = "kovan-channel-autospec-harness"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Scenarios that run an instrumented copy of kovan-channel and write its trace (autospec)."
+
+[dependencies]
+kovan-channel = { path = "../kovan-channel" }

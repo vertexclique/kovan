@@ -1,0 +1,89 @@
+{
+  "id": "D-1",
+  "title": "HashMap::get_or_insert clones the value of the node it linked while its guard may not protect that node",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "The walk of get_or_insert retires a node it unlinked. A retire that advances the epoch makes the thread's next allocation a node of the new epoch, and when the unlinked node was the last of its chain nothing is loaded through the guard before the new node is linked, so the guard still publishes the older epoch and does not cover the node whose value the call then clones.",
+  "trigger": "get_or_insert of an absent key on the chained map; its walk unlinks a deleted node at the end of the chain, and that retire advances the epoch (a thread's first retire does, and every 128th); while V::clone runs another thread removes the new key and what it retired is reclaimed.",
+  "consequence": "The value is dropped and its memory freed while V::clone reads it.",
+  "sites": [
+    "kovan-map/src/hashmap.rs:HashMap::claim",
+    "kovan-map/src/hashmap/walk.rs:HashMap::find"
+  ],
+  "actions": [
+    "FindRetire",
+    "Link",
+    "ReadOwn",
+    "UnlinkRetire"
+  ],
+  "invariants": [
+    "NoUnprotectedRead"
+  ],
+  "premises": [
+    "A guard covers a node whose birth epoch is no later than the epoch the guard's thread last published; a protected load publishes the current one, a retire and an allocation do not.",
+    "V::clone may take any length of time, and other threads may remove the key while it runs."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-map/src/hashmap.rs",
+      "start": "    fn claim<R>(&self, key: K, value: V, on_insert: impl FnOnce(&V) -> R) -> Claim<R, V> {",
+      "end": "    fn landed(&self, table: TableRef<K, V>, guard: Guard) {"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hashmap/walk.rs",
+      "start": "    pub(super) fn find<'g, Q>(",
+      "end": "    pub(super) fn cleanup<Q>(&self, hash: u64, key: &Q, guard: &Guard)"
+    },
+    {
+      "root": "source",
+      "path": "kovan/src/guard.rs",
+      "start": "    fn increment_era(&self, tid: usize) {",
+      "end": "    unsafe fn retire_with(&self, node_ptr: *mut RetiredNode, destructor: DestructorFn) {"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/chained_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/chained_write.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/chained_read.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/chained_table.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/MC_hunt_own_node.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/MC_hunt_own_node_still.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/MC_fix_own_node.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmation/D-1/investigation.md",
+    "repro/results/tally.txt",
+    "repro/tests/common/mod.rs",
+    "repro/tests/test_bug1_get_or_insert_reads_a_freed_node.rs",
+    "spec/counterexamples/chained-MC_hunt_own_node.txt"
+  ]
+}

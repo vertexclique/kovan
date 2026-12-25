@@ -51,6 +51,13 @@
 //!   pinned claims a thread ID first, as a first pin does, while its batch
 //!   holds values it retired.
 //!
+//! With every thread ID in use, a `pin()` on a thread that has none panics
+//! and leaves the thread as it was. A retire, a flush and a thread's exit
+//! then work without an ID: they place what the thread retired and leave the
+//! epoch where it is, since an advance helps the pending slow paths first,
+//! in slots only a thread with an ID has. What such a thread retires while
+//! another thread's section stays open is held until that section ends.
+//!
 //! Every walk of a slot list takes the list with one exchange first, so it
 //! is as long as the list was at that instant: one entry per batch
 //! submitted while the slot was eligible, since its previous walk. What
@@ -137,6 +144,61 @@
 //! for every crate of the build at once, so a library that turns it on turns it
 //! on for every kovan structure of the programs that depend on it, theirs too.
 //!
+//! # Without `std`
+//!
+//! kovan builds for targets that have no standard library: turn its default
+//! features off and its `no-std` feature on
+//! (`default-features = false, features = ["no-std"]`). It then needs an
+//! allocator (`alloc`) and atomics that compare and swap at pointer width,
+//! and nothing else of the target. `std` wins: with the default features off
+//! and no `no-std`, or with `std` turned on by any crate of the program,
+//! kovan is built with the standard library.
+//!
+//! What `std` gives kovan is a place for each thread's state and the moment
+//! a thread ends. Without it the program gives both:
+//!
+//! - one [`Local`] a thread, named once with [`local!`], or the
+//!   `single-thread` feature for a program that has one thread and then
+//!   needs no line at all;
+//! - a call of [`Local::exit`] before a thread ends.
+//!
+//! ```
+//! // One state for each task of the kernel, found by the task's number.
+//! static TASKS: [kovan::Local; 8] = [const { kovan::Local::new() }; 8];
+//! # fn task_number() -> usize { 0 }
+//! # fn task_yield() {}
+//!
+//! // SAFETY: a task keeps its number for its whole life, and no two tasks
+//! // share one.
+//! kovan::local!(unsafe &TASKS[task_number()], yield: task_yield);
+//!
+//! fn task_main() {
+//!     let cell = kovan::Atom::new(1_u32);
+//!     assert_eq!(*cell.load(), 1);
+//!     // Before the task ends:
+//!     kovan::Local::exit();
+//! }
+//! # task_main();
+//! ```
+//!
+//! With `std` the same lines build and name nothing, so a library can be
+//! written once for both. Every other item works as it does with `std`, with
+//! these differences:
+//!
+//! - A destructor that panics while kovan frees its value ends the program.
+//!   With `std` the panic is caught there and the other values are freed.
+//! - kovan reaches the thread's state through the expression of [`local!`]
+//!   at each call, which is a function call unless the program is linked
+//!   with link-time optimization. With `single-thread` it is one address.
+//! - The `recycle` feature is not available.
+//! - On a target without 64-bit atomics (most 32-bit microcontrollers)
+//!   [`AtomicU64`], [`AtomicI64`] and the 128-bit words come from
+//!   `portable-atomic`, which takes a lock for each operation: nothing is
+//!   lock-free there. Where tasks of different priority share one core, the
+//!   program turns on the feature of `portable-atomic` that fits it
+//!   (`critical-section` or `unsafe-assume-single-core`), or a task that
+//!   interrupts the holder of that lock waits for it for good.
+//!
 //! # Example
 //!
 //! ```rust
@@ -149,7 +211,11 @@
 //! ```
 
 #![warn(missing_docs)]
-#![cfg_attr(feature = "nightly", feature(thread_local))]
+#![cfg_attr(all(feature = "no-std", not(feature = "std"), not(test)), no_std)]
+#![cfg_attr(
+    all(feature = "nightly", any(feature = "std", not(feature = "no-std"))),
+    feature(thread_local)
+)]
 
 // The DCAS slot protocol stores (pointer, seqno) pairs in the two 64-bit
 // halves of a 128-bit word. On a 32-bit target the pointer half is merely
@@ -160,7 +226,7 @@
 // - x86_64 / aarch64 / s390x use the `native` WordPair, which mixes sub-word
 //   AtomicU64 accesses with a 128-bit compare-exchange over the same 16
 //   bytes. That is only coherent with genuine hardware DCAS, which
-//   `ASMRState::new` asserts via `AtomicU128::is_lock_free()`.
+//   `ASMRState::boxed` asserts via `AtomicU128::is_lock_free()`.
 // - Every other target (wasm32, i686, ...) uses the `fallback` WordPair,
 //   which routes *all* access through a single AtomicU128 and so stays
 //   coherent even when `portable-atomic` emulates that atomic with a lock.
@@ -170,6 +236,10 @@
 // lose the progress guarantee. See the platform-support table in README.md.
 
 extern crate alloc;
+// The std-free tests keep their threads' state in thread-locals of `std`
+// (`tests/support/local.rs`), which names this crate as a program does.
+#[cfg(test)]
+extern crate self as kovan;
 
 mod atom;
 mod atomic;
@@ -183,11 +253,15 @@ mod retired;
 mod slot;
 #[cfg(test)]
 mod stall;
+#[cfg(all(test, feature = "no-std", not(feature = "std")))]
+#[path = "../tests/support/local.rs"]
+mod test_local;
 
 pub use atom::{Atom, AtomGuard, AtomMap, AtomMapGuard, AtomOption, Removed};
 pub use atomic::{Atomic, Shared};
+pub use atomic::{AtomicI64, AtomicU64};
 pub use cache_padded::CachePadded;
-pub use guard::{Guard, flush, flush_pending, pin};
+pub use guard::{Guard, Local, flush, flush_pending, pin, yield_now};
 pub use reclaim::Reclaimable;
 pub use retired::RetiredNode;
 

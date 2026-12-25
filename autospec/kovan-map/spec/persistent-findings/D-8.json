@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "id": "D-8",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-map-pr54-db65b61",
+  "source_revision": "5f215e7745063ca178f1e88e0cda2191dc59163e",
+  "reusable": true,
+  "title": "The 33rd key of one hash makes HopscotchMap double its table without end",
+  "cause": "A home's entries live in the 32 slots from it, and an insert that finds no slot doubles the table and tries again, with no bound; keys of one hash share their home at every size.",
+  "trigger": "An insert of a 33rd key whose hash equals that of 32 keys in the hopscotch map.",
+  "consequence": "The insert never returns and doubles the table until memory ends; every other write waits for each of those resizes.",
+  "sites": [
+    "kovan-map/src/hopscotch.rs:HopscotchMap::insert_impl",
+    "kovan-map/src/hopscotch/displace.rs:HopscotchMap::displace"
+  ],
+  "actions": [
+    "Probe",
+    "ResizeLatch",
+    "Publish"
+  ],
+  "invariants": [
+    "Termination"
+  ],
+  "premises": [
+    "The default hasher has a fixed seed, so keys of one hash can be computed in advance."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch.rs",
+      "start": "    fn insert_impl<R>(",
+      "end": "    pub fn get_or_insert(&self, key: K, value: V) -> V {",
+      "sha256": "55c31f9670550f23cda2ceb7da53869c890bff9c4d96ad50e37255e080a55e56"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/displace.rs",
+      "start": "    fn move_toward(table: &Table<K, V>, free: usize, guard: &kovan::Guard) -> Result<usize, Freed> {",
+      "end": "    fn move_entry(",
+      "sha256": "d219effa3a5bd55e9f4f2675ac6e9cf7e44380bdbb43781268d73dee10331e7b"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_state.tla",
+      "sha256": "3af121a51a312e1eff281ab840578b534268cc67805bbe1d223a4fd149ee61fe"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_write.tla",
+      "sha256": "2895e4ca95739406582de754ffe7c8fcf6dd856bfe005828aaa2409ab452e61d"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_move.tla",
+      "sha256": "b7dcea1b2dc45e8dc2401dd9fd49dcc3be6a150ac130c5b5a35915cfacd42ef6"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_read.tla",
+      "sha256": "44a1253c7e5a8fafb1e89c05b656a8808912c16906e3241b4eac86aac4c563b7"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_table.tla",
+      "sha256": "5555428ec502ff407f178c3d325634791acfe3cc27e00d942cbf7654fa3339c6"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/base.tla",
+      "sha256": "592b4116ce28b1e31890799c7365cc5cbbbf55c1e61d61d6a0d5bea4d1a521f1"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC.tla",
+      "sha256": "90e98dede7e484d5f498edbc9f506346408c2a95e77fac7fba7f9279f3db9ecd"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC_hunt_equal_hashes_live.cfg",
+      "sha256": "69f2aef08fe42d7eecf9676d18ffea5bb887ba7d3e1f15d2ebcd2da61540f21f"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmation/D-8/investigation.md",
+      "path": "spec/persistent-findings/evidence/D-8/confirmation/D-8/investigation.md",
+      "sha256": "3127d02dd2d44426edfd5e07fa982b7d5cbc2ca724b61df93a5847c83a236ce5"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-8/repro/results/tally.txt",
+      "sha256": "3d2d23178a358a770674552076da173324e0d3d986daab6c5369a7f40bdac92b"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-8/repro/tests/common/mod.rs",
+      "sha256": "f7cf45ab1b378ba9d8654210749ec78d30f1633b4b4d2ed4ea068b8e826fe907"
+    },
+    {
+      "original": "repro/tests/test_bug8_equal_hashes_grow_the_table_without_end.rs",
+      "path": "spec/persistent-findings/evidence/D-8/repro/tests/test_bug8_equal_hashes_grow_the_table_without_end.rs",
+      "sha256": "2c12ef6c65b348ef92abac59857678949803faf8585a2a635ffe27ab4c408e46"
+    },
+    {
+      "original": "spec/counterexamples/hopscotch-MC_hunt_equal_hashes_live.txt",
+      "path": "spec/persistent-findings/evidence/D-8/spec/counterexamples/hopscotch-MC_hunt_equal_hashes_live.txt",
+      "sha256": "ea933ddfec656de159b8df61cbd4928f0ddf87240b27d87d5a8ec9d6b30a6d11"
+    }
+  ]
+}

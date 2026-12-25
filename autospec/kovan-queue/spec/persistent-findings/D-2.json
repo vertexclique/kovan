@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "id": "D-2",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-pr54-db65b61",
+  "source_revision": "db65b61517116346f1f7228f3c3d55dd06b8d04f",
+  "reusable": true,
+  "title": "After an event handler panics, publish never returns once the ring is full",
+  "cause": "A consumer whose handler panics ends without leaving the gating list, and its sequence never moves again.",
+  "trigger": "A handler panics, and the producer publishes as many more events as the ring has slots.",
+  "consequence": "publish never returns and uses a whole processor; the other handlers get nothing more; the producer cannot be dropped. If the ring does not fill up, the drop returns and nobody is told of the panic.",
+  "sites": [
+    "kovan-queue/src/disruptor.rs:BatchEventProcessor::run",
+    "kovan-queue/src/disruptor.rs:SingleProducerSequencer::next",
+    "kovan-queue/src/disruptor.rs:MultiProducerSequencer::next",
+    "kovan-queue/src/disruptor.rs:Producer::drop"
+  ],
+  "actions": [
+    "HandlerPanics",
+    "Gate"
+  ],
+  "invariants": [
+    "NoDeadGate",
+    "AllDone"
+  ],
+  "premises": [
+    "Handlers are the code of the user and may panic.",
+    "The program unwinds on a panic."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "    /// Runs the processor loop.",
+      "end": "/// Disruptor Facade.",
+      "sha256": "c093310e1ca4802b1a6ccf979d5f5be6cd806721c0dc14523ea971a2cfcf0326"
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl Sequencer for SingleProducerSequencer {",
+      "end": "/// Multi Producer Sequencer.",
+      "sha256": "122afbd60f59228ed75054a57ca1a0251ae706e4f56ca187e8d90971988a2eb0"
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl Sequencer for MultiProducerSequencer {",
+      "end": "/// Strategy for waiting for a sequence to be available.",
+      "sha256": "e6f2ead6ca7169a1054a5981c09cb00a2451d136cadbb8837ccdc5e5786fe693"
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl<T> Drop for Producer<T> {",
+      "end": "/// Batch Event Processor.",
+      "sha256": "852f23a7af39901a4d1664363e68f71b362457336f466d0f8aaf15ff14a69cab"
+    },
+    {
+      "root": "work",
+      "path": "spec/disruptor.tla",
+      "sha256": "7e9214975e3f8c5d82b0bb4f0dde24896126b380d54945a5dc8b6eb8c940845f"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_disruptor.tla",
+      "sha256": "dbe24b3f600a975576809eb932075191e40b9d63b4dda54ab5cc30ebd03cb9a0"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_handler_panic.cfg",
+      "sha256": "4216ab23dd679b9d047d2c877b602d14b82f256702dd7c0575cec8c7f620d13e"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_live_handler_panic.cfg",
+      "sha256": "4117c36cccd15ef59dc32eac58f2ffd7e9be1d309d9d6b96020eb9af2de21a78"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_handler_panic_stop.cfg",
+      "sha256": "9c4e07d7467b6e5ebf26128a94dc11fe28e7895981da6f76a258fd627f674c73"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_handler_panic_stop_multi.cfg",
+      "sha256": "af9874bfdb1b278a6f6423f1b1efb477871a635bed30e02a51117efc1d077532"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_handler_panic_stop_chain.cfg",
+      "sha256": "15616ca53142e1ec29cd3b757f56baa686a6237a3b337fdd1aafb498450c36e6"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_live_fixed_handler_panic_stop.cfg",
+      "sha256": "f15e3eeaf6ee3053b4188e56dcfc462642f7250207766526f381ce580460008d"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_handler_panic.cfg",
+      "sha256": "c4283b8646f1e7a45145ecc599ab8ab1cebe361e46d7d669dac30b2ad9af3906"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmation/D-2/investigation.md",
+      "path": "spec/persistent-findings/evidence/D-2/confirmation/D-2/investigation.md",
+      "sha256": "ba7b3d2cd6e9b0371afc532622396b5bed06ae479549a6304e56eb81242dd521"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-2/repro/results/tally.txt",
+      "sha256": "af9144b5c95fb78d0198f6792b8d6d7e98604db7d97fa848ba211d66cb6777c6"
+    },
+    {
+      "original": "repro/tests/test_bug2_handler_panic.rs",
+      "path": "spec/persistent-findings/evidence/D-2/repro/tests/test_bug2_handler_panic.rs",
+      "sha256": "dbb16a26eb68b23b1f9fee538308e8030df91293d6e19fe103a51eb7cafe5cc0"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-2/repro/tests/common/mod.rs",
+      "sha256": "f2c8d0a9f1164c63ceab30ad729d2f0f3f9f565c0fde67535eaa111f802905c2"
+    },
+    {
+      "original": "spec/counterexamples/DR_hunt_handler_panic.txt",
+      "path": "spec/persistent-findings/evidence/D-2/spec/counterexamples/DR_hunt_handler_panic.txt",
+      "sha256": "91dd55753714e509416f372ce567aa5a85ea09a9972d685979e727019deae2a8"
+    },
+    {
+      "original": "spec/counterexamples/DR_hunt_live_handler_panic.txt",
+      "path": "spec/persistent-findings/evidence/D-2/spec/counterexamples/DR_hunt_live_handler_panic.txt",
+      "sha256": "0a45ffcaec00980a19c0ab11600b4858e1b68100dc4da74680facf6a73fa4e27"
+    }
+  ]
+}

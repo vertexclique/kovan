@@ -1,0 +1,15 @@
+[package]
+name = "kovan-channel-autospec-repro-shuttle"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99"
+license = "Apache-2.0"
+publish = false
+description = "The narrow windows of autospec/kovan-channel/confirmed-bugs.md under the crate's own shuttle feature"
+
+[dev-dependencies]
+kovan-channel = { path = "../../../../kovan-channel", features = ["shuttle"] }
+shuttle = "0.9"
+
+# Not a member of the kovan workspace.
+[workspace]

@@ -12,7 +12,13 @@ categories = ["concurrency", "data-structures", "no-std"]
 readme.workspace = true
 # Shares kovan's test harnesses by path (kovan/tests/support), which a
 # published package of this crate does not hold.
-exclude = ["tests/thread_exit.rs", "tests/steady_memory.rs", "tests/ownership.rs"]
+exclude = [
+    "tests/thread_exit.rs",
+    "tests/steady_memory.rs",
+    "tests/ownership.rs",
+    "tests/no_id.rs",
+    "tests/drop_panic.rs",
+]
 
 [lib]
 name = "kovan_map"
@@ -21,19 +27,24 @@ path = "src/lib.rs"
 [features]
 # Takes the memory of nodes, entries and tables from kovan's magazine cache
 # (`kovan/recycle`): see kovan's crate docs.
-recycle = ["kovan/recycle"]
+recycle = ["std", "kovan/recycle"]
 default = ["std"]
-std = []
+std = ["kovan/std", "foldhash/std"]
+# Builds without the standard library (with an allocator), with
+# `default-features = false, features = ["no-std"]`: see kovan's `no-std`.
+# `std` wins if both are on.
+no-std = ["kovan/no-std"]
 # See `kovan`'s `shuttle` feature doc. Cascades so `Atomic<T>` (the table and
 # node pointers) is shuttle-instrumented; also swaps this crate's own
 # `resizing` flag (see `hashmap.rs`), whose spin-wait would otherwise busy
 # loop forever under shuttle's cooperative scheduler (no yield point inside
-# it to let the resizing thread finish and clear the flag).
-shuttle = ["kovan/shuttle", "dep:shuttle"]
+# it to let the resizing thread finish and clear the flag). Needs `std`, as
+# shuttle does.
+shuttle = ["std", "kovan/shuttle", "dep:shuttle"]
 
 [dependencies]
 kovan = { workspace = true }
-foldhash = { version = "0.2" }
+foldhash = { version = "0.2", default-features = false }
 shuttle = { version = "0.9.1", optional = true }
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dev-dependencies]

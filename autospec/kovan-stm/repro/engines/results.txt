@@ -1,0 +1,52 @@
+rustc 1.99.1 (58cf8f9c3 2026-10-13), Linux 6.18.56-125.164.amzn2023.x86_64 x86_64, 16 threads, load average 48.69 46.24 37.15
+
+== as_is
+control_one_engine.rs
+  ok a_transaction_that_runs_alone_commits
+  ok a_store_is_not_lost
+  ok a_transaction_reads_one_state_on_one_thread
+  ok a_transaction_reads_one_state
+test_bug3_two_engines.rs
+  FAILED a_transaction_reads_one_state_on_one_thread
+  FAILED a_transaction_reads_one_state
+  FAILED a_store_is_not_lost
+  FAILED a_transaction_that_runs_alone_commits
+the tests of kovan-stm: 36 passed, 0 failed
+instructions: 429.0 a transaction that does nothing, 720.0 one load, 2450.0 eight loads, 1589.2 one load and one store
+
+== one_clock
+control_one_engine.rs
+  ok a_transaction_that_runs_alone_commits
+  ok a_store_is_not_lost
+  ok a_transaction_reads_one_state
+  ok a_transaction_reads_one_state_on_one_thread
+test_bug3_two_engines.rs
+  ok a_transaction_reads_one_state
+  ok a_transaction_reads_one_state_on_one_thread
+  ok a_transaction_that_runs_alone_commits
+  ok a_store_is_not_lost
+the tests of kovan-stm: 36 passed, 0 failed
+instructions: 426.0 a transaction that does nothing, 717.0 one load, 2447.0 eight loads, 1586.2 one load and one store
+
+== check
+control_one_engine.rs
+  ok a_store_is_not_lost
+  ok a_transaction_that_runs_alone_commits
+  ok a_transaction_reads_one_state
+  ok a_transaction_reads_one_state_on_one_thread
+test_bug3_two_engines.rs
+  FAILED a_transaction_that_runs_alone_commits
+  FAILED a_transaction_reads_one_state_on_one_thread
+  FAILED a_transaction_reads_one_state
+  FAILED a_store_is_not_lost
+      4 This variable belongs to another STM engine. Use a variable with one engine only.
+the tests of kovan-stm: 36 passed, 0 failed
+instructions: 450.0 a transaction that does nothing, 745.0 one load, 2503.0 eight loads, 1619.2 one load and one store
+
+== eight threads, no variable shared, load average 44.73 42.18 39.52
+as_is, 1 engine(s): 12.5 million transactions a second (9.7 to 14.9), 0.90 of as_is with 8 engines
+as_is, 8 engine(s): 13.9 million transactions a second (11.8 to 17.4), 1.00 of as_is with 8 engines
+one_clock, 1 engine(s): 12.2 million transactions a second (10.3 to 14.0), 0.91 of as_is with 8 engines
+one_clock, 8 engine(s): 12.3 million transactions a second (10.1 to 17.2), 0.93 of as_is with 8 engines
+check, 1 engine(s): 11.8 million transactions a second (11.0 to 15.4), 0.89 of as_is with 8 engines
+check, 8 engine(s): 14.1 million transactions a second (12.4 to 18.0), 1.01 of as_is with 8 engines
