@@ -1,0 +1,9 @@
+workload,peak_bytes,ops_per_second
+seg-queue,201640,15346353
+channel-unbounded,15624,7824131
+channel-bounded,15848,5890621
+map-chained,4210760,5222191
+map-hopscotch,525880,5136136
+atom,12240,14921698
+stm,10248,3349787
+mvcc,2641664,212850

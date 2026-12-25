@@ -22,6 +22,22 @@ others; `threads` has `idle-threads` (the same threads, doing nothing) taken ins
 `disruptor-publish` is 1,000,000 publishes into a disruptor with no handler, and
 `disruptor-publish-multi` the same with the many-producer sequencer, on one thread.
 
+## Retained bytes
+
+```sh
+tools/perf-ab/retained.sh 0.2.6 <tree of the earlier kovan>
+tools/perf-ab/retained.sh head  <tree of the later kovan>
+```
+
+`retained.sh` builds as `run.sh` does and runs `src/bin/retained.rs`: on each structure one
+thread produces and another consumes, the producer never more than 64 values ahead, under an
+allocator that counts. It writes `results/<label>-retained.csv`: the highest count of allocated
+bytes over the count before the structure was made, and the rate, each the highest of five
+runs. What is counted beyond the structure and its 64 values is what the reclamation had
+retired and not yet freed. The peak depends on how the two threads fall against each other, so
+compare several runs of each tree, not one number of each; the rate means something only on a
+quiet machine.
+
 ## The numbers
 
 - `instructions`, `cycles` and the `*-misses` events are user space only (`:u`), on one CPU of
@@ -53,3 +69,29 @@ At that load the cycle, TLB, cache and branch counts did not repeat: `compare.py
 of them, the instruction cache misses of `mvcc` against 0.2.6 (176,660 to 272,112), while the
 same run counts 257,999 for #53 and a run of the day before counted 162,154 for this tree. Those
 counters are not resolved here; they need a quiet machine.
+
+`results/0.2.6-retained.csv`, `results/pr53-retained.csv` and `results/pr54-retained.csv` are
+one run each of twelve taken in turn on a second machine (AMD EPYC 7R13, 16 threads, Linux 6.18,
+rustc 1.99.1, the two threads on two processors of their own, another job running beside them).
+Peak bytes over the twelve runs:
+
+| workload | 0.2.6 | #53 | #54 |
+|---|---:|---:|---:|
+| `seg-queue` | 201,640 | 201,640 | 201,640 |
+| `channel-unbounded` | 10,984 to 15,784 | 11,944 to 15,784 | 11,584 to 15,784 |
+| `channel-bounded` | 14,168 to 16,088 | 11,408 to 15,928 | 11,048 to 16,088 |
+| `map-chained` | 4,210,504 to 4,211,144 | 4,210,632 to 4,211,144 | 4,210,760 to 4,211,144 |
+| `map-hopscotch` | 525,624 to 528,568 | 523,704 to 528,568 | 522,936 to 528,568 |
+| `atom` | 10,056 to 12,704 | 10,056 to 13,016 | 8,912 to 13,488 |
+| `stm` | 7,984 to 10,856 | 7,880 to 9,752 | 7,896 to 10,248 |
+| `mvcc` | 2,641,664 to 2,642,720 | 2,641,664 to 2,642,720 | 2,641,664 to 2,642,720 |
+
+No tree holds more than another beyond what one tree's own runs differ by; the only peaks above
+0.2.6's range are `atom`'s, by 312 bytes on #53 and 784 on #54.
+
+The rates are not resolved on that machine: the other job's load moved during the runs, and one
+tree's rates differ by half between its own runs. The medians of #54 against 0.2.6 were
+between -3 and +10 percent, except `map-hopscotch`: +1 percent in three runs with the threads
+left to the scheduler, -11 in twelve and -8 in thirty with them pinned, where #53, which
+changes nothing in the map, measured -10 and -6. That one is open until it is counted on a
+machine with hardware counters.

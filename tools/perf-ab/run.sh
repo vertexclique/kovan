@@ -25,8 +25,6 @@ rounds=${ROUNDS:-7}
 perf=${PERF:-perf}
 [[ "$runs" =~ ^[2-9]$|^[1-9][0-9]+$ ]] || { echo "RUNS must be 2 or more, not '$runs'" >&2; exit 2; }
 [[ "$rounds" =~ ^[2-9]$|^[1-9][0-9]+$ ]] || { echo "ROUNDS must be 2 or more, not '$rounds'" >&2; exit 2; }
-command -v "$perf" >/dev/null || { echo "perf is required: set PERF or put it on PATH" >&2; exit 1; }
-command -v setarch >/dev/null || { echo "setarch is required on PATH" >&2; exit 1; }
 
 tool="$tree/tools/perf-ab"
 if [ ! -e "$tool" ]; then
@@ -40,6 +38,10 @@ fi
 [ -e "$tool/Cargo.lock" ] || [ ! -e "$tree/Cargo.lock" ] || cp "$tree/Cargo.lock" "$tool/"
 # From inside the tree, so that its .cargo/config.toml applies.
 (cd "$tool" && cargo build --release --target-dir "$tool/target")
+# retained.sh asks for the build alone.
+[ -z "${BUILD_ONLY:-}" ] || exit 0
+command -v "$perf" >/dev/null || { echo "perf is required: set PERF or put it on PATH" >&2; exit 1; }
+command -v setarch >/dev/null || { echo "setarch is required on PATH" >&2; exit 1; }
 bin="$tool/target/release/perf-ab"
 
 workloads="none idle-threads pin-first pin-loop atom-load atom-store threads map-chained
