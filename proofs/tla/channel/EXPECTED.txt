@@ -109,3 +109,5 @@ CH_mut_waker_no_recheck_send       MC_Channel         violated:NoLostWakeup
 CH_wit_old_waker                   MC_Channel         violated:NoOldWakerW
 CH_mut_rdv_ack_one                 MC_Channel         violated:NoLostWakeup
 CH_mut_rdv_ack_next                MC_Channel         violated:NoLostWakeup
+CH_bounded_send_gone               MC_Channel         pass
+CH_mut_bounded_no_drain            MC_Channel         violated:NoneKeptForNoReceiver

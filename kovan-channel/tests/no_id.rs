@@ -302,6 +302,17 @@ fn case_operations_with_no_id_left() {
     );
     assert!(tx.is_disconnected());
     drop(tx);
+    let (tx, rx) = bounded::<Val>(2);
+    let tx = holder.run(move || {
+        tx.send(Val::new());
+        tx
+    });
+    assert_said_no_id(
+        with_no_id(move || drop(rx)),
+        "the drop of a bounded channel's last receiver",
+    );
+    assert!(tx.is_disconnected());
+    drop(tx);
 
     drop(h);
     assert_eq!(thread_exit::live(), base);

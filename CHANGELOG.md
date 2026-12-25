@@ -161,6 +161,16 @@ Every crate goes to 0.2.7.
   remembers which waker went with the due time now, and hands the timer the waker of a poll
   that brings another. In 0.2.6 as well. Test: `kovan-channel/tests/timer_new_waker.rs`
   (`a_clock_receive_is_woken_through_the_waker_of_its_latest_poll`).
+- kovan-channel: a bounded channel kept the values queued in it when its last receiver was
+  dropped, until its last sender was dropped too; an unbounded channel dropped them with the
+  receiver. A request queued for a server that had gone kept the sender of its answer alive,
+  and its client waited for an answer that could not come. The last receiver of a bounded
+  channel now drops what is queued, as the unbounded one does (see "Changed behaviour"). On a
+  rendezvous channel that is the value of a send that waits. In 0.2.6 as well. Tests:
+  `kovan-channel/tests/ownership.rs`
+  (`a_bounded_channel_drops_what_is_queued_with_its_last_receiver`,
+  `a_rendezvous_drops_a_parked_value_with_its_last_receiver`,
+  `a_client_whose_server_is_gone_is_not_left_waiting`).
 - kovan-channel: a value whose destructor panics no longer keeps the values after it in the
   channel. A channel's drop stopped at it and leaked every value still queued, the drop of the
   last receiver left them queued while a sender lived, and a wait list's drop left the waiters
@@ -378,6 +388,13 @@ Every crate goes to 0.2.7.
 
 ### Changed behaviour
 
+- kovan-channel: the drop of a bounded channel's last receiver drops the values queued in it
+  when a sender still holds the channel (see "Fixed"): their destructors run in that drop, on
+  the thread that drops the receiver, where they ran in the last sender's drop. A destructor
+  that panics unwinds from the receiver's drop, after the other values were dropped. That drop
+  enters a critical section when values are queued, so with every thread ID in use and none
+  held by the thread it panics, as the unbounded flavor's does ("Drops and thread IDs" in the
+  crate documentation).
 - kovan-queue: the drop of a `Producer` made by `Disruptor::start` panics when one of its
   handlers has panicked, with that handler's panic, and `publish` panics when the ring is full
   and a handler has panicked (see "Fixed"). A program whose handlers do not panic sees no

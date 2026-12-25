@@ -108,10 +108,10 @@ here.
 |---|---|---|
 | `TakeLoad`, `TakeNow`, `TakeSwap` | `Clock::take` | `clock.rs:109-134` |
 | `DiscLoad`, `IsDue`, `IsDueNow` | `Clock::is_disconnected`, `is_due`, `due` | `clock.rs:160-162`, `clock.rs:165-167`, `clock.rs:149-154` |
-| `Start`, `First` | the `try_recv` that `recv`, `recv_deadline` and `try_recv` begin with | `bounded.rs:543-576` |
+| `Start`, `First` | the `try_recv` that `recv`, `recv_deadline` and `try_recv` begin with | `bounded.rs:557-590` |
 | `WaitTake`, `WaitNext`, `WaitNow`, `WaitUntil`, `WaitSleep` | `Clock::wait`, `next` | `clock.rs:172-198`, `clock.rs:137-146` |
-| `UntilDisc`, `UntilTake`, `UntilEnd` | `Receiver::recv_deadline`'s clock branch | `bounded.rs:661-671` |
-| `PollTake`, `PollDisc`, `PollTake2`, `PollLast`, `PollNext` | `recv_async`'s clock branch | `bounded.rs:770-801` |
+| `UntilDisc`, `UntilTake`, `UntilEnd` | `Receiver::recv_deadline`'s clock branch | `bounded.rs:675-685` |
+| `PollTake`, `PollDisc`, `PollTake2`, `PollLast`, `PollNext` | `recv_async`'s clock branch | `bounded.rs:784-815` |
 | `Poll`, `FireOne` | the executor and the runtime's timer (`set_timer`) | `clock.rs:33-42` |
 | `SelTake`, `SelDisc`, `SelTake2`, `SelLast` | `select!`, steps 1 and "every channel disconnected" | `select.rs:101-129` |
 | `SelReg`, `SelKeep`, `SelEmpty`, `SelDisc2`, `SelQuit`, `SelDue` | `select!`, steps 2 to 4 | `select.rs:131-202` |

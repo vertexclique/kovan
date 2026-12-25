@@ -196,6 +196,65 @@ fn sends_once_every_receiver_is_gone_keep_nothing() {
     drop(tx);
 }
 
+/// The last receiver of a bounded channel drops what is queued, as the
+/// unbounded flavor does: before, the values stayed until the last sender
+/// went, and what they owned with them.
+#[test]
+fn a_bounded_channel_drops_what_is_queued_with_its_last_receiver() {
+    let _l = lock();
+    let base = start();
+    let (tx, rx) = bounded(4);
+    for _ in 0..3 {
+        tx.send(Val::new());
+    }
+    let rx2 = rx.clone();
+    drop(rx);
+    assert!(!tx.is_disconnected(), "a receiver is left");
+    assert_eq!(live(), base + 3, "a receiver is left, with the values");
+    drop(rx2);
+    assert!(tx.is_disconnected());
+    balanced(base, "a bounded channel whose last receiver is gone");
+    tx.send(Val::new());
+    balanced(base, "a send once every receiver is gone");
+    drop(tx);
+}
+
+/// The same on a rendezvous: the value of a send that waits for it to be
+/// taken goes with the last receiver, and the send ends.
+#[test]
+fn a_rendezvous_drops_a_parked_value_with_its_last_receiver() {
+    let _l = lock();
+    let base = start();
+    let (tx, rx) = bounded(0);
+    let mut send = Box::pin(tx.send_async(Val::new()));
+    assert!((&mut send).now_or_never().is_none());
+    assert_eq!(live(), base + 1);
+    drop(rx);
+    balanced(base, "a rendezvous whose last receiver is gone");
+    assert!(
+        (&mut send).now_or_never().is_some(),
+        "the send whose receiver is gone did not end"
+    );
+    drop(send);
+    drop(tx);
+}
+
+/// A request that carries the sender of its answer: when the server goes
+/// the request goes with it, and the client's receive ends.
+#[test]
+fn a_client_whose_server_is_gone_is_not_left_waiting() {
+    let (requests, server) = bounded::<kovan_channel::unbounded::Sender<u32>>(4);
+    let (answer_to, answer) = unbounded::<u32>();
+    requests.send(answer_to);
+    drop(server);
+    assert!(
+        answer.is_disconnected(),
+        "the request outlived the server, and the sender of its answer with it"
+    );
+    assert_eq!(answer.recv(), None);
+    drop(requests);
+}
+
 /// A value, or a waiter's notifier, whose destructor panics when `armed`.
 struct Bomb {
     _val: Val,
@@ -254,12 +313,19 @@ fn a_channel_whose_value_panics_on_drop_drops_the_rest() {
         let (tx, rx) = bounded(IN);
         (0..IN).for_each(|i| assert!(tx.send_async(bomb(i == at)).now_or_never().is_some()));
         drop(tx);
-        drops_the_rest(base, "bounded", || drop(rx));
+        drops_the_rest(base, "bounded, dropped with its values", || drop(rx));
+
+        // A sender lives on: the last receiver drops what is queued.
+        let (tx, rx) = bounded(IN);
+        (0..IN).for_each(|i| assert!(tx.send_async(bomb(i == at)).now_or_never().is_some()));
+        drops_the_rest(base, "bounded, its receiver dropped", || drop(rx));
+        drop(tx);
     }
 }
 
-/// A rendezvous holds the value of a send that waits; once the receiver goes
-/// that send returns, and the value is dropped with the channel.
+/// A rendezvous holds the value of a send that waits; the last receiver's
+/// drop drops it, the panic of its destructor reaches that drop's caller,
+/// and the send returns.
 #[test]
 #[cfg_attr(miri, ignore)] // threads
 fn a_rendezvous_drops_a_parked_value_that_panics() {
@@ -269,9 +335,9 @@ fn a_rendezvous_drops_a_parked_value_that_panics() {
     thread::scope(|s| {
         s.spawn(|| tx.send(bomb(true)));
         assert!(eventually(|| !rx.is_empty()), "the value never went in");
-        drop(rx);
+        drops_the_rest(base, "rendezvous", || drop(rx));
     });
-    drops_the_rest(base, "rendezvous", || drop(tx));
+    drop(tx);
 }
 
 /// Waiters a caller registered and never withdrew go with the channel, past

@@ -86,9 +86,9 @@ NoBound == ~bound
 OneEntryPerWaiter ==
     \A x \in Sides \X Chans, t \in Threads :
         Cardinality({k \in DOMAIN wl[x] : sown[wl[x][k]] = t}) <= 1
-\* Once every receiver of an unbounded channel is gone and the last one drained it, the channel
-\* keeps at most one value per sender (one whose send read the flag before it was set), not every
-\* value sent since.
+\* Once every receiver of a channel is gone and the last one drained it, the channel keeps at
+\* most one value per sender (one whose send read the flag before it was set), not every value
+\* sent since, or queued then.
 NoneKeptForNoReceiver == \A c \in drained : Len(aq[c]) <= Cardinality(SendersOf(c))
 \* A rendezvous send returns only once its value was taken or every receiver is gone.
 RdvSound == "rdv_early" \notin errs

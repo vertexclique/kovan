@@ -199,7 +199,7 @@ State 1: <Initial predicate>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 
-State 2: <T1 line 6416, col 13 to line 6896, col 51 of module Channel>
+State 2: <T1 line 6425, col 13 to line 6905, col 51 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -405,7 +405,7 @@ State 2: <T1 line 6416, col 13 to line 6896, col 51 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 
-State 3: <T1 line 6416, col 13 to line 6896, col 51 of module Channel>
+State 3: <T1 line 6425, col 13 to line 6905, col 51 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -615,7 +615,7 @@ State 3: <T1 line 6416, col 13 to line 6896, col 51 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 
-State 4: <RV1 line 4123, col 14 to line 4188, col 35 of module Channel>
+State 4: <RV1 line 4132, col 14 to line 4197, col 35 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -825,7 +825,7 @@ State 4: <RV1 line 4123, col 14 to line 4188, col 35 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 
-State 5: <T1 line 6416, col 13 to line 6896, col 51 of module Channel>
+State 5: <T1 line 6425, col 13 to line 6905, col 51 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -1036,7 +1036,7 @@ State 5: <T1 line 6416, col 13 to line 6896, col 51 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 
-State 6: <RV1 line 4123, col 14 to line 4188, col 35 of module Channel>
+State 6: <RV1 line 4132, col 14 to line 4197, col 35 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -1247,7 +1247,7 @@ State 6: <RV1 line 4123, col 14 to line 4188, col 35 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 
-State 7: <RV2 line 4190, col 14 to line 4214, col 73 of module Channel>
+State 7: <RV2 line 4199, col 14 to line 4223, col 73 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -1458,7 +1458,7 @@ State 7: <RV2 line 4190, col 14 to line 4214, col 73 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 
-State 8: <RV3 line 4216, col 14 to line 4262, col 40 of module Channel>
+State 8: <RV3 line 4225, col 14 to line 4271, col 40 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -1669,7 +1669,7 @@ State 8: <RV3 line 4216, col 14 to line 4262, col 40 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 
-State 9: <NO1 line 2203, col 14 to line 2230, col 73 of module Channel>
+State 9: <NO1 line 2212, col 14 to line 2239, col 73 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -1880,7 +1880,7 @@ State 9: <NO1 line 2203, col 14 to line 2230, col 73 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 
-State 10: <NO2 line 2232, col 14 to line 2278, col 55 of module Channel>
+State 10: <NO2 line 2241, col 14 to line 2287, col 55 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -2076,7 +2076,7 @@ State 10: <NO2 line 2232, col 14 to line 2278, col 55 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 
-State 11: <NT1 line 1809, col 14 to line 1856, col 80 of module Channel>
+State 11: <NT1 line 1818, col 14 to line 1865, col 80 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -2283,7 +2283,7 @@ State 11: <NT1 line 1809, col 14 to line 1856, col 80 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 
-State 12: <RV4 line 4264, col 14 to line 4311, col 52 of module Channel>
+State 12: <RV4 line 4273, col 14 to line 4320, col 52 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -2490,7 +2490,7 @@ State 12: <RV4 line 4264, col 14 to line 4311, col 52 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 
-State 13: <RV5 line 4313, col 14 to line 4367, col 52 of module Channel>
+State 13: <RV5 line 4322, col 14 to line 4376, col 52 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -2698,7 +2698,7 @@ State 13: <RV5 line 4313, col 14 to line 4367, col 52 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 
-State 14: <WT1 line 2111, col 14 to line 2130, col 45 of module Channel>
+State 14: <WT1 line 2120, col 14 to line 2139, col 45 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -2905,7 +2905,7 @@ State 14: <WT1 line 2111, col 14 to line 2130, col 45 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 
-State 15: <RV6 line 4369, col 14 to line 4434, col 35 of module Channel>
+State 15: <RV6 line 4378, col 14 to line 4443, col 35 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -3112,7 +3112,7 @@ State 15: <RV6 line 4369, col 14 to line 4434, col 35 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 
-State 16: <T1 line 6416, col 13 to line 6896, col 51 of module Channel>
+State 16: <T1 line 6425, col 13 to line 6905, col 51 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -3320,7 +3320,7 @@ State 16: <T1 line 6416, col 13 to line 6896, col 51 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 
-State 17: <DC1 line 4079, col 14 to line 4119, col 67 of module Channel>
+State 17: <DC1 line 4088, col 14 to line 4128, col 67 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> 1 @@
@@ -3532,7 +3532,7 @@ State 17: <DC1 line 4079, col 14 to line 4119, col 67 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 
-State 18: <RV7 line 4436, col 14 to line 4469, col 67 of module Channel>
+State 18: <RV7 line 4445, col 14 to line 4478, col 67 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> 1 @@
@@ -3744,4 +3744,4 @@ State 18: <RV7 line 4436, col 14 to line 4469, col 67 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
 
-10928 states generated, 4971 distinct states found, 1168 states left on queue.
+11037 states generated, 5019 distinct states found, 1185 states left on queue.

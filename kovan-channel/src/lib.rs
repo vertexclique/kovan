@@ -65,8 +65,9 @@
 //! it enters a critical section. With every one in use, on a thread that
 //! holds none, these drops panic, as any operation that enters a critical
 //! section does: the last receiver of an unbounded channel while a sender
-//! lives; the last sender, or the last receiver of a bounded channel, while
-//! a thread or task is registered to wait; and a send or receive future
+//! lives, and of a bounded channel that holds values while a sender lives;
+//! the last sender, or the last receiver of a bounded channel, while a
+//! thread or task is registered to wait; and a send or receive future
 //! dropped while it is registered to wait. A channel whose last handle goes
 //! with no waiter registered is dropped without a thread ID.
 //!

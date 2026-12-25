@@ -98,8 +98,8 @@ slots, and the abandon's removal frees the entry at once instead of at the next 
 | `NO1`-`NO5` | `WaitList::notify_one`, `take` | `waitlist.rs:328-377`, `waitlist.rs:252-260` |
 | `DS`, `DA` | a `Sender`'s drop, `WaitList::notify_all` | `waitlist.rs:455-470` |
 | `TR`, `TL`, `TC` | `WaitList::register_ticketed`, `place` | `waitlist.rs:278-283`, `waitlist.rs:288-323` |
-| `TK`, `TP` | `wait_taken` of `flavors/bounded.rs` | `bounded.rs:271-284` |
-| `TN1` | `bounded::Receiver::try_recv` | `bounded.rs:553-557` |
+| `TK`, `TP` | `wait_taken` of `flavors/bounded.rs` | `bounded.rs:285-298` |
+| `TN1` | `bounded::Receiver::try_recv` | `bounded.rs:567-571` |
 | `TN2`-`TN5` | `WaitList::notify_ticket`, `wake_ticket`, `take` | `waitlist.rs:382-410`, `waitlist.rs:252-260` |
 
 ## TLC results

@@ -118,7 +118,7 @@ State 1: <Initial predicate>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 
-State 2: <T1 line 6416, col 13 to line 6896, col 51 of module Channel>
+State 2: <T1 line 6425, col 13 to line 6905, col 51 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
@@ -242,7 +242,7 @@ State 2: <T1 line 6416, col 13 to line 6896, col 51 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 
-State 3: <T1 line 6416, col 13 to line 6896, col 51 of module Channel>
+State 3: <T1 line 6425, col 13 to line 6905, col 51 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
@@ -374,7 +374,7 @@ State 3: <T1 line 6416, col 13 to line 6896, col 51 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 
-State 4: <SL1 line 5600, col 14 to line 5665, col 35 of module Channel>
+State 4: <SL1 line 5609, col 14 to line 5674, col 35 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
@@ -506,7 +506,7 @@ State 4: <SL1 line 5600, col 14 to line 5665, col 35 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 
-State 5: <SL2 line 5667, col 14 to line 5782, col 55 of module Channel>
+State 5: <SL2 line 5676, col 14 to line 5791, col 55 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
@@ -630,7 +630,7 @@ State 5: <SL2 line 5667, col 14 to line 5782, col 55 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 
-State 6: <T1 line 6416, col 13 to line 6896, col 51 of module Channel>
+State 6: <T1 line 6425, col 13 to line 6905, col 51 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
@@ -762,7 +762,7 @@ State 6: <T1 line 6416, col 13 to line 6896, col 51 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 
-State 7: <SL1 line 5600, col 14 to line 5665, col 35 of module Channel>
+State 7: <SL1 line 5609, col 14 to line 5674, col 35 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
@@ -894,7 +894,7 @@ State 7: <SL1 line 5600, col 14 to line 5665, col 35 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 
-State 8: <SL2 line 5667, col 14 to line 5782, col 55 of module Channel>
+State 8: <SL2 line 5676, col 14 to line 5791, col 55 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
@@ -1026,7 +1026,7 @@ State 8: <SL2 line 5667, col 14 to line 5782, col 55 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 
-State 9: <SLd line 5784, col 14 to line 5802, col 52 of module Channel>
+State 9: <SLd line 5793, col 14 to line 5811, col 52 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
@@ -1158,7 +1158,7 @@ State 9: <SLd line 5784, col 14 to line 5802, col 52 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 
-State 10: <SL3 line 5804, col 14 to line 5835, col 52 of module Channel>
+State 10: <SL3 line 5813, col 14 to line 5844, col 52 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
@@ -1290,7 +1290,7 @@ State 10: <SL3 line 5804, col 14 to line 5835, col 52 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 
-State 11: <SL4 line 5837, col 14 to line 5858, col 52 of module Channel>
+State 11: <SL4 line 5846, col 14 to line 5867, col 52 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
@@ -1422,7 +1422,7 @@ State 11: <SL4 line 5837, col 14 to line 5858, col 52 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 
-State 12: <SL5 line 5860, col 14 to line 5882, col 74 of module Channel>
+State 12: <SL5 line 5869, col 14 to line 5891, col 74 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
@@ -1554,7 +1554,7 @@ State 12: <SL5 line 5860, col 14 to line 5882, col 74 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 
-State 13: <NO1 line 2203, col 14 to line 2230, col 73 of module Channel>
+State 13: <NO1 line 2212, col 14 to line 2239, col 73 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
@@ -1686,7 +1686,7 @@ State 13: <NO1 line 2203, col 14 to line 2230, col 73 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 
-State 14: <NO2 line 2232, col 14 to line 2278, col 55 of module Channel>
+State 14: <NO2 line 2241, col 14 to line 2287, col 55 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
@@ -1804,7 +1804,7 @@ State 14: <NO2 line 2232, col 14 to line 2278, col 55 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 
-State 15: <SL6 line 5884, col 14 to line 5916, col 59 of module Channel>
+State 15: <SL6 line 5893, col 14 to line 5925, col 59 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
@@ -1922,7 +1922,7 @@ State 15: <SL6 line 5884, col 14 to line 5916, col 59 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 
-State 16: <SL7 line 5918, col 14 to line 5972, col 45 of module Channel>
+State 16: <SL7 line 5927, col 14 to line 5981, col 45 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
@@ -2040,7 +2040,7 @@ State 16: <SL7 line 5918, col 14 to line 5972, col 45 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 
-State 17: <WT1 line 2111, col 14 to line 2130, col 45 of module Channel>
+State 17: <WT1 line 2120, col 14 to line 2139, col 45 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
@@ -2158,7 +2158,7 @@ State 17: <WT1 line 2111, col 14 to line 2130, col 45 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 
-State 18: <SLw line 6050, col 14 to line 6072, col 45 of module Channel>
+State 18: <SLw line 6059, col 14 to line 6081, col 45 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
@@ -2276,7 +2276,7 @@ State 18: <SLw line 6050, col 14 to line 6072, col 45 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 
-State 19: <SLc line 6074, col 14 to line 6095, col 40 of module Channel>
+State 19: <SLc line 6083, col 14 to line 6104, col 40 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
@@ -2394,7 +2394,7 @@ State 19: <SLc line 6074, col 14 to line 6095, col 40 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 
-State 20: <SL1 line 5600, col 14 to line 5665, col 35 of module Channel>
+State 20: <SL1 line 5609, col 14 to line 5674, col 35 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
@@ -2512,7 +2512,7 @@ State 20: <SL1 line 5600, col 14 to line 5665, col 35 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 
-State 21: <SL2 line 5667, col 14 to line 5782, col 55 of module Channel>
+State 21: <SL2 line 5676, col 14 to line 5791, col 55 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
@@ -2630,7 +2630,7 @@ State 21: <SL2 line 5667, col 14 to line 5782, col 55 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 
-State 22: <SLd line 5784, col 14 to line 5802, col 52 of module Channel>
+State 22: <SLd line 5793, col 14 to line 5811, col 52 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
@@ -2748,7 +2748,7 @@ State 22: <SLd line 5784, col 14 to line 5802, col 52 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 
-State 23: <SL3 line 5804, col 14 to line 5835, col 52 of module Channel>
+State 23: <SL3 line 5813, col 14 to line 5844, col 52 of module Channel>
 /\ rgone = <<FALSE>>
 /\ ac = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
 /\ aside = (0 :> defaultInitValue @@ 1 :> defaultInitValue @@ 2 :> defaultInitValue)
@@ -2866,4 +2866,4 @@ State 23: <SL3 line 5804, col 14 to line 5835, col 52 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
 
-1467 states generated, 868 distinct states found, 99 states left on queue.
+1479 states generated, 874 distinct states found, 99 states left on queue.

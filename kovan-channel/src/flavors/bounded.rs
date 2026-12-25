@@ -1,4 +1,5 @@
 use crate::Instant;
+use crate::drops::release_all;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::flavors::RecvDeadline;
 use crate::flavors::clock::{Clock, Next};
@@ -129,7 +130,7 @@ impl<T: 'static> Clone for Receiver<T> {
 }
 
 /// May need a thread ID: the drop of the last receiver while senders wait
-/// ("Drops and thread IDs" in the crate docs).
+/// or values are queued ("Drops and thread IDs" in the crate docs).
 impl<T: 'static> Drop for Receiver<T> {
     fn drop(&mut self) {
         if self.inner.receiver_count.fetch_sub(1, Ordering::AcqRel) == 1 {
@@ -140,6 +141,19 @@ impl<T: 'static> Drop for Receiver<T> {
             self.inner.senders.notify_all();
             if let Some(r) = &self.inner.rendezvous {
                 r.acks.notify_all();
+            }
+            // Nothing queued can be received any more: it is dropped here,
+            // as the unbounded flavor does, not kept until the last sender
+            // goes. A send that read the flag before the store above may
+            // still put one value in; the channel's drop drops it. With no
+            // other handle left the channel drops next, with no pin.
+            if self.inner.len.load(Ordering::Acquire) != 0
+                && Arc::get_mut(&mut self.inner).is_none()
+            {
+                // Entered before the drain, as in the unbounded flavor: a
+                // thread with no ID panics here, once.
+                let _guard = pin();
+                release_all(self, |receiver| while receiver.try_recv().is_some() {});
             }
         }
     }

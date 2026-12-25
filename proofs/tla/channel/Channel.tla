@@ -193,6 +193,9 @@ MutNoPassOn == Mutation = "select_no_pass_on"
 \* receivers, so a send once every receiver is gone queues its value for no one, and the last
 \* receiver leaves what is queued (NoneKeptForNoReceiver).
 MutNoURcount == Mutation = "unbounded_no_receiver_count"
+\* bounded_no_drain: the code before the fix: the last receiver of a bounded channel leaves what
+\* is queued, until the last sender goes (NoneKeptForNoReceiver).
+MutBoundedNoDrain == Mutation = "bounded_no_drain"
 \* rdv_no_wait: a rendezvous send returns as soon as its value is in (RdvSound).
 MutRdvNoWait == Mutation = "rdv_no_wait"
 \* rdv_no_ack_notify: a rendezvous receive counts the value taken but wakes no send waiting for it
@@ -236,7 +239,8 @@ variables
     disc = [c \in Chans |-> SendersOf(c) = {}],
     rcount = [c \in Chans |-> Cardinality(ReceiversOf(c))],
     rgone = [c \in Chans |-> ReceiversOf(c) = {} /\ (Cap > 0 \/ ~MutNoURcount)],
-    \* (unbounded) the channels whose receivers are all gone and whose last receiver drained them
+    \* the channels whose receivers are all gone and whose last receiver drained them (an
+    \* unbounded channel that never had a receiver counts as drained)
     drained = {c \in Chans : Cap = 0 /\ ReceiversOf(c) = {}},
     \* (rendezvous) the values sent into each channel and taken from it; each thread's ticket and
     \* whether it waits for its value to be taken
@@ -1546,8 +1550,8 @@ T1: \* the next operation (`i` names the one after it)
     \* the thread's last answer, deadline and select count let go
     rv[self] := 0 || late[self] := FALSE || stake[self] := 0;
 TX: \* the thread's receivers dropped with it: receiver_count.fetch_sub(1); the last one sets
-    \* receivers_gone and (bounded, the fence) notifies every sender, or (unbounded) drains what is
-    \* queued with try_recv (unbounded_no_receiver_count: no count, no drain)
+    \* receivers_gone, (bounded, the fence) notifies every sender, and drains what is queued with
+    \* try_recv (unbounded_no_receiver_count: no count, no drain)
     while \E c \in Chans : self \in ReceiversOf(c) /\ rcount[c] > 0 /\ ~(c \in rdone) do
         with c \in {x \in Chans : self \in ReceiversOf(x) /\ rcount[x] > 0 /\ ~(x \in rdone)} do
             rcount[c] := rcount[c] - 1 || rdone := rdone \cup {c} || dch := c;
@@ -1559,10 +1563,14 @@ TX: \* the thread's receivers dropped with it: receiver_count.fetch_sub(1); the 
 TXa:    \* (rendezvous) the last receiver's drop also wakes every send waiting for its value
         if Rdv /\ rcount[dch] = 0 then
             call NotifyAll("A", dch);
-            goto TXd;
+            goto TXc;
         end if;
-TXd:    \* (unbounded) the last receiver's drain, try_recv until None
-        if Cap = 0 /\ rcount[dch] = 0 /\ dch \notin drained then
+TXc:    \* (bounded) len.load: the drain is entered when a slot is taken (bounded_no_drain: never)
+        if Cap > 0 /\ rcount[dch] = 0 /\ dch \notin drained /\ (MutBoundedNoDrain \/ len[dch] = 0) then
+            drained := drained \cup {dch};
+        end if;
+TXd:    \* the last receiver's drain, try_recv until None (bounded: each value's slot given back)
+        if rcount[dch] = 0 /\ dch \notin drained then
             if MutNoURcount then
                 drained := drained \cup {dch};
             elsif Stepped then
@@ -1570,6 +1578,7 @@ TXd:    \* (unbounded) the last receiver's drain, try_recv until None
                 goto TXe;
             else
                 TakeAtomic(dch);
+                if Cap > 0 /\ rv[self] # 0 then call Release(dch); goto TXe; end if;
             end if;
 TXe:        if rv[self] # 0 then goto TXd; else drained := drained \cup {dch} || rv[self] := 0; end if;
         end if;
@@ -1610,8 +1619,8 @@ end process;
 
 end algorithm; *)
 \* BEGIN TRANSLATION
-\* Process variable dc of process TheDrop at line 1582 col 11 changed to dc_
-\* Procedure variable wk of procedure Notify at line 396 col 11 changed to wk_
+\* Process variable dc of process TheDrop at line 1591 col 11 changed to dc_
+\* Procedure variable wk of procedure Notify at line 400 col 11 changed to wk_
 CONSTANT defaultInitValue
 VARIABLES head, tail, nnext, ndata, allocated, retired, freed, holders, busy, 
           aq, links, len, scount, disc, rcount, rgone, drained, rsent, rtaken, 
@@ -6941,14 +6950,14 @@ TXa(self) == /\ pc[self] = "TXa"
                    THEN /\ /\ ac' = [ac EXCEPT ![self] = dch[self]]
                            /\ aside' = [aside EXCEPT ![self] = "A"]
                            /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "NotifyAll",
-                                                                    pc        |->  "TXd",
+                                                                    pc        |->  "TXc",
                                                                     apop      |->  apop[self],
                                                                     aside     |->  aside[self],
                                                                     ac        |->  ac[self] ] >>
                                                                 \o stack[self]]
                         /\ apop' = [apop EXCEPT ![self] = 0]
                         /\ pc' = [pc EXCEPT ![self] = "NA1"]
-                   ELSE /\ pc' = [pc EXCEPT ![self] = "TXd"]
+                   ELSE /\ pc' = [pc EXCEPT ![self] = "TXc"]
                         /\ UNCHANGED << stack, aside, ac, apop >>
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
@@ -6963,15 +6972,35 @@ TXa(self) == /\ pc[self] = "TXa"
                              xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, 
                              ready, regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
+TXc(self) == /\ pc[self] = "TXc"
+             /\ IF Cap > 0 /\ rcount[dch[self]] = 0 /\ dch[self] \notin drained /\ (MutBoundedNoDrain \/ len[dch[self]] = 0)
+                   THEN /\ drained' = (drained \cup {dch[self]})
+                   ELSE /\ TRUE
+                        /\ UNCHANGED drained
+             /\ pc' = [pc EXCEPT ![self] = "TXd"]
+             /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
+                             freed, holders, busy, aq, links, len, scount, 
+                             disc, rcount, rgone, rsent, rtaken, btk, acking, 
+                             wl, nsig, sst, skind, sown, aws, cell, cgen, wgen, 
+                             incell, owed, token, woken, late, stake, created, 
+                             drops, took, dropped, said, errs, bound, rv, 
+                             final, popd, stack, ns, nstore, wk_, wg, rs, ws, 
+                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
+                             kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
+                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
+                             xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, 
+                             yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
+                             dch, dc_, cur >>
+
 TXd(self) == /\ pc[self] = "TXd"
-             /\ IF Cap = 0 /\ rcount[dch[self]] = 0 /\ dch[self] \notin drained
+             /\ IF rcount[dch[self]] = 0 /\ dch[self] \notin drained
                    THEN /\ IF MutNoURcount
                               THEN /\ drained' = (drained \cup {dch[self]})
                                    /\ pc' = [pc EXCEPT ![self] = "TXe"]
                                    /\ UNCHANGED << head, tail, ndata, retired, 
                                                    freed, holders, aq, drops, 
                                                    took, said, errs, rv, final, 
-                                                   stack, rc, lh, lt, ln >>
+                                                   stack, rlc, rc, lh, lt, ln >>
                               ELSE /\ IF Stepped
                                          THEN /\ /\ rc' = [rc EXCEPT ![self] = dch[self]]
                                                  /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "TryRecv",
@@ -6990,7 +7019,7 @@ TXd(self) == /\ pc[self] = "TXd"
                                                               freed, holders, 
                                                               aq, drops, took, 
                                                               said, errs, rv, 
-                                                              final >>
+                                                              final, rlc >>
                                          ELSE /\ IF nnext[head[dch[self]]] = NULL
                                                     THEN /\ /\ errs' = (       errs \cup Touch(head[dch[self]]) \cup EmptyCheck(dch[self])
                                                                         \cup (IF final[self] THEN NoneCheck(dch[self]) ELSE {}))
@@ -7026,24 +7055,32 @@ TXd(self) == /\ pc[self] = "TXd"
                                                                           /\ said' = (said \cup Drained(self, ndata[nx]) \cup NodeDrops(nd, F))
                                                                           /\ tail' = [tail EXCEPT ![dch[self]] = IF tail[dch[self]] = h THEN nx ELSE tail[dch[self]]]
                                                                           /\ took' = (took \cup {ndata[nx]})
-                                              /\ pc' = [pc EXCEPT ![self] = "TXe"]
-                                              /\ UNCHANGED << stack, rc, lh, 
-                                                              lt, ln >>
+                                              /\ IF Cap > 0 /\ rv'[self] # 0
+                                                    THEN /\ /\ rlc' = [rlc EXCEPT ![self] = dch[self]]
+                                                            /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Release",
+                                                                                                     pc        |->  "TXe",
+                                                                                                     rlc       |->  rlc[self] ] >>
+                                                                                                 \o stack[self]]
+                                                         /\ pc' = [pc EXCEPT ![self] = "RL1"]
+                                                    ELSE /\ pc' = [pc EXCEPT ![self] = "TXe"]
+                                                         /\ UNCHANGED << stack, 
+                                                                         rlc >>
+                                              /\ UNCHANGED << rc, lh, lt, ln >>
                                    /\ UNCHANGED drained
                    ELSE /\ pc' = [pc EXCEPT ![self] = "TX"]
                         /\ UNCHANGED << head, tail, ndata, retired, freed, 
                                         holders, aq, drained, drops, took, 
-                                        said, errs, rv, final, stack, rc, lh, 
-                                        lt, ln >>
+                                        said, errs, rv, final, stack, rlc, rc, 
+                                        lh, lt, ln >>
              /\ UNCHANGED << nnext, allocated, busy, links, len, scount, disc, 
                              rcount, rgone, rsent, rtaken, btk, acking, wl, 
                              nsig, sst, skind, sown, aws, cell, cgen, wgen, 
                              incell, owed, token, woken, late, stake, created, 
                              dropped, bound, popd, ns, nstore, wk_, wg, rs, ws, 
                              dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
-                             kc, ktk, rlc, ec, eh, et, ene, elinks, sc, sv, st, 
-                             sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, xin, 
-                             dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
+                             kc, ktk, ec, eh, et, ene, elinks, sc, sv, st, sn, 
+                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, xin, dpc, 
+                             zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
                              regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 TXe(self) == /\ pc[self] = "TXe"
@@ -7067,7 +7104,8 @@ TXe(self) == /\ pc[self] = "TXe"
                              qsg, ready, regd, fw, wk, dj, i, rdone, dch, dc_, 
                              cur >>
 
-Thread(self) == T1(self) \/ TX(self) \/ TXa(self) \/ TXd(self) \/ TXe(self)
+Thread(self) == T1(self) \/ TX(self) \/ TXa(self) \/ TXc(self) \/ TXd(self)
+                   \/ TXe(self)
 
 TD1 == /\ pc[Teardown] = "TD1"
        /\ AllDone
