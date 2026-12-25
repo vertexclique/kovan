@@ -9,9 +9,12 @@ CK_far                             Clock              pass
 CK_taken_recv                      Clock              pass
 CK_taken_async                     Clock              pass
 CK_taken_select                    Clock              pass
+CK_waker                           Clock              pass
+CK_waker_tick                      Clock              pass
 CK_mut_wait_two_reads              Clock              violated:NoLostWakeup
 CK_mut_poll_over_is_never          Clock              violated:NoLostWakeup
 CK_mut_select_due_last             Clock              violated:NoLostWakeup
+CK_mut_timer_first_waker           Clock              violated:NoLostWakeup
 CK_mut_due_store                   Clock              violated:ClockOnce
 CK_mut_early                       Clock              violated:NeverEarly
 CK_mut_no_last_take                Clock              violated:EndIsSound

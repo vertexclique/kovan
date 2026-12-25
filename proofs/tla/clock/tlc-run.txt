@@ -1,26 +1,29 @@
-TLC run of every configuration in proofs/tla/clock, 2026-12-25 04:20 UTC.
+TLC run of every configuration in proofs/tla/clock, 2026-12-25 04:22 UTC.
 Written by proofs/tla/run_tlc.sh, not by hand. Version 2.19 of 08 August 2024.
 Java -Xmx8g; -workers 4, or 1 worker where a violation is expected. Limit: 600 s each.
 
 configuration                         generated   distinct    sec  result                     expected                   match
-CK_after                                 260919      77758      4  pass                       pass                       yes
+CK_after                                 260919      77758      6  pass                       pass                       yes
 CK_tick                                  871858     269412     10  pass                       pass                       yes
-CK_select                                179625      55388      4  pass                       pass                       yes
+CK_select                                179625      55388      5  pass                       pass                       yes
 CK_select_tick                             9960       4025      2  pass                       pass                       yes
-CK_no_timer                                2715       1119      3  pass                       pass                       yes
-CK_never                                    887        364      1  pass                       pass                       yes
+CK_no_timer                                2715       1119      2  pass                       pass                       yes
+CK_never                                    887        364      2  pass                       pass                       yes
 CK_far                                       31         22      2  pass                       pass                       yes
 CK_taken_recv                               534        262      2  pass                       pass                       yes
 CK_taken_async                              656        338      2  pass                       pass                       yes
 CK_taken_select                            1210        609      2  pass                       pass                       yes
+CK_waker                                    337        186      2  pass                       pass                       yes
+CK_waker_tick                             55879      21170      3  pass                       pass                       yes
 CK_mut_wait_two_reads                       527        263      2  violated:NoLostWakeup      violated:NoLostWakeup      yes
 CK_mut_poll_over_is_never                   460        245      2  violated:NoLostWakeup      violated:NoLostWakeup      yes
 CK_mut_select_due_last                     1169        591      2  violated:NoLostWakeup      violated:NoLostWakeup      yes
-CK_mut_due_store                           2146        859      2  violated:ClockOnce         violated:ClockOnce         yes
+CK_mut_timer_first_waker                    239        142      2  violated:NoLostWakeup      violated:NoLostWakeup      yes
+CK_mut_due_store                           2146        859      3  violated:ClockOnce         violated:ClockOnce         yes
 CK_mut_early                                175         89      2  violated:NeverEarly        violated:NeverEarly        yes
 CK_mut_no_last_take                        3882       1505      2  violated:EndIsSound        violated:EndIsSound        yes
-CK_mut_deaf_deadline                        827        346      2  violated:NoLostWakeup      violated:NoLostWakeup      yes
+CK_mut_deaf_deadline                        827        346      1  violated:NoLostWakeup      violated:NoLostWakeup      yes
 CK_mut_no_cap                                23         17      2  violated:TypeOK            violated:TypeOK            yes
 CK_wit_done                              722046     230362     19  violated:NeverDone         violated:NeverDone         yes
 
-results matching EXPECTED.txt: 19 of 19
+results matching EXPECTED.txt: 22 of 22

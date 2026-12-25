@@ -124,8 +124,8 @@ Lean: install elan once (`proofs/lean/README.md` says how). The recipes run
   scans, the takeover, the abandon, `notify_one`, `notify_ticket` and `notify_all`), 16
   configurations: 8 that must pass and 8 that must fail.
 - `tla/clock/`: `kovan_channel`'s `after` and `tick` (the due word, `Clock::take` and `wait`, the
-  clock branches of every receive and of `select!`, the runtime's timer), 19 configurations: 10
-  that must pass and 9 that must fail.
+  clock branches of every receive and of `select!`, the runtime's timer and a poll with another
+  waker), 22 configurations: 12 that must pass and 10 that must fail.
 - `tla/ordering/`: the memory orders of the reclamation's pin, protected load, leave and retire
   scan, under SC, x86-TSO, C11 (views over message histories) and C11 with ARM's load buffering:
   under C11 every read of a node happens before its free, on the hardware models no read returns

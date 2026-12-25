@@ -25,6 +25,7 @@ ASSUME Mutation \in {"none",
     "wait_two_reads",      \* Clock::wait reads the due word for the end, and again for its sleep
     "poll_over_is_never",  \* recv_async answers Pending for an `after` taken since its last look
     "select_due_last",     \* select! reads the due times after its re-check
+    "timer_first_waker",   \* recv_async tells the timer of another due time, not of another waker
     \* planted, to check the checks
     "due_store",           \* take stores the next due time: no compare-and-swap
     "early",               \* take delivers one unit before the message is due
@@ -37,9 +38,11 @@ NEVER == 1001
 DONE  == 1000
 
 \* A case: the first due time, the period (0: an `after`), how far the clock runs, whether a
-\* runtime installed its timer (set_timer), and what each receiver does.
-Op(o)      == [op |-> o, deadline |-> 0]
-Until(d)   == [op |-> "until", deadline |-> d]
+\* runtime installed its timer (set_timer), and what each receiver does. `extra`: how often a
+\* pending future may be polled again with another waker.
+Op(o)      == [op |-> o, deadline |-> 0, extra |-> 0]
+Until(d)   == [op |-> "until", deadline |-> d, extra |-> 0]
+Repoll(n)  == [op |-> "async", deadline |-> 0, extra |-> n]
 This ==
   CASE Case = "after" ->
          [first |-> 2, period |-> 0, end |-> 3, timer |-> TRUE,
@@ -71,6 +74,13 @@ This ==
     [] Case = "taken_select" ->
          [first |-> 1, period |-> 0, end |-> 1, timer |-> TRUE,
           prog |-> << <<Op("select")>>, <<Op("try")>> >>]
+    \* a task polled with another waker before its message is due
+    [] Case = "waker" ->
+         [first |-> 1, period |-> 0, end |-> 2, timer |-> TRUE,
+          prog |-> << <<Repoll(1)>> >>]
+    [] Case = "waker_tick" ->
+         [first |-> 1, period |-> 1, end |-> 3, timer |-> TRUE,
+          prog |-> << <<Repoll(1)>>, <<Op("async"), Op("async")>> >>]
 
 Parties == 1..Len(This.prog)
 Period  == This.period
@@ -80,14 +90,14 @@ After   == Period = 0
 VARIABLES
     now,        \* the clock
     due,        \* Clock::due
-    timers,     \* what the runtime's timer holds: [at, p]: wake p's waker once `at` passed
-    wok,        \* per task: whether its waker was woken since its last poll
-    pc, loc, ip,
+    timers,     \* what the runtime's timer holds: [at, p, w]: wake waker w of p once `at` passed
+    wok, wkr,   \* per task: whether the waker of its last poll was woken, and its number
+    pc, loc, ip, xp,
     given,      \* history: the due times delivered
     err         \* history: what must never happen
 
-vars == <<now, due, timers, wok, pc, loc, ip, given, err>>
-sharedV == <<now, due, timers, wok, given, err>>
+vars == <<now, due, timers, wok, wkr, pc, loc, ip, xp, given, err>>
+sharedV == <<now, due, timers, wok, wkr, given, err>>
 
 LocInit == [op |-> "none", deadline |-> 0, d |-> 0, n |-> 0, kept |-> 0, until |-> NULL,
             sched |-> NULL, live |-> FALSE, ready |-> FALSE, ret |-> "none", res |-> "none",
@@ -98,16 +108,18 @@ Init ==
     /\ due = This.first
     /\ timers = {}
     /\ wok = [p \in Parties |-> FALSE]
+    /\ wkr = [p \in Parties |-> 1]
     /\ pc = [p \in Parties |-> "idle"]
     /\ loc = [p \in Parties |-> LocInit]
     /\ ip = [p \in Parties |-> 1]
+    /\ xp = [p \in Parties |-> 0]
     /\ given = {}
     /\ err = {}
 
 At(p, l) == pc[p] = l
 Go(p, l) == pc' = [pc EXCEPT ![p] = l]
 Over(p)  == ip[p] > Len(This.prog[p])
-Rest     == UNCHANGED ip
+Rest     == UNCHANGED <<ip, xp>>
 End(p, r) == Go(p, "op_end") /\ loc' = [loc EXCEPT ![p].res = r, ![p].kept = 0]
 
 \* ---------------------------------------------------------------------------
@@ -157,7 +169,7 @@ TakeSwap(p) ==
                /\ IF due >= DONE \/ loc[p].n < due
                   THEN Answer(p)
                   ELSE UNCHANGED pc /\ loc' = [loc EXCEPT ![p].d = due]
-    /\ UNCHANGED <<now, timers, wok>> /\ Rest
+    /\ UNCHANGED <<now, timers, wok, wkr>> /\ Rest
 
 \* ---------------------------------------------------------------------------
 \* Clock::is_disconnected of an `after`: DONE, or due by now: two loads of the due word and a
@@ -265,28 +277,35 @@ PollLast(p) ==
 
 \* next(): one load. Over: another receiver took the message since, None (poll_over_is_never:
 \* Pending). Never: Pending. A due time, with a timer: the waker is given to it, unless this due
-\* time was given before. Without a timer: the task asks to be polled again at once.
+\* time and this waker were given before (timer_first_waker: unless this due time was, with
+\* whatever waker that poll had). Without a timer: the task asks to be polled again at once.
 PollNext(p) ==
     /\ At(p, "po_next")
-    /\ IF due = DONE /\ Mutation # "poll_over_is_never"
+    /\ LET key == IF Mutation = "timer_first_waker" THEN <<due, 0>> ELSE <<due, wkr[p]>> IN
+       IF due = DONE /\ Mutation # "poll_over_is_never"
        THEN End(p, "end") /\ UNCHANGED <<timers, wok>>
        ELSE /\ Go(p, "pending")
             /\ IF due >= DONE
                THEN UNCHANGED <<timers, wok, loc>>
                ELSE IF This.timer
-               THEN /\ timers' = IF loc[p].sched = due THEN timers
-                                 ELSE timers \cup {[at |-> due, p |-> p]}
-                    /\ loc' = [loc EXCEPT ![p].sched = due]
+               THEN /\ timers' = IF loc[p].sched = key THEN timers
+                                 ELSE timers \cup {[at |-> due, p |-> p, w |-> wkr[p]]}
+                    /\ loc' = [loc EXCEPT ![p].sched = key]
                     /\ UNCHANGED wok
                ELSE wok' = [wok EXCEPT ![p] = TRUE] /\ UNCHANGED <<timers, loc>>
-    /\ UNCHANGED <<now, due, given, err>> /\ Rest
+    /\ UNCHANGED <<now, due, wkr, given, err>> /\ Rest
 
-\* The executor: the next poll, once the task's waker was woken.
+\* The executor: the next poll, with the waker of the last one once that was woken, or at any
+\* time with another.
 Poll(p) ==
-    /\ At(p, "pending") /\ wok[p]
+    /\ At(p, "pending")
+    /\ \/ wok[p] /\ UNCHANGED <<wkr, xp>>
+       \/ /\ xp[p] < This.prog[p][ip[p] - 1].extra
+          /\ wkr' = [wkr EXCEPT ![p] = @ + 1]
+          /\ xp' = [xp EXCEPT ![p] = @ + 1]
     /\ wok' = [wok EXCEPT ![p] = FALSE]
     /\ Go(p, "po_take")
-    /\ UNCHANGED <<now, due, timers, given, err, loc>> /\ Rest
+    /\ UNCHANGED <<now, due, timers, given, err, loc, ip>>
 
 \* ---------------------------------------------------------------------------
 \* select! on this channel alone, with a `disconnected` arm. (An arm of another channel that
@@ -366,7 +385,8 @@ Start(p) ==
          /\ Go(p, IF o.op = "select" THEN "sl_take" ELSE IF o.op = "async" THEN "po_take"
                   ELSE "tk_load")
     /\ ip' = [ip EXCEPT ![p] = @ + 1]
-    /\ UNCHANGED <<now, due, timers, given, err>>
+    /\ xp' = [xp EXCEPT ![p] = 0]
+    /\ UNCHANGED <<now, due, timers, wkr, given, err>>
 
 First(p) ==
     /\ At(p, "first")
@@ -394,14 +414,14 @@ Step(p) ==
 
 \* The clock moves on.
 Tick == now < MaxNow /\ now' = now + 1
-        /\ UNCHANGED <<due, timers, wok, pc, loc, ip, given, err>>
+        /\ UNCHANGED <<due, timers, wok, wkr, pc, loc, ip, xp, given, err>>
 
 \* The runtime's timer wakes a waker once its instant has passed.
 FireOne(x) ==
     /\ now >= x.at
     /\ timers' = timers \ {x}
-    /\ wok' = [wok EXCEPT ![x.p] = TRUE]
-    /\ UNCHANGED <<now, due, pc, loc, ip, given, err>>
+    /\ wok' = IF wkr[x.p] = x.w THEN [wok EXCEPT ![x.p] = TRUE] ELSE wok
+    /\ UNCHANGED <<now, due, wkr, pc, loc, ip, xp, given, err>>
 Fire == \E x \in timers : FireOne(x)
 
 Next == Tick \/ Fire \/ \E p \in Parties : Step(p)

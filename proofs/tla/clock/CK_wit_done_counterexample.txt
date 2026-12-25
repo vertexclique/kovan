@@ -1,6 +1,7 @@
 Error: Invariant NeverDone is violated.
 Error: The behavior up to this point is:
 State 1: <Initial predicate>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -40,13 +41,15 @@ State 1: <Initial predicate>
      msg |-> NULL ] >>
 /\ now = 0
 /\ pc = <<"idle", "idle", "idle">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 1
 /\ ip = <<1, 1, 1>>
 /\ given = {}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 2: <Tick line 396, col 9 to line 397, col 66 of module Clock>
+State 2: <Tick line 416, col 9 to line 417, col 75 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -86,13 +89,15 @@ State 2: <Tick line 396, col 9 to line 397, col 66 of module Clock>
      msg |-> NULL ] >>
 /\ now = 1
 /\ pc = <<"idle", "idle", "idle">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 1
 /\ ip = <<1, 1, 1>>
 /\ given = {}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 3: <Start line 360, col 5 to line 369, col 49 of module Clock>
+State 3: <Start line 379, col 5 to line 389, col 54 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "recv",
      deadline |-> 0,
@@ -132,13 +137,15 @@ State 3: <Start line 360, col 5 to line 369, col 49 of module Clock>
      msg |-> NULL ] >>
 /\ now = 1
 /\ pc = <<"tk_load", "idle", "idle">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 1
 /\ ip = <<2, 1, 1>>
 /\ given = {}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 4: <TakeLoad line 123, col 5 to line 127, col 32 of module Clock>
+State 4: <TakeLoad line 135, col 5 to line 139, col 32 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "recv",
      deadline |-> 0,
@@ -178,13 +185,15 @@ State 4: <TakeLoad line 123, col 5 to line 127, col 32 of module Clock>
      msg |-> NULL ] >>
 /\ now = 1
 /\ pc = <<"tk_now", "idle", "idle">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 1
 /\ ip = <<2, 1, 1>>
 /\ given = {}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 5: <TakeNow line 132, col 5 to line 136, col 32 of module Clock>
+State 5: <TakeNow line 144, col 5 to line 148, col 32 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "recv",
      deadline |-> 0,
@@ -224,13 +233,15 @@ State 5: <TakeNow line 132, col 5 to line 136, col 32 of module Clock>
      msg |-> NULL ] >>
 /\ now = 1
 /\ pc = <<"tk_swap", "idle", "idle">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 1
 /\ ip = <<2, 1, 1>>
 /\ given = {}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 6: <Tick line 396, col 9 to line 397, col 66 of module Clock>
+State 6: <Tick line 416, col 9 to line 417, col 75 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "recv",
      deadline |-> 0,
@@ -270,13 +281,15 @@ State 6: <Tick line 396, col 9 to line 397, col 66 of module Clock>
      msg |-> NULL ] >>
 /\ now = 2
 /\ pc = <<"tk_swap", "idle", "idle">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 1
 /\ ip = <<2, 1, 1>>
 /\ given = {}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 7: <Tick line 396, col 9 to line 397, col 66 of module Clock>
+State 7: <Tick line 416, col 9 to line 417, col 75 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "recv",
      deadline |-> 0,
@@ -316,13 +329,15 @@ State 7: <Tick line 396, col 9 to line 397, col 66 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"tk_swap", "idle", "idle">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 1
 /\ ip = <<2, 1, 1>>
 /\ given = {}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 8: <TakeSwap line 142, col 5 to line 160, col 45 of module Clock>
+State 8: <TakeSwap line 154, col 5 to line 172, col 50 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "recv",
      deadline |-> 0,
@@ -362,13 +377,15 @@ State 8: <TakeSwap line 142, col 5 to line 160, col 45 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"first", "idle", "idle">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 3
 /\ ip = <<2, 1, 1>>
 /\ given = {1}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 9: <First line 372, col 5 to line 376, col 32 of module Clock>
+State 9: <First line 392, col 5 to line 396, col 32 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "recv",
      deadline |-> 0,
@@ -408,13 +425,15 @@ State 9: <First line 372, col 5 to line 376, col 32 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"op_end", "idle", "idle">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 3
 /\ ip = <<2, 1, 1>>
 /\ given = {1}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 10: <Finish line 379, col 5 to line 382, col 32 of module Clock>
+State 10: <Finish line 399, col 5 to line 402, col 32 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -454,13 +473,15 @@ State 10: <Finish line 379, col 5 to line 382, col 32 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "idle", "idle">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 3
 /\ ip = <<2, 1, 1>>
 /\ given = {1}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 11: <Start line 360, col 5 to line 369, col 49 of module Clock>
+State 11: <Start line 379, col 5 to line 389, col 54 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -500,13 +521,15 @@ State 11: <Start line 360, col 5 to line 369, col 49 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "po_take", "idle">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 3
 /\ ip = <<2, 2, 1>>
 /\ given = {1}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 12: <PollTake line 255, col 17 to line 255, col 83 of module Clock>
+State 12: <PollTake line 267, col 17 to line 267, col 83 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -546,13 +569,15 @@ State 12: <PollTake line 255, col 17 to line 255, col 83 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "tk_load", "idle">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 3
 /\ ip = <<2, 2, 1>>
 /\ given = {1}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 13: <TakeLoad line 123, col 5 to line 127, col 32 of module Clock>
+State 13: <TakeLoad line 135, col 5 to line 139, col 32 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -592,13 +617,15 @@ State 13: <TakeLoad line 123, col 5 to line 127, col 32 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "tk_now", "idle">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 3
 /\ ip = <<2, 2, 1>>
 /\ given = {1}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 14: <TakeNow line 132, col 5 to line 136, col 32 of module Clock>
+State 14: <TakeNow line 144, col 5 to line 148, col 32 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -638,13 +665,15 @@ State 14: <TakeNow line 132, col 5 to line 136, col 32 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "tk_swap", "idle">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 3
 /\ ip = <<2, 2, 1>>
 /\ given = {1}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 15: <TakeSwap line 142, col 5 to line 160, col 45 of module Clock>
+State 15: <TakeSwap line 154, col 5 to line 172, col 50 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -684,13 +713,15 @@ State 15: <TakeSwap line 142, col 5 to line 160, col 45 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "po_took", "idle">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 5
 /\ ip = <<2, 2, 1>>
 /\ given = {1, 3}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 16: <Took line 192, col 5 to line 194, col 32 of module Clock>
+State 16: <Took line 204, col 5 to line 206, col 32 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -730,13 +761,15 @@ State 16: <Took line 192, col 5 to line 194, col 32 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "op_end", "idle">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 5
 /\ ip = <<2, 2, 1>>
 /\ given = {1, 3}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 17: <Finish line 379, col 5 to line 382, col 32 of module Clock>
+State 17: <Finish line 399, col 5 to line 402, col 32 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -776,13 +809,15 @@ State 17: <Finish line 379, col 5 to line 382, col 32 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "idle", "idle">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 5
 /\ ip = <<2, 2, 1>>
 /\ given = {1, 3}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 18: <Start line 360, col 5 to line 369, col 49 of module Clock>
+State 18: <Start line 379, col 5 to line 389, col 54 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -822,13 +857,15 @@ State 18: <Start line 360, col 5 to line 369, col 49 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "idle", "tk_load">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 5
 /\ ip = <<2, 2, 2>>
 /\ given = {1, 3}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 19: <TakeLoad line 123, col 5 to line 127, col 32 of module Clock>
+State 19: <TakeLoad line 135, col 5 to line 139, col 32 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -868,13 +905,15 @@ State 19: <TakeLoad line 123, col 5 to line 127, col 32 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "idle", "tk_now">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 5
 /\ ip = <<2, 2, 2>>
 /\ given = {1, 3}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 20: <TakeNow line 132, col 5 to line 136, col 32 of module Clock>
+State 20: <TakeNow line 144, col 5 to line 148, col 32 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -914,13 +953,15 @@ State 20: <TakeNow line 132, col 5 to line 136, col 32 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "idle", "first">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 5
 /\ ip = <<2, 2, 2>>
 /\ given = {1, 3}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 21: <First line 372, col 5 to line 376, col 32 of module Clock>
+State 21: <First line 392, col 5 to line 396, col 32 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -960,13 +1001,15 @@ State 21: <First line 372, col 5 to line 376, col 32 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "idle", "wt_take">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 5
 /\ ip = <<2, 2, 2>>
 /\ given = {1, 3}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 22: <WaitTake line 196, col 16 to line 196, col 82 of module Clock>
+State 22: <WaitTake line 208, col 16 to line 208, col 82 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -1006,13 +1049,15 @@ State 22: <WaitTake line 196, col 16 to line 196, col 82 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "idle", "tk_load">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 5
 /\ ip = <<2, 2, 2>>
 /\ given = {1, 3}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 23: <TakeLoad line 123, col 5 to line 127, col 32 of module Clock>
+State 23: <TakeLoad line 135, col 5 to line 139, col 32 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -1052,13 +1097,15 @@ State 23: <TakeLoad line 123, col 5 to line 127, col 32 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "idle", "tk_now">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 5
 /\ ip = <<2, 2, 2>>
 /\ given = {1, 3}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 24: <TakeNow line 132, col 5 to line 136, col 32 of module Clock>
+State 24: <TakeNow line 144, col 5 to line 148, col 32 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -1098,13 +1145,15 @@ State 24: <TakeNow line 132, col 5 to line 136, col 32 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "idle", "wt_took">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 5
 /\ ip = <<2, 2, 2>>
 /\ given = {1, 3}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 25: <Took line 192, col 5 to line 194, col 32 of module Clock>
+State 25: <Took line 204, col 5 to line 206, col 32 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -1144,13 +1193,15 @@ State 25: <Took line 192, col 5 to line 194, col 32 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "idle", "wt_next">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 5
 /\ ip = <<2, 2, 2>>
 /\ given = {1, 3}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 26: <WaitNext line 202, col 5 to line 206, col 32 of module Clock>
+State 26: <WaitNext line 214, col 5 to line 218, col 32 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -1190,13 +1241,15 @@ State 26: <WaitNext line 202, col 5 to line 206, col 32 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "idle", "wt_now">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 5
 /\ ip = <<2, 2, 2>>
 /\ given = {1, 3}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 27: <WaitNow line 210, col 5 to line 214, col 32 of module Clock>
+State 27: <WaitNow line 222, col 5 to line 226, col 32 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -1236,13 +1289,15 @@ State 27: <WaitNow line 210, col 5 to line 214, col 32 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "idle", "ud_load">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 5
 /\ ip = <<2, 2, 2>>
 /\ given = {1, 3}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 28: <DiscLoad line 169, col 5 to line 171, col 41 of module Clock>
+State 28: <DiscLoad line 181, col 5 to line 183, col 41 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -1282,13 +1337,15 @@ State 28: <DiscLoad line 169, col 5 to line 171, col 41 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "idle", "ud_over">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 5
 /\ ip = <<2, 2, 2>>
 /\ given = {1, 3}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 29: <UntilEnd line 246, col 5 to line 248, col 32 of module Clock>
+State 29: <UntilEnd line 258, col 5 to line 260, col 32 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -1328,13 +1385,15 @@ State 29: <UntilEnd line 246, col 5 to line 248, col 32 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "idle", "op_end">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 5
 /\ ip = <<2, 2, 2>>
 /\ given = {1, 3}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 30: <Finish line 379, col 5 to line 382, col 32 of module Clock>
+State 30: <Finish line 399, col 5 to line 402, col 32 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -1374,13 +1433,15 @@ State 30: <Finish line 379, col 5 to line 382, col 32 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "idle", "idle">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 5
 /\ ip = <<2, 2, 2>>
 /\ given = {1, 3}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 31: <Start line 360, col 5 to line 369, col 49 of module Clock>
+State 31: <Start line 379, col 5 to line 389, col 54 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -1420,13 +1481,15 @@ State 31: <Start line 360, col 5 to line 369, col 49 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "idle", "tk_load">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 5
 /\ ip = <<2, 2, 3>>
 /\ given = {1, 3}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 32: <TakeLoad line 123, col 5 to line 127, col 32 of module Clock>
+State 32: <TakeLoad line 135, col 5 to line 139, col 32 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -1466,13 +1529,15 @@ State 32: <TakeLoad line 123, col 5 to line 127, col 32 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "idle", "tk_now">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 5
 /\ ip = <<2, 2, 3>>
 /\ given = {1, 3}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 33: <TakeNow line 132, col 5 to line 136, col 32 of module Clock>
+State 33: <TakeNow line 144, col 5 to line 148, col 32 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -1512,13 +1577,15 @@ State 33: <TakeNow line 132, col 5 to line 136, col 32 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "idle", "first">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 5
 /\ ip = <<2, 2, 3>>
 /\ given = {1, 3}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 34: <First line 372, col 5 to line 376, col 32 of module Clock>
+State 34: <First line 392, col 5 to line 396, col 32 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -1558,13 +1625,15 @@ State 34: <First line 372, col 5 to line 376, col 32 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "idle", "op_end">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 5
 /\ ip = <<2, 2, 3>>
 /\ given = {1, 3}
 /\ wok = <<FALSE, FALSE, FALSE>>
 /\ err = {}
 
-State 35: <Finish line 379, col 5 to line 382, col 32 of module Clock>
+State 35: <Finish line 399, col 5 to line 402, col 32 of module Clock>
+/\ xp = <<0, 0, 0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -1604,6 +1673,7 @@ State 35: <Finish line 379, col 5 to line 382, col 32 of module Clock>
      msg |-> NULL ] >>
 /\ now = 3
 /\ pc = <<"idle", "idle", "idle">>
+/\ wkr = <<1, 1, 1>>
 /\ due = 5
 /\ ip = <<2, 2, 3>>
 /\ given = {1, 3}

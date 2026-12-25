@@ -154,6 +154,13 @@ Every crate goes to 0.2.7.
   (`a_recv_returns_once_another_receiver_took_the_message`, the same for `recv_async` and
   `select!`, and, in the build without `std`,
   `a_receive_finds_the_end_wherever_another_receiver_takes_the_message`).
+- kovan-channel: a task that awaits a channel of `after` or `tick` on a runtime's timer
+  (`set_timer`) and is polled with another waker before the message is due was never woken.
+  The future remembered the due time it had handed the timer and not the waker, so a poll with
+  another waker handed the timer nothing, and the timer woke the waker of the first poll. It
+  remembers which waker went with the due time now, and hands the timer the waker of a poll
+  that brings another. In 0.2.6 as well. Test: `kovan-channel/tests/timer_new_waker.rs`
+  (`a_clock_receive_is_woken_through_the_waker_of_its_latest_poll`).
 - kovan-channel: a value whose destructor panics no longer keeps the values after it in the
   channel. A channel's drop stopped at it and leaked every value still queued, the drop of the
   last receiver left them queued while a sender lived, and a wait list's drop left the waiters

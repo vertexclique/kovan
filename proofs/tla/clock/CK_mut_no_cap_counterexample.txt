@@ -1,6 +1,7 @@
 Error: Invariant TypeOK is violated.
 Error: The behavior up to this point is:
 State 1: <Initial predicate>
+/\ xp = <<0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -16,13 +17,15 @@ State 1: <Initial predicate>
      msg |-> NULL ] >>
 /\ now = 0
 /\ pc = <<"idle">>
+/\ wkr = <<1>>
 /\ due = 2
 /\ ip = <<1>>
 /\ given = {}
 /\ wok = <<FALSE>>
 /\ err = {}
 
-State 2: <Tick line 396, col 9 to line 397, col 66 of module Clock>
+State 2: <Tick line 416, col 9 to line 417, col 75 of module Clock>
+/\ xp = <<0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -38,13 +41,15 @@ State 2: <Tick line 396, col 9 to line 397, col 66 of module Clock>
      msg |-> NULL ] >>
 /\ now = 1
 /\ pc = <<"idle">>
+/\ wkr = <<1>>
 /\ due = 2
 /\ ip = <<1>>
 /\ given = {}
 /\ wok = <<FALSE>>
 /\ err = {}
 
-State 3: <Tick line 396, col 9 to line 397, col 66 of module Clock>
+State 3: <Tick line 416, col 9 to line 417, col 75 of module Clock>
+/\ xp = <<0>>
 /\ timers = {}
 /\ loc = << [ op |-> "none",
      deadline |-> 0,
@@ -60,13 +65,15 @@ State 3: <Tick line 396, col 9 to line 397, col 66 of module Clock>
      msg |-> NULL ] >>
 /\ now = 2
 /\ pc = <<"idle">>
+/\ wkr = <<1>>
 /\ due = 2
 /\ ip = <<1>>
 /\ given = {}
 /\ wok = <<FALSE>>
 /\ err = {}
 
-State 4: <Start line 360, col 5 to line 369, col 49 of module Clock>
+State 4: <Start line 379, col 5 to line 389, col 54 of module Clock>
+/\ xp = <<0>>
 /\ timers = {}
 /\ loc = << [ op |-> "try",
      deadline |-> 0,
@@ -82,13 +89,15 @@ State 4: <Start line 360, col 5 to line 369, col 49 of module Clock>
      msg |-> NULL ] >>
 /\ now = 2
 /\ pc = <<"tk_load">>
+/\ wkr = <<1>>
 /\ due = 2
 /\ ip = <<2>>
 /\ given = {}
 /\ wok = <<FALSE>>
 /\ err = {}
 
-State 5: <TakeLoad line 123, col 5 to line 127, col 32 of module Clock>
+State 5: <TakeLoad line 135, col 5 to line 139, col 32 of module Clock>
+/\ xp = <<0>>
 /\ timers = {}
 /\ loc = << [ op |-> "try",
      deadline |-> 0,
@@ -104,13 +113,15 @@ State 5: <TakeLoad line 123, col 5 to line 127, col 32 of module Clock>
      msg |-> NULL ] >>
 /\ now = 2
 /\ pc = <<"tk_now">>
+/\ wkr = <<1>>
 /\ due = 2
 /\ ip = <<2>>
 /\ given = {}
 /\ wok = <<FALSE>>
 /\ err = {}
 
-State 6: <TakeNow line 132, col 5 to line 136, col 32 of module Clock>
+State 6: <TakeNow line 144, col 5 to line 148, col 32 of module Clock>
+/\ xp = <<0>>
 /\ timers = {}
 /\ loc = << [ op |-> "try",
      deadline |-> 0,
@@ -126,13 +137,15 @@ State 6: <TakeNow line 132, col 5 to line 136, col 32 of module Clock>
      msg |-> NULL ] >>
 /\ now = 2
 /\ pc = <<"tk_swap">>
+/\ wkr = <<1>>
 /\ due = 2
 /\ ip = <<2>>
 /\ given = {}
 /\ wok = <<FALSE>>
 /\ err = {}
 
-State 7: <TakeSwap line 142, col 5 to line 160, col 45 of module Clock>
+State 7: <TakeSwap line 154, col 5 to line 172, col 50 of module Clock>
+/\ xp = <<0>>
 /\ timers = {}
 /\ loc = << [ op |-> "try",
      deadline |-> 0,
@@ -148,6 +161,7 @@ State 7: <TakeSwap line 142, col 5 to line 160, col 45 of module Clock>
      msg |-> 2 ] >>
 /\ now = 2
 /\ pc = <<"first">>
+/\ wkr = <<1>>
 /\ due = 1002
 /\ ip = <<2>>
 /\ given = {2}

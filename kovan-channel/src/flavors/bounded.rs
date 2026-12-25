@@ -751,9 +751,13 @@ impl<T: 'static> Receiver<T> {
         struct RecvFuture<'a, T: 'static> {
             receiver: &'a Receiver<T>,
             wait: AsyncWait,
-            /// The due time a clock channel's wait last handed the runtime's
-            /// timer, so a poll before it schedules nothing more.
-            scheduled: Option<Instant>,
+            /// What a clock channel's wait last handed the runtime's timer:
+            /// the due time, and which waker (its data and vtable addresses,
+            /// what `Waker::will_wake` compares), so a poll before then with
+            /// that waker schedules nothing more. The timer holds the waker
+            /// until the due time has passed, so the addresses name no other
+            /// waker before then.
+            scheduled: Option<(Instant, usize, usize)>,
         }
 
         impl<'a, T: 'static> Unpin for RecvFuture<'a, T> {}
@@ -777,9 +781,14 @@ impl<T: 'static> Receiver<T> {
                             (Next::Over, _) => Poll::Ready(None),
                             (Next::Never, _) => Poll::Pending,
                             (Next::At(due), Some(timer)) => {
-                                if this.scheduled != Some(due) {
-                                    this.scheduled = Some(due);
-                                    timer(due, cx.waker().clone());
+                                // The timer wakes the waker it was given:
+                                // the task's is the one of its latest poll.
+                                let waker = cx.waker();
+                                let vtable = core::ptr::from_ref(waker.vtable()).addr();
+                                let armed = (due, waker.data().addr(), vtable);
+                                if this.scheduled != Some(armed) {
+                                    this.scheduled = Some(armed);
+                                    timer(due, waker.clone());
                                 }
                                 Poll::Pending
                             }
