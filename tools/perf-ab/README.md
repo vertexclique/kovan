@@ -40,6 +40,16 @@ others; `threads` has `idle-threads` (the same threads, doing nothing) taken ins
 
 ## Results here
 
-`results/0.2.6.csv` (kovan 0.2.6) and `results/pr53.csv` (pull request #53) were taken on an
-AMD Ryzen 7 5800H, Linux 7.3.8, rustc 1.100.0, with other jobs running on the machine (load
-average about 2 of 16 threads). That CPU does not count `dTLB-store-misses`.
+`results/0.2.6.csv` (kovan 0.2.6), `results/pr53.csv` (pull request #53) and `results/pr54.csv`
+(pull request #54 with its channel fixes) were taken one after another on 2026-12-25 on an AMD
+Ryzen 7 5800H, Linux 7.3.8, rustc 1.100.0, with other jobs running on the machine (load average
+about 30 on 16 threads). That CPU does not count `dTLB-store-misses`.
+
+Against 0.2.6, `pr54.csv` has fewer instructions in every workload (the channels 3 percent, the
+disruptor 4, stm 6, mvcc 2, the first pin 67) and as many page faults or fewer. Against #53 no
+workload has more page faults; three have more instructions, by less than a tenth of a percent
+(the first pin 5,815 against 5,811, `atom-load` 671 more of 62,006,574, the idle threads 19 more).
+At that load the cycle, TLB, cache and branch counts did not repeat: `compare.py` marks one
+of them, the instruction cache misses of `mvcc` against 0.2.6 (176,660 to 272,112), while the
+same run counts 257,999 for #53 and a run of the day before counted 162,154 for this tree. Those
+counters are not resolved here; they need a quiet machine.
