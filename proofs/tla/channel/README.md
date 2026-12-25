@@ -45,7 +45,10 @@ slots in use, and the two flavors' receives are the same code.
   cell written, its compare-and-swap back, or the waker taken back and woken by the registration
   itself) and `take` (its `fetch_or`, the cell, its `fetch_and`, the wake). The executor polls a
   pending future again once its task is woken, a wake its task may have left itself in the poll
-  before; in the configurations that say so it also polls it spuriously or drops it.
+  before; in the configurations that say so it also polls it spuriously or drops it, or polls it
+  once with another waker (`NewWaker`): a wake then counts for the task only when it went to the
+  waker of its last poll, and a poll that finds its entry queued stores its waker and looks at
+  the signal once more: woken, it takes what the cell holds and wakes it, the waker it stored.
 - The wait lists (`waitlist.rs`): `register` puts the entry in a slot, a free one or one whose
   entry no longer waits (taken over); `notify_one` takes the oldest entry out and then its
   `try_notify` (a compare-and-swap from waiting to notified) unparks or wakes it, or, lost, it
@@ -273,6 +276,16 @@ rendezvous under way.
    `CH_rdv_two_async`; `CH_mut_rdv_ack_one`, `CH_mut_rdv_ack_one_async`, `CH_mut_rdv_ack_next`;
    shuttle (n), (o) and (p), which deadlock without the fix. The wake at its slots is
    `proofs/tla/waitslots` (`WS_ticket`).
+12. Found by the same check (CH-3), where the model had one waker for a task: a pending
+   `recv_async` or `send_async` polled with another waker lost its wakeup. The poll looked at its
+   signal at its start, and stored the new waker afterwards without looking again: a notifier in
+   between took the entry and woke the waker of the earlier poll, and the wait went on believing
+   its entry queued, with nobody left to wake the new waker. Fix: `AsyncWait` looks at the signal
+   again once the waker is stored; a wakeup it finds went to an earlier waker, and the waker just
+   stored is woken in its place, so the task is polled again and that poll begins with the
+   wakeup. `CH_async_new_waker`, `CH_bounded_async_new_waker`,
+   `CH_rdv_async_new_waker`; `CH_mut_waker_no_recheck`, `CH_mut_waker_no_recheck_send`; shuttle
+   (q), which deadlocks without the fix.
 
 ## Mutations and witnesses
 
@@ -326,6 +339,8 @@ order broken. `CH_mut_retire_next` leaves it out too: the retired node is still 
 | `CH_mut_rdv_ack_one` | a rendezvous receive wakes one send waiting for its value, the oldest entry (finding 11) | `NoLostWakeup` broken |
 | `CH_mut_rdv_ack_one_async` | the same on two `send_async` | `NoLostWakeup` broken |
 | `CH_mut_rdv_ack_next` | a rendezvous receive wakes the send of the ticket after the one it counted | `NoLostWakeup` broken |
+| `CH_mut_waker_no_recheck` | a poll that finds its entry queued stores its waker and does not look at the signal again (finding 12) | `NoLostWakeup` broken |
+| `CH_mut_waker_no_recheck_send` | the same on a `send_async` | `NoLostWakeup` broken |
 
 The witnesses each claim a case never happens on the program of a passing configuration, so
 their counterexamples show the passing configurations reach it: `try_recv` finds the tail lagging
@@ -345,8 +360,9 @@ waits for room (`CH_wit_full_wait`), the channel's drop drops a value still insi
 woken and polled again (`CH_wit_repoll`), `select!`'s re-check finds a value and loops
 (`CH_wit_select_continue`), `select!` with default answers its default arm (`CH_wit_default`),
 kovan frees a node (`CH_wit_free`), a send is still under way once every receiver is done, its
-value then dropped with the channel (`CH_wit_orphan_send`), and, with two signals only, a wait
-meets the bound `NoBound` checks (`CH_wit_bound`).
+value then dropped with the channel (`CH_wit_orphan_send`), a notifier wakes the waker of an
+earlier poll of a task since polled with another (`CH_wit_old_waker`), and, with two signals
+only, a wait meets the bound `NoBound` checks (`CH_wit_bound`).
 
 ## Configurations
 
@@ -390,6 +406,9 @@ meets the bound `NoBound` checks (`CH_wit_bound`).
 | `CH_rdv_two` | rendezvous | two threads, each a sender and a receiver (a send, then `is_empty`), keeping their sender handles; one receiver (two `try_recv`s) |
 | `CH_rdv_two_try` | rendezvous | the same with one `try_recv`: one value is taken, and the send it was returns |
 | `CH_rdv_two_async` | rendezvous | the same with two tasks of one `send_async` each |
+| `CH_async_new_waker` | unbounded | one sender (two sends), a task of one `recv_async` polled once more with another waker, a receiver of one `try_recv` |
+| `CH_bounded_async_new_waker` | one slot | a task of two `send_async`s polled once more with another waker, a sender of one value, a receiver of three `try_recv`s |
+| `CH_rdv_async_new_waker` | rendezvous | `CH_rdv_two_async` with each task polled once more with another waker |
 
 Every passing configuration checks every invariant above. A configuration whose last receive waits for good ends in a deadlock
 by design and sets `CHECK_DEADLOCK FALSE`; `NoLostWakeup` is what it checks there. The signals
@@ -426,15 +445,16 @@ for the unbounded flavor, and the bounded flavor's same code is at the lines aft
 | `RV1`-`RV8` | `Receiver::recv` | `unbounded.rs:357-410`, `bounded.rs:591-643` | `try_recv`, `is_disconnected`; a fresh `Signal` registered, the fence, the re-check, the own entry abandoned; `wait`; the drain |
 | `RD1`-`RD9` | `recv_deadline` | `unbounded.rs:423-496`, `bounded.rs:656-741` | as `recv`, with `wait_deadline` and the timed-out path |
 | `AR0`-`AR9`, `ARf` | `recv_async`'s `poll`, its drop | `unbounded.rs:577-620`, `bounded.rs:764-833` | `begin_poll`; `try_recv`, `is_disconnected`, `AsyncWait::register`, the re-check, `finish`; Pending |
+| `AR4`, `AS4`, `AK2r` | `AsyncWait::store`, `AsyncSignal::rewake` | `waitlist.rs:563-580`, `signal.rs:481-483` | (its entry queued) the waker stored in the entry's signal, then `was_woken` once more: woken, `AtomicWaker::wake` on the cell (`TK1`-`TK4`), which wakes the waker just stored |
 | `SL1`-`SL7`, `SLd`, `SLa`, `SLf`, `SLx`, `SLy` | `select!` without default | `select.rs:100-204` | the arms' `try_recv`; every channel disconnected: the drain and the `disconnected` arm; a fresh `Signal`; `is_disconnected`, `register_signal`; the fence, `is_empty`, `is_disconnected`; `cancel` and `wake_one_waiter`, or `wait` |
 | `SD_1`, `SD_2` | `select!` with default | `select.rs:43-61` | the arms' `try_recv`, the default |
-| `NT1`, `NT2` | `Signal::notify`, `AsyncSignal::notify`, the rest of `try_notify` | `signal.rs:155-158`, `signal.rs:480-483`, `signal.rs:164-173`, `signal.rs:489-498` | `state.store(NOTIFIED)` (none after a won `try_notify`); `unpark`, or the waker's wake |
+| `NT1`, `NT2` | `Signal::notify`, `AsyncSignal::notify`, the rest of `try_notify` | `signal.rs:155-158`, `signal.rs:487-490`, `signal.rs:164-173`, `signal.rs:496-505` | `state.store(NOTIFIED)` (none after a won `try_notify`); `unpark`, or the waker's wake |
 | `TK1`-`TK4` | `AtomicWaker::take`, `wake` | `signal.rs:411-437` | `fetch_or(WAKING)`, the cell, `fetch_and(!WAKING)`, `waker.wake()` |
 | `RG1`-`RG6` | `AtomicWaker::register` | `signal.rs:349-408` | the compare-and-swap in (or `wake_by_ref`), the cell, the compare-and-swap back, or the waker taken back, `swap`, `wake` |
 | `WT1`, `WT2` | `Signal::wait` | `signal.rs:206-210` | `state.load`, `thread::park` |
 | `WD1`, `WD2` | `Signal::wait_deadline` | `signal.rs:226-237` | `state.load`, the clock, `park_timeout` |
 | `NO1`, `NO2` | `WaitList::notify_one`, `take` | `waitlist.rs:328-377`, `waitlist.rs:252-260` | the oldest entry taken out of its slot; `try_notify`'s compare-and-swap |
-| `AB0`, `AB1` | `WaitList::abandon`, `cancel` | `waitlist.rs:415-427`, `signal.rs:175-179`, `signal.rs:500-504` | the own entry taken back; `cancel`'s compare-and-swap; lost, `notify_one` |
+| `AB0`, `AB1` | `WaitList::abandon`, `cancel` | `waitlist.rs:415-427`, `signal.rs:175-179`, `signal.rs:507-511` | the own entry taken back; `cancel`'s compare-and-swap; lost, `notify_one` |
 | `NA1`, `NA2` | `WaitList::notify_all` | `waitlist.rs:455-470` | each slot swapped empty, `notify` |
 | `NK1`, `NK2` | `WaitList::notify_ticket`, `wake_ticket`, `take` | `waitlist.rs:382-410`, `waitlist.rs:252-260` | the scan for the entry of the ticket and the compare-and-swap that takes it; `try_notify` |
 | `Register`, `NewSig` | `WaitList::register`, `register_ticketed`, `place`, `Arc::new(Signal::new())` | `waitlist.rs:265-323` | a fresh signal in a free slot, or one taken over |
@@ -446,13 +466,16 @@ for the unbounded flavor, and the bounded flavor's same code is at the lines aft
 ## TLC results
 
 The run recorded in `tlc-run.txt` (8 workers for a passing configuration, one for a violation, at
-low priority on a 16-core machine shared with other heavy work): 104 of 104 configurations match
-`EXPECTED.txt`, in 3292 s of TLC time. The largest passing ones are `CH_send_stale` (20,350,052
-distinct states, 810 s), `CH_live_bounded` (2,248,721, 362 s, with `Termination`), `CH_list`
-(3,625,140, 227 s), `CH_deadline` (4,046,142, 145 s), `CH_select_pass` (1,359,948, 108 s),
-`CH_live_recv` (493,010, 106 s, with `Termination`) and `CH_async_repoll` (1,529,155, 81 s). The
-longest runs that break a property, on one worker, are `CH_mut_no_stale_skip` (649,784 distinct
-states, 202 s), `CH_mut_select_no_pass_on` (549,033, 190 s) and `CH_mut_async_send_gives_up`
-(119,343, 169 s). The rendezvous configurations: `CH_rdv_two` (802,226, 42 s), `CH_rdv_two_async`
-(170,515, 11 s), `CH_rdv_async` (158,526, 8 s), `CH_rdv` (133,894, 9 s), `CH_rdv_two_try`
-(103,190, 8 s); of its mutations `CH_mut_rdv_ack_one_async` takes longest (142,855, 39 s).
+low priority on a 16-core machine shared with other heavy work): 110 of 110 configurations match
+`EXPECTED.txt`, in 3816 s of TLC time. The largest passing ones are `CH_send_stale` (20,350,052
+distinct states, 886 s), `CH_live_bounded` (2,248,721, 597 s, with `Termination`), `CH_list`
+(3,625,140, 213 s), `CH_deadline` (4,046,142, 174 s), `CH_live_recv` (493,010, 162 s, with
+`Termination`), `CH_bounded_async_new_waker` (3,149,990, 121 s) and `CH_rdv_async_new_waker`
+(2,490,487, 89 s). The longest runs that break a property, on one worker, are
+`CH_mut_waker_no_recheck_send` (1,201,328 distinct states, 226 s), `CH_mut_no_stale_skip` (649,784,
+194 s) and `CH_mut_select_no_pass_on` (549,033, 177 s). The rendezvous configurations: `CH_rdv_two`
+(802,226, 36 s), `CH_rdv_two_async` (174,319, 10 s), `CH_rdv_async` (161,390, 8 s), `CH_rdv`
+(133,894, 6 s), `CH_rdv_two_try` (103,190, 8 s), `CH_rdv_gone` (2,105, 3 s); of its mutations
+`CH_mut_rdv_ack_one_async` takes longest (142,909, 29 s). The configurations of a poll with another
+waker: `CH_bounded_async_new_waker` (3,149,990, 121 s), `CH_rdv_async_new_waker` (2,490,487, 89 s),
+`CH_async_new_waker` (33,604, 5 s).

@@ -130,6 +130,19 @@ Every crate goes to 0.2.7.
   (`shuttle_channel_every_rendezvous_send_returns_once_its_value_is_taken`, the same for
   `send_async` and beside a sender of two values), which end in a deadlock on the code before
   the change.
+- kovan-channel: a task that awaits `recv_async` or `send_async` and is polled with another
+  waker (a future moved to another task, a combinator that makes a waker for each poll) could
+  miss its wakeup. A send or a receive that came between the start of that poll and the moment
+  it stored its waker woke the waker of the earlier poll and took the wait off the list; the
+  poll went on as if it were still registered, and later sends woke nobody. A poll now looks at
+  its signal again once its waker is stored, and wakes that waker when the wakeup went to an
+  earlier one: the task is polled again and registers anew. In 0.2.6 as well. Tests:
+  `kovan-channel/src/waitlist.rs`
+  (`a_wakeup_that_went_to_an_earlier_waker_wakes_the_new_one`, the same with a ticket,
+  `a_wait_that_ends_after_a_wakeup_to_an_earlier_waker_passes_it_on`,
+  `a_new_waker_on_a_waiting_entry_is_the_one_woken`) and `kovan-channel/tests/shuttle_channel.rs`
+  (`shuttle_channel_a_receive_polled_with_another_waker_is_woken_by_the_next_value`), which
+  ends in a deadlock on the code before the change.
 - kovan-channel: a value whose destructor panics no longer keeps the values after it in the
   channel. A channel's drop stopped at it and leaked every value still queued, the drop of the
   last receiver left them queued while a sender lived, and a wait list's drop left the waiters

@@ -474,6 +474,13 @@ impl AsyncSignal {
     pub(crate) fn was_woken(&self) -> bool {
         self.state.load(Ordering::Acquire) == NOTIFIED
     }
+
+    /// Wakes the waker registered after a notifier woke this signal: the
+    /// notifier found the waker of an earlier poll, or none.
+    #[cold]
+    pub(crate) fn rewake(&self) {
+        self.waker.wake();
+    }
 }
 
 impl Notifier for AsyncSignal {

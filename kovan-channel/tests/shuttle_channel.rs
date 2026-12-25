@@ -571,3 +571,48 @@ fn shuttle_channel_every_rendezvous_send_returns_beside_a_sender_of_two() {
 
 /// Schedules of each rendezvous case.
 const RENDEZVOUS_RUNS: usize = 20_000;
+
+/// (q) A receive polled once, then awaited (another waker), beside another
+/// receiver. Whatever the other takes is sent once more, so a value for the
+/// awaited receive always comes. A send that notifies between the second
+/// poll's start and its registration wakes the first poll's waker and takes
+/// the entry.
+fn receive_polled_with_another_waker() {
+    use std::future::Future;
+    use std::task::{Context, Waker};
+
+    let (tx, rx) = unbounded::<u32>();
+    let (tx2, rx2) = (tx.clone(), rx.clone());
+    let awaited = shuttle::thread::spawn(move || {
+        let mut receive = Box::pin(rx.recv_async());
+        // A waker nobody listens to: what a poll leaves behind once its
+        // task is polled with another.
+        if receive
+            .as_mut()
+            .poll(&mut Context::from_waker(Waker::noop()))
+            .is_ready()
+        {
+            return;
+        }
+        assert!(shuttle::future::block_on(receive).is_some());
+    });
+    let other = shuttle::thread::spawn(move || rx2.try_recv());
+    let sender = shuttle::thread::spawn(move || tx.send(1));
+    sender.join().unwrap();
+    if other.join().unwrap().is_some() {
+        tx2.send(2);
+    }
+    awaited.join().unwrap();
+    drop(tx2);
+}
+
+/// A notify that came between a poll's start and its registration woke the
+/// waker of the poll before it; with another waker in this poll, the wait
+/// kept no entry and the next value woke nobody.
+#[test]
+fn shuttle_channel_a_receive_polled_with_another_waker_is_woken_by_the_next_value() {
+    check_seeded(receive_polled_with_another_waker, WAKER_RUNS);
+}
+
+/// Schedules of the case of another waker.
+const WAKER_RUNS: usize = 100_000;

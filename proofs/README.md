@@ -118,8 +118,8 @@ Lean: install elan once (`proofs/lean/README.md` says how). The recipes run
   and its watermark), 53 configurations: 17 that must pass and 36 that must fail.
 - `tla/channel/`: `kovan_channel` (both flavors' list and counts, the wait lists and their
   cancel, the signals and the `AtomicWaker`, every wait, the bounded sends and the receiver count,
-  the disconnect, `select!`, the rendezvous and its wake by ticket), 104 configurations: 39 that
-  must pass and 65 that must fail.
+  the disconnect, `select!`, the rendezvous and its wake by ticket, a poll with another waker),
+  110 configurations: 42 that must pass and 68 that must fail.
 - `tla/waitslots/`: `kovan_channel`'s wait list at its atomic steps (the slots, the count, the
   scans, the takeover, the abandon, `notify_one`, `notify_ticket` and `notify_all`), 16
   configurations: 8 that must pass and 8 that must fail.

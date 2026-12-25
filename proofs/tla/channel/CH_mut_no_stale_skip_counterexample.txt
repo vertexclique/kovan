@@ -49,6 +49,7 @@ State 1: <Initial predicate>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -139,6 +140,7 @@ State 1: <Initial predicate>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -224,11 +226,12 @@ State 1: <Initial predicate>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = (0 :> <<>> @@ 1 :> <<>> @@ 2 :> <<>> @@ 3 :> <<>> @@ 4 :> <<>>)
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 2: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
+State 2: <T1 line 6416, col 13 to line 6896, col 51 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -277,6 +280,7 @@ State 2: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -367,6 +371,7 @@ State 2: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -452,6 +457,7 @@ State 2: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -468,7 +474,7 @@ State 2: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 3: <SL1 line 5368, col 14 to line 5432, col 73 of module Channel>
+State 3: <SL1 line 5600, col 14 to line 5665, col 35 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -517,6 +523,7 @@ State 3: <SL1 line 5368, col 14 to line 5432, col 73 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -607,6 +614,7 @@ State 3: <SL1 line 5368, col 14 to line 5432, col 73 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -692,6 +700,7 @@ State 3: <SL1 line 5368, col 14 to line 5432, col 73 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -708,7 +717,7 @@ State 3: <SL1 line 5368, col 14 to line 5432, col 73 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 4: <SL2 line 5434, col 14 to line 5549, col 40 of module Channel>
+State 4: <SL2 line 5667, col 14 to line 5782, col 55 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -757,6 +766,7 @@ State 4: <SL2 line 5434, col 14 to line 5549, col 40 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -847,6 +857,7 @@ State 4: <SL2 line 5434, col 14 to line 5549, col 40 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -932,6 +943,7 @@ State 4: <SL2 line 5434, col 14 to line 5549, col 40 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -948,7 +960,7 @@ State 4: <SL2 line 5434, col 14 to line 5549, col 40 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 5: <SL2 line 5434, col 14 to line 5549, col 40 of module Channel>
+State 5: <SL2 line 5667, col 14 to line 5782, col 55 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -997,6 +1009,7 @@ State 5: <SL2 line 5434, col 14 to line 5549, col 40 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -1087,6 +1100,7 @@ State 5: <SL2 line 5434, col 14 to line 5549, col 40 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -1172,6 +1186,7 @@ State 5: <SL2 line 5434, col 14 to line 5549, col 40 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -1188,7 +1203,7 @@ State 5: <SL2 line 5434, col 14 to line 5549, col 40 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 6: <SLd line 5551, col 14 to line 5568, col 80 of module Channel>
+State 6: <SLd line 5784, col 14 to line 5802, col 52 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -1237,6 +1252,7 @@ State 6: <SLd line 5551, col 14 to line 5568, col 80 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -1327,6 +1343,7 @@ State 6: <SLd line 5551, col 14 to line 5568, col 80 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -1412,6 +1429,7 @@ State 6: <SLd line 5551, col 14 to line 5568, col 80 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -1428,7 +1446,7 @@ State 6: <SLd line 5551, col 14 to line 5568, col 80 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 7: <SL3 line 5570, col 14 to line 5600, col 79 of module Channel>
+State 7: <SL3 line 5804, col 14 to line 5835, col 52 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -1477,6 +1495,7 @@ State 7: <SL3 line 5570, col 14 to line 5600, col 79 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -1567,6 +1586,7 @@ State 7: <SL3 line 5570, col 14 to line 5600, col 79 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -1652,6 +1672,7 @@ State 7: <SL3 line 5570, col 14 to line 5600, col 79 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -1668,7 +1689,7 @@ State 7: <SL3 line 5570, col 14 to line 5600, col 79 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 8: <SL4 line 5602, col 14 to line 5622, col 80 of module Channel>
+State 8: <SL4 line 5837, col 14 to line 5858, col 52 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -1717,6 +1738,7 @@ State 8: <SL4 line 5602, col 14 to line 5622, col 80 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -1807,6 +1829,7 @@ State 8: <SL4 line 5602, col 14 to line 5622, col 80 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -1892,6 +1915,7 @@ State 8: <SL4 line 5602, col 14 to line 5622, col 80 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -1908,7 +1932,7 @@ State 8: <SL4 line 5602, col 14 to line 5622, col 80 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 9: <SL5 line 5624, col 14 to line 5646, col 55 of module Channel>
+State 9: <SL5 line 5860, col 14 to line 5882, col 74 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -1957,6 +1981,7 @@ State 9: <SL5 line 5624, col 14 to line 5646, col 55 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -2047,6 +2072,7 @@ State 9: <SL5 line 5624, col 14 to line 5646, col 55 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -2132,6 +2158,7 @@ State 9: <SL5 line 5624, col 14 to line 5646, col 55 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -2148,7 +2175,7 @@ State 9: <SL5 line 5624, col 14 to line 5646, col 55 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 10: <SL4 line 5602, col 14 to line 5622, col 80 of module Channel>
+State 10: <SL4 line 5837, col 14 to line 5858, col 52 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -2197,6 +2224,7 @@ State 10: <SL4 line 5602, col 14 to line 5622, col 80 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -2287,6 +2315,7 @@ State 10: <SL4 line 5602, col 14 to line 5622, col 80 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -2372,6 +2401,7 @@ State 10: <SL4 line 5602, col 14 to line 5622, col 80 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -2388,7 +2418,7 @@ State 10: <SL4 line 5602, col 14 to line 5622, col 80 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 11: <SL5 line 5624, col 14 to line 5646, col 55 of module Channel>
+State 11: <SL5 line 5860, col 14 to line 5882, col 74 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -2437,6 +2467,7 @@ State 11: <SL5 line 5624, col 14 to line 5646, col 55 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -2527,6 +2558,7 @@ State 11: <SL5 line 5624, col 14 to line 5646, col 55 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -2612,6 +2644,7 @@ State 11: <SL5 line 5624, col 14 to line 5646, col 55 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -2628,7 +2661,7 @@ State 11: <SL5 line 5624, col 14 to line 5646, col 55 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 12: <SL6 line 5648, col 14 to line 5680, col 45 of module Channel>
+State 12: <SL6 line 5884, col 14 to line 5916, col 59 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -2677,6 +2710,7 @@ State 12: <SL6 line 5648, col 14 to line 5680, col 45 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -2767,6 +2801,7 @@ State 12: <SL6 line 5648, col 14 to line 5680, col 45 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -2852,6 +2887,7 @@ State 12: <SL6 line 5648, col 14 to line 5680, col 45 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -2868,7 +2904,7 @@ State 12: <SL6 line 5648, col 14 to line 5680, col 45 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 13: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
+State 13: <T1 line 6416, col 13 to line 6896, col 51 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -2917,6 +2953,7 @@ State 13: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -3007,6 +3044,7 @@ State 13: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -3092,6 +3130,7 @@ State 13: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -3112,7 +3151,7 @@ State 13: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 14: <RV1 line 3943, col 14 to line 4007, col 73 of module Channel>
+State 14: <RV1 line 4123, col 14 to line 4188, col 35 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -3161,6 +3200,7 @@ State 14: <RV1 line 3943, col 14 to line 4007, col 73 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -3251,6 +3291,7 @@ State 14: <RV1 line 3943, col 14 to line 4007, col 73 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -3336,6 +3377,7 @@ State 14: <RV1 line 3943, col 14 to line 4007, col 73 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -3356,7 +3398,7 @@ State 14: <RV1 line 3943, col 14 to line 4007, col 73 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 15: <RV2 line 4009, col 14 to line 4033, col 59 of module Channel>
+State 15: <RV2 line 4190, col 14 to line 4214, col 73 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -3405,6 +3447,7 @@ State 15: <RV2 line 4009, col 14 to line 4033, col 59 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -3495,6 +3538,7 @@ State 15: <RV2 line 4009, col 14 to line 4033, col 59 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -3580,6 +3624,7 @@ State 15: <RV2 line 4009, col 14 to line 4033, col 59 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -3600,7 +3645,7 @@ State 15: <RV2 line 4009, col 14 to line 4033, col 59 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 16: <RV3 line 4035, col 14 to line 4080, col 73 of module Channel>
+State 16: <RV3 line 4216, col 14 to line 4262, col 40 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -3649,6 +3694,7 @@ State 16: <RV3 line 4035, col 14 to line 4080, col 73 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -3739,6 +3785,7 @@ State 16: <RV3 line 4035, col 14 to line 4080, col 73 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -3824,6 +3871,7 @@ State 16: <RV3 line 4035, col 14 to line 4080, col 73 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -3844,7 +3892,7 @@ State 16: <RV3 line 4035, col 14 to line 4080, col 73 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 17: <RV4 line 4082, col 14 to line 4129, col 35 of module Channel>
+State 17: <RV4 line 4264, col 14 to line 4311, col 52 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -3893,6 +3941,7 @@ State 17: <RV4 line 4082, col 14 to line 4129, col 35 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -3983,6 +4032,7 @@ State 17: <RV4 line 4082, col 14 to line 4129, col 35 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -4068,6 +4118,7 @@ State 17: <RV4 line 4082, col 14 to line 4129, col 35 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -4088,7 +4139,7 @@ State 17: <RV4 line 4082, col 14 to line 4129, col 35 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 18: <RV5 line 4131, col 14 to line 4185, col 35 of module Channel>
+State 18: <RV5 line 4313, col 14 to line 4367, col 52 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -4137,6 +4188,7 @@ State 18: <RV5 line 4131, col 14 to line 4185, col 35 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -4227,6 +4279,7 @@ State 18: <RV5 line 4131, col 14 to line 4185, col 35 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -4312,6 +4365,7 @@ State 18: <RV5 line 4131, col 14 to line 4185, col 35 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -4333,7 +4387,7 @@ State 18: <RV5 line 4131, col 14 to line 4185, col 35 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 19: <WT1 line 2042, col 14 to line 2060, col 73 of module Channel>
+State 19: <WT1 line 2111, col 14 to line 2130, col 45 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -4382,6 +4436,7 @@ State 19: <WT1 line 2042, col 14 to line 2060, col 73 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -4472,6 +4527,7 @@ State 19: <WT1 line 2042, col 14 to line 2060, col 73 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -4557,6 +4613,7 @@ State 19: <WT1 line 2042, col 14 to line 2060, col 73 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -4578,7 +4635,7 @@ State 19: <WT1 line 2042, col 14 to line 2060, col 73 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 20: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
+State 20: <T1 line 6416, col 13 to line 6896, col 51 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -4627,6 +4684,7 @@ State 20: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -4717,6 +4775,7 @@ State 20: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -4802,6 +4861,7 @@ State 20: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -4827,7 +4887,7 @@ State 20: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 21: <SL7 line 5682, col 14 to line 5735, col 73 of module Channel>
+State 21: <SL7 line 5918, col 14 to line 5972, col 45 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -4876,6 +4936,7 @@ State 21: <SL7 line 5682, col 14 to line 5735, col 73 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -4966,6 +5027,7 @@ State 21: <SL7 line 5682, col 14 to line 5735, col 73 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -5051,6 +5113,7 @@ State 21: <SL7 line 5682, col 14 to line 5735, col 73 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -5076,7 +5139,7 @@ State 21: <SL7 line 5682, col 14 to line 5735, col 73 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 22: <SL7 line 5682, col 14 to line 5735, col 73 of module Channel>
+State 22: <SL7 line 5918, col 14 to line 5972, col 45 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -5125,6 +5188,7 @@ State 22: <SL7 line 5682, col 14 to line 5735, col 73 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -5215,6 +5279,7 @@ State 22: <SL7 line 5682, col 14 to line 5735, col 73 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -5300,6 +5365,7 @@ State 22: <SL7 line 5682, col 14 to line 5735, col 73 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -5325,7 +5391,7 @@ State 22: <SL7 line 5682, col 14 to line 5735, col 73 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 23: <SLa line 5737, col 14 to line 5758, col 73 of module Channel>
+State 23: <SLa line 5974, col 14 to line 5996, col 45 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -5374,6 +5440,7 @@ State 23: <SLa line 5737, col 14 to line 5758, col 73 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -5464,6 +5531,7 @@ State 23: <SLa line 5737, col 14 to line 5758, col 73 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -5549,6 +5617,7 @@ State 23: <SLa line 5737, col 14 to line 5758, col 73 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -5574,7 +5643,7 @@ State 23: <SLa line 5737, col 14 to line 5758, col 73 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 24: <NO1 line 2130, col 14 to line 2157, col 52 of module Channel>
+State 24: <NO1 line 2203, col 14 to line 2230, col 73 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -5623,6 +5692,7 @@ State 24: <NO1 line 2130, col 14 to line 2157, col 52 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -5713,6 +5783,7 @@ State 24: <NO1 line 2130, col 14 to line 2157, col 52 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -5798,6 +5869,7 @@ State 24: <NO1 line 2130, col 14 to line 2157, col 52 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -5823,7 +5895,7 @@ State 24: <NO1 line 2130, col 14 to line 2157, col 52 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 25: <SLa line 5737, col 14 to line 5758, col 73 of module Channel>
+State 25: <SLa line 5974, col 14 to line 5996, col 45 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -5872,6 +5944,7 @@ State 25: <SLa line 5737, col 14 to line 5758, col 73 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -5962,6 +6035,7 @@ State 25: <SLa line 5737, col 14 to line 5758, col 73 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -6047,6 +6121,7 @@ State 25: <SLa line 5737, col 14 to line 5758, col 73 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -6072,7 +6147,7 @@ State 25: <SLa line 5737, col 14 to line 5758, col 73 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 26: <SLb line 5760, col 14 to line 5782, col 69 of module Channel>
+State 26: <SLb line 5998, col 14 to line 6021, col 35 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -6121,6 +6196,7 @@ State 26: <SLb line 5760, col 14 to line 5782, col 69 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -6211,6 +6287,7 @@ State 26: <SLb line 5760, col 14 to line 5782, col 69 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -6296,6 +6373,7 @@ State 26: <SLb line 5760, col 14 to line 5782, col 69 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -6321,7 +6399,7 @@ State 26: <SLb line 5760, col 14 to line 5782, col 69 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 27: <NO2 line 2159, col 14 to line 2201, col 45 of module Channel>
+State 27: <NO2 line 2232, col 14 to line 2278, col 55 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -6370,6 +6448,7 @@ State 27: <NO2 line 2159, col 14 to line 2201, col 45 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -6460,6 +6539,7 @@ State 27: <NO2 line 2159, col 14 to line 2201, col 45 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -6545,11 +6625,12 @@ State 27: <NO2 line 2159, col 14 to line 2201, col 45 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
-/\ stack = (0 :> <<>> @@ 1 :> <<[pc |-> "T1", j |-> 1, qsg |-> 0, ready |-> FALSE, regd |-> {}, fw |-> {}, wk |-> FALSE, procedure |-> "Select"]>> @@ 2 :> <<[pc |-> "RV6", ws |-> defaultInitValue, procedure |-> "Wait"], [pc |-> "T1", zc |-> defaultInitValue, zsg |-> 0, procedure |-> "Recv"]>> @@ 3 :> <<[pc |-> "T1", ns |-> defaultInitValue, nstore |-> defaultInitValue, wk_ |-> FALSE, procedure |-> "Notify"]>> @@ 4 :> <<>>)
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ stack = (0 :> <<>> @@ 1 :> <<[pc |-> "T1", j |-> 1, qsg |-> 0, ready |-> FALSE, regd |-> {}, fw |-> {}, wk |-> FALSE, procedure |-> "Select"]>> @@ 2 :> <<[pc |-> "RV6", ws |-> defaultInitValue, procedure |-> "Wait"], [pc |-> "T1", zc |-> defaultInitValue, zsg |-> 0, procedure |-> "Recv"]>> @@ 3 :> <<[pc |-> "T1", ns |-> defaultInitValue, nstore |-> defaultInitValue, wk_ |-> FALSE, wg |-> 0, procedure |-> "Notify"]>> @@ 4 :> <<>>)
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 28: <NT1 line 1755, col 14 to line 1799, col 73 of module Channel>
+State 28: <NT1 line 1809, col 14 to line 1856, col 80 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -6598,6 +6679,7 @@ State 28: <NT1 line 1755, col 14 to line 1799, col 73 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -6688,6 +6770,7 @@ State 28: <NT1 line 1755, col 14 to line 1799, col 73 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -6773,11 +6856,12 @@ State 28: <NT1 line 1755, col 14 to line 1799, col 73 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
-/\ stack = (0 :> <<>> @@ 1 :> <<[pc |-> "T1", j |-> 1, qsg |-> 0, ready |-> FALSE, regd |-> {}, fw |-> {}, wk |-> FALSE, procedure |-> "Select"]>> @@ 2 :> <<[pc |-> "RV6", ws |-> defaultInitValue, procedure |-> "Wait"], [pc |-> "T1", zc |-> defaultInitValue, zsg |-> 0, procedure |-> "Recv"]>> @@ 3 :> <<[pc |-> "T1", ns |-> defaultInitValue, nstore |-> defaultInitValue, wk_ |-> FALSE, procedure |-> "Notify"]>> @@ 4 :> <<>>)
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ stack = (0 :> <<>> @@ 1 :> <<[pc |-> "T1", j |-> 1, qsg |-> 0, ready |-> FALSE, regd |-> {}, fw |-> {}, wk |-> FALSE, procedure |-> "Select"]>> @@ 2 :> <<[pc |-> "RV6", ws |-> defaultInitValue, procedure |-> "Wait"], [pc |-> "T1", zc |-> defaultInitValue, zsg |-> 0, procedure |-> "Recv"]>> @@ 3 :> <<[pc |-> "T1", ns |-> defaultInitValue, nstore |-> defaultInitValue, wk_ |-> FALSE, wg |-> 0, procedure |-> "Notify"]>> @@ 4 :> <<>>)
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 29: <NT2 line 1801, col 14 to line 1826, col 52 of module Channel>
+State 29: <NT2 line 1858, col 14 to line 1884, col 67 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -6826,6 +6910,7 @@ State 29: <NT2 line 1801, col 14 to line 1826, col 52 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -6916,6 +7001,7 @@ State 29: <NT2 line 1801, col 14 to line 1826, col 52 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -7001,6 +7087,7 @@ State 29: <NT2 line 1801, col 14 to line 1826, col 52 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -7022,7 +7109,7 @@ State 29: <NT2 line 1801, col 14 to line 1826, col 52 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 30: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
+State 30: <T1 line 6416, col 13 to line 6896, col 51 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -7071,6 +7158,7 @@ State 30: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -7161,6 +7249,7 @@ State 30: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -7246,6 +7335,7 @@ State 30: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -7267,7 +7357,7 @@ State 30: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 31: <TX line 6654, col 13 to line 6692, col 60 of module Channel>
+State 31: <TX line 6898, col 13 to line 6937, col 39 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -7316,6 +7406,7 @@ State 31: <TX line 6654, col 13 to line 6692, col 60 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -7406,6 +7497,7 @@ State 31: <TX line 6654, col 13 to line 6692, col 60 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -7491,6 +7583,7 @@ State 31: <TX line 6654, col 13 to line 6692, col 60 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -7512,7 +7605,7 @@ State 31: <TX line 6654, col 13 to line 6692, col 60 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 32: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
+State 32: <T1 line 6416, col 13 to line 6896, col 51 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -7561,6 +7654,7 @@ State 32: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -7651,6 +7745,7 @@ State 32: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -7736,6 +7831,7 @@ State 32: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -7761,7 +7857,7 @@ State 32: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 33: <SL1 line 5368, col 14 to line 5432, col 73 of module Channel>
+State 33: <SL1 line 5600, col 14 to line 5665, col 35 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -7810,6 +7906,7 @@ State 33: <SL1 line 5368, col 14 to line 5432, col 73 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {41}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 1 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -7900,6 +7997,7 @@ State 33: <SL1 line 5368, col 14 to line 5432, col 73 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -7985,6 +8083,7 @@ State 33: <SL1 line 5368, col 14 to line 5432, col 73 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :>
       << [ pc |-> "T1",
@@ -8010,7 +8109,7 @@ State 33: <SL1 line 5368, col 14 to line 5432, col 73 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 34: <SL2 line 5434, col 14 to line 5549, col 40 of module Channel>
+State 34: <SL2 line 5667, col 14 to line 5782, col 55 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -8059,6 +8158,7 @@ State 34: <SL2 line 5434, col 14 to line 5549, col 40 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {41}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<1, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -8149,6 +8249,7 @@ State 34: <SL2 line 5434, col 14 to line 5549, col 40 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -8234,6 +8335,7 @@ State 34: <SL2 line 5434, col 14 to line 5549, col 40 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :> <<>> @@
   2 :>
@@ -8251,7 +8353,7 @@ State 34: <SL2 line 5434, col 14 to line 5549, col 40 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 35: <NO1 line 2130, col 14 to line 2157, col 52 of module Channel>
+State 35: <NO1 line 2203, col 14 to line 2230, col 73 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -8300,6 +8402,7 @@ State 35: <NO1 line 2130, col 14 to line 2157, col 52 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {41}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<1, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -8390,6 +8493,7 @@ State 35: <NO1 line 2130, col 14 to line 2157, col 52 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -8475,6 +8579,7 @@ State 35: <NO1 line 2130, col 14 to line 2157, col 52 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :> <<>> @@
   2 :>
@@ -8488,7 +8593,7 @@ State 35: <NO1 line 2130, col 14 to line 2157, col 52 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 36: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
+State 36: <T1 line 6416, col 13 to line 6896, col 51 of module Channel>
 /\ rgone = <<FALSE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -8537,6 +8642,7 @@ State 36: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {41}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -8627,6 +8733,7 @@ State 36: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -8712,6 +8819,7 @@ State 36: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :> <<>> @@
   2 :>
@@ -8725,7 +8833,7 @@ State 36: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 37: <TX line 6654, col 13 to line 6692, col 60 of module Channel>
+State 37: <TX line 6898, col 13 to line 6937, col 39 of module Channel>
 /\ rgone = <<TRUE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -8774,6 +8882,7 @@ State 37: <TX line 6654, col 13 to line 6692, col 60 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {41}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -8864,6 +8973,7 @@ State 37: <TX line 6654, col 13 to line 6692, col 60 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -8949,6 +9059,7 @@ State 37: <TX line 6654, col 13 to line 6692, col 60 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :> <<>> @@
   2 :>
@@ -8962,7 +9073,7 @@ State 37: <TX line 6654, col 13 to line 6692, col 60 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 38: <TXa line 6694, col 14 to line 6719, col 67 of module Channel>
+State 38: <TXa line 6939, col 14 to line 6964, col 80 of module Channel>
 /\ rgone = <<TRUE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -9011,6 +9122,7 @@ State 38: <TXa line 6694, col 14 to line 6719, col 67 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {41}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -9101,6 +9213,7 @@ State 38: <TXa line 6694, col 14 to line 6719, col 67 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -9186,6 +9299,7 @@ State 38: <TXa line 6694, col 14 to line 6719, col 67 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :> <<>> @@
   2 :>
@@ -9199,7 +9313,7 @@ State 38: <TXa line 6694, col 14 to line 6719, col 67 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 39: <TXd line 6721, col 14 to line 6802, col 67 of module Channel>
+State 39: <TXd line 6966, col 14 to line 7047, col 73 of module Channel>
 /\ rgone = <<TRUE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -9248,6 +9362,7 @@ State 39: <TXd line 6721, col 14 to line 6802, col 67 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {41}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -9338,6 +9453,7 @@ State 39: <TXd line 6721, col 14 to line 6802, col 67 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -9423,6 +9539,7 @@ State 39: <TXd line 6721, col 14 to line 6802, col 67 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :> <<>> @@
   2 :>
@@ -9436,7 +9553,7 @@ State 39: <TXd line 6721, col 14 to line 6802, col 67 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 40: <TXe line 6804, col 14 to line 6822, col 73 of module Channel>
+State 40: <TXe line 7049, col 14 to line 7068, col 35 of module Channel>
 /\ rgone = <<TRUE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -9485,6 +9602,7 @@ State 40: <TXe line 6804, col 14 to line 6822, col 73 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {41}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -9575,6 +9693,7 @@ State 40: <TXe line 6804, col 14 to line 6822, col 73 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -9660,6 +9779,7 @@ State 40: <TXe line 6804, col 14 to line 6822, col 73 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :> <<>> @@
   2 :>
@@ -9673,7 +9793,7 @@ State 40: <TXe line 6804, col 14 to line 6822, col 73 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 41: <TX line 6654, col 13 to line 6692, col 60 of module Channel>
+State 41: <TX line 6898, col 13 to line 6937, col 39 of module Channel>
 /\ rgone = <<TRUE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -9722,6 +9842,7 @@ State 41: <TX line 6654, col 13 to line 6692, col 60 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {41}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -9812,6 +9933,7 @@ State 41: <TX line 6654, col 13 to line 6692, col 60 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -9897,6 +10019,7 @@ State 41: <TX line 6654, col 13 to line 6692, col 60 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :> <<>> @@
   2 :>
@@ -9910,7 +10033,7 @@ State 41: <TX line 6654, col 13 to line 6692, col 60 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 42: <TXa line 6694, col 14 to line 6719, col 67 of module Channel>
+State 42: <TXa line 6939, col 14 to line 6964, col 80 of module Channel>
 /\ rgone = <<TRUE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -9959,6 +10082,7 @@ State 42: <TXa line 6694, col 14 to line 6719, col 67 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {41}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -10049,6 +10173,7 @@ State 42: <TXa line 6694, col 14 to line 6719, col 67 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -10134,6 +10259,7 @@ State 42: <TXa line 6694, col 14 to line 6719, col 67 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :> <<>> @@
   2 :>
@@ -10147,7 +10273,7 @@ State 42: <TXa line 6694, col 14 to line 6719, col 67 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 43: <TXd line 6721, col 14 to line 6802, col 67 of module Channel>
+State 43: <TXd line 6966, col 14 to line 7047, col 73 of module Channel>
 /\ rgone = <<TRUE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -10196,6 +10322,7 @@ State 43: <TXd line 6721, col 14 to line 6802, col 67 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {41}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -10286,6 +10413,7 @@ State 43: <TXd line 6721, col 14 to line 6802, col 67 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -10371,6 +10499,7 @@ State 43: <TXd line 6721, col 14 to line 6802, col 67 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :> <<>> @@
   2 :>
@@ -10384,7 +10513,7 @@ State 43: <TXd line 6721, col 14 to line 6802, col 67 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 44: <TX line 6654, col 13 to line 6692, col 60 of module Channel>
+State 44: <TX line 6898, col 13 to line 6937, col 39 of module Channel>
 /\ rgone = <<TRUE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -10433,6 +10562,7 @@ State 44: <TX line 6654, col 13 to line 6692, col 60 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {41}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -10523,6 +10653,7 @@ State 44: <TX line 6654, col 13 to line 6692, col 60 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -10608,6 +10739,7 @@ State 44: <TX line 6654, col 13 to line 6692, col 60 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :> <<>> @@
   2 :>
@@ -10621,7 +10753,7 @@ State 44: <TX line 6654, col 13 to line 6692, col 60 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 45: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
+State 45: <T1 line 6416, col 13 to line 6896, col 51 of module Channel>
 /\ rgone = <<TRUE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -10670,6 +10802,7 @@ State 45: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {41}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -10760,6 +10893,7 @@ State 45: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -10845,6 +10979,7 @@ State 45: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :> <<>> @@
   2 :>
@@ -10858,7 +10993,7 @@ State 45: <T1 line 6172, col 13 to line 6652, col 39 of module Channel>
 /\ apop = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ dsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 
-State 46: <TX line 6654, col 13 to line 6692, col 60 of module Channel>
+State 46: <TX line 6898, col 13 to line 6937, col 39 of module Channel>
 /\ rgone = <<TRUE, FALSE>>
 /\ ac = ( 0 :> defaultInitValue @@
   1 :> defaultInitValue @@
@@ -10907,6 +11042,7 @@ State 46: <TX line 6654, col 13 to line 6692, col 60 of module Channel>
 /\ eh = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ took = {41}
 /\ et = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
+/\ wgen = <<0, 0, 0, 0>>
 /\ stake = <<0, 0, 0, 0>>
 /\ qsg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ fw = (0 :> {} @@ 1 :> {} @@ 2 :> {} @@ 3 :> {} @@ 4 :> {})
@@ -10997,6 +11133,7 @@ State 46: <TX line 6654, col 13 to line 6692, col 60 of module Channel>
   2 :> defaultInitValue @@
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
+/\ wg = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0 @@ 4 :> 0)
 /\ wk = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE @@ 4 :> FALSE)
 /\ wl = ( <<"S", 1>> :> <<>> @@
   <<"S", 2>> :> <<>> @@
@@ -11082,6 +11219,7 @@ State 46: <TX line 6654, col 13 to line 6692, col 60 of module Channel>
   3 :> defaultInitValue @@
   4 :> defaultInitValue )
 /\ errs = {}
+/\ cgen = <<0, 0, 0, 0, 0, 0, 0, 0>>
 /\ stack = ( 0 :> <<>> @@
   1 :> <<>> @@
   2 :>

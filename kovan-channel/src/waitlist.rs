@@ -563,6 +563,13 @@ impl AsyncWait {
     fn store(&mut self, waker: &Waker) -> bool {
         if self.queued {
             self.signal.register(waker);
+            // A notifier that woke the signal before `waker` was stored woke
+            // the waker of an earlier poll, which need not be this one's.
+            // The waker just stored is woken in its place: the task is
+            // polled again, and that poll begins with the wakeup.
+            if self.signal.was_woken() {
+                self.signal.rewake();
+            }
             return false;
         }
         if self.signal.is_notified() {
@@ -624,6 +631,130 @@ mod tests {
         assert_eq!(list.count.load(Ordering::SeqCst), 0);
         assert_eq!(entries(&list), 0);
         assert_eq!(chunks(&list), 1);
+    }
+
+    /// Counts the wakes of the waker made from it.
+    struct Wakes(AtomicUsize);
+
+    impl std::task::Wake for Wakes {
+        fn wake(self: Arc<Self>) {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    fn counting_waker() -> (Arc<Wakes>, Waker) {
+        let wakes = Arc::new(Wakes(AtomicUsize::new(0)));
+        (wakes.clone(), Waker::from(wakes))
+    }
+
+    /// A poll that brings another waker, with a notify between its start
+    /// and its registration: the notify woke the first poll's waker and took
+    /// the entry. The registration wakes the waker of this poll, and the
+    /// poll that wake asks for begins with the wakeup and registers anew.
+    #[test]
+    fn a_wakeup_that_went_to_an_earlier_waker_wakes_the_new_one() {
+        let list = WaitList::new();
+        let mut wait = AsyncWait::new();
+        let (first, first_waker) = counting_waker();
+        wait.begin_poll();
+        wait.register(&list, &first_waker);
+        assert_eq!(entries(&list), 1);
+
+        let (second, second_waker) = counting_waker();
+        wait.begin_poll();
+        list.notify_one();
+        assert_eq!(first.0.load(Ordering::SeqCst), 1);
+        assert_eq!(entries(&list), 0);
+        wait.register(&list, &second_waker);
+        assert_eq!(second.0.load(Ordering::SeqCst), 1);
+        assert_eq!(first.0.load(Ordering::SeqCst), 1);
+        assert_eq!(entries(&list), 0);
+
+        wait.begin_poll();
+        wait.register(&list, &second_waker);
+        assert_eq!(entries(&list), 1);
+        assert_eq!(list.count.load(Ordering::SeqCst), 1);
+        list.notify_one();
+        assert_eq!(second.0.load(Ordering::SeqCst), 2);
+        assert_eq!(first.0.load(Ordering::SeqCst), 1);
+        wait.begin_poll();
+        wait.finish(&list);
+        assert_eq!(list.count.load(Ordering::SeqCst), 0);
+    }
+
+    /// The wait that ends in that poll instead (its operation done at the
+    /// re-check, or its future dropped) passes the wakeup on, as any wakeup
+    /// it did not use.
+    #[test]
+    fn a_wait_that_ends_after_a_wakeup_to_an_earlier_waker_passes_it_on() {
+        let list = WaitList::new();
+        let mut wait = AsyncWait::new();
+        let (first, first_waker) = counting_waker();
+        wait.begin_poll();
+        wait.register(&list, &first_waker);
+        let mut other = AsyncWait::new();
+        let (next, next_waker) = counting_waker();
+        other.begin_poll();
+        other.register(&list, &next_waker);
+
+        let (second, second_waker) = counting_waker();
+        wait.begin_poll();
+        list.notify_one();
+        assert_eq!(first.0.load(Ordering::SeqCst), 1);
+        wait.register(&list, &second_waker);
+        assert_eq!(second.0.load(Ordering::SeqCst), 1);
+        assert_eq!(next.0.load(Ordering::SeqCst), 0);
+        wait.finish(&list);
+        assert_eq!(next.0.load(Ordering::SeqCst), 1);
+        other.begin_poll();
+        other.finish(&list);
+        assert_eq!(list.count.load(Ordering::SeqCst), 0);
+    }
+
+    /// The same on a ticketed list: the wake by ticket went to the first
+    /// poll's waker, and the registration wakes the waker of this poll.
+    #[test]
+    fn a_ticketed_wakeup_that_went_to_an_earlier_waker_wakes_the_new_one() {
+        let list = WaitList::new();
+        let mut wait = AsyncWait::new();
+        let (first, first_waker) = counting_waker();
+        wait.begin_poll();
+        wait.register_ticketed(&list, &first_waker, 3);
+
+        let (second, second_waker) = counting_waker();
+        wait.begin_poll();
+        list.notify_ticket(3);
+        assert_eq!(first.0.load(Ordering::SeqCst), 1);
+        wait.register_ticketed(&list, &second_waker, 3);
+        assert_eq!(second.0.load(Ordering::SeqCst), 1);
+        assert_eq!(entries(&list), 0);
+
+        wait.begin_poll();
+        wait.register_ticketed(&list, &second_waker, 3);
+        assert_eq!(entries(&list), 1);
+        list.notify_ticket(3);
+        assert_eq!(second.0.load(Ordering::SeqCst), 2);
+        assert_eq!(first.0.load(Ordering::SeqCst), 1);
+        assert_eq!(entries(&list), 0);
+    }
+
+    /// A poll that brings another waker while its entry still waits keeps
+    /// the entry: one notify wakes the new waker, once.
+    #[test]
+    fn a_new_waker_on_a_waiting_entry_is_the_one_woken() {
+        let list = WaitList::new();
+        let mut wait = AsyncWait::new();
+        let (first, first_waker) = counting_waker();
+        wait.begin_poll();
+        wait.register(&list, &first_waker);
+        let (second, second_waker) = counting_waker();
+        wait.begin_poll();
+        wait.register(&list, &second_waker);
+        assert_eq!(entries(&list), 1);
+        list.notify_one();
+        assert_eq!(first.0.load(Ordering::SeqCst), 0);
+        assert_eq!(second.0.load(Ordering::SeqCst), 1);
+        assert_eq!(entries(&list), 0);
     }
 
     /// `notify_ticket` wakes the waiter of that ticket and no other,

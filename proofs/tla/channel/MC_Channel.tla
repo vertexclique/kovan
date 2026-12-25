@@ -102,6 +102,7 @@ CurOp(t) == Prog[t][i[t] - 1]
 Blocked(t) ==
     \/ pc[t] = "WT2" /\ ~token[t]
     \/ pc[t] \in {"AR9", "AS8", "AK5"} /\ ~woken[t] /\ ~Spurious /\ ~Cancel
+            /\ ~(NewWaker /\ wgen[t] = 0)
 Has(t) ==
     CASE CurOp(t).op \in {"recv", "arecv"} -> aq[CurOp(t).c] # <<>> \/ disc[CurOp(t).c]
       [] CurOp(t).op \in SendOps /\ acking[t] ->
@@ -133,6 +134,7 @@ NoDisconnectWakeW == "disc_wake" \notin said
 NoDrainValueW == "drain_value" \notin said
 NoFullWaitW == "full_wait" \notin said
 NoNodeDropW == "node_drop" \notin said
+NoOldWakerW == "old_waker" \notin said
 NoTimeoutW == "timeout" \notin said
 NoRepollW == "repoll" \notin said
 NoSelectContinueW == "select_continue" \notin said
@@ -232,6 +234,21 @@ P_select_twice == [t \in {1, 2, 3} |->
 P_deadline_twice == [t \in {1, 2} |->
     CASE t = 1 -> <<ODeadline(1), ODeadline(1)>>
       [] t = 2 -> <<OSend(1)>>]
+\* A task of one recv_async beside a receiver that tries once, and a sender of two values that
+\* keeps its handle: the first value can go to the other receiver after its notify woke the
+\* task (CH_async_new_waker, waker_no_recheck, old_waker).
+P_new_waker == [t \in {1, 2, 3} |->
+    CASE t = 1 -> <<OSend(1), OSend(1)>>
+      [] t = 2 -> <<OARecv(1)>>
+      [] t = 3 -> <<OTry(1)>>]
+\* A task of two send_async into one slot beside a sender of one value, each keeping its
+\* handle and holding a receiver, and a receiver that tries three times: the slot a receive
+\* gives back can go to the other sender after its notify woke the task
+\* (CH_bounded_async_new_waker, waker_no_recheck).
+P_new_waker_send == [t \in {1, 2, 3} |->
+    CASE t = 1 -> <<OASend(1), OASend(1), OEmpty(1)>>
+      [] t = 2 -> <<OSend(1), OEmpty(1)>>
+      [] t = 3 -> <<OTry(1), OTry(1), OTry(1)>>]
 \* A rendezvous: a sender of two values, then its drop; a receiver of two values (CH_rdv).
 P_rdv == [t \in {1, 2} |->
     CASE t = 1 -> <<OSend(1), OSend(1), ODrop(1)>>
