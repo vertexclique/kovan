@@ -31,7 +31,8 @@ tools/perf-ab/retained.sh head  <tree of the later kovan>
 
 `retained.sh` builds as `run.sh` does and runs `src/bin/retained.rs`: on each structure one
 thread produces and another consumes, the producer never more than 64 values ahead, under an
-allocator that counts. It writes `results/<label>-retained.csv`: the highest count of allocated
+allocator that counts, each workload in a process of its own. `map-hopscotch-level` keeps the
+producer within 32, so that the map never changes its table. It writes `results/<label>-retained.csv`: the highest count of allocated
 bytes over the count before the structure was made, and the rate, each the highest of five
 runs. What is counted beyond the structure and its 64 values is what the reclamation had
 retired and not yet freed. The peak depends on how the two threads fall against each other, so
@@ -77,21 +78,22 @@ Peak bytes over the twelve runs:
 
 | workload | 0.2.6 | #53 | #54 |
 |---|---:|---:|---:|
-| `seg-queue` | 201,640 | 201,640 | 201,640 |
-| `channel-unbounded` | 10,984 to 15,784 | 11,944 to 15,784 | 11,584 to 15,784 |
-| `channel-bounded` | 14,168 to 16,088 | 11,408 to 15,928 | 11,048 to 16,088 |
-| `map-chained` | 4,210,504 to 4,211,144 | 4,210,632 to 4,211,144 | 4,210,760 to 4,211,144 |
-| `map-hopscotch` | 525,624 to 528,568 | 523,704 to 528,568 | 522,936 to 528,568 |
-| `atom` | 10,056 to 12,704 | 10,056 to 13,016 | 8,912 to 13,488 |
-| `stm` | 7,984 to 10,856 | 7,880 to 9,752 | 7,896 to 10,248 |
-| `mvcc` | 2,641,664 to 2,642,720 | 2,641,664 to 2,642,720 | 2,641,664 to 2,642,720 |
+| `seg-queue` | 201,648 | 201,648 | 201,648 |
+| `channel-unbounded` | 57,744 to 60,624 | 56,784 to 60,504 | 57,864 to 60,864 |
+| `channel-bounded` | 56,008 to 61,048 | 58,528 to 61,168 | 58,648 to 61,168 |
+| `map-chained` | 4,255,712 to 4,256,224 | 4,255,968 to 4,256,224 | 4,255,968 to 4,256,224 |
+| `map-hopscotch` | 571,472 to 573,904 | 570,192 to 573,520 | 570,064 to 572,880 |
+| `map-hopscotch-level` | 58,752 to 59,136 | 58,752 to 59,136 | 58,752 to 59,136 |
+| `atom` | 52,640 to 58,256 | 52,744 to 56,696 | 52,952 to 58,048 |
+| `stm` | 52,960 to 53,480 | 52,960 to 53,480 | 53,080 to 53,912 |
+| `mvcc` | 2,684,486 to 2,686,744 | 2,684,486 to 2,687,800 | 2,684,486 to 2,686,880 |
 
-No tree holds more than another beyond what one tree's own runs differ by; the only peaks above
-0.2.6's range are `atom`'s, by 312 bytes on #53 and 784 on #54.
+No tree holds more than another beyond what one tree's own runs differ by. A workload's count
+starts in a new process, so it includes what kovan allocates at its first use.
 
-The rates are not resolved on that machine: the other job's load moved during the runs, and one
-tree's rates differ by half between its own runs. The medians of #54 against 0.2.6 were
-between -3 and +10 percent, except `map-hopscotch`: +1 percent in three runs with the threads
-left to the scheduler, -11 in twelve and -8 in thirty with them pinned, where #53, which
-changes nothing in the map, measured -10 and -6. That one is open until it is counted on a
-machine with hardware counters.
+The rates on that machine: the medians of #54 against 0.2.6 are between -2.4 and +4.1 percent
+for the channels, the maps, `atom` and mvcc (`map-hopscotch-level` -0.7, with a spread of 2 to
+4 percent between one tree's runs). Two are not resolved. `seg-queue`: -7.5 percent here, with
+the best run the same on all three (12.86, 12.85 and 12.84 million a second), and +6.7 and +2.8
+in two earlier sets of twelve taken with an earlier build of this tool. `stm`: -4.7 here, +1.1
+and +3.9 in those sets. Both need a count on a machine with hardware counters.
