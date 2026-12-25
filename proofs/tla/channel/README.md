@@ -136,7 +136,8 @@ What is left out or folded, and why it changes nothing:
   `cancel` check, then notify, the rule `CH_mut_check_then_notify` shows losing a wakeup when an
   owner cancels while a notifier pops its entry; the crate's own signals override both with one
   compare-and-swap.
-- `after`, `tick` and `never` are programs over these channels; `Sender::is_full` is one load
+- `after` and `tick` have no sender and no list: their clock and the receives that read it are
+  the [clock family](../clock/README.md). `never` is a channel no one sends on; `Sender::is_full` is one load
   nothing in the crate uses; the bounded `Sender::register_signal` is the push `select!` would use
   for senders, and `select!` only receives.
 
@@ -444,9 +445,9 @@ for the unbounded flavor, and the bounded flavor's same code is at the lines aft
 | `TX` | bounded `Receiver`'s drop | `bounded.rs:134-145` | `receiver_count.fetch_sub(1)`; the last: `receivers_gone.store`, the fence, the senders' `notify_all` |
 | `RV1`-`RV8` | `Receiver::recv` | `unbounded.rs:357-410`, `bounded.rs:591-643` | `try_recv`, `is_disconnected`; a fresh `Signal` registered, the fence, the re-check, the own entry abandoned; `wait`; the drain |
 | `RD1`-`RD9` | `recv_deadline` | `unbounded.rs:423-496`, `bounded.rs:656-741` | as `recv`, with `wait_deadline` and the timed-out path |
-| `AR0`-`AR9`, `ARf` | `recv_async`'s `poll`, its drop | `unbounded.rs:577-620`, `bounded.rs:764-833` | `begin_poll`; `try_recv`, `is_disconnected`, `AsyncWait::register`, the re-check, `finish`; Pending |
+| `AR0`-`AR9`, `ARf` | `recv_async`'s `poll`, its drop | `unbounded.rs:577-620`, `bounded.rs:764-835` | `begin_poll`; `try_recv`, `is_disconnected`, `AsyncWait::register`, the re-check, `finish`; Pending |
 | `AR4`, `AS4`, `AK2r` | `AsyncWait::store`, `AsyncSignal::rewake` | `waitlist.rs:563-580`, `signal.rs:481-483` | (its entry queued) the waker stored in the entry's signal, then `was_woken` once more: woken, `AtomicWaker::wake` on the cell (`TK1`-`TK4`), which wakes the waker just stored |
-| `SL1`-`SL7`, `SLd`, `SLa`, `SLf`, `SLx`, `SLy` | `select!` without default | `select.rs:100-204` | the arms' `try_recv`; every channel disconnected: the drain and the `disconnected` arm; a fresh `Signal`; `is_disconnected`, `register_signal`; the fence, `is_empty`, `is_disconnected`; `cancel` and `wake_one_waiter`, or `wait` |
+| `SL1`-`SL7`, `SLd`, `SLa`, `SLf`, `SLx`, `SLy` | `select!` without default | `select.rs:100-209` | the arms' `try_recv`; every channel disconnected: the drain and the `disconnected` arm; a fresh `Signal`; `is_disconnected`, `register_signal`; the fence, `is_empty`, `is_disconnected`; `cancel` and `wake_one_waiter`, or `wait` |
 | `SD_1`, `SD_2` | `select!` with default | `select.rs:43-61` | the arms' `try_recv`, the default |
 | `NT1`, `NT2` | `Signal::notify`, `AsyncSignal::notify`, the rest of `try_notify` | `signal.rs:155-158`, `signal.rs:487-490`, `signal.rs:164-173`, `signal.rs:496-505` | `state.store(NOTIFIED)` (none after a won `try_notify`); `unpark`, or the waker's wake |
 | `TK1`-`TK4` | `AtomicWaker::take`, `wake` | `signal.rs:411-437` | `fetch_or(WAKING)`, the cell, `fetch_and(!WAKING)`, `waker.wake()` |
@@ -458,8 +459,8 @@ for the unbounded flavor, and the bounded flavor's same code is at the lines aft
 | `NA1`, `NA2` | `WaitList::notify_all` | `waitlist.rs:455-470` | each slot swapped empty, `notify` |
 | `NK1`, `NK2` | `WaitList::notify_ticket`, `wake_ticket`, `take` | `waitlist.rs:382-410`, `waitlist.rs:252-260` | the scan for the entry of the ticket and the compare-and-swap that takes it; `try_notify` |
 | `Register`, `NewSig` | `WaitList::register`, `register_ticketed`, `place`, `Arc::new(Signal::new())` | `waitlist.rs:265-323` | a fresh signal in a free slot, or one taken over |
-| `SLa`, `SLw` | `select!`, `unregister_signal`, `WaitList::unregister` | `select.rs:171-174`, `select.rs:200-202`, `waitlist.rs:433-448` | the signal taken back from every channel |
-| `SLb`, `SLc`, `SLq` | `select!` | `select.rs:175-181`, `select.rs:203`, `select.rs:91-106` | `cancel`; the pass woken; `wake_one_waiter` on every channel that holds a value |
+| `SLa`, `SLw` | `select!`, `unregister_signal`, `WaitList::unregister` | `select.rs:183-186`, `select.rs:205-207`, `waitlist.rs:433-448` | the signal taken back from every channel |
+| `SLb`, `SLc`, `SLq` | `select!` | `select.rs:187-193`, `select.rs:208`, `select.rs:91-106` | `cancel`; the pass woken; `wake_one_waiter` on every channel that holds a value |
 | `TD1`-`TD4` | `unbounded::Channel`'s drop | `unbounded.rs:98-118` | `head` read through `&mut self`, with no pin; each node's `next` read, the node dropped and freed; `flush_pending` |
 | (each unpin) | kovan | `retire_node`, the guard's drop | a retired node freed, with its value, once its holders' operations ended |
 

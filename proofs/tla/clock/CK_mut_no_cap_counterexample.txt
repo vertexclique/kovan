@@ -1,0 +1,157 @@
+Error: Invariant TypeOK is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ timers = {}
+/\ loc = << [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"idle">>
+/\ due = 2
+/\ ip = <<1>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 2: <Tick line 396, col 9 to line 397, col 66 of module Clock>
+/\ timers = {}
+/\ loc = << [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 1
+/\ pc = <<"idle">>
+/\ due = 2
+/\ ip = <<1>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 3: <Tick line 396, col 9 to line 397, col 66 of module Clock>
+/\ timers = {}
+/\ loc = << [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 2
+/\ pc = <<"idle">>
+/\ due = 2
+/\ ip = <<1>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 4: <Start line 360, col 5 to line 369, col 49 of module Clock>
+/\ timers = {}
+/\ loc = << [ op |-> "try",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "first",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 2
+/\ pc = <<"tk_load">>
+/\ due = 2
+/\ ip = <<2>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 5: <TakeLoad line 123, col 5 to line 127, col 32 of module Clock>
+/\ timers = {}
+/\ loc = << [ op |-> "try",
+     deadline |-> 0,
+     d |-> 2,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "first",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 2
+/\ pc = <<"tk_now">>
+/\ due = 2
+/\ ip = <<2>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 6: <TakeNow line 132, col 5 to line 136, col 32 of module Clock>
+/\ timers = {}
+/\ loc = << [ op |-> "try",
+     deadline |-> 0,
+     d |-> 2,
+     n |-> 2,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "first",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 2
+/\ pc = <<"tk_swap">>
+/\ due = 2
+/\ ip = <<2>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 7: <TakeSwap line 142, col 5 to line 160, col 45 of module Clock>
+/\ timers = {}
+/\ loc = << [ op |-> "try",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "first",
+     res |-> "none",
+     msg |-> 2 ] >>
+/\ now = 2
+/\ pc = <<"first">>
+/\ due = 1002
+/\ ip = <<2>>
+/\ given = {2}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+23 states generated, 17 distinct states found, 3 states left on queue.

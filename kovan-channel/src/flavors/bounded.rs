@@ -1,7 +1,7 @@
 use crate::Instant;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::flavors::RecvDeadline;
-use crate::flavors::clock::Clock;
+use crate::flavors::clock::{Clock, Next};
 use crate::flavors::unbounded;
 use crate::signal::Notifier;
 #[cfg(not(target_arch = "wasm32"))]
@@ -772,16 +772,18 @@ impl<T: 'static> Receiver<T> {
                         Some(at) => Poll::Ready(Some(make(at))),
                         // Came due since the take: taken once more first.
                         None if clock.is_disconnected() => Poll::Ready(clock.take().map(make)),
-                        None => match (clock.due(), crate::flavors::clock::timer()) {
-                            (None, _) => Poll::Pending,
-                            (Some(due), Some(timer)) => {
+                        None => match (clock.next(), crate::flavors::clock::timer()) {
+                            // Another receiver took the message since.
+                            (Next::Over, _) => Poll::Ready(None),
+                            (Next::Never, _) => Poll::Pending,
+                            (Next::At(due), Some(timer)) => {
                                 if this.scheduled != Some(due) {
                                     this.scheduled = Some(due);
                                     timer(due, cx.waker().clone());
                                 }
                                 Poll::Pending
                             }
-                            (Some(_), None) => {
+                            (Next::At(_), None) => {
                                 cx.waker().wake_by_ref();
                                 Poll::Pending
                             }

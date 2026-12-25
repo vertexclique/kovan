@@ -1,0 +1,20 @@
+# configuration                  module             expected
+CK_after                           Clock              pass
+CK_tick                            Clock              pass
+CK_select                          Clock              pass
+CK_select_tick                     Clock              pass
+CK_no_timer                        Clock              pass
+CK_never                           Clock              pass
+CK_far                             Clock              pass
+CK_taken_recv                      Clock              pass
+CK_taken_async                     Clock              pass
+CK_taken_select                    Clock              pass
+CK_mut_wait_two_reads              Clock              violated:NoLostWakeup
+CK_mut_poll_over_is_never          Clock              violated:NoLostWakeup
+CK_mut_select_due_last             Clock              violated:NoLostWakeup
+CK_mut_due_store                   Clock              violated:ClockOnce
+CK_mut_early                       Clock              violated:NeverEarly
+CK_mut_no_last_take                Clock              violated:EndIsSound
+CK_mut_deaf_deadline               Clock              violated:NoLostWakeup
+CK_mut_no_cap                      Clock              violated:TypeOK
+CK_wit_done                        Clock              violated:NeverDone

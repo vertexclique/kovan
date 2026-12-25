@@ -143,6 +143,17 @@ Every crate goes to 0.2.7.
   `a_new_waker_on_a_waiting_entry_is_the_one_woken`) and `kovan-channel/tests/shuttle_channel.rs`
   (`shuttle_channel_a_receive_polled_with_another_waker_is_woken_by_the_next_value`), which
   ends in a deadlock on the code before the change.
+- kovan-channel: with two receivers of one `after` channel, the one that did not get the
+  message could wait for good, on a channel that answered `is_disconnected() == true`. A
+  receive that found the message not yet due asked whether the channel was over and then, with
+  a second read, when the message was due; a message that came due and was taken between the
+  two reads read as one that never comes: `recv` parked with no time to wake at, `recv_async`
+  stayed pending with no timer set, and `select!` waited for a wakeup nobody sends. One read
+  now answers both, and `select!` reads the due times before its last look at the channels.
+  In 0.2.6 as well. Tests: `kovan-channel/tests/clock_taken.rs`
+  (`a_recv_returns_once_another_receiver_took_the_message`, the same for `recv_async` and
+  `select!`, and, in the build without `std`,
+  `a_receive_finds_the_end_wherever_another_receiver_takes_the_message`).
 - kovan-channel: a value whose destructor panics no longer keeps the values after it in the
   channel. A channel's drop stopped at it and leaked every value still queued, the drop of the
   last receiver left them queued while a sender lived, and a wait list's drop left the waiters

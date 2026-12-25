@@ -150,6 +150,18 @@ macro_rules! select {
                 // `crate::waitlist` module docs for the full proof.
                 $crate::__private::fence($crate::__private::Ordering::SeqCst);
 
+                // The earliest message a clock (`after`, `tick`) has due,
+                // which no channel wakes the signal for. Read before the
+                // re-check: a message another receiver takes after this read
+                // was due, so the wait ends at once; one taken before it is
+                // an `after` the re-check finds disconnected.
+                let mut due: ::core::option::Option<$crate::Instant> = ::core::option::Option::None;
+                $(
+                    if let Some(at) = $rx.next_due() {
+                        due = Some(due.map_or(at, |due| due.min(at)));
+                    }
+                )*
+
                 // 3. Re-check all: a value, or a channel that disconnected
                 // since it was registered on, ends the wait.
                 let mut ready = false;
@@ -181,14 +193,7 @@ macro_rules! select {
                 }
 
                 // 4. Wait: until a channel wakes the signal, or until the
-                // earliest message a clock (`after`, `tick`) has due, which
-                // no channel wakes it for.
-                let mut due: ::core::option::Option<$crate::Instant> = ::core::option::Option::None;
-                $(
-                    if let Some(at) = $rx.next_due() {
-                        due = Some(due.map_or(at, |due| due.min(at)));
-                    }
-                )*
+                // earliest message a clock has due.
                 match due {
                     Some(due) => {
                         signal.wait_deadline(due);
