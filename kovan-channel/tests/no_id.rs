@@ -288,6 +288,21 @@ fn case_operations_with_no_id_left() {
     })
     .expect("a task's receive from a clock needed a thread ID");
 
+    // The last receiver's drop while a sender lives drops what is queued,
+    // which needs an ID: without one it panics once, the channel is
+    // disconnected all the same, and the values go with the last sender.
+    let (tx, rx) = unbounded::<Val>();
+    let tx = holder.run(move || {
+        tx.send(Val::new());
+        tx
+    });
+    assert_said_no_id(
+        with_no_id(move || drop(rx)),
+        "the drop of an unbounded channel's last receiver",
+    );
+    assert!(tx.is_disconnected());
+    drop(tx);
+
     drop(h);
     assert_eq!(thread_exit::live(), base);
     assert_eq!(thread_exit::take_double_drops(), 0);

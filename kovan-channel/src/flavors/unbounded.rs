@@ -174,6 +174,10 @@ impl<T: 'static> Drop for Receiver<T> {
             // With no other handle left the channel drops next, and drops
             // what is queued with no pin, so with no thread ID.
             if Arc::get_mut(&mut self.inner).is_none() {
+                // Entered before the drain: a thread with no ID panics here,
+                // once. Inside `release_all` the drain's second run would
+                // panic again while the first unwinds, which aborts.
+                let _guard = pin();
                 release_all(self, |receiver| while receiver.try_recv().is_some() {});
             }
         }
