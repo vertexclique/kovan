@@ -32,12 +32,16 @@ tools/perf-ab/retained.sh head  <tree of the later kovan>
 `retained.sh` builds as `run.sh` does and runs `src/bin/retained.rs`: on each structure one
 thread produces and another consumes, the producer never more than 64 values ahead, under an
 allocator that counts, each workload in a process of its own. `map-hopscotch-level` keeps the
-producer within 32, so that the map never changes its table. It writes `results/<label>-retained.csv`: the highest count of allocated
-bytes over the count before the structure was made, and the rate, each the highest of five
-runs. What is counted beyond the structure and its 64 values is what the reclamation had
-retired and not yet freed. The peak depends on how the two threads fall against each other, so
-compare several runs of each tree, not one number of each; the rate means something only on a
-quiet machine.
+producer within 32, so that the map never changes its table. It writes
+`results/<label>-retained.csv`: the highest count of allocated bytes over the count before the
+structure was made, and the rate, each the highest of five runs. What is counted beyond the
+structure and its 64 values is what the reclamation had retired and not yet freed. The peak
+depends on how the two threads fall against each other, so compare several runs of each tree,
+not one number of each; the rate means something only on a quiet machine.
+
+On a machine with other work, count instead: `COUNT_ROUNDS=3 tools/perf-ab/retained.sh <label>
+<tree>` also runs each workload under `perf stat` and writes
+`results/<label>-retained-counts.csv`, the user-mode instructions and cycles of each round.
 
 ## The numbers
 
@@ -91,9 +95,32 @@ Peak bytes over the twelve runs:
 No tree holds more than another beyond what one tree's own runs differ by. A workload's count
 starts in a new process, so it includes what kovan allocates at its first use.
 
-The rates on that machine: the medians of #54 against 0.2.6 are between -2.4 and +4.1 percent
-for the channels, the maps, `atom` and mvcc (`map-hopscotch-level` -0.7, with a spread of 2 to
-4 percent between one tree's runs). Two are not resolved. `seg-queue`: -7.5 percent here, with
-the best run the same on all three (12.86, 12.85 and 12.84 million a second), and +6.7 and +2.8
-in two earlier sets of twelve taken with an earlier build of this tool. `stm`: -4.7 here, +1.1
-and +3.9 in those sets. Both need a count on a machine with hardware counters.
+The rates on that machine do not separate the trees: the medians of #54 against 0.2.6 are
+between -2.4 and +4.1 percent for the channels, the maps, `atom` and mvcc, and for `seg-queue`
+and `stm` the sign changes from one set of twelve runs to the next (-7.5, +6.7 and +2.8 for the
+first, -4.7, +1.1 and +3.9 for the second).
+
+`results/0.2.6-retained-counts.csv`, `results/pr53-retained-counts.csv` and
+`results/pr54-retained-counts.csv` are the counts of the same workloads (`COUNT_ROUNDS=3`, the
+trees in turn, on the AMD Ryzen 7 5800H of the counts above while it ran other work at a load
+of 20 to 40). User-mode instructions in millions, lowest and highest of the three rounds; the waiting of
+one thread for the other is counted with the work:
+
+| workload | 0.2.6 | #53 | #54 | lowest of #54 against lowest of 0.2.6 |
+|---|---:|---:|---:|---:|
+| `seg-queue` | 1,604 to 1,610 | 1,605 to 1,610 | 1,606 to 1,612 | +0.2% |
+| `channel-unbounded` | 3,553 to 3,556 | 3,547 to 3,555 | 3,382 to 3,393 | -4.8% |
+| `channel-bounded` | 3,938 to 3,950 | 3,935 to 3,949 | 3,905 to 3,942 | -0.8% |
+| `map-chained` | 3,447 to 3,499 | 3,439 to 3,449 | 3,400 to 3,427 | -1.4% |
+| `map-hopscotch` | 7,064 to 7,449 | 6,390 to 7,445 | 6,204 to 7,363 | -12.2% |
+| `map-hopscotch-level` | 3,878 to 3,910 | 3,875 to 3,905 | 3,883 to 3,893 | +0.1% |
+| `atom` | 2,531 to 2,536 | 2,523 to 2,533 | 2,533 to 2,539 | +0.1% |
+| `stm` | 9,377 to 9,444 | 9,402 to 9,441 | 8,915 to 8,929 | -4.9% |
+| `mvcc` | 2,207 to 2,217 | 2,205 to 2,218 | 2,157 to 2,166 | -2.3% |
+
+`map-hopscotch` moves by a sixth within one tree, with how often its table is grown and cut
+back as the two threads fall; `map-hopscotch-level` is the same work without that. Where #54
+is above 0.2.6 (`map-hopscotch-level`, `atom`, `seg-queue`) the two ranges overlap. In cycles
+the range of #54 lies below that of 0.2.6 for `channel-unbounded`, `map-hopscotch-level`, `stm`
+and `mvcc`, and the two overlap for the other five, whose rounds differ by 3 to 19 percent
+within one tree.
