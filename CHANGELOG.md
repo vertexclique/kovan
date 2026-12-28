@@ -466,6 +466,12 @@ Every crate goes to 0.2.7.
   its instructions show. What a commit does, and the order it drops things in when it fails or
   a hook of it panics, are as they were. Tests: `kovan-stm/tests/validation.rs`,
   `kovan-stm/tests/end_order.rs`.
+- kovan-map: freeing the table of a chained `HashMap` (the map's drop, and a table that a
+  resize or a `clear` left) passes empty buckets eight at a time, a cache line of them at one
+  test, when fewer than an eighth of its buckets hold a key; a fuller table is walked a bucket
+  at a time, as before. A map of 1,000 keys in the default table of 524,288 buckets, made,
+  filled and dropped, runs 1.77 million instructions where 0.2.6 runs 5.41 million, in under
+  half the cycles (`tools/perf-ab`, `map-chained-small`). Tests: `kovan-map/tests/drop_walk.rs`.
 - kovan: the first `pin()` of a process runs 17,641 instructions where it ran 58,685, and takes
   15 microseconds where it took 26 (the median of 2,001 runs of each); it takes 7 page faults
   fewer, and eight threads started one after the other 35 fewer. Every byte of a page of slot

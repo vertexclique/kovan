@@ -254,7 +254,46 @@ impl<K: 'static, V: 'static> TableRef<K, V> {
         // SAFETY: idx is bounded by capacity.
         unsafe { self.buckets().add(idx) }
     }
+
+    /// The first node of bucket `idx`'s chain, or null.
+    ///
+    /// # Safety
+    /// Exclusive access: no other thread reaches the table, so no guard is needed to read
+    /// its links. `idx` is below the capacity.
+    #[inline(always)]
+    unsafe fn head_mut(self, idx: usize) -> *mut Node<K, V> {
+        ptr(unsafe { (*self.bucket_mut(idx)).load_mut() })
+    }
+
+    /// Whether the table holds fewer entries than a [`GROUP`]th of its buckets, so that most
+    /// groups of buckets hold no chain: a map still at its initial capacity, for the most part.
+    ///
+    /// # Safety
+    /// Exclusive access.
+    #[inline(always)]
+    unsafe fn is_sparse(self) -> bool {
+        // SAFETY: exclusive access, so the count is read in place.
+        let count = unsafe { *(*core::ptr::addr_of_mut!((*self.header).count)).get_mut() };
+        count < (self.capacity() / GROUP) as isize
+    }
+
+    /// Whether none of the [`GROUP`] buckets from `idx` on holds a chain.
+    ///
+    /// # Safety
+    /// Exclusive access; `idx + GROUP` is at most the capacity.
+    #[inline(always)]
+    unsafe fn group_is_empty(self, idx: usize) -> bool {
+        let mut heads = 0;
+        for i in 0..GROUP {
+            heads |= unsafe { self.head_mut(idx + i) } as usize;
+        }
+        heads == 0
+    }
 }
+
+/// How many buckets the walk of a sparse table being freed tests at once: those of one cache
+/// line.
+const GROUP: usize = 8;
 
 /// The nodes a table being freed has yet to drop. Dropped itself, it drops the ones left (there
 /// are some only when a key's or a value's destructor panicked) and frees the table.
@@ -270,15 +309,33 @@ impl<K: 'static, V: 'static> Chains<K, V> {
     #[inline(always)]
     fn drop_nodes(&mut self) {
         let capacity = self.table.capacity();
+        // SAFETY: the exclusive access `free` asks for, here and for every read below.
+        let sparse = unsafe { self.table.is_sparse() };
         loop {
-            while self.current.is_null() {
-                if self.bucket == capacity {
-                    return;
+            if self.current.is_null() {
+                // The next bucket that holds a chain. The walk of a small map in a large
+                // table is nearly all of this: the empty buckets of a sparse table are
+                // passed a group at a time, the others with one jump each.
+                let mut bucket = self.bucket;
+                if sparse {
+                    while capacity - bucket >= GROUP && unsafe { self.table.group_is_empty(bucket) }
+                    {
+                        bucket += GROUP;
+                    }
                 }
-                // SAFETY: the exclusive access `free` asks for: no other thread reaches the
-                // table, so no guard is needed to read its links.
-                self.current = ptr(unsafe { (*self.table.bucket_mut(self.bucket)).load_mut() });
-                self.bucket += 1;
+                let head = loop {
+                    if bucket == capacity {
+                        self.bucket = bucket;
+                        return;
+                    }
+                    let head = unsafe { self.table.head_mut(bucket) };
+                    bucket += 1;
+                    if !head.is_null() {
+                        break head;
+                    }
+                };
+                self.bucket = bucket;
+                self.current = head;
             }
             let node = self.current;
             // SAFETY: exclusive access; a node is in one chain, once, and the walk is past it
