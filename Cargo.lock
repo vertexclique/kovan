@@ -572,6 +572,7 @@ dependencies = [
 name = "kovan-mvcc"
 version = "0.2.7"
 dependencies = [
+ "criterion",
  "kovan",
  "kovan-map",
  "parking_lot",

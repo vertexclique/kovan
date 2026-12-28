@@ -50,8 +50,13 @@ uuid = { version = "1.18", features = ["v4", "js"] }
 wasm-bindgen-test = "0.3"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+criterion = { version = "0.5", features = ["html_reports"] }
 rand = "0.9"
 shuttle = "0.9.1"
+
+[[bench]]
+name = "mvcc"
+harness = false
 
 # Single-threaded adaptations of the tests/*.rs integration tests, kept
 # under tests/wasm/ so they also run on 32-bit wasm (wasm32-wasip1 has no
