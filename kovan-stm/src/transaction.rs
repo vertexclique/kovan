@@ -119,10 +119,10 @@ type Hook = Box<dyn FnOnce() + Send>;
 /// Runs each hook once, in order. If one panics, those after it run while its panic unwinds,
 /// which then goes on: a second panic there aborts, as in `std`.
 #[inline]
-fn run_hooks(hooks: Vec<Hook>) {
-    // Most transactions have none: a length check, and no call.
+fn run_hooks(hooks: &mut Vec<Hook>) {
+    // Most transactions have none: a length check, and nothing moved or called.
     if !hooks.is_empty() {
-        run_each(hooks);
+        run_each(core::mem::take(hooks));
     }
 }
 
@@ -154,6 +154,22 @@ fn unlock<'e>(locked: impl Iterator<Item = &'e WriteEntry>) {
     }
 }
 
+/// A committed transaction whose retires and commit hooks are still to run: code of the
+/// program, which may panic. Dropped only then, it lets go of what the transaction still
+/// holds, in the order the transaction's own drop would, before the caller's locals are
+/// dropped: the transaction is gone before the answer of its closure on this path as on
+/// every other.
+struct Unwound<'t, 'a>(&'t mut Transaction<'a>);
+
+impl Drop for Unwound<'_, '_> {
+    #[cold]
+    fn drop(&mut self) {
+        drop(core::mem::take(&mut self.0.post_commit_hooks));
+        drop(core::mem::take(&mut self.0.read_set));
+        drop(core::mem::take(&mut self.0.post_rollback_hooks));
+    }
+}
+
 /// Representation of a transaction in STM.
 pub struct Transaction<'a> {
     guard: &'a Guard,
@@ -176,7 +192,7 @@ impl<'a> Drop for Transaction<'a> {
         if !self.committed {
             // Transaction is being dropped without a successful commit.
             // Run rollback hooks.
-            run_hooks(core::mem::take(&mut self.post_rollback_hooks));
+            run_hooks(&mut self.post_rollback_hooks);
         }
     }
 }
@@ -322,17 +338,18 @@ impl<'a> Transaction<'a> {
 
     /// Commit the transaction.
     /// Returns true if successful, false if conflict (caller should retry).
-    pub(crate) fn commit(mut self) -> bool {
-        // Because we implement Drop, we cannot move fields out of self directly.
-        // We use core::mem::take to ownership of the sets.
-        let mut write_set = core::mem::take(&mut self.write_set);
-        let post_commit_hooks = core::mem::take(&mut self.post_commit_hooks);
-
+    ///
+    /// The caller drops the transaction right after, whatever the answer. By reference, and
+    /// with its sets used where they are: a transaction is never copied on its way here,
+    /// and a set is moved only to be dropped.
+    pub(crate) fn commit(&mut self) -> bool {
         // 0. Read-only optimization
-        if write_set.is_empty() {
+        if self.write_set.is_empty() {
             // Mark committed so Drop doesn't run rollback hooks
             self.committed = true;
-            run_hooks(post_commit_hooks);
+            let rest = Unwound(self);
+            run_hooks(&mut rest.0.post_commit_hooks);
+            core::mem::forget(rest);
             return true;
         }
 
@@ -340,16 +357,15 @@ impl<'a> Transaction<'a> {
         // The read entries of variables this commit also writes: each is checked under
         // its lock here, so step 3 has only the others to look at.
         let mut read_and_written = 0;
-        for (id, entry) in &write_set {
+        for (id, entry) in &self.write_set {
             let lock_atomic = entry.lock();
             let mut current = lock_atomic.load(Ordering::Acquire);
             loop {
                 if current & 1 == 1 {
                     // Locked by another committer: abort, releasing the locks already taken.
                     // One kept is never released, and no transaction touching it could commit.
-                    // self is dropped here, committed is false -> rollback hooks run
-                    unlock(write_set.range(..*id).map(|(_, e)| e));
-                    return false;
+                    unlock(self.write_set.range(..*id).map(|(_, e)| e));
+                    return self.abort();
                 }
                 match lock_atomic.compare_exchange_weak(
                     current,
@@ -368,8 +384,8 @@ impl<'a> Transaction<'a> {
                 if current > read_entry.version {
                     // Version changed since we read it: abort, releasing this lock and
                     // every one taken before it.
-                    unlock(write_set.range(..=*id).map(|(_, e)| e));
-                    return false;
+                    unlock(self.write_set.range(..=*id).map(|(_, e)| e));
+                    return self.abort();
                 }
                 read_and_written += 1;
             }
@@ -402,7 +418,7 @@ impl<'a> Transaction<'a> {
         if read_and_written != self.read_set.len() {
             for (id, entry) in &self.read_set {
                 // If writing to this var, we have lock, no need to check
-                if write_set.contains_key(id) {
+                if self.write_set.contains_key(id) {
                     continue;
                 }
 
@@ -420,15 +436,15 @@ impl<'a> Transaction<'a> {
 
         if !valid {
             // Release locks and abort
-            unlock(write_set.values());
-            // self dropped here -> rollback hooks run
-            return false;
+            unlock(self.write_set.values());
+            return self.abort();
         }
 
         // 4. Publish and unlock every variable. No code of the program runs while one
         // is still locked.
-        for entry in write_set.values_mut() {
-            entry.publish(write_version, self.guard);
+        let guard = self.guard;
+        for entry in self.write_set.values_mut() {
+            entry.publish(write_version, guard);
         }
 
         // 5. Success
@@ -436,12 +452,24 @@ impl<'a> Transaction<'a> {
 
         // 6. With no lock held: retire the replaced values and let go of the variables.
         // Their destructors may run here, and may run transactions.
-        drop(write_set);
+        let rest = Unwound(self);
+        drop(core::mem::take(&mut rest.0.write_set));
 
         // 7. Run post-commit hooks
-        run_hooks(post_commit_hooks);
+        run_hooks(&mut rest.0.post_commit_hooks);
+        core::mem::forget(rest);
 
         true
+    }
+
+    /// The end of a commit that failed, its locks released: drops the commit hooks, then
+    /// the values it would have written. The caller's drop of the transaction runs the
+    /// rollback hooks after that.
+    #[cold]
+    fn abort(&mut self) -> bool {
+        drop(core::mem::take(&mut self.post_commit_hooks));
+        drop(core::mem::take(&mut self.write_set));
+        false
     }
 }
 

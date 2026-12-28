@@ -158,7 +158,13 @@ impl Stm {
                 // 3. Run user logic
                 match f(&mut tx) {
                     // 4. Attempt to commit
-                    Ok(result) => tx.commit().then_some(result),
+                    Ok(result) => {
+                        let committed = tx.commit();
+                        // Before `result`, as a failed commit's rollback hooks run
+                        // before the answer of its attempt is dropped.
+                        drop(tx);
+                        committed.then_some(result)
+                    }
                     // User explicitly asked to retry
                     Err(StmError::Retry) => {
                         drop(tx);

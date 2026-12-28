@@ -456,12 +456,16 @@ Every crate goes to 0.2.7.
   reserves a place, keeps it over the reservations it loses to other senders, and lets it go
   before it waits on a full channel. Tests: `kovan-channel/tests/parked_receivers.rs`
   (`parked_senders_hold_nothing_back`).
-- kovan-stm: a transaction that reads a variable and stores it runs 1,306 instructions where
-  0.2.6 runs 1,393 (`tools/perf-ab`, `stm`). A commit whose transaction wrote every variable it
-  read no longer walks its read set: each of those reads is checked under its variable's lock,
-  as before, and a read that was not written is still checked in the walk. The commit takes no
-  guard of its own to publish, and a transaction without hooks pays one length check for them.
-  Tests: `kovan-stm/tests/validation.rs`.
+- kovan-stm: a transaction that reads a variable and stores it runs 1,132 instructions where
+  0.2.6 runs 1,389, in a fifth fewer cycles on the machine of the counts (`tools/perf-ab`,
+  `stm`). A commit whose transaction wrote every variable it read no longer walks its read set:
+  each of those reads is checked under its variable's lock, as before, and a read that was not
+  written is still checked in the walk. The commit takes no guard of its own to publish, and a
+  transaction without hooks pays one length check for them. The commit works on the transaction
+  where it is; it took it by value, a copy of the sets and the hooks that cost more cycles than
+  its instructions show. What a commit does, and the order it drops things in when it fails or
+  a hook of it panics, are as they were. Tests: `kovan-stm/tests/validation.rs`,
+  `kovan-stm/tests/end_order.rs`.
 - kovan: the first `pin()` of a process runs 17,641 instructions where it ran 58,685, and takes
   15 microseconds where it took 26 (the median of 2,001 runs of each); it takes 7 page faults
   fewer, and eight threads started one after the other 35 fewer. Every byte of a page of slot
