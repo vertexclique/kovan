@@ -415,7 +415,9 @@ Every crate goes to 0.2.7.
   when an earlier arm runs; what an expression makes (a channel, a lock's guard) lives until
   the `select!` is done, where it was dropped after each use. Every arm that compiled goes on
   compiling (`kovan-channel/tests/select_arms.rs`). A `select!` with a `default` arm is as it
-  was.
+  was. Naming the channels takes one level of the compiler's macro recursion for every eight
+  arms, where 0.2.6 took none: a waiting `select!` of more than about 900 arms needs a
+  `#![recursion_limit]` above the default of 128.
 - kovan, kovan-map: `default-features = false` alone is the whole build with the standard
   library. In 0.2.6 it left out the catch around a destructor run by kovan's reclamation, and
   `new` and `with_capacity` of both maps of kovan-map; they are there now. Nothing a 0.2.6

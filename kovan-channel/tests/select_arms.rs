@@ -205,3 +205,53 @@ fn the_waiting_rule_of_0_2_6_expands() {
     let got = select!(@wait v = rx => v ; { unreachable!() });
     assert_eq!(got, 9);
 }
+
+/// A waiting `select!` over the receivers named, each made here, the one at `$ready` with a
+/// message: the name of the arm that ran with what it received, and the name of the ready one.
+macro_rules! select_over {
+    ($ready:expr; $($rx:ident)*) => {{
+        let names = [$(stringify!($rx)),*];
+        let mut senders = Vec::new();
+        $(
+            let $rx = {
+                let (tx, rx) = unbounded::<usize>();
+                senders.push(tx);
+                rx
+            };
+        )*
+        senders[$ready].send($ready);
+        let ran = select! { $(v = $rx => (stringify!($rx), v)),* };
+        (ran, names[$ready])
+    }};
+}
+
+#[test]
+fn a_select_of_eight_arms_or_nine_runs_the_arm_of_the_ready_channel() {
+    for ready in 0..8 {
+        let (ran, name) = select_over!(ready; b0 b1 b2 b3 b4 b5 b6 b7);
+        assert_eq!(ran, (name, ready));
+    }
+    for ready in 0..9 {
+        let (ran, name) = select_over!(ready; c0 c1 c2 c3 c4 c5 c6 c7 c8);
+        assert_eq!(ran, (name, ready));
+    }
+}
+
+#[test]
+fn a_select_of_more_arms_than_the_recursion_limit_runs_the_arm_of_the_ready_channel() {
+    // 130 arms, each with a channel of its own; each in turn is the ready one.
+    for ready in 0..130 {
+        #[rustfmt::skip]
+        let (ran, name) = select_over!(ready;
+            a000 a001 a002 a003 a004 a005 a006 a007 a008 a009 a010 a011 a012 a013 a014 a015 a016
+            a017 a018 a019 a020 a021 a022 a023 a024 a025 a026 a027 a028 a029 a030 a031 a032 a033
+            a034 a035 a036 a037 a038 a039 a040 a041 a042 a043 a044 a045 a046 a047 a048 a049 a050
+            a051 a052 a053 a054 a055 a056 a057 a058 a059 a060 a061 a062 a063 a064 a065 a066 a067
+            a068 a069 a070 a071 a072 a073 a074 a075 a076 a077 a078 a079 a080 a081 a082 a083 a084
+            a085 a086 a087 a088 a089 a090 a091 a092 a093 a094 a095 a096 a097 a098 a099 a100 a101
+            a102 a103 a104 a105 a106 a107 a108 a109 a110 a111 a112 a113 a114 a115 a116 a117 a118
+            a119 a120 a121 a122 a123 a124 a125 a126 a127 a128 a129
+        );
+        assert_eq!(ran, (name, ready));
+    }
+}

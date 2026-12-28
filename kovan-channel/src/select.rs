@@ -60,6 +60,10 @@
 /// With a `default` arm each expression is used once as well, when its arm is
 /// tried, so not for the arms after the one that runs.
 ///
+/// A `select!` that waits takes one level of the compiler's macro recursion
+/// for every eight arms: one of more than about 900 arms needs a
+/// `#![recursion_limit]` above the default of 128.
+///
 /// # What an arm cannot do yet
 ///
 /// Three things about an arm are as they were in 0.2.6, and change in 0.3:
@@ -117,6 +121,22 @@ macro_rules! select {
     };
     (@wait $($name:pat = $rx:expr => $body:expr),* ; $disconnected_body:block) => {
         $crate::select!(@bind [] [$(($name, $rx, $body))*] $disconnected_body)
+    };
+    // Eight arms more get a name each for their channels, while eight are
+    // left: one level of the compiler's macro recursion for every eight arms,
+    // so that a `select!` of some hundred arms needs no `recursion_limit`.
+    (@bind [$($done:tt)*] [
+        ($n1:pat, $r1:expr, $b1:expr) ($n2:pat, $r2:expr, $b2:expr)
+        ($n3:pat, $r3:expr, $b3:expr) ($n4:pat, $r4:expr, $b4:expr)
+        ($n5:pat, $r5:expr, $b5:expr) ($n6:pat, $r6:expr, $b6:expr)
+        ($n7:pat, $r7:expr, $b7:expr) ($n8:pat, $r8:expr, $b8:expr)
+        $($rest:tt)*
+    ] $disconnected_body:block) => {
+        $crate::select!(@bind [
+            $($done)*
+            (rx1, $n1, $r1, $b1) (rx2, $n2, $r2, $b2) (rx3, $n3, $r3, $b3) (rx4, $n4, $r4, $b4)
+            (rx5, $n5, $r5, $b5) (rx6, $n6, $r6, $b6) (rx7, $n7, $r7, $b7) (rx8, $n8, $r8, $b8)
+        ] [$($rest)*] $disconnected_body)
     };
     // One arm more gets a name for its channel: `rx` written in this rule is
     // a new identifier in each expansion of it.
