@@ -26,6 +26,27 @@ inserts alone, `-small` a map of 1,000 keys made, filled and dropped 1,000 times
 `-small-get` 1,000,000 gets on one such map. `WORKLOADS="none map-chained-fill"` runs a
 part of the list.
 
+## The trees in turn
+
+```sh
+tools/perf-ab/in-turn.sh 0.2.6=<tree of the earlier kovan> head=<tree of the later kovan>
+```
+
+`run.sh` measures one tree after the other, so on a machine with other work its cycles say more
+about the minute than about the tree. `in-turn.sh` builds as `run.sh` does, runs each workload
+in every tree in turn, `RUNS` times, and writes the lowest count of each tree to
+`results/cycles.csv`: the user-mode cycles and instructions of the whole process, and the
+events named in `EXTRA`. The lowest of several runs is the one the other work disturbed least;
+a count has settled when more runs give it again. With `WALL=1` it counts nothing and needs no
+`perf`: it writes `results/wall.csv`, the nanoseconds of each process from its start to its
+end, for a quiet machine without counters.
+
+Take the cycles with every count. A change can run fewer instructions in more cycles, and the
+instruction count does not show it: a structure copied sixteen bytes at a time over the eight
+byte writes that just filled it waits for those writes to leave the store buffer (AMD Zen counts
+that as `ls_bad_status2.stli_other`, an event for `EXTRA`), and a loop that takes two jumps a
+turn where it took one runs longer.
+
 ## Retained bytes
 
 ```sh
@@ -73,6 +94,25 @@ length (`BIN`).
   compiler, never across machines.
 - Address space randomization is off while measuring, so the layout, and with it the page
   faults, does not move between runs. A user's process runs with it on.
+- Every tree's binary is copied to one path (`$TMPDIR/kovan-perf-ab/perf-ab`) and run from
+  there with an empty environment. The same binary started from a path of another length runs
+  another number of instructions: `atom-store` and `stm` by 0.4 percent between a path of 16
+  characters and one of 35, `queue-seg` and `pin-loop` by nothing. Compare two files taken
+  with one `TMPDIR`.
+- The tool is built with the tree, as one program, so a change to the tool's own source moves
+  a workload it did not touch: when the map workloads were added, `queue-seg` of 0.2.6 went
+  from 266.33 to 265.45 million instructions and that of the branch from 266.31 to 266.47,
+  the queue's source the same in each. Compare trees only by files taken with one source of
+  the tool, and read a difference under half a percent as not resolved.
+- The cycles of a workload also move with where a build puts its loop.
+  `map-hopscotch-small-get` took 31.4, 31.5, 31.5 and 32.5 million cycles in four builds of one
+  tree whose only difference is the source of kovan-stm, which that workload does not run:
+  the loop of the last is that of the third instruction for instruction, 144 bytes further on.
+  Read a few percent in the cycles of one workload as not resolved, unless another binary
+  shows it too (`hopscotch-ops.sh` counts the cycles of one operation in the map's own bench).
+- The page faults of two trees can differ by one in the binary's own image, by where its
+  sections fall on pages. What kovan allocates is on the heap: `perf record -e page-faults -d`
+  gives the address of each fault.
 - Each row is the median of `ROUNDS` batches, and its spread is the range between them.
   `compare.py` marks a counter WORSE when it rose by more than the larger spread plus
   0.5 percent. The table prints that tolerance: a rise below it was not resolved, which is not
@@ -85,18 +125,36 @@ length (`BIN`).
 ## Results here
 
 `results/0.2.6.csv` (kovan 0.2.6), `results/pr53.csv` (pull request #53) and `results/pr54.csv`
-(pull request #54 with its channel fixes) were taken one after another on 2026-12-25 on an AMD
-Ryzen 7 5800H, Linux 7.3.8, rustc 1.100.0, with other jobs running on the machine (load average
-about 30 on 16 threads). That CPU does not count `dTLB-store-misses`.
+(pull request #54) were taken one after another on 2026-12-28 on an AMD Ryzen 7 5800H, Linux
+7.3.8, rustc 1.100.0, with other jobs running on the machine (load average 7 to 13 on 16
+threads). That CPU does not count `dTLB-store-misses`.
 
-Against 0.2.6, `pr54.csv` has fewer instructions in every workload (the channels 3 percent, the
-disruptor 4, stm 6, mvcc 2, the first pin 67) and as many page faults or fewer. Against #53 no
-workload has more page faults; three have more instructions, by less than a tenth of a percent
-(the first pin 5,815 against 5,811, `atom-load` 671 more of 62,006,574, the idle threads 19 more).
-At that load the cycle, TLB, cache and branch counts did not repeat: `compare.py` marks one
-of them, the instruction cache misses of `mvcc` against 0.2.6 (176,660 to 272,112), while the
-same run counts 257,999 for #53 and a run of the day before counted 162,154 for this tree. Those
-counters are not resolved here; they need a quiet machine.
+With the process's start taken out, `pr54.csv` has fewer instructions than 0.2.6 in every
+workload but two: `queue-array` runs 11 more of 87 million, and `queue-seg` 1.02 million more of
+265 million (0.39 percent), which is the tool's source and not the queue's (see "The numbers").
+A pin and its drop run 65 instructions for 68, the channels 2 and 4 percent fewer, the
+disruptor 4, mvcc 3, stm 19, the first pin 66; the maps are in a table below. The process alone
+runs 65 more (630,320). It takes 7 to 9 page faults fewer than 0.2.6 in every workload that
+pins, 260 fewer for the eight threads, and as many in the other three.
+
+Against #53 it has more instructions in four workloads: the first pin (5,870 for 5,865),
+`atom-load` (15 more of 62 million), `queue-array` (12 more) and `queue-seg` (as above). Five
+take one page fault more than #53 (`pin-first`, `map-chained`, `map-chained-small`,
+`map-hopscotch-small-get`, `disruptor-publish-multi`) and the other eighteen as many. That
+fault is in the measuring binary's own image and not on the heap: counted by address, the heap
+takes the same number of faults in the two trees in each of the five, and the image one more
+(this tree's binary is larger, and the data its loader relocates at the start lies on three
+pages where #53's lies on two).
+
+`compare.py` marks one row against 0.2.6, the branch misses of `map-chained-small` (1,535,406
+to 2,164,769, 0.6 more for each key of a map): where the walk of a mostly empty table leaves
+a group of eight buckets to find the chain in it, it guesses wrong once more than a walk of
+every bucket did. That workload runs a third of the instructions in under half the cycles.
+Against #53 it marks that row, the page faults above, and two more: the data TLB misses of
+`map-hopscotch-small` (6,080 to 7,316, with 6,297 for 0.2.6, whose rounds differ by 366
+percent) and the branch misses of `mvcc` (123,809 to 133,349, with 124,808 for 0.2.6). The
+second repeats with the trees in turn (128,703, 130,508 and 139,527 with the process's start
+in): mvcc guesses 8 percent more branches wrong, in 3 percent fewer instructions and cycles.
 
 `results/0.2.6-hopscotch-ops.csv`, `results/pr53-hopscotch-ops.csv` and
 `results/pr54-hopscotch-ops.csv` are one operation of the hopscotch map (`hopscotch-ops.sh`,
@@ -132,26 +190,97 @@ within 0.12 of an instruction, below what its counts repeat to. #53 is within 0.
 every workload of the fixed hasher. The `+0.01` of the removes is the request for a smaller
 table, which a remove makes once in many thousands.
 
-`results/0.2.6-maps.csv`, `results/pr53-maps.csv` and `results/pr54-maps.csv` are the map
-workloads alone (`WORKLOADS`, `ROUNDS=3 RUNS=3`), taken one after another on 2026-12-28 on the
-same machine (load average about 17). User-mode instructions with the process's start taken
-out, and the page faults of the process:
+The map workloads of the three full files: user-mode instructions with the process's start
+taken out, and the page faults of the process.
 
 | workload | 0.2.6 | #53 | #54 | #54 against 0.2.6 | page faults 0.2.6 | #53 | #54 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `map-chained` | 210,301,248 | 210,285,206 | 209,538,696 | -0.4% | 2,118 | 2,110 | 2,109 |
-| `map-chained-fill` | 52,117,960 | 52,106,371 | 51,067,230 | -2.0% | 2,118 | 2,110 | 2,108 |
-| `map-chained-small` | 5,408,306,904 | 5,408,295,735 | 4,360,467,654 | -19.4% | 2,202 | 2,194 | 1,199 |
-| `map-chained-small-get` | 139,433,623 | 139,421,663 | 138,369,931 | -0.8% | 184 | 176 | 175 |
-| `map-hopscotch` | 377,829,312 | 377,817,942 | 374,406,686 | -0.9% | 7,498 | 7,490 | 7,489 |
-| `map-hopscotch-fill` | 156,243,191 | 156,231,579 | 153,518,014 | -1.7% | 7,498 | 7,490 | 7,489 |
-| `map-hopscotch-small` | 1,266,911,940 | 1,266,900,457 | 1,244,809,355 | -1.7% | 227 | 219 | 218 |
-| `map-hopscotch-small-get` | 128,221,011 | 128,207,210 | 128,182,625 | -0.0% | 227 | 219 | 219 |
+| `map-chained` | 210,300,627 | 210,293,622 | 206,925,073 | -1.6% | 2,173 | 2,165 | 2,166 |
+| `map-chained-fill` | 52,118,058 | 52,106,440 | 50,633,482 | -2.8% | 2,173 | 2,165 | 2,165 |
+| `map-chained-small` | 5,407,614,709 | 5,407,603,033 | 1,772,058,835 | -67.2% | 1,263 | 1,255 | 1,256 |
+| `map-chained-small-get` | 139,430,489 | 139,418,865 | 135,783,326 | -2.6% | 240 | 232 | 232 |
+| `map-hopscotch` | 377,830,220 | 377,818,604 | 374,398,885 | -0.9% | 7,554 | 7,546 | 7,546 |
+| `map-hopscotch-fill` | 156,243,362 | 156,231,744 | 153,518,066 | -1.7% | 7,554 | 7,546 | 7,546 |
+| `map-hopscotch-small` | 1,266,911,940 | 1,266,900,324 | 1,244,824,295 | -1.7% | 283 | 275 | 275 |
+| `map-hopscotch-small-get` | 128,216,176 | 128,204,563 | 128,182,427 | -0.0% | 283 | 275 | 276 |
 
-An insert of the chained map's fill is 510.7 instructions for 521.2, a get on its small map
-138.4 for 139.4, and a key of a small map made, filled and dropped 4,360 for 5,408. The
-instruction counts repeat to a hundredth of a percent; the cycles of these runs did not (their
-rounds differ by 13 to 220 percent), and are not compared.
+An insert of the chained map's fill is 506.3 instructions for 521.2, a get on its small map
+135.8 for 139.4, and a key of a small map made, filled and dropped 1,772 for 5,408.
+
+`results/cycles.csv` is every workload with the trees in turn (`in-turn.sh`, `RUNS=45`,
+`EXTRA=ls_bad_status2.stli_other:u,branch-misses:u`), taken on 2026-12-28 on the same AMD Ryzen
+7 5800H at a load average of about 8. User-mode cycles of the whole process, the lowest of the
+45 runs of each tree:
+
+| workload | 0.2.6 | #53 | #54 | #54 against 0.2.6 |
+|---|---:|---:|---:|---:|
+| `none` | 672,753 | 651,215 | 651,025 | -3.2% |
+| `idle-threads` | 1,471,109 | 1,488,067 | 1,438,404 | -2.2% |
+| `pin-first` | 680,778 | 661,650 | 647,445 | -4.9% |
+| `pin-loop` | 16,539,110 | 16,727,237 | 16,613,401 | +0.4% |
+| `atom-load` | 23,413,424 | 22,164,819 | 21,951,834 | -6.2% |
+| `atom-store` | 9,406,281 | 9,317,110 | 9,367,673 | -0.4% |
+| `threads` | 1,754,848 | 1,552,063 | 1,489,446 | -15.1% |
+| `map-chained` | 81,835,673 | 79,761,698 | 79,309,711 | -3.1% |
+| `map-hopscotch` | 233,389,323 | 242,979,362 | 234,391,926 | +0.4% |
+| `map-chained-fill` | 33,160,824 | 32,869,883 | 30,700,229 | -7.4% |
+| `map-hopscotch-fill` | 71,628,974 | 71,410,472 | 71,655,460 | +0.0% |
+| `map-chained-small` | 1,415,230,353 | 1,410,619,833 | 607,902,398 | -57.0% |
+| `map-hopscotch-small` | 382,238,535 | 381,448,411 | 372,950,155 | -2.4% |
+| `map-chained-small-get` | 33,315,037 | 33,024,111 | 33,071,176 | -0.7% |
+| `map-hopscotch-small-get` | 31,315,672 | 31,673,265 | 32,464,053 | +3.7% |
+| `queue-array` | 22,785,216 | 21,717,412 | 21,729,146 | -4.6% |
+| `queue-seg` | 68,655,601 | 68,608,572 | 68,774,250 | +0.2% |
+| `disruptor-publish` | 34,053,127 | 33,726,143 | 33,191,702 | -2.5% |
+| `disruptor-publish-multi` | 37,490,966 | 36,755,255 | 36,490,204 | -2.7% |
+| `channel-unbounded` | 134,710,156 | 132,293,816 | 127,539,361 | -5.3% |
+| `channel-bounded` | 159,799,701 | 156,676,828 | 153,629,116 | -3.9% |
+| `stm` | 37,160,151 | 37,540,216 | 29,302,553 | -21.1% |
+| `mvcc` | 55,548,444 | 55,836,644 | 53,954,840 | -2.9% |
+
+Five rows are above 0.2.6. Four are within half a percent (`pin-loop`, `map-hopscotch`,
+`map-hopscotch-fill`, `queue-seg`). The fifth, `map-hopscotch-small-get`, is the layout of the
+measuring binary described under "The numbers": its instructions are the same, and in the
+map's own bench a get takes 64.25 cycles for 66.00 in #53. `map-hopscotch` needs the 45 runs
+at that load: with 15 runs the lowest of the three trees were 228, 235 and 284 million, and
+with 12 runs minutes later 424, 429 and 430 million, a second copy of the first binary 419.
+
+`results/wall.csv` is the wall time of the same processes on a second machine while it was
+quiet (`WALL=1 RUNS=15 CPU=6 in-turn.sh`; AMD EPYC 7R13, 16 threads, Linux 6.18, rustc 1.99.1,
+load average 0.0). Milliseconds from the start of a process to its end, the lowest of the 15
+runs of each tree:
+
+| workload | 0.2.6 | #53 | #54 | #54 against 0.2.6 |
+|---|---:|---:|---:|---:|
+| `none` | 4.71 | 4.63 | 4.76 | +1.2% |
+| `idle-threads` | 7.14 | 7.25 | 7.05 | -1.3% |
+| `pin-first` | 4.81 | 4.85 | 4.78 | -0.5% |
+| `pin-loop` | 9.26 | 9.30 | 9.20 | -0.7% |
+| `atom-load` | 11.13 | 10.59 | 10.89 | -2.2% |
+| `atom-store` | 6.92 | 6.77 | 6.86 | -0.9% |
+| `threads` | 8.02 | 7.32 | 7.10 | -11.4% |
+| `map-chained` | 38.94 | 33.29 | 33.19 | -14.8% |
+| `map-hopscotch` | 87.15 | 87.32 | 87.16 | +0.0% |
+| `map-chained-fill` | 16.91 | 16.05 | 15.90 | -5.9% |
+| `map-hopscotch-fill` | 41.36 | 41.31 | 41.21 | -0.4% |
+| `map-chained-small` | 467.09 | 462.48 | 242.43 | -48.1% |
+| `map-hopscotch-small` | 121.79 | 123.03 | 122.03 | +0.2% |
+| `map-chained-small-get` | 15.87 | 15.69 | 15.69 | -1.1% |
+| `map-hopscotch-small-get` | 13.58 | 13.57 | 13.97 | +2.9% |
+| `queue-array` | 10.77 | 10.84 | 10.91 | +1.3% |
+| `queue-seg` | 23.97 | 23.96 | 24.05 | +0.3% |
+| `disruptor-publish` | 14.28 | 14.12 | 13.90 | -2.7% |
+| `disruptor-publish-multi` | 15.19 | 15.04 | 14.94 | -1.6% |
+| `channel-unbounded` | 39.68 | 39.36 | 36.18 | -8.8% |
+| `channel-bounded` | 46.74 | 46.86 | 43.63 | -6.6% |
+| `stm` | 16.03 | 16.24 | 14.10 | -12.1% |
+| `mvcc` | 29.03 | 29.04 | 28.56 | -1.6% |
+
+The process alone takes 4.7 milliseconds there, with the three programs that start it
+(`setarch`, `env`, `taskset`). Three rows are above 0.2.6 by more than half a percent: the
+process alone (0.06 milliseconds; its three trees are 4.71, 4.63 and 4.76), `queue-array`
+(0.14) and `map-hopscotch-small-get` (0.39), the workload whose cycles move with a build's
+layout.
 
 `results/0.2.6-retained.csv`, `results/pr53-retained.csv` and `results/pr54-retained.csv` are
 one run each of twelve taken in turn on a second machine (AMD EPYC 7R13, 16 threads, Linux 6.18,

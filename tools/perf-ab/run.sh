@@ -44,7 +44,16 @@ fi
 [ -z "${BUILD_ONLY:-}" ] || exit 0
 command -v "$perf" >/dev/null || { echo "perf is required: set PERF or put it on PATH" >&2; exit 1; }
 command -v setarch >/dev/null || { echo "setarch is required on PATH" >&2; exit 1; }
-bin="$tool/target/release/perf-ab"
+# Every tree's binary is run from one path and with no environment: the instructions of a
+# workload move with the length of the path its binary is started from, and with what the
+# environment holds (`atom-store` and `stm` by 0.4 percent between a path of 16 characters
+# and one of 35, the same binary).
+run_dir=${TMPDIR:-/tmp}/kovan-perf-ab
+mkdir "$run_dir" 2>/dev/null ||
+  { echo "$run_dir exists: another run is measuring, or one was stopped (then remove it)" >&2; exit 1; }
+trap 'rm -rf "$run_dir"' EXIT
+cp "$tool/target/release/perf-ab" "$run_dir/perf-ab"
+bin="$run_dir/perf-ab"
 
 workloads=${WORKLOADS:-"none idle-threads pin-first pin-loop atom-load atom-store threads map-chained
   map-hopscotch map-chained-fill map-hopscotch-fill map-chained-small map-hopscotch-small
@@ -56,14 +65,14 @@ groups=(
 )
 
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+trap 'rm -rf "$work" "$run_dir"' EXIT
 for round in $(seq "$rounds"); do
   for workload in $workloads; do
     for events in "${groups[@]}"; do
       # Address space randomization off, for perf and what it runs: with it on, the page
       # faults and TLB misses of one binary move by several percent between runs.
       setarch "$(uname -m)" -R "$perf" stat -x, -r "$runs" -e "$events" -o "$work/stat" -- \
-        taskset -c "$cpu" "$bin" "$workload" > "$work/out" ||
+        env -i taskset -c "$cpu" "$bin" "$workload" > "$work/out" ||
         { echo "workload $workload failed" >&2; exit 1; }
       # perf answers the status of the last run only, so every run must have said it ended.
       done_lines=$(grep -cx "$workload done" "$work/out" || true)
