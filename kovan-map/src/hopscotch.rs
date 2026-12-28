@@ -223,12 +223,27 @@ where
         K: Borrow<Q>,
         Q: Hash + Eq + ?Sized,
     {
-        self.get_hashed(self.hasher.hash_one(key), key)
+        self.look_up(self.hasher.hash_one(key), key, V::clone)
     }
 
-    /// [`get`](Self::get) of a key whose hash the caller already took.
+    /// What `f` makes of the key's value, read by reference: no clone of the value. `None`,
+    /// and no call of `f`, where the key is absent.
+    ///
+    /// `f` runs inside the map's critical section, as the clone of [`get`](Self::get) does:
+    /// what the map and every other kovan structure retires meanwhile is held until `f`
+    /// returns, so `f` should be short and must not wait for another thread. It may use this
+    /// map.
+    pub fn get_with<Q, R>(&self, key: &Q, f: impl FnOnce(&V) -> R) -> Option<R>
+    where
+        K: Borrow<Q>,
+        Q: Hash + Eq + ?Sized,
+    {
+        self.look_up(self.hasher.hash_one(key), key, f)
+    }
+
+    /// The lookup of a key whose hash the caller already took: what `f` makes of its value.
     #[inline(always)]
-    fn get_hashed<Q>(&self, hash: u64, key: &Q) -> Option<V>
+    fn look_up<Q, R>(&self, hash: u64, key: &Q, f: impl FnOnce(&V) -> R) -> Option<R>
     where
         K: Borrow<Q>,
         Q: Eq + ?Sized,
@@ -237,9 +252,7 @@ where
         let table_ptr = self.table.load(Ordering::Acquire, &guard);
         let table = unsafe { &*table_ptr.as_raw() };
 
-        table
-            .lookup(hash, key, &guard)
-            .map(|entry| entry.value.clone())
+        table.lookup(hash, key, &guard).map(|entry| f(&entry.value))
     }
 
     /// Inserts a key-value pair into the map, returning the value it replaced.
@@ -489,7 +502,7 @@ where
         // A present key is answered by the lookup `get` makes, before any write step: this call
         // writes nothing then, so it takes effect at that lookup. The hash is taken once.
         let hash = self.hasher.hash_one(&key);
-        if let Some(v) = self.get_hashed(hash, &key) {
+        if let Some(v) = self.look_up(hash, &key, V::clone) {
             return v;
         }
         match self.claim(hash, key, value, V::clone) {
@@ -508,7 +521,7 @@ where
     pub fn insert_if_absent(&self, key: K, value: V) -> Option<V> {
         // As `get_or_insert`: a present key is answered by a lookup, with the one hash.
         let hash = self.hasher.hash_one(&key);
-        if let Some(existing) = self.get_hashed(hash, &key) {
+        if let Some(existing) = self.look_up(hash, &key, V::clone) {
             return Some(existing);
         }
         match self.claim(hash, key, value, |_| ()) {

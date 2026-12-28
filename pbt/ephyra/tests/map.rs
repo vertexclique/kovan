@@ -8,12 +8,16 @@
 //!   for `remove_if` and `replace_if` never for an absent one.
 //! - `len` is "exact in quiescence"; an iterator yields every entry "exactly once"; a clone
 //!   equals its map.
+//! - `HopscotchMap::get_with` reads the value `get` answers, and `try_for_each` meets what
+//!   `iter` yields and stops at its closure's first error.
 //! - `HashMap` is "never under its initial capacity"; a hopscotch table has a slot per entry.
 //! - Every key and value handed to a map is dropped exactly once, and none is cloned after
 //!   it was freed (crate docs: "a replaced or removed entry is freed by kovan once no reader
 //!   can reach it").
 //! - On several threads: a thread working on keys of its own sees exactly the map it would
-//!   see alone, while the others grow and shrink the table; every increment made through
+//!   see alone, while the others grow and shrink the table, and a walk it makes of the whole
+//!   map meets each of its entries once ("an entry present from the iterator's creation to
+//!   its end is yielded exactly once"); every increment made through
 //!   `compute` is counted ("one atomic read-modify-write of the key"); of the threads racing
 //!   for an absent key exactly one inserts it and the others get its value
 //!   (`insert_if_absent`: "`None` exactly when this call linked the key's node").
@@ -120,6 +124,12 @@ fn follows_a_std_map<M: Subject<Tracked, Tracked>>(case: &Case) -> Reached {
                 let key = key_of(*key);
                 let got = tag(map.get(&make(key)));
                 assert_eq!(got, model.get(&key).copied(), "{name} step {at}: {op:?}");
+                let read = map.read(&make(key), Tracked::tag);
+                assert_eq!(
+                    read,
+                    model.get(&key).copied(),
+                    "{name} step {at}: {op:?}, by reference"
+                );
             }
             Op::Insert(key, Val(value)) => {
                 let key = key_of(*key);
@@ -269,6 +279,32 @@ fn follows_a_std_map<M: Subject<Tracked, Tracked>>(case: &Case) -> Reached {
                     expected,
                     "{name} step {at}: the iterator"
                 );
+                let mut met = Vec::new();
+                let walked: Result<(), ()> = map.each(|key, value| {
+                    met.push((key.tag(), value.tag()));
+                    Ok(())
+                });
+                met.sort_unstable();
+                assert_eq!(
+                    (walked, met),
+                    (Ok(()), expected.clone()),
+                    "{name} step {at}: the walk by reference"
+                );
+                // It stops at the first error, which is its answer.
+                let mut calls = 0usize;
+                let stopped = map.each(|key, _| {
+                    calls += 1;
+                    Err(key.tag())
+                });
+                let some = usize::from(!expected.is_empty());
+                assert_eq!(calls, some, "{name} step {at}: calls after an error");
+                match stopped {
+                    Ok(()) => assert!(expected.is_empty(), "{name} step {at}: no error"),
+                    Err(key) => assert!(
+                        expected.iter().any(|(k, _)| *k == key),
+                        "{name} step {at}: the error of a walk names no key of the map"
+                    ),
+                }
             }
             Op::Keys => {
                 let expected: Vec<u64> = model.keys().copied().collect();
@@ -399,6 +435,8 @@ enum Own {
     InsertIfAbsent(Key, Val),
     Bump(Key),
     CompareAndRemove(Key, Val),
+    /// Walks the whole map, the other threads' entries too.
+    Walk,
 }
 
 #[derive(Debug, Clone, Arbitrary)]
@@ -431,6 +469,30 @@ fn threads_on_keys_of_their_own_each_see_the_map_they_would_see_alone<
                     assert_eq!(
                         got,
                         model.get(&key).copied(),
+                        "{name} {thread}.{at}: {op:?}"
+                    );
+                    let read = map.read(&make(key), Tracked::tag);
+                    assert_eq!(
+                        read,
+                        model.get(&key).copied(),
+                        "{name} {thread}.{at}: {op:?}, by reference"
+                    );
+                }
+                Own::Walk => {
+                    // The thread's own entries stay as they are while it walks, whatever the
+                    // other threads do to theirs and to the table: each is met once.
+                    let mut met = Vec::new();
+                    let walked: Result<(), ()> = map.each(|key, value| {
+                        if key.tag() >> 16 == thread as u64 {
+                            met.push((key.tag(), value.tag()));
+                        }
+                        Ok(())
+                    });
+                    met.sort_unstable();
+                    let expected: Vec<(u64, u64)> = model.iter().map(|(k, v)| (*k, *v)).collect();
+                    assert_eq!(
+                        (walked, met),
+                        (Ok(()), expected),
                         "{name} {thread}.{at}: {op:?}"
                     );
                 }

@@ -368,6 +368,17 @@ Every crate goes to 0.2.7.
   turn `std` on. With `std` nothing changes. Tests: the crate's suite runs with
   `--no-default-features --features no-std`, and `a_pause_runs_the_wait_hook_once`,
   `a_backoff_runs_the_wait_hook_once` and `the_built_in_hasher_is_fold_hash_with_its_fixed_seed`.
+- kovan-map: `HopscotchMap::get_with(key, f)` and `HopscotchMap::try_for_each(f)` read a map's
+  entries where they are. `get_with` answers what the closure makes of the key's value, and
+  calls nothing for an absent key; `try_for_each` calls its closure on every entry `iter`
+  would yield and stops at the first error, which it answers. Neither clones a key or a value
+  (`try_for_each` asks for no `Clone` at all), so a value that is dear to clone, or one a
+  reader must not take a count of, is read for the cost of the lookup. The closure runs under
+  the map's guard: it should be short, and it may use the map. `get` is the same lookup with
+  `V::clone` for its closure. Tests: `kovan-map/tests/by_reference.rs`, and in
+  `pbt/ephyra/tests/map.rs` every read by `get` is made by `get_with` too, every walk by
+  `try_for_each` too, and a thread beside others that grow and shrink the table walks the
+  whole map and meets each of its own entries once.
 - kovan-stm builds without the standard library (the new `no-std` feature, with the default
   features off and `alloc`). The new `std` feature, on by default, forwards to kovan and
   kovan-map, and `recycle` and `shuttle` turn it on. Without `std` a transaction that waits to

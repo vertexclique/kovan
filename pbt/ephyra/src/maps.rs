@@ -60,6 +60,12 @@ pub trait Subject<K, V>: Sized + Clone + PartialEq + Sync {
     fn into_entries(self) -> Vec<(K, V)>;
     /// The map's `clear`.
     fn clear(&self);
+    /// What `f` makes of the key's value. The hopscotch map reads it where it is
+    /// (`get_with`); the chained map has no such read, and clones.
+    fn read<R>(&self, key: &K, f: impl FnOnce(&V) -> R) -> Option<R>;
+    /// `f` on every entry, until one call answers an error. The hopscotch map reads them
+    /// where they are (`try_for_each`); the chained map clones.
+    fn each<E>(&self, f: impl FnMut(&K, &V) -> Result<(), E>) -> Result<(), E>;
 }
 
 macro_rules! subject {
@@ -67,7 +73,9 @@ macro_rules! subject {
         $map:ident, $kind:ident, [$($eq:tt)*],
         |$capacity:ident, $hashing:ident| $made:expr,
         |$floor:ident| $floor_of:expr,
-        |$of:ident, $first:ident| $capacity_holds:expr
+        |$of:ident, $first:ident| $capacity_holds:expr,
+        |$read_map:ident, $read_key:ident, $read_f:ident| $read:expr,
+        |$each_map:ident, $each_f:ident| $each:expr
     ) => {
         impl<K, V> Subject<K, V> for $map<K, V $($eq)*>
         where
@@ -154,6 +162,14 @@ macro_rules! subject {
             fn clear(&self) {
                 $map::clear(self)
             }
+            fn read<R>(&self, $read_key: &K, $read_f: impl FnOnce(&V) -> R) -> Option<R> {
+                let $read_map = self;
+                $read
+            }
+            fn each<E>(&self, $each_f: impl FnMut(&K, &V) -> Result<(), E>) -> Result<(), E> {
+                let $each_map = self;
+                $each
+            }
         }
     };
 }
@@ -165,7 +181,12 @@ macro_rules! chained {
             HashMap, Chained, [$($eq)*],
             |$capacity, $hashing| $made,
             |first| first.next_power_of_two().max(64),
-            |map, first| map.capacity() >= first
+            |map, first| map.capacity() >= first,
+            |map, key, f| map.get(key).map(|value| f(&value)),
+            |map, f| {
+                let mut f = f;
+                map.iter().try_for_each(|(key, value)| f(&key, &value))
+            }
         );
     };
 }
@@ -177,7 +198,9 @@ macro_rules! hopscotch {
             HopscotchMap, Hopscotch, [$($eq)*],
             |$capacity, $hashing| $made,
             |_first| 64,
-            |map, _first| map.capacity() >= map.len()
+            |map, _first| map.capacity() >= map.len(),
+            |map, key, f| map.get_with(key, f),
+            |map, f| map.try_for_each(f)
         );
     };
 }

@@ -51,6 +51,22 @@ impl<K: Eq + 'static, V: 'static, S> HopscotchMap<K, V, S> {
         }
     }
 
+    /// Calls `f` on every entry [`iter`](Self::iter) would yield, by reference: no clone of a
+    /// key or a value. It stops at the first call that answers an error, which is the answer.
+    ///
+    /// `f` runs inside the walk's critical section, as the body of a loop over
+    /// [`iter`](Self::iter) does: what the map and every other kovan structure retires
+    /// meanwhile is held until the walk ends, so `f` should be short and must not wait for
+    /// another thread. A write `f` makes to this map is one of the concurrent writes the walk
+    /// may or may not reflect.
+    pub fn try_for_each<E>(&self, mut f: impl FnMut(&K, &V) -> Result<(), E>) -> Result<(), E> {
+        let mut walk = self.iter();
+        while let Some(entry) = walk.next_entry() {
+            f(&entry.key, &entry.value)?;
+        }
+        Ok(())
+    }
+
     /// Returns an iterator over the map keys.
     pub fn keys(&self) -> HopscotchKeys<'_, K, V, S> {
         HopscotchKeys { iter: self.iter() }

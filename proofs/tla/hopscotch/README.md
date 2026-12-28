@@ -5,42 +5,48 @@ checks every map model makes ([What the map models check](../README.md#what-the-
 
 ## What is transcribed from the code
 
-- `hopscotch.rs:221` `get` through `hopscotch/table.rs:610` `lookup` (`:652` `find`): G0 (the home's
-  control word, one load), G2 (one slot per step), G3 (a miss rereads the word and scans again when
-  the move stamp moved).
-- `hopscotch.rs:340` `insert_impl` (`insert`, `insert_if_absent` at `:455`, `get_or_insert` at
-  `:435`): IW, IC (wait for a resize, the table, the home guard taken without waiting), IS and IU
+- `hopscotch.rs:221` `get` and `:236` `get_with` (both `:246` `look_up`) through
+  `hopscotch/table.rs:610` `lookup` (`:652` `find`): G0 (the home's control word, one load), G2
+  (one slot per step), G3 (a miss rereads the word and scans again when the move stamp moved).
+  `get` clones the value it finds and `get_with` hands it to the caller's closure by reference.
+  Both read it from an entry that never changes, under the reader's protection, which ends at
+  G9: the model's reader is both. What the closure does to the map are the steps of another
+  process between G2 and G9.
+- `hopscotch.rs:370` `insert_impl` (`insert`, `insert_if_absent` at `:521`, `get_or_insert` at
+  `:501`): IW, IC (wait for a resize, the table, the home guard taken without waiting), IS and IU
   (the existence scan and a replace, under the guard: the replaced entry leaves its slot there
-  and is retired at IA, once the guard is released), IFr and IL (`displace.rs:103` `link_in`: the
+  and is retired at IA, once the guard is released), IFr and IL (`displace.rs:60` `link_in`: the
   slot's hop bit published, then the link CAS, the insert's linearization point; a lost slot takes
-  the bit back), D0 to D2 and M1 to M4 (`displace.rs:134` `displace`, `:153` `move_toward`, `:205`
+  the bit back), D0 to D2 and M1 to M4 (`displace.rs:91` `displace`, `:110` `move_toward`, `:162`
   `move_entry`: the moved entry's home guard taken without waiting, the entry linked at its new
   slot, the new bit published with the stamp advanced, the old slot emptied, the old bit cleared at
   the release; D2 passes a slot a compute reserved, noting the step as contended, and goes on to
   the next candidate), DL (the link into the freed slot, through IL), ICnt, IR (the guard released,
   `table.rs:282`, `HomeGuard`'s drop), IA, and NR (no room: the writer asks for twice the buckets
-  of the table it wrote to, `hopscotch.rs:416`, and resizes itself).
-- `hopscotch.rs:502` `remove`: RW, RC, RS and RU (the key's entry unlinked under the guard), RN,
+  of the table it wrote to, `hopscotch.rs:473`, and resizes itself).
+- `hopscotch.rs:568` `remove`: RW, RC, RS and RU (the key's entry unlinked under the guard), RN,
   RR, RT. RS, and IS for an insert, load the words of the slots the home's bits name without
   protecting the entries (`table.rs` `find_held`); RU and IU use those entries a step later (keys
   compared, the value read, the entry unlinked or replaced). The guard's holder is the only thread
   that unlinks or retires an entry of the home, so each entry loaded must still be live at its use
   (`HeldUse`, a use after free otherwise); another thread's step can fall between the load and
   the use.
-- `hopscotch/iter.rs:155` `next_entry` (the walk's `next`, `:239`) and `:138` `met_before`: T0, T1, T9 (the walk keeps its table and
-  skips a key it met in the lower slots of the key's neighborhood).
+- `hopscotch/iter.rs:171` `next_entry` (the walk's `next`, `:255`, and `:62` `try_for_each`, which
+  hands each entry `next_entry` answers to the caller's closure by reference and stops at the
+  closure's first error) and `:154` `met_before`: T0, T1, T9 (the walk keeps its table and skips
+  a key it met in the lower slots of the key's neighborhood).
 - `hopscotch/conditional.rs` (`remove_if` at `:59` and `replace_if` at `:112` through
-  `remove_where` at `:313` and `hopscotch.rs:273` `home_of`): RW, RC (a home without bits answers
+  `remove_where` at `:314` and `hopscotch.rs:286` `home_of`): RW, RC (a home without bits answers
   absent), CS and CU (the key's entry under the guard, loaded then used as RS and RU load and use
   theirs), CF (the closure, once, reading the entry), CX (the write under the
   guard: the unlink, the replace, or nothing), CR (the release), CT (the retire of an unlinked
   or replaced entry, after the release), CA. `compute` at `:205`: IW, IC (the guard always), IS and IU (the key's entry: CF), and for an
   absent key IFr, IL, D0 to M4 and DL placing the reserved word (`table.rs:173`
   `Word::reserved`, RSV: a reader and a walk pass it as a free slot, a writer finds it taken) as
-  an insert places its entry (`displace.rs:72` `place`), then CF, CX (the reservation filled, or
+  an insert places its entry (`displace.rs:29` `place`), then CF, CX (the reservation filled, or
   given back when the closure makes no entry or panics), CR, CT, CA. A reservation that needs a
   displacement that loses a race, or a resize, releases the guard before the closure runs.
-- `hopscotch/resize.rs:104` `try_resize`, `:33` `hold_writers`, `:205` `copy_into`: Z0 to Z4 (under
+- `hopscotch/resize.rs:104` `try_resize`, `:33` `hold_writers`, `:208` `copy_into`: Z0 to Z4 (under
   the latch, a request for the capacity the table has, or for a table replaced since, given up:
   `rf` is the capacity a request was worked out from, `Resize::from` in the code; then every
   home guard taken, the copy into the first free slot of each entry's neighborhood, a neighborhood
@@ -49,26 +55,26 @@ checks every map model makes ([What the map models check](../README.md#what-the-
   the latch go first and frees the tables whose copy did not fit after it, so that a destructor
   may write to the map: the model has no destructors, so that order is not in it, and
   `kovan-map/tests/drops_after_the_guard.rs` holds the code to it;
-  `hopscotch.rs:511` `clear`: ZX. The model's clear empties one slot a step and takes every hop
+  `hopscotch.rs:577` `clear`: ZX. The model's clear empties one slot a step and takes every hop
   bit away in its last step. The code takes a home's bits away once the last slot of that home's
-  neighborhood is emptied (`hopscotch.rs:554`), which is the earliest step that keeps what the
+  neighborhood is emptied (`hopscotch.rs:620`), which is the earliest step that keeps what the
   model's order gives a reader: no home loses a bit while the slot the bit names holds an entry,
   so a lookup finds a key until the clear has emptied its slot, and a walk that starts after a
   lookup missed the key does not yield it. The code's order before that took a home's bits with
   the home's own slot, 31 slots early; `kovan-map/tests/clear_walk.rs` holds the code to it.
 - The shrink a remove asks for and its threshold: the table's shrink word
   (`hopscotch/table.rs:460` `Table::shrink_at`, `tb.shk` here), which starts at
-  `hopscotch.rs:63` `shrink_at` of the capacity (`table.rs:489`, Fresh). `hopscotch.rs:309`
-  `unlink_held` (`:333`, the one compare `prev - 1 < table.shrink_at`): RN, and the remove branch
+  `hopscotch.rs:63` `shrink_at` of the capacity (`table.rs:489`, Fresh). `hopscotch.rs:323`
+  `unlink_held` (`:342`, the one compare `prev - 1 < table.shrink_at`): RN, and the remove branch
   of CX for `remove_if` and compute, take the count down and decide whether to ask
   (`AsksShrink`). RQ is the remove's `try_resize(capacity / 2)` once its guard is released and
-  its entry retired (`hopscotch/conditional.rs:356`, `:263`): it takes the latch, or returns when
+  its entry retired (`hopscotch/conditional.rs:355`, `:261`, through `hopscotch.rs:354` `retire_and_shrink`): it takes the latch, or returns when
   a resize or a clear holds it, then runs Z1 to Z4 as any resize does and comes back to its
-  answer. `resize.rs:165` and `:189`: ZK gives up a shrink whose copy finds a neighborhood full,
+  answer. `resize.rs:168` and `:192`: ZK gives up a shrink whose copy finds a neighborhood full,
   frees the copies with the unpublished table (in the code once the guards and the latch are given
   back, see Z4 above), lowers the old table's word to
-  `min(shrink_at(capacity), max(count / 2, 1))` (`:191`) and gives its guards back;
-  `resize.rs:174`: ZP publishes a table whose word is its own; `hopscotch.rs:562`: ZX sets the
+  `min(shrink_at(capacity), max(count / 2, 1))` (`:194`) and gives its guards back;
+  `resize.rs:178`: ZP publishes a table whose word is its own; `hopscotch.rs:627`: ZX sets the
   word back at the end of a clear. The model keeps the history `recorded` (the threshold the
   last failed shrink wrote since the last publication or clear) beside the word, and
   `ShrinkReset` checks the word is that history folded with the quarter.
@@ -76,7 +82,7 @@ checks every map model makes ([What the map models check](../README.md#what-the-
 Abstractions: a neighborhood of two slots (32 in the code) and move stamps modulo four; a
 displacement probes to the end of the padded bucket array (the code stops at 512 slots); an entry
 is freed only with its table; the latch is one boolean. `insert_if_absent` and `get_or_insert`
-first look the key up (`hopscotch.rs:458`, `:439`) and answer a key found there as a lookup does,
+first look the key up (`hopscotch.rs:524`, `:505`) and answer a key found there as a lookup does,
 before any guard is taken; the model's claims start at `insert_impl`, so that first lookup is not
 modelled. `MinCap` stands for `MIN_CAPACITY` (64 in the code), scaled down as the neighborhood
 is; "no threshold" in the history is `ShrinkAny`, one more than the entry pool, so above every
