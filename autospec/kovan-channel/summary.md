@@ -13,7 +13,8 @@ rendezvous, `after` and `tick`, the wait lists, the signals, `select!`). Done on
 | CH-2 | fixed: a rendezvous send waits under its ticket, and a receive wakes the send of the ticket it counts | `kovan-channel/tests/shuttle_channel.rs` (n), (o), (p), `proofs/tla/channel` (`CH_rdv_two`, `CH_rdv_two_try`, `CH_rdv_two_async`, `CH_mut_rdv_ack_one`), `proofs/tla/waitslots` (`WS_ticket`) |
 | CH-3 | fixed: a poll that finds its entry queued looks at its signal again once its waker is stored, and wakes that waker when the wakeup went to an earlier one | `kovan-channel/src/waitlist.rs` (four unit tests), `kovan-channel/tests/shuttle_channel.rs` (q), `proofs/tla/channel` (`CH_async_new_waker`, `CH_bounded_async_new_waker`, `CH_rdv_async_new_waker`, `CH_mut_waker_no_recheck`) |
 | CH-4 | fixed: the future remembers which waker went to the timer with the due time, and hands it the waker of a poll that brings another | `kovan-channel/tests/timer_new_waker.rs`, `proofs/tla/clock` (`CK_waker`, `CK_waker_tick`, `CK_mut_timer_first_waker`) |
-| CH-5, CH-6, CH-7, CH-10 | open: each fix changes what existing `select!` code means or whether it compiles, a decision for the maintainer | `confirmed-bugs.md` |
+| CH-5 | fixed, by decision: a `select!` that waits makes each arm's channel once, before its first try | `kovan-channel/tests/select_arms.rs`, `pbt/ephyra/tests/select.rs` (`a_select_makes_each_arm_channel_once`) |
+| CH-6, CH-7, CH-10 | documented in 0.2.7, fixed in 0.3, by decision: each fix changes what existing `select!` code means or whether it compiles | "What an arm cannot do yet" in the docs of `select!` |
 | CH-8 | fixed: the last receiver of a bounded channel drops what is queued, as the unbounded one does | `kovan-channel/tests/ownership.rs` (three tests), `proofs/tla/channel` (`CH_bounded_send_gone`, `CH_mut_bounded_no_drain`) |
 | CH-9 | the sends fixed: they pin before they change anything; the drops documented, by decision: the crate documentation names the drops that need a thread ID | `kovan-channel/tests/no_id.rs`, "Drops and thread IDs" in the crate documentation |
 | CH-11 | fixed: one read of the due time says whether the channel is over and until when to wait, and `select!` reads the due times before its re-check | `kovan-channel/tests/clock_taken.rs`, `proofs/tla/clock` (`CK_taken_recv`, `CK_taken_async`, `CK_taken_select`, `CK_mut_wait_two_reads`, `CK_mut_poll_over_is_never`, `CK_mut_select_due_last`) |
@@ -125,8 +126,10 @@ Low).
 The fixes of CH-5, CH-6, CH-7 and CH-10 change the macro for code that exists: an arm's
 expression evaluated once keeps its temporaries alive across the wait; a `break` in an arm would
 leave the caller's loop; a pattern that can fail would not compile; an arm that names `Arc`,
-`Ordering`, `fence` or `Signal` without importing it would not compile. The four are left for the
-maintainer.
+`Ordering`, `fence` or `Signal` without importing it would not compile. The maintainer decided
+(2026-12-28): CH-5 is fixed in 0.2.7 (an arm that takes a lock in its expression and waited did
+not return in 0.2.6, so no program that worked changes), the other three are documented in
+0.2.7 with the way around each and fixed in 0.3.
 
 ## Limits
 

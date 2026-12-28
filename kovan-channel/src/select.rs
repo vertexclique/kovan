@@ -38,6 +38,27 @@
 /// };
 /// assert!(gone);
 /// ```
+///
+/// A `select!` that waits makes each arm's channel once, in the order written,
+/// before it tries the first: the expression of an arm may make its channel,
+/// and what it makes lives until the `select!` is done. A timeout is an arm:
+///
+/// ```
+/// use kovan_channel::{after, select, unbounded};
+/// use std::time::Duration;
+///
+/// let (s1, r1) = unbounded::<i32>();
+///
+/// let timed_out = select! {
+///     _v = r1 => false,
+///     _at = after(Duration::from_millis(10)) => true
+/// };
+/// assert!(timed_out);
+/// # drop(s1);
+/// ```
+///
+/// With a `default` arm each expression is used once as well, when its arm is
+/// tried, so not for the arms after the one that runs.
 #[macro_export]
 macro_rules! select {
     // Case with default
@@ -65,18 +86,26 @@ macro_rules! select {
         $($name:pat = $rx:expr => $body:expr),* ;
         disconnected => $disconnected_body:expr $(,)?
     ) => {
-        $crate::select!(@wait $($name = $rx => $body),* ; { $disconnected_body })
+        $crate::select!(@bind [] [$(($name, $rx, $body))*] { $disconnected_body })
     };
     // Case without default: no arm can ever run once every channel is
     // disconnected and empty, so that is a panic, not a hang
     (
         $($name:pat = $rx:expr => $body:expr),* $(,)?
     ) => {
-        $crate::select!(@wait $($name = $rx => $body),* ; {
+        $crate::select!(@bind [] [$(($name, $rx, $body))*] {
             panic!("select!: every channel is disconnected and empty, so no arm can ever run")
         })
     };
     (@wait $($name:pat = $rx:expr => $body:expr),* ; $disconnected_body:block) => {
+        $crate::select!(@bind [] [$(($name, $rx, $body))*] $disconnected_body)
+    };
+    // One arm more gets a name for its channel: `rx` written in this rule is
+    // a new identifier in each expansion of it.
+    (@bind [$($done:tt)*] [($name:pat, $rx:expr, $body:expr) $($rest:tt)*] $disconnected_body:block) => {
+        $crate::select!(@bind [$($done)* (rx, $name, $rx, $body)] [$($rest)*] $disconnected_body)
+    };
+    (@bind [$(($id:ident, $name:pat, $rx:expr, $body:expr))*] [] $disconnected_body:block) => {
         {
             // In scope for the arms, as they always were: an arm written
             // against an earlier release may name them without an import.
@@ -85,14 +114,21 @@ macro_rules! select {
             #[allow(unused_imports)]
             use $crate::signal::Signal;
 
+            // Each arm's channel, made once: an expression that makes a
+            // channel (`after(limit)`) would make a new one at each use
+            // below, and a timeout written in place would never come due. A
+            // `match` and not a `let`: whatever the expression makes lives
+            // until the arm is done.
+            match ($(&$rx,)*) { ($($id,)*) => {
+
             // A wakeup this select! took, which may have been meant for a
             // waiter on another channel than the arm it takes: it passes one
             // on to every channel that still holds a value.
             let mut woken = false;
             let pass_on = || {
                 $(
-                    if !$rx.is_empty() {
-                        $rx.wake_one_waiter();
+                    if !$id.is_empty() {
+                        $id.wake_one_waiter();
                     }
                 )*
             };
@@ -100,7 +136,7 @@ macro_rules! select {
             loop {
                 // 1. Try all
                 $(
-                    if let Some($name) = $rx.try_recv() {
+                    if let Some($name) = $id.try_recv() {
                         if woken {
                             pass_on();
                         }
@@ -112,9 +148,9 @@ macro_rules! select {
                 // Every channel disconnected and empty: no arm can run.
                 // (A channel can disconnect after its try_recv above, so it
                 // is drained once more first.)
-                if true $(&& $rx.is_disconnected())* {
+                if true $(&& $id.is_disconnected())* {
                     $(
-                        if let Some($name) = $rx.try_recv() {
+                        if let Some($name) = $id.try_recv() {
                             if woken {
                                 pass_on();
                             }
@@ -138,8 +174,8 @@ macro_rules! select {
                 let signal = $crate::__private::Arc::new($crate::signal::Signal::new());
                 let mut live = 0usize;
                 $(
-                    if !$rx.is_disconnected() {
-                        $rx.register_signal(signal.clone());
+                    if !$id.is_disconnected() {
+                        $id.register_signal(signal.clone());
                         live += 1;
                     }
                 )*
@@ -157,7 +193,7 @@ macro_rules! select {
                 // an `after` the re-check finds disconnected.
                 let mut due: ::core::option::Option<$crate::Instant> = ::core::option::Option::None;
                 $(
-                    if let Some(at) = $rx.next_due() {
+                    if let Some(at) = $id.next_due() {
                         due = Some(due.map_or(at, |due| due.min(at)));
                     }
                 )*
@@ -167,10 +203,10 @@ macro_rules! select {
                 let mut ready = false;
                 let mut live_now = 0usize;
                 $(
-                    if !$rx.is_empty() {
+                    if !$id.is_empty() {
                         ready = true;
                     }
-                    if !$rx.is_disconnected() {
+                    if !$id.is_disconnected() {
                         live_now += 1;
                     }
                 )*
@@ -182,11 +218,11 @@ macro_rules! select {
                     // Not going to wait: take the signal back, withdraw it,
                     // and pass on a wakeup a channel delivered to it first.
                     $(
-                        $rx.unregister_signal(&*signal);
+                        $id.unregister_signal(&*signal);
                     )*
                     if !signal.cancel() {
                         $(
-                            $rx.wake_one_waiter();
+                            $id.wake_one_waiter();
                         )*
                     }
                     continue;
@@ -203,10 +239,12 @@ macro_rules! select {
                 // Take the signal back from every channel. A cancel that
                 // loses means a channel woke it: that wakeup is this pass's.
                 $(
-                    $rx.unregister_signal(&*signal);
+                    $id.unregister_signal(&*signal);
                 )*
                 woken = !signal.cancel();
             }
+
+            }}
         }
     };
 }

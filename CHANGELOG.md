@@ -143,6 +143,13 @@ Every crate goes to 0.2.7.
   `a_new_waker_on_a_waiting_entry_is_the_one_woken`) and `kovan-channel/tests/shuttle_channel.rs`
   (`shuttle_channel_a_receive_polled_with_another_waker_is_woken_by_the_next_value`), which
   ends in a deadlock on the code before the change.
+- kovan-channel: a timeout written as an arm of a `select!` (`_ = after(limit) => ..`) ends it
+  at its time. A `select!` that waits wrote an arm's channel expression out at each of its
+  steps, so an expression that makes a channel made a new one each time: the `after` it waited
+  for was never the one it tried, and with nothing on the other arms the `select!` did not
+  return. It makes each arm's channel once now, before its first try (see "Changed
+  behaviour"). In 0.2.6 as well. Tests: `kovan-channel/tests/select_arms.rs`; property:
+  `pbt/ephyra/tests/select.rs` (`a_select_makes_each_arm_channel_once`).
 - kovan-channel: with two receivers of one `after` channel, the one that did not get the
   message could wait for good, on a channel that answered `is_disconnected() == true`. A
   receive that found the message not yet due asked whether the channel was over and then, with
@@ -401,6 +408,14 @@ Every crate goes to 0.2.7.
   handlers has panicked, with that handler's panic, and `publish` panics when the ring is full
   and a handler has panicked (see "Fixed"). A program whose handlers do not panic sees no
   change.
+- kovan-channel: a `select!` without a `default` arm evaluates the channel expression of each
+  arm once, in the order written, before it tries the first arm; it evaluated an expression at
+  each use, several times a pass, and only up to the arm that ran. An arm whose channel is a
+  variable, a field or a reference sees no change. An expression with an effect has it once, also
+  when an earlier arm runs; what an expression makes (a channel, a lock's guard) lives until
+  the `select!` is done, where it was dropped after each use. Every arm that compiled goes on
+  compiling (`kovan-channel/tests/select_arms.rs`). A `select!` with a `default` arm is as it
+  was.
 - kovan, kovan-map: `default-features = false` alone is the whole build with the standard
   library. In 0.2.6 it left out the catch around a destructor run by kovan's reclamation, and
   `new` and `with_capacity` of both maps of kovan-map; they are there now. Nothing a 0.2.6
