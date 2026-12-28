@@ -96,7 +96,7 @@ HomeScan(p) ==
                  [] l.op.o = "compute" -> To(p, mem, [l EXCEPT !.i = 0], "pl_look", gh)
                  [] OTHER -> To(p, mem, [l EXCEPT !.then = "done"], "h_rel",
                                 Lin(gh, gh.abs[l.op.k] = NONE))
-          ELSE IF l.op.o \in Claims                                \* InsertResult::Exists
+          ELSE IF l.op.o \in Claims                                \* Outcome::Present
           THEN To(p, mem, [l EXCEPT !.ans = v, !.then = "done"], "h_rel",
                   Lin(gh, gh.abs[l.op.k] = v))
           ELSE To(p, mem, l2, "held", gh)

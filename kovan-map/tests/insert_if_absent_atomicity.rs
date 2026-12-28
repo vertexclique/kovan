@@ -3,7 +3,7 @@
 //! every other caller must receive THAT winner's value.
 //!
 //! The failure mode this guards (observed in the wild as a lost counter
-//! increment): phase-1 of `try_insert` scans the neighborhood for the key,
+//! increment): phase-1 of an insert scans the neighborhood for the key,
 //! phase-2 claims any empty slot by CAS and only then sets the hop bit.
 //! Two same-key inserters can claim DIFFERENT slots in the same window -
 //! both return `Success(None)`, the map holds two "versions", and `get`

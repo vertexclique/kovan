@@ -252,15 +252,15 @@ where
                         Some(answer)
                     }
                     None => {
-                        let shrink_to = self.unlink_held(table, &mut home, offset);
+                        let shrink = self.unlink_held(table, &mut home, offset);
                         drop(home);
-                        // SAFETY: unlinked above under its home guard, so no other thread
-                        // unlinks or retires it; a reader that loaded it holds a guard that
-                        // keeps it alive.
-                        unsafe { retire_node(found_ptr) };
-                        if let Some(request) = shrink_to {
-                            drop(guard);
-                            self.try_resize(request);
+                        // SAFETY (both): unlinked above under its home guard, so no other
+                        // thread unlinks or retires it; a reader that loaded it holds a guard
+                        // that keeps it alive.
+                        if shrink {
+                            unsafe { self.retire_and_shrink(found_ptr, table.capacity, guard) };
+                        } else {
+                            unsafe { retire_node(found_ptr) };
                         }
                         None
                     }
@@ -296,9 +296,10 @@ where
             // Cloned before the write: a panicking clone gives the slot back.
             let answer = new.clone();
             reserved.fill(Entry::boxed(hash, key, new));
-            let grow_to = self.count_in(table);
+            let grow = self.count_in(table);
             drop(home);
-            if let Some(request) = grow_to {
+            if grow {
+                let request = Resize::grow(table.capacity);
                 drop(guard);
                 self.try_resize(request);
             }
@@ -346,14 +347,14 @@ where
             // Cloned before the unlink: a panicking clone leaves the map as it was.
             let old_value = found.value.clone();
             let entry_ptr = word.ptr();
-            let shrink_to = self.unlink_held(table, &mut home, offset);
+            let shrink = self.unlink_held(table, &mut home, offset);
             drop(home);
-            // SAFETY: unlinked above under its home guard, so no other thread unlinks or
-            // retires it; a reader that loaded it holds a guard that keeps it alive.
-            unsafe { retire_node(entry_ptr) };
-            if let Some(request) = shrink_to {
-                drop(guard);
-                self.try_resize(request);
+            // SAFETY (both): unlinked above under its home guard, so no other thread unlinks
+            // or retires it; a reader that loaded it holds a guard that keeps it alive.
+            if shrink {
+                unsafe { self.retire_and_shrink(entry_ptr, table.capacity, guard) };
+            } else {
+                unsafe { retire_node(entry_ptr) };
             }
             return Some(old_value);
         }

@@ -5,6 +5,8 @@
 //!   inserts its key between its first lookup and its scan under the guard. One thread drives
 //!   that here: the key's `==` answers false the first time two equal keys are compared, so the
 //!   lookup misses the key and the scan under the guard finds it.
+//! - `HopscotchMap`: the key and the value of a write whose scan under the guard unwinds (the
+//!   key's `==` panics there).
 //! - `HopscotchMap`: the copies of a resize that did not fit, and those of a resize whose copy
 //!   unwinds.
 //! - `HashMap`: the copies of a migration that unwinds (what the guard of a resize or a clear
@@ -112,6 +114,95 @@ a_losing_claim_returns!(
         drop(map.get_or_insert(key, value));
         true
     }
+);
+
+/// A key that hashes like every other and follows a script when it meets its equal: at 2 it
+/// misses it once, at 1 it panics, at 0 it answers.
+#[derive(Clone, Debug)]
+struct Scripted(u64, &'static AtomicUsize);
+
+impl Hash for Scripted {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        state.write_u64(0);
+    }
+}
+
+impl PartialEq for Scripted {
+    fn eq(&self, other: &Self) -> bool {
+        if self.0 != other.0 {
+            return false;
+        }
+        match self.1.load(Ordering::SeqCst) {
+            0 => true,
+            1 => {
+                self.1.store(0, Ordering::SeqCst);
+                panic!("the comparison the test asked to panic");
+            }
+            _ => {
+                self.1.store(1, Ordering::SeqCst);
+                false
+            }
+        }
+    }
+}
+
+impl Eq for Scripted {}
+
+/// A test of `$write` on a map that holds `OTHER` and `KEY`: the write comes with a value
+/// whose drop removes `OTHER`, a key of the same home, and its key's `==` panics in the scan
+/// under the home guard (`$script` says after how many comparisons with `KEY`).
+macro_rules! a_write_whose_scan_unwinds_returns {
+    ($name:ident, $script:expr, $write:expr) => {
+        #[test]
+        fn $name() {
+            static SCRIPT: AtomicUsize = AtomicUsize::new(0);
+            static MAP: LazyLock<HopscotchMap<Scripted, Value>> = LazyLock::new(HopscotchMap::new);
+            MAP.insert(Scripted(OTHER, &SCRIPT), Value(None));
+            MAP.insert(Scripted(KEY, &SCRIPT), Value(None));
+            let unwound = within_the_deadline(|| {
+                let value = Value(Some(|| drop(MAP.remove(&Scripted(OTHER, &SCRIPT)))));
+                SCRIPT.store($script, Ordering::SeqCst);
+                let write: fn(&HopscotchMap<Scripted, Value>, Scripted, Value) = $write;
+                catch_unwind(AssertUnwindSafe(|| {
+                    write(&MAP, Scripted(KEY, &SCRIPT), value)
+                }))
+                .is_err()
+            });
+            assert_eq!(
+                unwound,
+                Some(true),
+                "a write whose scan unwinds did not come back in {DEADLINE:?}"
+            );
+            assert_eq!(SCRIPT.load(Ordering::SeqCst), 0, "no comparison panicked");
+            assert!(
+                MAP.get(&Scripted(OTHER, &SCRIPT)).is_none(),
+                "the value of the write was not dropped"
+            );
+            // The map goes on, with the key as it was.
+            assert_eq!(MAP.len(), 1);
+            assert!(MAP.contains_key(&Scripted(KEY, &SCRIPT)));
+        }
+    };
+}
+
+a_write_whose_scan_unwinds_returns!(
+    an_insert_whose_scan_unwinds_drops_its_value_after_the_guard,
+    1,
+    |map, key, value| drop(map.insert(key, value))
+);
+
+// A claim's first lookup, which takes no guard, misses the key; its scan under the guard
+// panics.
+a_write_whose_scan_unwinds_returns!(
+    an_insert_if_absent_whose_scan_unwinds_drops_its_value_after_the_guard,
+    2,
+    |map, key, value| drop(map.insert_if_absent(key, value))
+);
+
+a_write_whose_scan_unwinds_returns!(
+    a_get_or_insert_whose_scan_unwinds_drops_its_value_after_the_guard,
+    2,
+    |map, key, value| drop(map.get_or_insert(key, value))
 );
 
 /// A key's hash is the key: the tests below place their keys by their homes.

@@ -225,7 +225,9 @@ Every crate goes to 0.2.7.
   destructor of a key or a value may write to the map it was in. Before, such a destructor
   waited for a guard or the latch its own thread held, and the call never returned. In
   `HopscotchMap`: the key and value of an `insert_if_absent` or `get_or_insert` that lost its
-  key to another call; the copies of a resize that did not fit (an entry is now cloned only
+  key to another call, and those of an `insert`, `insert_if_absent` or `get_or_insert` whose
+  key's `==` panics in the scan under the guard (they are dropped as the panic unwinds, after
+  the guard); the copies of a resize that did not fit (an entry is now cloned only
   once a slot for it is found, and a table that did not fit is freed when the resize ends,
   where it was freed at once) and of a resize whose clone panics; and the entry an `insert`,
   `replace_if` or `compute` replaced is retired after the guard. In `HashMap`: a resize and a
@@ -423,6 +425,14 @@ Every crate goes to 0.2.7.
   crate did not mention: an insert of a 33rd doubles the table until memory runs out. They name
   the two ways around it, a hasher seeded at random and the chained `HashMap`. The code is as
   it was.
+- kovan-map: an `insert` into a `HopscotchMap` runs 410 instructions for a new key where 0.2.6
+  runs 455, and 427 where it runs 485 to replace a value; `insert_if_absent` and
+  `get_or_insert` run 149 and 146 for a present key (152 and 151) and 527 and 520 for an absent
+  one (548 and 544); `u64` keys, one thread (`tools/perf-ab/hopscotch-ops.sh`, results in
+  `tools/perf-ab/results`). The insert scans its home and places its entry itself, where a
+  helper answered through an enum that was matched twice, and the write of a claim is one
+  function apart from the lookup that answers a present key. The steps of a write and their
+  order are as they were. A `remove` runs what it ran.
 - kovan-channel: a blocking `send` on a bounded channel pins once. It takes its guard before it
   reserves a place, keeps it over the reservations it loses to other senders, and lets it go
   before it waits on a full channel. Tests: `kovan-channel/tests/parked_receivers.rs`
