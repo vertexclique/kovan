@@ -448,6 +448,10 @@ Every crate goes to 0.2.7.
   helper answered through an enum that was matched twice, and the write of a claim is one
   function apart from the lookup that answers a present key. The steps of a write and their
   order are as they were. A `remove` runs what it ran.
+- kovan-channel: the docs of `select!` name three things an arm cannot do yet, each as in
+  0.2.6 and each with the way around it: `break` and `continue` act on the loop `select!` runs
+  in, an arm whose pattern can fail drops a message that does not match, and `Arc`, `Ordering`,
+  `fence` and `Signal` are the macro's own inside it. The three change in 0.3.
 - kovan-channel: a blocking `send` on a bounded channel pins once. It takes its guard before it
   reserves a place, keeps it over the reservations it loses to other senders, and lets it go
   before it waits on a full channel. Tests: `kovan-channel/tests/parked_receivers.rs`

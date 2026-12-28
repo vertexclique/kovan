@@ -59,6 +59,24 @@
 ///
 /// With a `default` arm each expression is used once as well, when its arm is
 /// tried, so not for the arms after the one that runs.
+///
+/// # What an arm cannot do yet
+///
+/// Three things about an arm are as they were in 0.2.6, and change in 0.3:
+///
+/// - `break` and `continue` in an arm act on the loop `select!` runs in, not
+///   on a loop of the caller's: `break` ends the `select!`, and `continue`
+///   runs it again. To leave a loop of your own from an arm, label that loop
+///   (`'serve: loop { select! { _ = stop => break 'serve, .. } }`), or let
+///   the `select!` return a value and branch on it after.
+/// - An arm whose pattern can fail (`Ok(v) = rx => ..`) takes a message its
+///   pattern does not match out of the channel and drops it, and `select!`
+///   goes on to the next arm. Bind the message whole and match in the body
+///   (`m = rx => match m { Ok(v) => .., Err(e) => .. }`).
+/// - Inside `select!`, the names `Arc`, `Ordering`, `fence` and `Signal`
+///   are the ones `select!` imports (`Ordering` is
+///   `core::sync::atomic::Ordering`). An arm that means another type of one
+///   of these names writes its path (`core::cmp::Ordering::Less`).
 #[macro_export]
 macro_rules! select {
     // Case with default
