@@ -89,10 +89,17 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       # Official installer rather than a third-party action, so this has no
-      # dependency outside the Bytecode Alliance's own distribution.
+      # dependency outside the Bytecode Alliance's own distribution. Left to
+      # itself the installer asks the releases API for the latest version
+      # without a token; a runner's address is refused there now and then, and
+      # the install then ends well with nothing installed. So the version is
+      # asked for with the job's token and named to the installer.
       - name: Install wasmtime
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          curl https://wasmtime.dev/install.sh -sSf | bash
+          version=$(gh api repos/bytecodealliance/wasmtime/releases/latest --jq .tag_name)
+          curl https://wasmtime.dev/install.sh -sSf | bash -s -- --version "$version"
           echo "$HOME/.wasmtime/bin" >> "$GITHUB_PATH"
 
       - name: Verify wasmtime is on PATH
