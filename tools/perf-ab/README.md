@@ -43,6 +43,25 @@ On a machine with other work, count instead: `COUNT_ROUNDS=3 tools/perf-ab/retai
 <tree>` also runs each workload under `perf stat` and writes
 `results/<label>-retained-counts.csv`, the user-mode instructions and cycles of each round.
 
+## One operation of the hopscotch map
+
+```sh
+tools/perf-ab/hopscotch-ops.sh 0.2.6 <tree of the earlier kovan>
+tools/perf-ab/hopscotch-ops.sh head  <tree of the later kovan>
+```
+
+`hopscotch-ops.sh` builds the tree's own bench (`kovan-map/benches/hopscotch_ops.rs`) and runs
+each of its one-thread workloads in the bench's probe mode, where `perf stat` counts only while
+the measured operations run. It writes `results/<label>-hopscotch-ops.csv`: the user-mode
+instructions, branches, branch misses and cycles of one operation, and its nanoseconds, each the
+lowest of `RUNS` runs. With `BIN` it counts a bench binary built before.
+
+A count with `u64` keys and the fixed hasher (`u64-fold`) repeats to a hundredth of an
+instruction. One with the hasher seeded at random (`rapid`) moves by a few tenths. One with
+`String` keys moves by up to six instructions with the addresses the process's strings get,
+which change with the length of the binary's path: give the binaries compared paths of one
+length (`BIN`).
+
 ## The numbers
 
 - `instructions`, `cycles` and the `*-misses` events are user space only (`:u`), on one CPU of
@@ -74,6 +93,40 @@ At that load the cycle, TLB, cache and branch counts did not repeat: `compare.py
 of them, the instruction cache misses of `mvcc` against 0.2.6 (176,660 to 272,112), while the
 same run counts 257,999 for #53 and a run of the day before counted 162,154 for this tree. Those
 counters are not resolved here; they need a quiet machine.
+
+`results/0.2.6-hopscotch-ops.csv`, `results/pr53-hopscotch-ops.csv` and
+`results/pr54-hopscotch-ops.csv` are one operation of the hopscotch map (`hopscotch-ops.sh`,
+`RUNS=3`), taken one after another on 2026-12-28 on the same AMD Ryzen 7 5800H (rustc 1.100.0,
+load average about 10), the three binaries at paths of one length. User-mode instructions of one
+operation, `u64` keys, the fixed hasher:
+
+| operation | 0.2.6 | #53 | #54 | #54 against 0.2.6 |
+|---|---:|---:|---:|---:|
+| `get`, present (10,000 keys) | 146.90 | 146.91 | 145.90 | -1.00 |
+| `get`, absent (10,000 keys) | 130.53 | 130.53 | 129.53 | -1.00 |
+| `insert`, new key | 455.38 | 455.37 | 409.63 | -45.75 |
+| `insert`, replacing | 484.93 | 484.93 | 426.93 | -58.00 |
+| `insert_if_absent`, present | 152.07 | 152.07 | 149.05 | -3.02 |
+| `insert_if_absent`, absent | 548.01 | 548.00 | 526.95 | -21.06 |
+| `get_or_insert`, present | 151.07 | 151.07 | 146.05 | -5.02 |
+| `get_or_insert`, absent | 543.97 | 543.97 | 519.92 | -24.05 |
+| `remove`, present | 359.87 | 359.88 | 359.88 | +0.01 |
+| `remove`, absent | 142.94 | 142.94 | 142.94 | +0.00 |
+| `remove_if`, refused | 162.97 | 162.97 | 162.97 | +0.00 |
+| `compare_and_remove`, present | 362.88 | 362.88 | 362.89 | +0.01 |
+| `replace_if` | 395.76 | 395.76 | 392.74 | -3.02 |
+| `compute`, present | 392.64 | 392.64 | 391.61 | -1.03 |
+| `compute`, absent | 400.09 | 400.09 | 398.06 | -2.03 |
+| a walk, an entry (10,000 keys) | 61.39 | 61.39 | 61.39 | +0.00 |
+| growing to a million keys, a key | 951.06 | 951.05 | 900.86 | -50.20 |
+
+Of the 120 workloads, #54 runs fewer instructions than 0.2.6 in 86 and more in 5; the sum of
+all is 2.55 percent lower. Two of the five are a `remove` of an absent `String` key (185.19
+against 184.18 with the fixed hasher, 177.09 against 176.15 with the random one): the compiler
+pads a loop of that path with one `nop` more. The other three are of the random hasher and
+within 0.12 of an instruction, below what its counts repeat to. #53 is within 0.01 of 0.2.6 in
+every workload of the fixed hasher. The `+0.01` of the removes is the request for a smaller
+table, which a remove makes once in many thousands.
 
 `results/0.2.6-retained.csv`, `results/pr53-retained.csv` and `results/pr54-retained.csv` are
 one run each of twelve taken in turn on a second machine (AMD EPYC 7R13, 16 threads, Linux 6.18,
