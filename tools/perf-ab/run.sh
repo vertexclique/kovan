@@ -13,6 +13,8 @@
 # of the time, in any round, is `not measured`.
 #
 # CPU (default 3), RUNS (default 5), ROUNDS (default 7) and PERF (default perf) can be set.
+# WORKLOADS names the workloads to run in place of all of them; `none` must be among them
+# for compare.py.
 set -euo pipefail
 
 [ $# -eq 2 ] || { echo "usage: $0 <label> <tree directory>" >&2; exit 2; }
@@ -44,9 +46,10 @@ command -v "$perf" >/dev/null || { echo "perf is required: set PERF or put it on
 command -v setarch >/dev/null || { echo "setarch is required on PATH" >&2; exit 1; }
 bin="$tool/target/release/perf-ab"
 
-workloads="none idle-threads pin-first pin-loop atom-load atom-store threads map-chained
-  map-hopscotch queue-array queue-seg disruptor-publish disruptor-publish-multi
-  channel-unbounded channel-bounded stm mvcc"
+workloads=${WORKLOADS:-"none idle-threads pin-first pin-loop atom-load atom-store threads map-chained
+  map-hopscotch map-chained-fill map-hopscotch-fill map-chained-small map-hopscotch-small
+  map-chained-small-get map-hopscotch-small-get queue-array queue-seg disruptor-publish
+  disruptor-publish-multi channel-unbounded channel-bounded stm mvcc"}
 groups=(
   "instructions:u,cycles:u,page-faults,minor-faults,major-faults"
   "dTLB-load-misses:u,dTLB-store-misses:u,iTLB-load-misses:u,L1-icache-load-misses:u,branch-misses:u"

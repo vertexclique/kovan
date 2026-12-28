@@ -21,6 +21,10 @@ The workloads are in `src/main.rs`. `none` (the process alone) is taken from eac
 others; `threads` has `idle-threads` (the same threads, doing nothing) taken instead.
 `disruptor-publish` is 1,000,000 publishes into a disruptor with no handler, and
 `disruptor-publish-multi` the same with the many-producer sequencer, on one thread.
+A map's workload is 100,000 inserts, 1,000,000 gets and 100,000 removes; `-fill` is the
+inserts alone, `-small` a map of 1,000 keys made, filled and dropped 1,000 times, and
+`-small-get` 1,000,000 gets on one such map. `WORKLOADS="none map-chained-fill"` runs a
+part of the list.
 
 ## Retained bytes
 
@@ -127,6 +131,27 @@ pads a loop of that path with one `nop` more. The other three are of the random 
 within 0.12 of an instruction, below what its counts repeat to. #53 is within 0.01 of 0.2.6 in
 every workload of the fixed hasher. The `+0.01` of the removes is the request for a smaller
 table, which a remove makes once in many thousands.
+
+`results/0.2.6-maps.csv`, `results/pr53-maps.csv` and `results/pr54-maps.csv` are the map
+workloads alone (`WORKLOADS`, `ROUNDS=3 RUNS=3`), taken one after another on 2026-12-28 on the
+same machine (load average about 17). User-mode instructions with the process's start taken
+out, and the page faults of the process:
+
+| workload | 0.2.6 | #53 | #54 | #54 against 0.2.6 | page faults 0.2.6 | #53 | #54 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `map-chained` | 210,301,248 | 210,285,206 | 209,538,696 | -0.4% | 2,118 | 2,110 | 2,109 |
+| `map-chained-fill` | 52,117,960 | 52,106,371 | 51,067,230 | -2.0% | 2,118 | 2,110 | 2,108 |
+| `map-chained-small` | 5,408,306,904 | 5,408,295,735 | 4,360,467,654 | -19.4% | 2,202 | 2,194 | 1,199 |
+| `map-chained-small-get` | 139,433,623 | 139,421,663 | 138,369,931 | -0.8% | 184 | 176 | 175 |
+| `map-hopscotch` | 377,829,312 | 377,817,942 | 374,406,686 | -0.9% | 7,498 | 7,490 | 7,489 |
+| `map-hopscotch-fill` | 156,243,191 | 156,231,579 | 153,518,014 | -1.7% | 7,498 | 7,490 | 7,489 |
+| `map-hopscotch-small` | 1,266,911,940 | 1,266,900,457 | 1,244,809,355 | -1.7% | 227 | 219 | 218 |
+| `map-hopscotch-small-get` | 128,221,011 | 128,207,210 | 128,182,625 | -0.0% | 227 | 219 | 219 |
+
+An insert of the chained map's fill is 510.7 instructions for 521.2, a get on its small map
+138.4 for 139.4, and a key of a small map made, filled and dropped 4,360 for 5,408. The
+instruction counts repeat to a hundredth of a percent; the cycles of these runs did not (their
+rounds differ by 13 to 220 percent), and are not compared.
 
 `results/0.2.6-retained.csv`, `results/pr53-retained.csv` and `results/pr54-retained.csv` are
 one run each of twelve taken in turn on a second machine (AMD EPYC 7R13, 16 threads, Linux 6.18,

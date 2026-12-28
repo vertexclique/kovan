@@ -27,6 +27,8 @@ const WRITES: u64 = 100_000;
 const MVCC_TXNS: u64 = 10_000;
 /// Capacity of the bounded queue and channel.
 const CAPACITY: usize = 1024;
+/// Keys of a small map, and the small maps made one after the other.
+const SMALL: u64 = 1_000;
 
 fn pin_once() {
     let guard = kovan::pin();
@@ -69,6 +71,41 @@ macro_rules! map_workload {
         }
         for key in 0..WRITES {
             assert!(black_box(map.remove(&black_box(key))).is_some());
+        }
+    }};
+}
+
+/// The inserts alone: with them, the tables the map grows through and what its drop frees.
+macro_rules! map_fill {
+    ($map:expr) => {{
+        let map = $map;
+        for key in 0..WRITES {
+            black_box(map.insert(black_box(key), key));
+        }
+    }};
+}
+
+/// A small map made, filled and dropped, `SMALL` times over.
+macro_rules! map_small {
+    ($map:expr) => {{
+        for _ in 0..SMALL {
+            let map = $map;
+            for key in 0..SMALL {
+                black_box(map.insert(black_box(key), key));
+            }
+        }
+    }};
+}
+
+/// Gets on a small map that stays as it is.
+macro_rules! map_small_get {
+    ($map:expr) => {{
+        let map = $map;
+        for key in 0..SMALL {
+            map.insert(key, key);
+        }
+        for i in 0..OPS {
+            assert!(black_box(map.get(&black_box(i % SMALL))).is_some());
         }
     }};
 }
@@ -149,6 +186,12 @@ fn main() {
         "threads" => in_turn(pin_once),
         "map-chained" => map_workload!(HashMap::<u64, u64>::new()),
         "map-hopscotch" => map_workload!(HopscotchMap::<u64, u64>::new()),
+        "map-chained-fill" => map_fill!(HashMap::<u64, u64>::new()),
+        "map-hopscotch-fill" => map_fill!(HopscotchMap::<u64, u64>::new()),
+        "map-chained-small" => map_small!(HashMap::<u64, u64>::new()),
+        "map-hopscotch-small" => map_small!(HopscotchMap::<u64, u64>::new()),
+        "map-chained-small-get" => map_small_get!(HashMap::<u64, u64>::new()),
+        "map-hopscotch-small-get" => map_small_get!(HopscotchMap::<u64, u64>::new()),
         "queue-array" => queue_array(),
         "queue-seg" => queue_seg(),
         "disruptor-publish" => disruptor_publish(Disruptor::builder(|| 0_u64)),
