@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use kovan::Atom;
 use kovan_map::{HashMap, HopscotchMap};
-use kovan_mvcc::{InMemoryStorage, KovanMVCC, Storage, WriteInfo, WriteKind};
+use kovan_mvcc::{InMemoryStorage, IsolationLevel, KovanMVCC, Storage, WriteInfo, WriteKind};
 use kovan_queue::array_queue::ArrayQueue;
 use kovan_queue::disruptor::{Disruptor, DisruptorBuilder};
 use kovan_queue::seg_queue::SegQueue;
@@ -24,7 +24,7 @@ const THREADS: usize = 64;
 const OPS: u64 = 1_000_000;
 /// Stores of `atom-store`, keys of the maps and transactions of `stm`.
 const WRITES: u64 = 100_000;
-/// Transactions of `mvcc` and of `mvcc-read`.
+/// Transactions of `mvcc`, of `mvcc-read` and of `mvcc-serializable`.
 const MVCC_TXNS: u64 = 10_000;
 /// Keys of `mvcc-fill` and `mvcc-collect`, and the versions under each; `mvcc-keys` puts as
 /// many versions, one under a key.
@@ -32,6 +32,31 @@ const MVCC_KEYS: u64 = 100;
 const MVCC_VERSIONS: u64 = 1_000;
 /// Capacity of the bounded queue and channel.
 const CAPACITY: usize = 1024;
+
+/// The keys of the mvcc workloads, at the start of a page. libc compares two short keys one
+/// way when either lies in the last 32 bytes of a page and another way when neither does,
+/// nine instructions and about six cycles apart, and where a literal lies is the linker's
+/// choice: two trees whose reads run the same code counted differently for that alone.
+#[repr(C, align(4096))]
+struct Keys {
+    key: [u8; 3],
+    read: [u8; 4],
+}
+
+static KEYS: Keys = Keys {
+    key: *b"key",
+    read: *b"read",
+};
+
+/// The key every mvcc workload writes.
+fn key() -> &'static str {
+    std::str::from_utf8(&KEYS.key).expect("the key is ASCII")
+}
+
+/// The key `mvcc-serializable` reads.
+fn read_key() -> &'static str {
+    std::str::from_utf8(&KEYS.read).expect("the key is ASCII")
+}
 /// Keys of a small map, and the small maps made one after the other.
 const SMALL: u64 = 1_000;
 
@@ -165,9 +190,28 @@ fn stm() {
 }
 
 fn mvcc(db: &KovanMVCC) {
+    let key = key();
     for i in 0..MVCC_TXNS {
         let mut txn = db.begin();
-        txn.write("key", black_box(i.to_le_bytes().to_vec()))
+        txn.write(key, black_box(i.to_le_bytes().to_vec()))
+            .expect("the write was buffered");
+        black_box(txn.commit().expect("no transaction is in the way"));
+    }
+}
+
+/// `MVCC_TXNS` Serializable transactions that each read one key and write another: every
+/// commit validates the key it read. Its count less that of `mvcc` is the read's and the
+/// validation's.
+fn mvcc_serializable() {
+    let db = KovanMVCC::new();
+    let (key, read) = (key(), read_key());
+    let mut seed = db.begin();
+    seed.write(read, vec![0]).expect("the write was buffered");
+    seed.commit().expect("no transaction is in the way");
+    for i in 0..MVCC_TXNS {
+        let mut txn = db.begin_with_isolation(IsolationLevel::Serializable);
+        black_box(txn.read(black_box(read)).expect("no commit holds the key"));
+        txn.write(key, black_box(i.to_le_bytes().to_vec()))
             .expect("the write was buffered");
         black_box(txn.commit().expect("no transaction is in the way"));
     }
@@ -179,10 +223,11 @@ fn mvcc_read() {
     let db = KovanMVCC::new();
     mvcc(&db);
     let reader = db.begin();
+    let key = key();
     for _ in 0..OPS {
         black_box(
             reader
-                .read(black_box("key"))
+                .read(black_box(key))
                 .expect("no commit holds the key"),
         );
     }
@@ -251,6 +296,7 @@ fn main() {
         "stm" => stm(),
         "mvcc" => mvcc(&KovanMVCC::new()),
         "mvcc-read" => mvcc_read(),
+        "mvcc-serializable" => mvcc_serializable(),
         "mvcc-fill" => mvcc_store(MVCC_KEYS, MVCC_VERSIONS, false),
         "mvcc-collect" => mvcc_store(MVCC_KEYS, MVCC_VERSIONS, true),
         "mvcc-keys" => mvcc_store(MVCC_KEYS * MVCC_VERSIONS, 1, false),

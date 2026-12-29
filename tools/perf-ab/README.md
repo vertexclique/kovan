@@ -25,10 +25,17 @@ A map's workload is 100,000 inserts, 1,000,000 gets and 100,000 removes; `-fill`
 inserts alone, `-small` a map of 1,000 keys made, filled and dropped 1,000 times, and
 `-small-get` 1,000,000 gets on one such map. `mvcc` is 10,000 transactions that each write
 one key and commit; `mvcc-read` is those and then 1,000,000 reads of the key's newest version
-by one transaction, so its count less that of `mvcc` is the reads'. `mvcc-fill` puts 1,000
-committed versions under each of 100 keys by the storage's own calls, and `mvcc-collect` then
-collects every key's versions but its newest: its count less that of `mvcc-fill` is the
-collection's. `mvcc-keys` puts the same 100,000 versions one under a key.
+by one transaction, so its count less that of `mvcc` is the reads'. `mvcc-serializable` is
+10,000 Serializable transactions that each read one key and write another, so every commit
+validates a key: its count less that of `mvcc` is the read's and the validation's.
+`mvcc-fill` puts 1,000 committed versions under each of 100 keys by the storage's own calls,
+and `mvcc-collect` then collects every key's versions but its newest: its count less that of
+`mvcc-fill` is the collection's. `mvcc-keys` puts the same 100,000 versions one under a key.
+The keys of `mvcc`, `mvcc-read` and `mvcc-serializable` lie at the start of a page (`KEYS` in
+`src/main.rs`): libc compares two short keys by one path when either lies in the last 32 bytes
+of a page and by another when neither does, 9 instructions and about 6 cycles apart, and where
+a string literal lies is the linker's choice, so two trees whose reads ran the same code
+counted differently for that alone.
 `WORKLOADS="none map-chained-fill"` runs a part of the list.
 
 ## The trees in turn
@@ -51,6 +58,22 @@ instruction count does not show it: a structure copied sixteen bytes at a time o
 byte writes that just filled it waits for those writes to leave the store buffer (AMD Zen counts
 that as `ls_bad_status2.stli_other`, an event for `EXTRA`), and a loop that takes two jumps a
 turn where it took one runs longer.
+
+## One workload at several places
+
+```sh
+BASE=mvcc UNITS=1000000 tools/perf-ab/placements.sh mvcc-read before=<tree> after=<tree>
+```
+
+The cycles of a short loop over one key move with where its data lies by more than two trees
+that run the same instructions differ, so a count taken at one place says which tree drew the
+better place. `placements.sh` runs one workload in every tree in turn with the heap begun 0 to
+2,088 bytes later and the stack 0 to 48 bytes lower, 24 places, `RUNS` times each, keeps the
+lowest count of a place, and prints each tree's least, median and greatest cycles over the
+places and its instructions. `BASE` names a workload whose counts at the same place are taken
+off first, and `UNITS` divides what is left. It does not move the code: a build of a tree has
+one place for that, and two builds of one source can differ by more than the 24 places do
+(see "The commit of `kovan-mvcc`").
 
 ## Retained bytes
 
@@ -410,3 +433,80 @@ thread that was in a critical section has left it. At its peak that is 0.1 to 0.
 collector that calls `kovan::flush()` after each pass that removed a record, five further
 runs peak at 67,221,050 to 73,543,403 bytes with the mebibyte values and at 540,142 to
 586,554 with the 100-byte ones (that collector is not in the tool).
+
+### The commit of `kovan-mvcc`
+
+The commit without a mutex came into #54 after the store. The mvcc workloads on four trees in
+turn, #54 before that commit and with it, are `results/mvcc-commit.csv` (`in-turn.sh` with
+`EXTRA=page-faults:u,dTLB-load-misses:u,branch-misses:u`, nine runs, the lowest of each, the
+same machine beside other work). The tool's keys lie at the start of a page from here on, so
+the rows of the two earlier trees are not those of the table above:
+
+| workload | counter | 0.2.6 | #53 | #54 before | #54 | #54 against before |
+|---|---|---:|---:|---:|---:|---:|
+| `mvcc` | instructions | 180,495,928 | 180,484,314 | 167,126,841 | 158,197,268 | -5.3% |
+| | cycles | 55,499,199 | 55,387,502 | 48,600,798 | 45,269,389 | -6.9% |
+| | page faults | 636 | 628 | 688 | 688 | +0.0% |
+| | data TLB misses | 1,707 | 1,761 | 1,701 | 1,742 | +2.4% |
+| | branch misses | 130,294 | 130,801 | 81,018 | 70,230 | -13.3% |
+| `mvcc-read` | instructions | 1,730,497,849 | 1,730,486,235 | 733,128,710 | 721,198,774 | -1.6% |
+| | cycles | 445,443,089 | 445,422,979 | 316,823,707 | 203,394,881 | -35.8% |
+| | page faults | 636 | 628 | 688 | 688 | +0.0% |
+| | data TLB misses | 1,782 | 1,786 | 1,740 | 1,763 | +1.3% |
+| | branch misses | 131,330 | 131,133 | 81,128 | 70,491 | -13.1% |
+| `mvcc-serializable` | instructions | 264,275,979 | 264,264,375 | 243,975,151 | 237,501,315 | -2.7% |
+| | cycles | 81,694,622 | 80,806,269 | 71,162,455 | 68,526,076 | -3.7% |
+| | page faults | 635 | 628 | 688 | 688 | +0.0% |
+| | data TLB misses | 1,932 | 2,049 | 2,086 | 2,884 | +38.3% |
+| | branch misses | 146,797 | 146,444 | 111,057 | 106,245 | -4.3% |
+| `mvcc-fill` | instructions | 143,550,281 | 143,538,658 | 108,716,589 | 108,712,133 | -0.0% |
+| | cycles | 49,203,237 | 49,735,025 | 29,392,636 | 29,592,925 | +0.7% |
+| | page faults | 4,331 | 4,323 | 4,910 | 4,910 | +0.0% |
+| | data TLB misses | 11,231 | 11,513 | 10,164 | 10,195 | +0.3% |
+| | branch misses | 473,625 | 473,438 | 85,249 | 85,433 | +0.2% |
+| `mvcc-collect` | instructions | 185,215,443 | 185,203,836 | 162,420,352 | 162,415,899 | -0.0% |
+| | cycles | 68,801,040 | 69,132,910 | 49,409,297 | 49,548,274 | +0.3% |
+| | page faults | 4,331 | 4,323 | 4,910 | 4,910 | +0.0% |
+| | data TLB misses | 15,067 | 15,889 | 14,202 | 14,901 | +4.9% |
+| | branch misses | 498,123 | 497,161 | 93,179 | 92,886 | -0.3% |
+| `mvcc-keys` | instructions | 595,953,259 | 595,941,582 | 356,792,352 | 356,787,893 | -0.0% |
+| | cycles | 416,822,097 | 416,165,464 | 172,631,636 | 170,531,123 | -1.2% |
+| | page faults | 39,031 | 39,023 | 18,054 | 18,054 | +0.0% |
+| | data TLB misses | 747,006 | 842,954 | 121,033 | 159,422 | +31.7% |
+| | branch misses | 909,481 | 908,533 | 614,692 | 614,663 | -0.0% |
+
+By one operation, before the commit and with it: a transaction that writes one key runs 15,820
+instructions where it ran 16,713, a Serializable transaction that reads one key and writes
+another 23,750 where it ran 24,398, and a read 563 where it ran 566 (a read's wait for a lock's
+holder is a function of its own now). The page faults are the same. The three workloads of the
+storage alone run the same code in both trees.
+
+The other three counters, on this machine: the data TLB misses of `mvcc-keys` differ by 32
+percent between two trees that run the same instructions, so the 38 percent of
+`mvcc-serializable`, 0.29 a transaction where it was 0.21, is within what two runs differ by.
+The cycles of `mvcc-read` are the place's and the build's more than the tree's. At 24 places
+of the heap and the stack (`placements.sh`, 2026-12-29, beside other work), in one build of
+the tool for each tree:
+
+| by one | tree | cycles, least | median | greatest | instructions |
+|---|---|---:|---:|---:|---:|
+| read | before | 211.3 | 213.8 | 214.6 | 566.0 |
+| | with the commit | 199.6 | 199.9 | 200.5 | 563.0 |
+| transaction | before | 5,033.6 | 7,760.9 | 7,844.9 | 16,717.7 |
+| | with the commit | 4,682.4 | 6,775.4 | 6,828.7 | 15,824.7 |
+| Serializable transaction | before | 11,346.8 | 11,373.0 | 11,453.6 | 24,402.5 |
+| | with the commit | 10,335.1 | 10,371.9 | 10,464.8 | 23,755.1 |
+
+Another build of the same two trees read at 148.0 cycles in both, and three builds of the tree
+before at 152, 197 and 265: a read's cycles move with where the linker puts its code by more
+than the two trees differ. The crate's benchmark, a third build, has the read at 31.7 ns with
+the commit where it was 31.0 (`CHANGELOG.md`).
+
+Retained bytes, five runs of each tree in turn (`results/mvcc-commit-retained.csv`): the
+commit holds what the store held.
+
+| workload | 0.2.6 | #53 | #54 before | #54 |
+|---|---:|---:|---:|---:|
+| `mvcc` | 2,684,486 to 2,687,808 | 2,684,486 to 2,687,808 | 3,098,957 to 3,100,853 | 3,099,399 to 3,099,511 |
+| `mvcc-collected` | 248,760 to 329,544 | 292,569 to 329,142 | 405,853 to 685,096 | 539,008 to 647,519 |
+| `mvcc-collected-large` | 42,060,820 to 42,077,209 | 42,057,765 to 42,073,125 | 131,152,794 to 132,209,201 | 130,107,555 to 131,156,160 |
