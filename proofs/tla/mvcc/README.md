@@ -3,46 +3,67 @@
 One family of [kovan's TLA+ models](../README.md), which says how to run them. Two models:
 `Mvcc.tla` is the protocol, in which each call of the storage is one step, and `Versions.tla`
 is the storage of one key at its own atomic steps, which shows that each of its calls takes
-effect in one of them (`ReadsRight`, `ListIsStore`). The sections on the version store come
+effect in one of them (`ReadsRight`, `ListIsStore`). The configurations `MV_*` run the first
+(`MC_Mvcc.tla`), `VS_*` the second (`MC_Versions.tla`). The sections on the version store come
 after the protocol's.
 
-## What is transcribed from the code
+## The protocol: what is transcribed
 
-`kovan-mvcc` (`kovan-mvcc/src/percolator.rs`, `storage.rs`, `timestamp_oracle.rs`) at the grain
-of its atomic steps: the timestamp oracle, the three column families of `InMemoryStorage` (each
-key's lock, its records by `commit_ts`, its data by `start_ts`), the two registries, the SSI
-commit lock, and the transactions. Each process is one transaction running a fixed program
-(`MC_Mvcc.tla`): its isolation level, its reads, writes and deletes in order, and its end, a
-commit or a drop. Values are the writing transaction's id, and a setup transaction 0 committed
-the keys a configuration seeds (start 1, commit 2).
+`kovan-mvcc` (`kovan-mvcc/src/percolator.rs`, `percolator/commit.rs`, `storage.rs`,
+`timestamp_oracle.rs`) at the grain of its atomic steps: the timestamp oracle, the three columns
+of `InMemoryStorage` (each key's lock, its records by `commit_ts`, its data by `start_ts`), the
+two registries, each transaction's word, and the transactions. Each process is one transaction
+running a fixed program (`MC_Mvcc.tla`): its isolation level, its reads, writes and deletes in
+order, and its end, a commit or a drop. Values are the writing transaction's id, and a setup
+transaction 0 committed the keys a configuration seeds (start 1, commit 2).
 
-- `begin_with_isolation` registers the transaction in `ActiveTxnRegistry` under the instance's
+No commit takes a lock of the database, and none waits for another. What a transaction's locks
+mean to the others is in its word, which they find in `ActiveTxnRegistry` by the id in the lock:
+OPEN until it commits, STAMPING from before it asks the oracle for its `commit_ts`, then that
+`commit_ts`, and OPEN again when the commit is refused.
+
+- `begin_with_isolation` puts the transaction's word in `ActiveTxnRegistry`, with the instance's
   greatest timestamp taken so far (`issued`, a bound below every later one), takes `start_ts` from
-  the oracle, `counter.fetch_add(1) + 1` (recording it in `issued`), and registers it again under
-  `start_ts`, the entry replaced.
+  the oracle, `counter.fetch_add(1) + 1` (recording it in `issued`), and stores it in the entry in
+  place of the bound.
 - `write` and `delete` only buffer; the first key written is the primary. A read of a buffered
   key answers the buffer.
 - `read` takes `read_ts` (a fresh timestamp under ReadCommitted, `start_ts` otherwise) and loads
-  the key's lock. For a lock of a transaction that started at or before `read_ts` it backs off and
-  looks again, or gives up and answers `Err(LockConflict)` (`BackoffAction::Abort`). Otherwise it
-  loads the latest Put or Delete record at or before `read_ts` (`get_latest_commit`), then the
-  data at the `start_ts` that record names (`get_data`); data that is gone is
+  the key's lock. For a lock of a transaction that started at or before `read_ts` it looks at the
+  holder's word. OPEN, or a `commit_ts` above `read_ts`, it reads on: the holder commits above
+  `read_ts`, if it commits. STAMPING, it settles the word as a validation does (below) and goes by
+  what the word holds then. A `commit_ts` at or below `read_ts`, or no word (the holder ended, or
+  is of another database instance), it backs off and looks again, or gives up and answers
+  `Err(LockConflict)` (`BackoffAction::Abort`). Then it loads the latest Put or Delete record at or
+  before `read_ts` and the data at the `start_ts` that record names; data that is gone is
   `Err(StorageError)`. A Serializable read puts the key in its read set on every path.
-- `commit` prewrites. Pass 1 takes each key's lock in
-  sorted order with `insert_if_absent` (another transaction's lock is a `LockConflict`). Pass 2
-  loads each key's latest record of any kind and rejects a Rollback record or a commit at or
-  after `start_ts`. Pass 3 writes the data at `start_ts`. A failed pass releases the locks it
-  took, one `delete_lock` each, and `commit` calls `rollback`. A Serializable transaction then
-  takes `ssi_commit_lock` and validates its read set: a key whose latest Put or Delete
-  (`get_latest_commit`) is after `start_ts` fails it (`SerializationFailure`) and `rollback` runs.
-  Then `commit_ts`
-  from the oracle. `commit_primary` loads the primary's lock, writes its record, deletes its lock;
+- `commit` prewrites. Pass 1 takes each key's lock in sorted order with `insert_if_absent` (another
+  transaction's lock is a `LockConflict`). Pass 2 loads each key's latest record of any kind and
+  refuses one at or after `start_ts`. Pass 3 writes the data at `start_ts`. A failed pass releases
+  the locks it took, one `delete_lock` each.
+- Then `commit_ts`. The transaction stores STAMPING in its word, asks the oracle, and puts the
+  answer in the word with a compare-exchange from STAMPING. Where that fails another transaction
+  settled the word first, and the `commit_ts` is the one it put there.
+- A Serializable transaction validates each key it read, by its lock, then its records. A lock of
+  another transaction that started before `commit_ts` leads to the holder's word: OPEN, above
+  `commit_ts` or below `start_ts`, it passes over it; between the two it fails
+  (`SerializationFailure`); STAMPING, it takes a timestamp from the oracle, above its own, and puts
+  it in the holder's word with the same compare-exchange, then judges what the word holds. A holder
+  without a word is of another database instance, or ended: the same lock still there is a
+  `LockConflict`. Of the records it looks at the latest commit: between `start_ts` and `commit_ts`
+  it fails; above `commit_ts` it looks once more, at the latest at or below `commit_ts`, and takes
+  none there for a failure. No step of a validation waits.
+- `commit_primary` loads the primary's lock, writes its record, deletes its lock;
   `commit_secondaries` writes each other key's record and deletes its lock if it is still the
-  transaction's, in the buffer's order (any order here). The guard is dropped at the return,
-  and once the commit or its rollback is done `commit` unregisters from `ActiveTxnRegistry`.
-- `rollback` unregisters the writer from `InflightWriteRegistry` and, for each buffered key whose
-  lock is its own, deletes the lock, deletes the data at `start_ts`, then writes a Rollback record
-  at `start_ts`. `Drop` of a transaction not committed calls `rollback`, then unregisters it.
+  transaction's, in the buffer's order (any order here). Then the transaction leaves
+  `ActiveTxnRegistry`.
+- A refused commit takes its word back to OPEN, unregisters the writer from `InflightWriteRegistry`
+  and, for each buffered key whose lock is its own, deletes the data at `start_ts`, then the lock.
+  It writes no record. `Drop` of a transaction whose commit never ran removes its two registry
+  entries: it holds no lock and has put no data.
+- A panic that unwinds out of `commit` (`MayPanic`, `PanicSpec`: an oracle's or a storage's own
+  code) can strike before any step from the first lock to the last. `Drop` runs then: with the
+  primary's record there the rest of the commit is done, without it the transaction is rolled back.
 - External-apply mode (`set_external_apply`): the embedder registers each writer in flight at its
   first write (`InflightWriteRegistry::register`: the insert, then the `insert_epoch` fetch-add),
   commit leaves it registered, and the embedder unregisters it with `mark_txn_applied` after its
@@ -77,23 +98,38 @@ put at a timestamp already there is the one every read finds from then on.
 What is left out or folded, and why it changes nothing:
 
 - Memory orderings. The model is sequentially consistent, as every model here. kovan-mvcc's own
-  atomics are the oracle's `SeqCst` fetch-add and the epoch's `Release` fetch-add and `Acquire`
-  loads, and those of the version chain (`versions.rs`, each with its reason beside it);
-  everything else goes through `kovan_map`, whose families and tests cover its orderings, and
-  the `parking_lot` mutex of the Serializable commit. The chain's orderings are run, not
-  proved: CI's Miri run (`.github/workflows/miri.sh`) runs the chain's unit tests and
-  `tests/version_store.rs`, whose threaded tests go under its weak-memory emulation, and
-  `tests/shuttle_versions.rs` runs the store's programs under shuttle, which schedules at every
-  atomic operation and is sequentially consistent. `tests/shuttle_lock_table.rs` races
-  `LockTable::try_lock`, whose `insert_if_absent` logic `put_lock` copies. The native tests
-  (`tests/concurrent_stress.rs`, `tests/stress_bank.rs`, `tests/minimal_bank.rs` and the
-  others) run the protocol on threads.
+  atomics are the oracle's and `issued`'s `SeqCst` ones, the epoch's `Release` fetch-add and
+  `Acquire` loads, each transaction's word (`percolator.rs`, `percolator/commit.rs`) and those of
+  the version chain (`versions.rs`), these two with a reason beside each; everything else goes
+  through `kovan_map`, whose families and tests cover its orderings. The word's rest on those
+  reasons. The chain's are run, not proved: CI's Miri run (`.github/workflows/miri.sh`) runs the
+  chain's unit tests and `tests/version_store.rs`, whose threaded tests go under its weak-memory
+  emulation, and `tests/shuttle_versions.rs` runs the store's programs under shuttle, which
+  schedules at every atomic operation and is sequentially consistent. `tests/shuttle_commit.rs`
+  runs whole commits the same way, the word and the registries with them.
+  `tests/shuttle_lock_table.rs` races `LockTable::try_lock`, whose `insert_if_absent` logic
+  `put_lock` copies. The native tests (`tests/concurrent_stress.rs`, `tests/stress_bank.rs`,
+  `tests/minimal_bank.rs` and the others) run the protocol on threads.
+- Rollback records. No commit writes one, so the model has none, and `get_latest_write` and
+  `get_latest_commit` answer alike in it. A storage can hold some all the same: 0.2.6 and before
+  wrote one at each key of a commit that its validation refused, and `Storage::put_write` takes one
+  from any caller. What the crate does at one is checked elsewhere:
+  - a read that asks for a commit passes over it: `Versions.tla`, `ReadsRight` in `VS_rollback`,
+    `VS_twice` and `VS_equal`, with four wrong ways to do it as mutations (`VS_mut_rollback_*`);
+  - a collection keeps the commit under it: the same configurations, `CutAtCommit`; the Lean
+    proof's `gcWrites_keeps_reads`; and `gc_writes_keeps_the_commit_under_a_rollback_record` of
+    `kovan-mvcc/tests/model_findings.rs`, which puts the record by hand;
+  - a validation asks for the latest commit and not for the latest record:
+    `a_rollback_record_does_not_hide_a_commit_from_ssi` there, by hand too;
+  - pass 2 refuses a record at or after `start_ts` whatever its kind: `PC` is that one comparison.
 - The backoff's count is folded: a read that meets a lock may look again or give up at any look.
   The code gives up at its ninth look (`DefaultBackoff`; the Lean proof checks the schedule), and
   every behaviour of the code is one of the model's: a give-up at an earlier look is the code's
   ninth look with the looks between, steps of the reader alone that change nothing, taken in a
   row. The model has more behaviours (a read that waits longer), so a passing check covers the
-  code, and every `BackoffStrategy` an embedder installs with `set_backoff`.
+  code, and every `BackoffStrategy` an embedder installs with `set_backoff`. That the strategy gives
+  up at last is what `ReadersSpec` assumes of it (`GivesUp`): a read looks at the lock and at the
+  word again and again, two steps, which weak fairness alone would let go on for good.
 - `SPIN_CAP` (40) and `SCAN_RETRIES` (64) are 1 and 2 here. A spin and an unstable pass only read
   shared state, so the code's further spins and passes, taken in a row with nothing else moving,
   end as the model's last one does; a cap the model reaches sooner than the code only adds
@@ -101,28 +137,36 @@ What is left out or folded, and why it changes nothing:
 - Timestamps are counted without wrapping. The Lean proof (`proofs/lean/Kovan/Mvcc.lean`) shows
   the oracle answers `c + k + 1`, increasing, until the counter reaches `u64::MAX`, and what comes
   after.
-- Transaction ids (`Uuid::new_v4().as_u128()`) are the process ids: distinct, as two random
-  122-bit ids are but for a chance the model does not take. `short_value` is always `None` in the
-  code. `LockInfo::primary_key` is never read by anything in the crate (no transaction resolves
-  another's lock), so the model leaves it out.
-- A read finding its own lock (`percolator.rs:551`) and `put_lock` finding its own lock
-  (`storage.rs:197`) are unreachable: `commit` consumes the `Txn`, so no read follows a prewrite,
-  and pass 1 locks each key once. Both are transcribed and never taken. `commit_primary`'s
-  `PrimaryLockMissing` and `PrimaryLockMismatch` are unreachable too, since no thread deletes a
-  lock that is not its own (`PrimaryHeld` checks it).
-- After a failed prewrite, `rollback`'s `get_lock` of each key finds no lock of its own (the
-  prewrite released each one it took), and after a drop none was taken: those loads change
-  nothing and are left out. A registry's `register` and `unregister` steps are left out where no
-  thread reads that registry (no GC, no `safe_read_ts` caller), and outside external-apply mode
-  `inflight_writes.unregister` removes an entry no one made.
-- Not modelled: `min_active_ts_bounded`, which leaves transactions older than `max_age` out of
-  the watermark on purpose (their reads are not protected); `len` and `is_empty`; the walk of
-  `scan_write_keys` (the GC takes each key or passes it over, which covers any subset a walk
-  yields); `MockTimestampOracle::set`, a test hook that can move the counter back; `Storage`
-  implementations other than `InMemoryStorage`; an embedder that registers writers outside
-  external-apply mode. Each transaction's operations run in program order on one thread.
+- Transaction ids are the process ids: distinct, which is all the protocol asks of them (random
+  122-bit ids are distinct but for a chance the model does not take). `short_value` is always `None`
+  in the code. `LockInfo::primary_key` is never read by anything in the crate (no transaction
+  resolves another's lock), so the model leaves it out.
+- Taken together: `begin`'s load of `issued` and the registry's insert (a bound loaded earlier is
+  lower, and so is a watermark that reads it); the GC's walk and the timestamps in the words it
+  yields, read at its end (they only rise, so the code's walk reads none higher); the look for a
+  key's record and its write in what a panic left (`FW2`: the key's lock is held, and only its
+  holder writes there, `HolderWrites`).
+- After its compare-exchange on another's word (`GW`) the model looks at the word in a step of its
+  own, and the code goes by what the exchange answered, which is that look made at once.
+- A validation that comes to a key its transaction wrote too finds its own lock and passes on; the
+  model leaves such a key out (`LookAt`; the mutation `own_lock_refused` does not).
+- `put_lock` finding the transaction's own lock is unreachable: pass 1 locks each key once. It is
+  transcribed and never taken. `commit_primary`'s `PrimaryLockMissing` and `PrimaryLockMismatch`
+  are unreachable too, since no thread deletes a lock that is not its own (`PrimaryHeld` checks it).
+- A registry's `register` and `unregister` steps are left out where no thread reads that registry
+  (no GC, no `safe_read_ts` caller), and outside external-apply mode `inflight_writes.unregister`
+  removes an entry no one made.
+- Not modelled: `min_active_ts_bounded`, which leaves transactions older than `max_age` out of the
+  watermark on purpose (their reads are not protected); `len` and `is_empty`; an entry a caller
+  registers in `ActiveTxnRegistry` by hand, which has no word; the walk of `scan_write_keys` (the GC
+  takes each key or passes it over, which covers any subset a walk yields);
+  `MockTimestampOracle::set`, a test hook that can move the counter back; `Storage` implementations
+  other than `InMemoryStorage`; an embedder that registers writers outside external-apply mode; a
+  panic inside a commit in external-apply mode (what `Drop` rolls forward stays registered until
+  `mark_txn_applied`, as what a commit that returned leaves does); a second panic inside the `Drop`
+  a first one runs. Each transaction's operations run in program order on one thread.
 
-## Properties
+## The protocol: properties
 
 Every check made at the step it is about is recorded in `errs`; each of these invariants says one
 kind of check never failed.
@@ -132,19 +176,29 @@ kind of check never failed.
 - `SnapshotRead`: a read that answers from the version chain answers the value of the latest
   version committed at or before its read timestamp (`start_ts`, or ReadCommitted's fresh one),
   None for a Delete or no version. The latest version is that of the transaction with the
-  greatest `commit_ts` at or below the read timestamp among those that wrote the key; each such
-  transaction took its `commit_ts` before the read took its timestamp, and in the code every
-  transaction that takes one commits.
-- `NoDirtyRead`: no read answers a value whose transaction had not committed at or before the
-  read's timestamp.
+  greatest `commit_ts` at or below the read timestamp among those that wrote the key. A transaction
+  counts from the moment it takes its `commit_ts`, unless its validation refuses it afterwards.
+- `NoDirtyRead`: no read answers a value whose transaction had not taken a `commit_ts` at or before
+  the read's timestamp, or was refused after it.
 - `VersionData`: the version a read finds still has its data.
 - `GiveUpSound`: a read that gives up answers no value: `Err(LockConflict)`, never a None the
   snapshot may contradict.
-- `SerialReads`: a Serializable transaction that takes its `commit_ts` read no key another
-  Serializable transaction committed after its `start_ts`. With the snapshot reads of the
+- `SerialReads`: a Serializable transaction that commits read no key that another transaction, of
+  any level, committed between its `start_ts` and its `commit_ts`. With the snapshot reads of the
   read-only Serializable transactions (which validate nothing: `commit` returns before the
   validation when nothing was written), this makes the Serializable transactions serializable in
-  timestamp order.
+  timestamp order, beside writers of the weaker levels.
+- `RefusedForCause`: a `SerializationFailure` is answered only when another transaction has a
+  `commit_ts` after the reader's `start_ts`, was not refused before, and wrote a key it read.
+  That is weaker than "only for a commit between its two timestamps", and the code is: a
+  validation refuses for a holder with a smaller `commit_ts` that is refused in its turn
+  (`MV_wit_vain_fail`), and for a key whose every commit is above its `commit_ts` at the second
+  look. A collection above `commit_ts` leaves such a key, and so does a first commit of the key
+  made after `commit_ts` was taken, which is no conflict; the records do not tell the two apart.
+  The Lean proof states which keys are refused (`ssiFails_iff`, `ssi_refuses_new_key` in
+  `proofs/lean/Kovan/Mvcc.lean`); no configuration here has the second as a witness.
+- `OneCommits`: when every transaction that tries to commit something is done, one of them
+  committed: no set of transactions fails for one another's sake.
 - `WatermarkSound`: a GC watermark from `gc_watermark` is at or below every timestamp a live
   transaction (begun, not yet committing or dropped) reads at.
 - `SafeReadTs`: `safe_read_ts` never answers a horizon at or above the `commit_ts` of a writer
@@ -153,36 +207,38 @@ kind of check never failed.
   `commit_ts`) and write a common key do not both commit (write their primary's record).
 - `PrimaryDecides`: a secondary's commit record exists only once its primary's does.
 - `AllOrNothing`: a finished transaction committed every key it wrote, or none, and it committed
-  exactly when it took a `commit_ts`.
+  exactly when it has a `commit_ts` and was not refused after it.
 - `PrimaryHeld`: `commit_primary` always finds the primary's lock its own.
+- `HolderWrites`: every record and every data version is put or deleted by the transaction that
+  holds the key's lock.
+- `AddsNewest`: a record or a data version that is put is newer than every one its key has, and a
+  data version that is deleted is the newest. With `HolderWrites` this is the contract
+  `VS_protocol` runs the version store under.
 - `NoLeak`: when every thread is done, no lock is left, no data of a transaction that did not
-  commit, both registries are empty and the SSI lock is free. Records stay, Rollback records too:
-  the crate never collects them itself.
+  commit, and both registries are empty. Records stay: the crate never collects them itself.
 - `Termination` (under `FairSpec`, every thread's steps taken fairly): every transaction, GC pass
   and `safe_read_ts` call ends. `LocksReleased` (the same): every lock is released.
 - `ReadersEnd` (under `ReadersSpec`: only the read-only transactions and the `safe_read_ts`
   caller are scheduled fairly, and a writer may stop anywhere, holding its locks or its
   registration): every reader and every `safe_read_ts` call ends, as the code documents. A read
   backs off and gives up; `safe_read_ts` pins below a writer past its cap.
+- `CommitEnds` (under `CommitSpec`: only the first transaction is scheduled fairly, every other one
+  may stop anywhere, in the middle of taking its `commit_ts` too): its commit ends. No commit waits
+  for another transaction.
 
-## What TLC found, and the fixes
+## What TLC found
 
-TLC broke six properties on the code before this fix, each now a passing configuration with the
-old rule kept as a mutation that breaks it again (`kovan-mvcc/tests/model_findings.rs` has a test
-for each that fails on the old rule):
+### In the code of 0.1.22
+
+TLC broke six properties on that code (`kovan-mvcc/tests/model_findings.rs` has a test for each
+that fails on the old rule). Four of the six rules have a passing configuration here, and the old
+rule is kept as a mutation:
 
 - The give-up (`MV_give_up`; `giveup_answers_none`, `GiveUpSound`): a read that kept meeting a
   lock gave up and answered None, the answer for a key that holds no value, though the lock's
   holder could commit into the read's snapshot. `read` now returns
   `Result<Option<Vec<u8>>, MvccError>` and answers `Err(LockConflict)`; the backoff strategy the
   caller sets decides how long it waits.
-- The SSI validation (`MV_ssi_rollback`; `ssi_latest_record`, `SerialReads`): it read each key's
-  latest record, and a Rollback record above a commit hid the commit, letting two Serializable
-  transactions that each read what the other wrote both commit. It reads the latest commit now
-  (`get_latest_commit`); the Lean proof's `ssiFails_exact` shows that check exact.
-- `gc_writes` (`MV_gc_rollback`; `gc_keeps_latest_record`, `SnapshotRead`): it kept the latest
-  record at or below the watermark, of any kind, so a kept Rollback record took the commit under
-  it. It keeps the latest commit now (Lean: `gcWrites_keeps_reads`, `gcWrites_keeps_prewrite`).
 - `gc_data` (`MV_gc_data`; `gc_keeps_latest_data`, `VersionData`): it kept the latest data at or
   below the watermark, so a prewrite not yet committed took the committed version's data under it.
   It keeps the data the latest commit names now (Lean: `gcData_keeps_reads`).
@@ -192,10 +248,54 @@ for each that fails on the old rule):
   watermark and collect versions an earlier one reads. Now `begin` registers first, under a bound
   at most its `start_ts`, and `gc_watermark` bounds the walk by `issued` loaded before it: a
   transaction the walk misses registered after it began, and its `start_ts` is above the bound.
-- The unregister order (`MV_inert_unregister_first`, expected to pass): `commit` unregistered at
-  its start and `Drop` before its rollback, so a watermark could pass a prewrite. With the GC
-  passes fixed no property tells the two orders apart; they unregister at the end now all the same,
-  as `gc_watermark`'s doc promises.
+- The unregister order (`MV_inert_unregister_first`): `commit` unregistered at its start and `Drop`
+  before its rollback, so a watermark could pass a prewrite. With the GC passes fixed no property of
+  the collection tells the two orders apart. The commit needs the order: a validation that finds a
+  lock and no word takes the holder for one of another database (`MV_mut_unregister_first`,
+  `OneCommits`).
+
+The other two were rules about the Rollback record a refused commit left, and since no commit
+leaves one their configurations are gone from this model:
+
+- The SSI validation read each key's latest record, and a Rollback record above a commit hid the
+  commit, letting two Serializable transactions that each read what the other wrote both commit. It
+  asks for the latest commit now (`get_latest_commit`).
+- `gc_writes` kept the latest record at or below the watermark, of any kind, so a kept Rollback
+  record took the commit under it. It keeps the latest commit now.
+
+Both rules still matter for a storage that holds such a record; the list of what is left out, above,
+says where each is checked.
+
+### In the code with a mutex around the Serializable commit
+
+Before 0.2.7 a Serializable commit held one mutex of the database, `ssi_commit_lock`, from before
+its validation to its end, and `SerialReads` counted only the writers that are Serializable
+themselves. Stated for writers of every level, as it is now, the model of that code broke it
+(`MV_mixed`'s program): a ReadCommitted or Repeatable Read writer does not take the mutex, so it
+can hold a `commit_ts` below the validating transaction's with its record not written yet, and the
+validation looked at records only. The look at the lock closes that.
+
+### In rules that looked right
+
+The commit without a mutex and the version store were first written in ways that TLC broke. Each is
+kept as a mutation:
+
+- Waiting for a younger transaction's lock and failing on an older one's (`age_rule`,
+  `OneCommits`): two transactions that both write one key and conflict on another both fail, one in
+  its prewrite and one in its validation. Failing on every lock (`refuse_any_lock`) fails both of a
+  plain write skew, and waiting for every lock (`wait_any_lock`, `Termination`) hangs both.
+- A word that goes from OPEN to its `commit_ts` with nothing before the oracle is asked
+  (`stamp_after_ts`), or a STAMPING holder that is passed over (`stamping_passed_over`): the holder
+  may have been answered a smaller timestamp already (`SerialReads`). A read goes by the same word,
+  so the first breaks `SnapshotRead` too, and so does a read that passes over a STAMPING holder
+  (`read_passes_stamping`).
+- One look at the records at or below `commit_ts` (`one_look_at_records`, `SerialReads`): a
+  collection past that timestamp took the commit it would have found.
+- In the store, a Rollback record that is passed over by its jump (`rollback_jumped_over`), a read
+  that passes over one and answers after one walk (`rollback_passed_once`), or that compares only
+  where two walks ended (`rollback_end_alone`): each answers a commit that was the latest at no
+  moment of the call (`ReadsRight`). A walk that passed over a Rollback record is made again until
+  two in a row pass over the same one last and end at the same version.
 
 Where the code and its docs disagreed, now fixed: `lib.rs` says which isolation level gives
 snapshot isolation (`begin()` gives ReadCommitted); `InflightWriteRegistry::register` keeps the
@@ -207,13 +307,14 @@ for the whole walk (`MV_inert_epoch_ignored` passes: it is harmless); `LockTable
 lock manager but unused by the protocol, which takes its locks with `InMemoryStorage::put_lock`;
 and `LockInfo::primary_key`, which nothing reads.
 
-## Mutations and witnesses
+## The protocol: mutations and witnesses
 
 Each mutation puts back one wrong rule and lists its property first, the others after it, so that
 TLC, which stops at the first state that breaks any of them, names the one the mutation is for.
-`lock_get_then_insert` is checked against `FirstCommitterWins` and, in a second configuration,
-against `PrimaryHeld` alone. The liveness mutations check their temporal property alone.
-The six that put back the code before the fixes are named in the section above.
+Where a second property names the same fault it is left out of the list. `lock_get_then_insert`,
+`rollback_unlocks_first`, `stamp_after_ts` and `given_ts_ignored` have two configurations each, one
+for each of the two properties they break. The liveness mutations check their temporal property
+alone.
 
 | configuration | the wrong rule | expected |
 |---|---|---|
@@ -221,85 +322,234 @@ The six that put back the code before the fixes are named in the section above.
 | `MV_mut_read_ignores_lock` | a read goes to the write column without loading the key's lock | `SnapshotRead` broken |
 | `MV_mut_read_data_column` | a read answers the latest data at or below its timestamp, without the write column | `NoDirtyRead` broken |
 | `MV_mut_rollback_deletes_range` | rollback's `delete_data` drops every version at or below its `start_ts` | `VersionData` broken |
-| `MV_mut_skip_newer_commit` | pass 2 rejects a Rollback record only, not a commit at or after `start_ts` | `FirstCommitterWins` broken |
+| `MV_mut_skip_newer_commit` | pass 2 lets a commit at or after `start_ts` pass | `FirstCommitterWins` broken |
 | `MV_mut_check_before_lock` | pass 2 runs before pass 1 | `FirstCommitterWins` broken |
 | `MV_mut_lock_get_then_insert` | `put_lock` as a get, then an insert | `FirstCommitterWins` broken |
 | `MV_mut_lock_get_then_insert_primary` | the same | `PrimaryHeld` broken |
 | `MV_mut_secondaries_first` | commit writes the secondaries' records before the primary's | `PrimaryDecides` broken |
-| `MV_mut_validate_after_primary` | the SSI validation runs after the primary committed | `AllOrNothing` broken |
-| `MV_mut_no_ssi_lock` | Serializable transactions validate and commit without `ssi_commit_lock` | `SerialReads` broken |
+| `MV_mut_validate_after_primary` | the validation runs after the primary committed | `AllOrNothing` broken |
 | `MV_mut_rollback_keeps_data` | rollback leaves the data at `start_ts` | `NoLeak` broken |
 | `MV_mut_ext_commit_unregisters` | commit unregisters the writer in external-apply mode too | `SafeReadTs` broken |
 | `MV_mut_cap_returns_now` | past the spin cap `safe_read_ts` answers `oracle_now` | `SafeReadTs` broken |
-| `MV_mut_ssi_lock_kept` | a failed validation returns without dropping the SSI guard | `Termination` broken |
 | `MV_mut_secondary_keeps_lock` | `commit_secondaries` writes the record and leaves the lock | `LocksReleased` broken |
 | `MV_mut_read_waits` | a read that meets a lock looks again until it is gone, never giving up | `ReadersEnd` broken |
 | `MV_mut_spin_unbounded` | `safe_read_ts` spins with no cap while a writer is at or below `oracle_now` | `ReadersEnd` broken |
 | `MV_mut_giveup_answers_none` | a read whose backoff gives up answers None | `GiveUpSound` broken |
-| `MV_mut_ssi_latest_record` | the SSI validation reads each key's latest record, a Rollback record too | `SerialReads` broken |
-| `MV_mut_gc_keeps_latest_record` | `gc_writes` keeps the latest record of any kind | `SnapshotRead` broken |
 | `MV_mut_gc_keeps_latest_data` | `gc_data` keeps the latest data of any kind | `VersionData` broken |
 | `MV_mut_register_after_ts` | `begin` takes `start_ts`, then registers it | `WatermarkSound` broken |
 | `MV_mut_walk_only` | the watermark is `min_active_ts`'s walk alone, with no bound | `WatermarkSound` broken |
+| `MV_mut_lock_not_looked_at` | the validation looks at each key's records and not at its lock | `SerialReads` broken |
+| `MV_mut_records_before_lock` | it looks at the records, then at the lock | `SerialReads` broken |
+| `MV_mut_looks_before_ts` | it runs before `commit_ts` is taken | `SerialReads` broken |
+| `MV_mut_stamp_after_ts` | the word goes from OPEN to `commit_ts`, no STAMPING before the oracle is asked | `SerialReads` broken |
+| `MV_mut_stamp_after_ts_read` | the same | `SnapshotRead` broken |
+| `MV_mut_stamping_passed_over` | the validation passes over a STAMPING holder and leaves its word | `SerialReads` broken |
+| `MV_mut_given_ts_ignored` | a transaction that was given a `commit_ts` uses the one it took itself | `SerialReads` broken |
+| `MV_mut_given_ts_ignored_read` | the same | `SnapshotRead` broken |
+| `MV_mut_lost_race_passed_over` | a validation that loses the compare-exchange on the holder's word passes over it | `SerialReads` broken |
+| `MV_mut_undecided_passed_over` | it passes over a holder with a smaller `commit_ts` and no record yet | `SerialReads` broken |
+| `MV_mut_foreign_passed_over` | it passes over a lock whose holder has no word | `SerialReads` broken |
+| `MV_mut_one_look_at_records` | it looks only at the latest commit at or below its `commit_ts` | `SerialReads` broken |
+| `MV_mut_failed_word_kept` | a refused transaction leaves its `commit_ts` in its word until its locks are gone | `RefusedForCause` broken |
+| `MV_mut_undecided_waited_for` | the validation waits for a holder with a smaller `commit_ts` to be decided | `CommitEnds` broken |
+| `MV_mut_wait_any_lock` | it waits for the lock of any transaction that started before its `commit_ts` | `Termination` broken |
+| `MV_mut_age_rule` | it waits for a younger transaction's lock and fails on an older one's | `OneCommits` broken |
+| `MV_mut_refuse_any_lock` | it fails on the lock of any transaction that started before its `commit_ts` | `OneCommits` broken |
+| `MV_mut_stamping_refused` | it fails on a STAMPING holder | `OneCommits` broken |
+| `MV_mut_own_lock_refused` | it takes its own lock, on a key it read and wrote, for another's | `OneCommits` broken |
+| `MV_mut_unregister_first` | commit unregisters at its start | `OneCommits` broken |
+| `MV_mut_rollback_unlocks_first` | rollback deletes the lock, then the data | `HolderWrites` broken |
+| `MV_mut_rollback_unlocks_first_newest` | the same | `AddsNewest` broken |
+| `MV_mut_panic_leaves_locks` | a panic inside commit leaves the transaction as it is | `NoLeak` broken |
+| `MV_mut_panic_rolls_back` | `Drop` rolls back a transaction whose primary's record is there | `AllOrNothing` broken |
+| `MV_mut_read_passes_stamping` | a read passes over a STAMPING holder and leaves its word | `SnapshotRead` broken |
 
-Not every plausible wrong rule has an effect any thread can see, and three have configurations of
+Not every plausible wrong rule has an effect any thread can see, and four have configurations of
 their own, expected to pass (`MV_inert_*`, not the code). Writing the secondaries' records first
-breaks only `PrimaryDecides`: a reader waits on each key's own lock, and nothing in the crate reads
-a primary to decide a secondary, so no read tells the two orders apart
+breaks only `PrimaryDecides`: a reader goes by each key's own lock and its holder's word, and
+nothing in the crate reads a primary to decide a secondary, so no read tells the two orders apart
 (`MV_inert_secondaries_first`, every other safety property at `MV_si`'s size). The epoch of
 `min_ts` bumped before the insert, with every pass trusted without its second load, breaks nothing
-either (`MV_inert_epoch_ignored`), for the reason above; nor does unregistering at the start of
-`commit` (`MV_inert_unregister_first`), now that both GC passes keep what a read needs.
+either (`MV_inert_epoch_ignored`), for the reason above; nor, for the collection alone, does
+unregistering at the start of `commit` (`MV_inert_unregister_first`), now that both GC passes keep
+what a read needs. A validation that waits for a holder with a smaller `commit_ts`, in place of
+failing at once, is safe and ends when every thread runs (`MV_inert_undecided_waited_for`); it does
+not when one stops (`MV_mut_undecided_waited_for`).
 
 The witnesses each claim a case never happens, so their counterexamples show the passing
 configurations reach it: a read finds a lock of a transaction that started before it
 (`MV_wit_sight`, `NoSightW`) and one whose primary already committed (`MV_wit_half_read`,
-`NoHalfReadW`); a read meets a version older than the key's latest commit (`MV_wit_old_version`,
-`NoOldVersionW`), and a ReadCommitted read one committed after its transaction began
-(`MV_wit_fresh_rc`, `NoFreshRcW`); a prewrite finds another lock (`MV_wit_lock_conflict`,
-`NoLockConflictW`), a commit at or after its start (`MV_wit_write_conflict`, `NoWriteConflictW`)
-and a Rollback record at or after it (`MV_wit_rollback_reject`, `NoRollbackRejectW`); an SSI
-validation fails (`MV_wit_ssi_fail`, `NoSsiFailW`); a primary commits while a secondary is still
-locked (`MV_wit_half_commit`, `NoHalfCommitW`); `safe_read_ts` pins below `oracle_now`
-(`MV_wit_pin`, `NoPinW`), answers `oracle_now` after spinning (`MV_wit_drain`, `NoDrainW`), and a
-`min_ts` pass sees the epoch move (`MV_wit_unstable`, `NoUnstableW`).
+`NoHalfReadW`), and answers from under the lock of one that has not asked for its `commit_ts`
+(`MV_wit_read_pass`, `NoReadPassW`) and of one whose `commit_ts` is above its timestamp
+(`MV_wit_read_above`, `NoReadAboveW`); a read meets a version older than the key's latest commit
+(`MV_wit_old_version`, `NoOldVersionW`), and a ReadCommitted read one committed after its
+transaction began (`MV_wit_fresh_rc`, `NoFreshRcW`); a prewrite finds another lock
+(`MV_wit_lock_conflict`, `NoLockConflictW`) and a commit at or after its start
+(`MV_wit_write_conflict`, `NoWriteConflictW`); a validation fails on a record
+(`MV_wit_ssi_fail`, `NoSsiFailW`) and on a lock whose holder has no record yet
+(`MV_wit_lock_fail`, `NoLockFailW`), passes over a holder that has not asked for its `commit_ts`
+(`MV_wit_pass`, `NoPassW`) and one that was refused (`MV_wit_failed_holder`, `NoFailedHolderW`),
+fails for a holder that fails after it (`MV_wit_vain_fail`, `NoVainFailW`), gives a holder its
+`commit_ts` (`MV_wit_give`, `NoGiveW`), comes too late with one (`MV_wit_late_give`,
+`NoLateGiveW`), finds a holder that ended (`MV_wit_gone`, `NoGoneW`) and looks at the records a
+second time (`MV_wit_second_look`, `NoSecondLookW`); a primary commits while a secondary is still
+locked (`MV_wit_half_commit`, `NoHalfCommitW`); two transactions of two database instances over
+one storage refuse each other's lock, so neither commits (`MV_wit_two_dbs`, `OneCommits`);
+`safe_read_ts` pins below `oracle_now` (`MV_wit_pin`, `NoPinW`), answers `oracle_now` after
+spinning (`MV_wit_drain`, `NoDrainW`), and a `min_ts` pass sees the epoch move (`MV_wit_unstable`,
+`NoUnstableW`).
 
-## Configurations
+## The protocol: configurations
 
 Each transaction's program is its isolation level (RR Repeatable Read, RC ReadCommitted, SER
 Serializable), its operations (`r1` reads key 1, `w1` writes it, `d1` deletes it) and its end, a
 commit unless marked drop. The configurations with a `safe_read_ts` caller run in external-apply
 mode with `SPIN_CAP` 1 and `SCAN_RETRIES` 2.
 
-| configuration | transactions | other threads | seeded | checks |
+"All" is every safety property but `GiveUpSound`, `WatermarkSound` and `SafeReadTs`; "the read
+properties" are `SnapshotRead`, `NoDirtyRead`, `VersionData`, `GiveUpSound`, `SerialReads` and
+`WatermarkSound`.
+
+| configuration | transactions | what else | seeded | checks |
 |---|---|---|---|---|
-| `MV_si` | RR `w1 w2`; RR `w2 w1`; RR `r1 r2`; RR `r2 r1` | | 1 | the safety properties but `GiveUpSound`, `WatermarkSound`, `SafeReadTs` |
-| `MV_rc` | RR `w1 w2`; RC `r1 r2 r1`; RR `d1 w2 d2` | | 1, 2 | the same |
-| `MV_rw` | RR `r1 w1 r1`; RR `r1 w1`; RR `w2 w1`, drop; RC `r1 r2 w2` | | 1 | the same |
-| `MV_ser` | SER `r1 w2`; SER `r2 w1`; RR `r1 r2 w1`; SER `r2 r1` | | 1, 2 | the same |
-| `MV_ext` | RR `w1`; RR `w2 w1`; RR `w2`, drop | `safe_read_ts`, one call | 1 | the same and `SafeReadTs` |
-| `MV_live` | RR `w1 w2`; SER `r1 w2`; RC `r2` | | 1, 2 | `MV_si`'s; `Termination`, `LocksReleased` under `FairSpec` |
-| `MV_live_ext` | RR `w1`; RR `w2 w1` | `safe_read_ts`, one call | 1 | `MV_ext`'s; `Termination`, `LocksReleased` under `FairSpec` |
+| `MV_si` | RR `w1 w2`; RR `w2 w1`; RR `r1 r2`; RR `r2 r1` | | 1 | all |
+| `MV_rc` | RR `w1 w2`; RC `r1 r2 r1`; RR `d1 w2 d2` | | 1, 2 | all |
+| `MV_rw` | RR `r1 w1 r1`; RR `r1 w1`; RR `w2 w1`, drop; RC `r1 r2 w2` | | 1 | all |
+| `MV_ser` | SER `r1 w2`; SER `r2 w1`; RR `r1 r2 w1` | | 1, 2 | all |
+| `MV_mixed` | SER `r1 w2`; RC `w1`; SER `r1 r2` | | 1, 2 | all |
+| `MV_ring` | SER `r1 w2`; SER `r2 w3`; SER `r3 w1` | | none | all |
+| `MV_tangled` | RR `w1 w2`; SER `r1 w2` | | 1 | all |
+| `MV_tangled3` | SER `r3 w1 w2`; SER `r1 r3 w2`; RC `w3` | | 3 | all |
+| `MV_own` | SER `r1 w1`; SER `r1 w1 w2`; SER `w2 w1` | | 1 | all |
+| `MV_chain` | SER `r1 w3`; SER `r2 w1`; RR `w2` | | none | all |
+| `MV_foreign` | SER `r1 w2`; SER `r2 w1` | the second in another database instance | 1, 2 | all but `OneCommits` |
+| `MV_two_dbs` | the same | each in a database instance of its own | 1, 2 | the same |
+| `MV_panic` | SER `r1 w2 w3`; RR `w1` | a panic in either commit | 1 | all but `OneCommits` |
+| `MV_panic_skew` | SER `r1 w2`; SER `r2 w1` | the same | 1, 2 | the same |
+| `MV_gc_validation` | SER `r1 w2`; RR `w1`; RR `w1` | GC, a sound watermark, one pass | 1 | all but `PrimaryDecides`, `AllOrNothing` (the collection takes records they look for) |
+| `MV_ext` | RR `w1`; RR `w2 w1`; RR `w2`, drop | `safe_read_ts`, one call | 1 | all, `SafeReadTs` |
+| `MV_ext_ser` | SER `r1 w2`; SER `r2 w1` | `safe_read_ts`, one call | 1, 2 | the same |
+| `MV_live` | RR `w1 w2`; SER `r1 w2`; RC `r2` | | 1, 2 | all; `Termination`, `LocksReleased` under `FairSpec` |
+| `MV_live_skew` | SER `r1 w2`; SER `r2 w1` | | 1, 2 | `OneCommits`, `SerialReads`; the same |
+| `MV_live_ext` | RR `w1`; RR `w2 w1` | `safe_read_ts`, one call | 1 | `MV_ext`'s; the same |
 | `MV_live_readers` | RR `w2 w1`; RR `r1 r2` | `safe_read_ts`, one call | 1 | `MV_ext`'s; `ReadersEnd` under `ReadersSpec` |
-| `MV_inert_secondaries_first` | `MV_si`'s, with `secondaries_first` | | 1 | `MV_si`'s but `PrimaryDecides` |
+| `MV_commit_ends` | SER `r1 w2`; SER `r2 w1` | | 1, 2 | `SerialReads`; `CommitEnds` under `CommitSpec` |
+| `MV_commit_ends_foreign` | the same | the second in another database instance | 1, 2 | the same |
+| `MV_inert_secondaries_first` | `MV_si`'s, with `secondaries_first` | | 1 | all but `PrimaryDecides` |
 | `MV_inert_epoch_ignored` | RR `w1`; RR `w2 w1`, with `epoch_ignored` | `safe_read_ts`, two calls | 1 | `MV_ext`'s |
-| `MV_give_up` | RR `w1`; RR `r1` | | 1 | the read properties, `GiveUpSound` among them |
-| `MV_ssi_rollback` | SER `r1 w2`; SER `r2 w1`; SER `r3 w1`; RR `w3` | | none | the same, `SerialReads` among them |
+| `MV_inert_undecided_waited_for` | `MV_live_skew`'s, with `undecided_waited_for` | | 1, 2 | all; `Termination`, `LocksReleased` under `FairSpec` |
+| `MV_give_up` | RR `w1`; RR `r1` | | 1 | the read properties |
 | `MV_gc_rollback` | SER `r2 w1`; RR `w2`; RR `r1` | GC, a sound watermark, one pass | 1 | the same |
 | `MV_gc_data` | RR `w1`; RR `r1` | GC, a sound watermark, one pass | 1 | the same |
 | `MV_watermark` | RR `r1`; RR `r1` | GC, `gc_watermark`, one pass | 1 | the same |
 | `MV_watermark_read` | RR `r1`; RR `r1`; RR `w1` | GC, `gc_watermark`, one pass | 1 | the same |
 | `MV_inert_unregister_first` | `MV_gc_data`'s, with `unregister_first` | GC, a sound watermark, one pass | 1 | the same |
 
-The mutations and witnesses run on smaller programs, so their traces stay short: RR `w1 w2`, RR
-`w2 w1` and RR `r1 r2` (key 1 seeded) for most; `MV_ser`'s first three transactions for
-`no_ssi_lock`, `rollback_keeps_data`, `rollback_deletes_range` and two witnesses; `MV_live_ext`'s
-for `ext_commit_unregisters`, `cap_returns_now` and the external witnesses; `MV_live_readers`' for `read_waits` and `spin_unbounded`; SER `r1 w2 w3` and RR `w1`
-for `validate_after_primary`; SER `r1 w2`, RR `w1` and SER `w3` for `ssi_lock_kept`; RR `w1 w2`
-and RR `r2` for `secondary_keeps_lock`. The six mutations of the fixes run the programs of the six
-configurations above they guard. `MV_inert_secondaries_first` reaches exactly as many states
-as `MV_si`; the same rule breaks `PrimaryDecides` in `MV_mut_secondaries_first`, so it is in
-effect.
+The mutations and witnesses run on smaller programs, so their traces stay short: the two
+transactions of `MV_live_skew` for most of the validation's and for `panic_leaves_locks`; RR
+`w1 w2`, RR `w2 w1` and RR `r1 r2` (key 1 seeded) for the oracle's, the prewrite's, the commit's and
+the read's, the two `_read` ones among them; `MV_ser`'s for the rollback's and `MV_wit_ssi_fail`;
+`MV_tangled`'s for `age_rule`; `MV_chain`'s for `failed_word_kept`, `MV_wit_failed_holder` and
+`MV_wit_vain_fail`; one SER `r1 w1` for `own_lock_refused`; `MV_foreign`'s and `MV_two_dbs`' for
+`foreign_passed_over` and `MV_wit_two_dbs`; `MV_rc`'s for `MV_wit_fresh_rc` and `MV_rw`'s for
+`MV_wit_write_conflict`; `MV_live_ext`'s for `ext_commit_unregisters`, `cap_returns_now` and the
+external witnesses; `MV_live_readers`' for `read_waits` and `spin_unbounded`; `MV_panic`'s for
+`validate_after_primary` and `panic_rolls_back`; RR `w1 w2` and RR `r2` for `secondary_keeps_lock`;
+`MV_gc_validation`'s for `one_look_at_records`. The mutations of the fixes run the programs of the
+configurations they guard. `MV_inert_secondaries_first` reaches exactly as many states as `MV_si`;
+the same rule breaks `PrimaryDecides` in `MV_mut_secondaries_first`, so it is in effect.
+
+## The protocol: the same rules on the code
+
+Four kinds of test hold the code to the model.
+
+- `kovan-mvcc/tests/commit_order.rs`, written schedules. Its storage and oracle
+  (`tests/support/stage.rs`) run a hook before or after a named call, so a test stops one
+  transaction at a step of the model and runs another inside it: a validation between a writer's
+  `commit_ts` and its record, a whole commit inside each step of another, a read beside a holder
+  that is asking for its `commit_ts`. The stage checks every change of a key as it is made: by the
+  holder of the key's lock, above every record, the primary first (`HolderWrites`, `AddsNewest`,
+  `PrimaryHeld`).
+- `kovan-mvcc/tests/commit_panics.rs`: a panic at each call a commit makes into its storage and its
+  oracle, before the call and after it, for a commit that goes through, one that validates, one
+  that is refused and one that meets a lock (`MV_panic`, `MV_panic_skew`). After each, every key
+  is committed or none is, and nothing is left (`AllOrNothing`, `NoLeak`).
+- `kovan-mvcc/tests/shuttle_commit.rs`: eleven programs of `MC_Mvcc.tla` on a `KovanMVCC` under
+  shuttle, each transaction on a thread of its own (`skew`, `ring`, `mixed`, `tangled`,
+  `tangled_three`, `own`, `lost_update`, `one_lock_holder`, `chain`, and `behind` and `readers`
+  beside collections), 5,000 random schedules and 5,000 with few changes of thread each, with and
+  without `recycle`. After every execution the history has a serial order (`SnapshotRead`,
+  `FirstCommitterWins`, `SerialReads`), the stage's checks hold, every commit that failed names a
+  key another transaction of the program writes (`RefusedForCause`), one of the writers committed
+  (`OneCommits`) and nothing is left (`NoLeak`); a call that does not end runs into shuttle's step
+  limit (`CommitEnds`, `ReadersEnd`). Three more tests run the oracle and the watermark
+  (`TsIncreasing`, `WatermarkSound`).
+- `pbt/ephyra/tests/mvcc_threads.rs`: generated programs of reads and writes at every level on two
+  to four threads beside a collector, each history with a serial order.
+
+Each wrong rule of the model that the code can hold, and some that only the code can, was put into
+the code, one at a time, and the tests named here failed:
+
+| the wrong rule | tests that failed |
+|---|---|
+| `lock_not_looked_at` | `commit_order::a_writer_without_its_record_is_seen_by_its_lock` |
+| `records_before_lock` | `commit_order::a_commit_between_the_two_looks_is_seen` |
+| `looks_before_ts` | `commit_order::a_commit_made_while_commit_ts_is_taken_is_seen` |
+| `stamp_after_ts` | `commit_order::a_holder_that_is_taking_its_commit_ts_goes_above`, `commit_order::a_read_beside_a_stamping_holder_repeats` |
+| `stamping_passed_over`, `stamping_refused` | `commit_order::a_holder_that_is_taking_its_commit_ts_goes_above` |
+| `given_ts_ignored` | `commit_order::a_holder_that_is_taking_its_commit_ts_goes_above`, `commit_order::a_read_beside_a_stamping_holder_repeats`, `percolator::a_word_is_settled_once` |
+| `lost_race_passed_over` | `commit_order::a_holder_that_was_quicker_is_judged_by_its_own` |
+| `undecided_passed_over` | `commit_order::an_undecided_holder_below_refuses` |
+| `foreign_passed_over` | `commit_order::a_lock_of_another_database_refuses` |
+| `one_look_at_records` | `commit_order::a_collection_hides_no_commit` |
+| `ssi_latest_record` | `model_findings::a_rollback_record_does_not_hide_a_commit_from_ssi` |
+| `failed_word_kept`, `unregister_first` | `commit_order::a_refused_transaction_refuses_nobody` |
+| `own_lock_refused`, `commit_keeps_entry` | `commit_order::a_key_read_and_written_commits` |
+| `refuse_any_lock` | `commit_order::of_two_that_find_each_others_lock_one_commits`, `shuttle_commit::skew` |
+| `age_rule` | `shuttle_commit::tangled` |
+| `undecided_waited_for`, `wait_any_lock` | `commit_order::a_commit_ends_beside_a_stopped_one` |
+| `validate_after_primary`, `secondaries_first`, `rollback_unlocks_first`, `rollback_keeps_data`, `secondary_keeps_lock`, `rollback_writes_record` | `commit_order::a_refused_commit_leaves_nothing` |
+| `rollback_deletes_range` | `commit_order::a_refused_commit_leaves_nothing`, `version_store::any_order` |
+| `panic_leaves_locks`, `panic_rolls_back`, `forward_puts_twice` | `commit_panics::a_commit_is_whole_or_gone_at_every_call` |
+| `panic_keeps_entry`, `unshielded_abandon` | `commit_panics::a_storage_that_keeps_panicking_ends_no_process` |
+| `forward_keeps_writer`, `refuse_keeps_writer` | `commit_panics::a_struck_commit_ends_its_writer` |
+| `skip_newer_commit`, `check_before_lock`, `conflict_keeps_locks` | `commit_order::a_commit_between_check_and_lock_is_seen` |
+| `prewrite_keeps_locks` | `commit_order::a_prewrite_that_meets_a_lock_gives_back_what_it_took` |
+| `lock_get_then_insert` | `shuttle_commit::one_lock_holder`, `shuttle_commit::lost_update` |
+| `read_ignores_lock`, `read_passes_at_its_ts`, `read_skips_wait` | `commit_order::a_read_waits_for_a_commit_at_or_below_it` |
+| `read_passes_stamping` | `commit_order::a_read_beside_a_stamping_holder_repeats` |
+| `read_waits_for_open`, `read_waits_for_above`, `read_data_column`, `drop_keeps_entry` | `commit_order::a_read_passes_a_holder_that_commits_above_it` |
+| `wait_keeps_first_lock` | `commit_order::a_read_that_waited_looks_at_the_lock_again` |
+| `read_waits_for_later` | `commit_order::a_read_passes_a_lock_taken_after_its_timestamp` |
+| `giveup_answers_none` | `model_findings::a_read_that_gives_up_on_a_lock_says_so`, `commit_order::a_read_gives_up_when_its_backoff_says_so` |
+| `read_waits` | `commit_order::a_read_gives_up_when_its_backoff_says_so` |
+| `cap_returns_now` | `safe_read_watermark::external_apply_pins_below_inflight_writer` |
+| `ext_commit_unregisters` | `safe_read_watermark::external_apply_pins_below_inflight_writer`, `commit_order::a_commit_ends_its_writer`, `commit_panics::a_struck_commit_ends_its_writer` |
+| `commit_keeps_writer`, `empty_commit_keeps_writer` | `commit_order::a_commit_ends_its_writer` |
+| `gc_keeps_latest_record` | `model_findings::gc_writes_keeps_the_commit_under_a_rollback_record` |
+| `gc_keeps_latest_data` | `model_findings::gc_data_keeps_the_committed_data_under_a_prewrite` |
+| `register_after_ts`, `begun_unbounded` | `model_findings::a_gc_watermark_taken_while_a_transaction_begins_stays_below_it`, `shuttle_commit::a_watermark_stays_below_a_transaction_that_begins_beside_it` |
+| `walk_only` | `shuttle_commit::a_watermark_stays_below_a_transaction_that_begins_beside_it` |
+| `issued_not_raised` | `commit_panics::a_begin_whose_oracle_panics_leaves_no_entry`, `shuttle_commit::a_watermark_stays_below_a_transaction_that_begins_beside_it` |
+| `begin_keeps_entry` | `commit_panics::a_begin_whose_oracle_panics_leaves_no_entry` |
+| `unregister_never` | `percolator::a_writer_nobody_registered_is_not_looked_for`, `safe_read_watermark::external_apply_pins_below_inflight_writer` |
+| `oracle_load_store` | `shuttle_commit::timestamps_are_unique_and_grow`, `shuttle_commit::transactions_take_their_timestamps_in_order` |
+| `prewrite_failure_keeps_writer` | `safe_read_watermark::commit_failure_unregisters_defensively` |
+| `drop_keeps_writer` | `commit_order::a_dropped_transaction_ends_its_writer` |
+| `rollback_as_conflict`, `check_above_start_only` | `model_findings::a_write_over_a_rollback_record_at_or_after_its_start_says_so` |
+
+`own_lock_refused` is two changes at once, and each of them alone changes no answer
+(`own_lock_test_dropped`, `own_stamp_not_strict`): a validation passes its own lock by the test for
+it, and without that test by its own stamp, which is its `commit_ts` and not below it. Every test
+of `commit_order.rs` and `commit_panics.rs` and the program `own` pass with either.
+`spin_unbounded`, a pacing that never reaches its cap, is not in the table: with it
+`safe_read_watermark::ttas_bounded_returns_promptly_under_persistent_writer` does not end, and was
+stopped after 240 seconds. The thread property was given ten of the wrong rules, five runs each:
+eight failed its first run (`lock_not_looked_at`, `undecided_passed_over`, `skip_newer_commit`,
+`check_before_lock`, `read_ignores_lock`, `lock_get_then_insert`, `validate_after_primary`,
+`gc_keeps_latest_data`), and `stamp_after_ts` and `walk_only` none: their windows are a few
+instructions wide, and the written schedule and the shuttle test of the table are what catch
+them.
 
 ## The version store: what is transcribed
 
@@ -502,42 +752,70 @@ keeps.
 
 ### `Mvcc.tla`
 
+One row a label. `Txn` and `ActiveTxnRegistry` each have a `stamp_of`: the transaction's hands the
+registry's one the timestamp to take. There is no `RB3`: a refused commit wrote its Rollback record
+there before 0.2.7.
+
 | label | function | code | step |
 |---|---|---|---|
-| `BG0` | `begin_with_isolation`, `ActiveTxnRegistry::register` | `percolator.rs:424-425`, `:34-36` | the registry's insert under `issued` |
-| `BG1` | `begin_with_isolation`, `take_timestamp`, `get_timestamp` | `percolator.rs:426`, `:12-16`, `timestamp_oracle.rs:41-44` | `start_ts`, the counter's fetch-add, `issued`'s fetch-max |
+| `BG0` | `begin_with_isolation`, `ActiveTxnRegistry::enter` | `percolator.rs` | the registry's insert of the word, its bound `issued` |
+| `BG1` | `begin_with_isolation`, `take_timestamp`, `get_timestamp` | `percolator.rs`, `timestamp_oracle.rs` | `start_ts`, the counter's fetch-add, `issued`'s fetch-max |
 | `BG1b` | (`oracle_load_store`) | | the store of the value loaded |
-| `BG2` | `ActiveTxnRegistry::register` | `percolator.rs:427`, `:34-36` | the entry's value replaced by `start_ts` |
-| `OP` | `write`, `delete`, `read` | `percolator.rs:603-623`, `:514-536` | the thread's own work: the buffer, a read of a buffered key, a Repeatable Read or Serializable `read_ts` |
-| `XR1`, `XR2` | `InflightWriteRegistry::register` (the embedder) | `percolator.rs:139-145` | the insert, then the epoch's fetch-add |
-| `RO` | `read`, `get_timestamp` | `percolator.rs:540` | ReadCommitted's `read_ts` |
-| `RL` | `read`, `get_lock`, `DefaultBackoff::backoff` | `percolator.rs:545-587`, `storage.rs:189-191`, `backoff.rs:39-53` | the lock loaded; look again, or give up: `Err(LockConflict)` |
-| `RW` | `read`, `read_committed`, `latest_commit` | `percolator.rs:593-599`, `storage.rs:235-240`, `versions.rs:464-474` | the latest Put or Delete at or before `read_ts` |
-| `RD` | `read_committed`, `value_of` | `storage.rs:241-246`, `versions.rs:385-388` | the value beside the record, or the data at the record's `start_ts`, or None |
-| `DR1`, `DR2` | `Drop`, `rollback` | `percolator.rs:870-877`, `:848` | the in-flight registry's removal (`rollback`), then the active one's |
-| `CM0` | `commit`, `commit_registered` | `percolator.rs:630-642` | `committed`, a read-only commit's return |
-| `PL`, `PL2` | `prewrite` pass 1, `put_lock` | `percolator.rs:741-750`, `storage.rs:193-209` | the lock's `insert_if_absent` |
-| `PF` | `prewrite` | `percolator.rs:744-746`, `:758-760`, `:765-767` | a lock taken released, in the order taken |
-| `RBP` | `commit`, `rollback` | `percolator.rs:651-654`, `:848` | the in-flight registry's removal after a failed prewrite |
-| `PC` | `prewrite` pass 2, `get_latest_write` | `percolator.rs:753-774`, `storage.rs:221-226` | the latest record against `start_ts` |
-| `PD` | `prewrite` pass 3, `put_data` | `percolator.rs:777-781`, `storage.rs:251-254` | the data at `start_ts` |
-| `SL` | `commit` | `percolator.rs:658-662` | `ssi_commit_lock` taken |
-| `SV` | `commit`, `get_latest_commit` | `percolator.rs:665-681`, `storage.rs:228-233` | a read-set key's latest commit |
-| `CT` | `commit`, `take_timestamp` | `percolator.rs:688` | `commit_ts`, `issued`'s fetch-max |
-| `CP1` | `commit_primary`, `get_lock` | `percolator.rs:786-796` | the primary's lock, its own |
-| `CP2` | `commit_primary`, `put_write` | `percolator.rs:799-809`, `storage.rs:215-219` | the primary's record: the commit |
-| `CP3` | `commit_primary`, `delete_lock` | `percolator.rs:812`, `storage.rs:211-213` | the primary's lock deleted |
-| `CS1`, `CS2`, `CS3` | `commit_secondaries` | `percolator.rs:817-844` | a secondary's record, its lock loaded, deleted when its own |
-| `CE` | `commit` | `percolator.rs:703-707` | the removal outside external-apply mode, the guard dropped |
-| `UR`, `URX` | `commit` | `percolator.rs:632-635` | the active registry's removal, once the commit or its rollback is done |
-| `XA` | `mark_txn_applied` (the embedder) | `percolator.rs:327-329`, `:148-150` | the in-flight registry's removal after the apply |
-| `RB0` | `commit`, `rollback` | `percolator.rs:693`, `:848` | the in-flight registry's removal |
-| `RB1`-`RB4` | `rollback`, `get_lock`, `delete_lock`, `delete_data`, `put_write` | `percolator.rs:849-866`, `storage.rs:260-262` | the lock loaded; then the lock, the data, the Rollback record |
-| `HZ0` | `safe_read_ts` (the embedder's `oracle_now`) | `percolator.rs:347-361` | `oracle_now` from the oracle |
-| `HZ1`-`HZ3` | `min_ts` | `percolator.rs:160-172` | the epoch loaded; the walk's start and end |
-| `HZ4` | `min_ts`, `safe_read_ts` | `percolator.rs:173-183`, `:361-381` | the epoch again, the merge; the answer, or a spin |
-| `GC0`, `GC1` | `gc_watermark`, `min_active_ts` | `percolator.rs:393-398`, `:50-60` | `issued` loaded, the walk's start and end, the least of the two |
-| `GC2`, `GC3` | `gc_writes`, `gc_data` of the storage and of the chain | `storage.rs:267-278`, `versions.rs:570-648` | one key's collection, a step each here; their own steps are `Versions.tla`'s |
+| `BG2` | `begin_with_isolation` | `percolator.rs` | `start_ts` in the word's `begun`, in place of the bound |
+| `OP` | `write`, `delete`, `read` | `percolator.rs` | the thread's own work: the buffer, a read of a buffered key, a Repeatable Read or Serializable `read_ts` |
+| `XR1` | `InflightWriteRegistry::register` (the embedder) | `percolator.rs` | the registry's insert |
+| `XR2` | the same | `percolator.rs` | the epoch's fetch-add |
+| `RO` | `read`, `take_timestamp` | `percolator.rs` | ReadCommitted's `read_ts` |
+| `RL` | `read`, `lock_below`, `get_lock` | `percolator.rs`, `storage.rs` | the key's lock loaded, at the read's start and after each wait |
+| `RH` | `wait_for`, `stamp_of`, `DefaultBackoff::backoff` | `percolator.rs`, `backoff.rs` | the word of the lock's holder: read on, settle it, look again, or give up: `Err(LockConflict)` |
+| `RW` | `read_committed`, `Chain::latest_commit` | `storage.rs`, `versions.rs` | the latest Put or Delete at or before `read_ts` |
+| `RD` | `read_committed`, `Chain::value_of` | `storage.rs`, `versions.rs` | the value beside the record, or the data at the record's `start_ts`, or None |
+| `DR2` | `Drop for Txn` | `percolator.rs` | a transaction whose commit never ran: the in-flight registry's removal |
+| `DR1` | `Drop for Txn` | `percolator.rs` | then the active registry's |
+| `CM0` | `commit`, `commit_registered` | `percolator.rs`, `percolator/commit.rs` | the return of a commit without writes |
+| `PL` | `prewrite` pass 1, `put_lock` | `percolator/commit.rs`, `storage.rs` | the lock's `insert_if_absent` |
+| `PL2` | (`lock_get_then_insert`) | | the insert, after a get that found no other lock |
+| `PC` | `prewrite` pass 2, `get_latest_write` | `percolator/commit.rs`, `storage.rs` | the latest record against `start_ts` |
+| `PD` | `prewrite` pass 3, `put_data` | `percolator/commit.rs`, `storage.rs` | the data at `start_ts` |
+| `PF` | `prewrite`, `unlock` | `percolator/commit.rs` | a lock taken released, in the order taken |
+| `RBP` | `commit_registered` | `percolator/commit.rs` | the in-flight registry's removal after a failed prewrite |
+| `ST` | `commit_registered` | `percolator/commit.rs` | STAMPING in the word |
+| `CT` | `commit_registered`, `TxnWord::settle`, `take_timestamp` | `percolator/commit.rs`, `percolator.rs` | a timestamp for its own word, `issued`'s fetch-max |
+| `SW` | `TxnWord::settle` | `percolator.rs` | the word's compare-exchange from STAMPING to it |
+| `SK` | `validate`, `validate_key`, `get_lock` | `percolator/commit.rs`, `storage.rs` | the lock of a key of the read set |
+| `SH` | `validate_key`, `stamp_of` | `percolator/commit.rs`, `percolator.rs` | the word of the lock's holder |
+| `GT` | `ActiveTxnRegistry::stamp_of`, `TxnWord::settle`, `take_timestamp` | `percolator.rs` | `CT` for the holder, by a validation or a read |
+| `GW` | `TxnWord::settle` | `percolator.rs` | `SW` for the holder |
+| `SG` | `validate_key`, `holds` | `percolator/commit.rs` | the lock again, its holder without a word |
+| `SR` | `validate_key`, `get_latest_commit` | `percolator/commit.rs`, `storage.rs` | the key's latest commit, and the latest at or below `commit_ts` |
+| `CP1` | `commit_primary`, `get_lock` | `percolator/commit.rs`, `storage.rs` | the primary's lock, its own |
+| `CP2` | `commit_primary`, `put_write` | `percolator/commit.rs`, `storage.rs` | the primary's record: the commit |
+| `CP3` | `commit_primary`, `delete_lock` | `percolator/commit.rs`, `storage.rs` | the primary's lock deleted |
+| `CS1` | `commit_secondaries`, `put_write` | `percolator/commit.rs`, `storage.rs` | a secondary's record |
+| `CS2` | `commit_secondaries`, `holds` | `percolator/commit.rs` | its lock loaded |
+| `CS3` | `commit_secondaries`, `delete_lock` | `percolator/commit.rs`, `storage.rs` | its lock deleted when its own |
+| `CE` | `commit_registered`, `end_inflight` | `percolator/commit.rs` | the in-flight registry's removal outside external-apply mode |
+| `UR` | `commit` | `percolator.rs` | the active registry's removal, once the commit or its rollback is done |
+| `URX` | `commit` | `percolator.rs` | the same, of a commit whose writes the embedder applies next |
+| `XA` | `mark_txn_applied` (the embedder) | `percolator.rs` | the in-flight registry's removal after the apply |
+| `SA` | `refuse` | `percolator/commit.rs` | OPEN in the word |
+| `RB0` | `refuse` | `percolator/commit.rs` | the in-flight registry's removal |
+| `RB1` | `refuse`, `holds` | `percolator/commit.rs` | a buffered key's lock loaded |
+| `RB2` | `refuse`, `delete_data` | `percolator/commit.rs`, `storage.rs` | its data at `start_ts` deleted |
+| `RB4` | `refuse`, `delete_lock` | `percolator/commit.rs`, `storage.rs` | its lock deleted, last |
+| `PX` | `Drop for Txn`, `abandon`, `recorded` | `percolator.rs`, `percolator/commit.rs` | the primary's record decides what a panic left |
+| `FW1` | `abandon`, `holds` | `percolator/commit.rs` | a buffered key's lock loaded |
+| `FW2` | `abandon`, `recorded`, `put_write` | `percolator/commit.rs`, `storage.rs` | its record written unless it is there |
+| `FW3` | `abandon`, `delete_lock` | `percolator/commit.rs`, `storage.rs` | its lock deleted |
+| `HZ0` | `safe_read_ts` (the embedder's `oracle_now`) | `percolator.rs` | `oracle_now` from the oracle |
+| `HZ1` | `min_ts` | `percolator.rs` | the epoch loaded |
+| `HZ2` | `min_ts` | `percolator.rs` | the walk's start |
+| `HZ3` | `min_ts` | `percolator.rs` | the walk's end |
+| `HZ4` | `min_ts`, `safe_read_ts` | `percolator.rs` | the epoch again, the merge; the answer, or a spin |
+| `GC0` | `gc_watermark`, `min_active_ts` | `percolator.rs` | `issued` loaded, the walk's start |
+| `GC1` | `min_active_ts`, `gc_watermark` | `percolator.rs` | the walk's end, the least of the two |
+| `GC2` | `gc_writes` of the storage and of the chain | `storage.rs`, `versions.rs` | one key's records, a step here; its own steps are `Versions.tla`'s |
+| `GC3` | `gc_data` of the storage and of the chain | `storage.rs`, `versions.rs` | one key's data, a step here; its own steps are `Versions.tla`'s |
 
 ### `Versions.tla`
 
@@ -571,22 +849,24 @@ them.
 
 The run recorded in `tlc-run.txt` (as many workers as the machine has threads for a passing
 configuration, one for a violation, at low priority on a 16-thread machine shared with other
-work): 107 of 107 configurations match `EXPECTED.txt`, in 835 s of TLC time, 438 s for the 53
-of `Mvcc.tla` and 397 s for the 54 of `Versions.tla`.
+work): 153 of 153 configurations match `EXPECTED.txt`, in 1,873 s of TLC time, 1,475 s for the 99
+of `Mvcc.tla` and 398 s for the 54 of `Versions.tla`.
 
-Of `Mvcc.tla` the largest passing ones are `MV_ext` (7,127,582 distinct states, 84 s),
-`MV_ssi_rollback` (3,422,064, 26 s), `MV_ser` (2,691,886, 29 s), `MV_rw` (2,347,872, 25 s) and
-`MV_gc_rollback` (1,021,644, 8 s). The longest run that breaks a property is
-`MV_mut_ssi_latest_record` (3,280,327 distinct states, 98 s, on one worker): the trace of the
-masked validation needs four transactions.
+Of `Mvcc.tla` the largest passing ones are `MV_rw` (15,825,532 distinct states, 163 s), `MV_si`
+and `MV_inert_secondaries_first` (9,667,304 each, 102 s and 136 s), `MV_gc_validation` (9,474,266,
+81 s), `MV_ext` (8,060,154, 98 s) and `MV_gc_rollback` (6,763,216, 67 s). The longest run that
+breaks a property is `MV_mut_one_look_at_records` (7,216,204 distinct states, 294 s, on one
+worker): its trace needs two commits of one key, and a collection between the validation's look at
+the key's lock and its look at the records.
 
 Of `Versions.tla` the largest passing ones are `VS_replace_cut` (5,402,078 distinct states,
-50 s), `VS_jumps` (3,262,300, 39 s), `VS_data` (3,181,996, 37 s), `VS_order` (2,129,473, 34 s)
+57 s), `VS_jumps` (3,262,300, 39 s), `VS_data` (3,181,996, 36 s), `VS_order` (2,129,473, 32 s)
 and `VS_far` (1,665,054, 18 s). The longest run that breaks a property is
-`VS_mut_rollback_end_alone` (173,490 distinct states, 13 s); every other mutation and witness
+`VS_mut_rollback_end_alone` (173,490 distinct states, 15 s); every other mutation and witness
 of the store ends within 4 s.
 
-The traces of the five configurations that break a liveness property (`MV_mut_read_waits`,
-`MV_mut_secondary_keeps_lock`, `MV_mut_spin_unbounded`, `MV_mut_ssi_lock_kept`,
-`VS_mut_frozen_waited_for`) are not the same behaviour in every run: this run's differ from
-those of the run before it, and each breaks the property `EXPECTED.txt` names.
+The traces of the six configurations that break a liveness property are not the same behaviour in
+every run. Five of this run's (`MV_mut_read_waits`, `MV_mut_secondary_keeps_lock`,
+`MV_mut_undecided_waited_for`, `MV_mut_wait_any_lock`, `VS_mut_frozen_waited_for`) differ from an
+earlier run's, `MV_mut_spin_unbounded`'s does not, and each breaks the property `EXPECTED.txt`
+names. The other 94 traces are the same in both runs.

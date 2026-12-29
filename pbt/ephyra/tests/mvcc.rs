@@ -12,8 +12,8 @@
 //!   began (`MvccError::WriteConflict`: "another txn committed after our start_ts"), and for
 //!   `Serializable` when one committed a key it read (`MvccError::SerializationFailure`: "a
 //!   concurrent transaction modified a key we read"). Each error names a key for which that
-//!   is so. A commit with no such key succeeds, unless a transaction that began later and
-//!   failed left a rollback record on one of its keys (`MvccError::RollbackRecord`).
+//!   is so. A commit with no such key succeeds: a transaction that failed leaves nothing on
+//!   its keys.
 //! - Commit timestamps grow, and a transaction's is above its start.
 //! - A collection below `KovanMVCC::gc_watermark` changes no read: "no active transaction
 //!   reads below it, nor any that begins after".
@@ -103,9 +103,6 @@ struct World {
     clock: u64,
     /// The clock at each key's last commit.
     last_commit: [u64; KEYS],
-    /// The greatest `began` of a transaction that failed to commit a write of the key: it may
-    /// have left a rollback record there.
-    rolled_back: [u64; KEYS],
     last_commit_ts: u64,
 }
 
@@ -206,16 +203,11 @@ fn interleaved_transactions_follow_snapshot_isolation(
                         reads,
                         ..
                     } = open.remove(slot % open.len());
-                    // The keys whose state forbids, or may forbid, the commit.
+                    // The keys whose state forbids the commit.
                     let overwritten: BTreeSet<usize> = writes
                         .keys()
                         .copied()
                         .filter(|key| world.last_commit[*key] > began)
-                        .collect();
-                    let rolled_back: BTreeSet<usize> = writes
-                        .keys()
-                        .copied()
-                        .filter(|key| world.rolled_back[*key] > began)
                         .collect();
                     let stale: BTreeSet<usize> = reads
                         .iter()
@@ -260,9 +252,7 @@ fn interleaved_transactions_follow_snapshot_isolation(
                         }
                         Err(error) => {
                             assert!(
-                                !(overwritten.is_empty()
-                                    && rolled_back.is_empty()
-                                    && stale.is_empty()),
+                                !(overwritten.is_empty() && stale.is_empty()),
                                 "step {at}: a commit that nothing stood against failed: {error}"
                             );
                             match &error {
@@ -271,20 +261,12 @@ fn interleaved_transactions_follow_snapshot_isolation(
                                     "step {at}: {error}, but no one committed that key after the \
                                      transaction began"
                                 ),
-                                MvccError::RollbackRecord { key } => assert!(
-                                    rolled_back.contains(&key_named(key)),
-                                    "step {at}: {error}, but no later transaction failed on \
-                                     that key"
-                                ),
                                 MvccError::SerializationFailure { key, .. } => assert!(
                                     stale.contains(&key_named(key)),
                                     "step {at}: {error}, but no one committed that key after the \
                                      transaction began, or it never read it"
                                 ),
                                 other => panic!("step {at}: a commit failed with {other}"),
-                            }
-                            for key in writes.keys() {
-                                world.rolled_back[*key] = world.rolled_back[*key].max(began);
                             }
                         }
                     }

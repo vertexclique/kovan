@@ -12,12 +12,14 @@
 //!
 //! ## How it works
 //!
-//! The system uses a `LockTable` to manage active transactions and a `Storage` layer to persist versioned data.
+//! A `Storage` holds each key's lock and its versions. No call of the crate takes a blocking lock, and a
+//! commit waits for no other transaction.
 //!
 //! - **Writes**: Buffered locally and applied atomically at commit time using a 2-Phase Commit (2PC) protocol (Prewrite, Commit).
 //! - **Reads**: performed at a specific timestamp (snapshot), ignoring data committed after the start timestamp. A
-//!   read that meets another transaction's lock waits as the backoff strategy says, and answers
-//!   `Err(MvccError::LockConflict)` when it gives up.
+//!   read that meets the lock of a transaction that is committing at or below that timestamp waits as the
+//!   backoff strategy says, and answers `Err(MvccError::LockConflict)` when it gives up. Any other lock does
+//!   not hold it up.
 //! - **GC**: `Storage::gc_writes` and `Storage::gc_data` collect versions below `KovanMVCC::gc_watermark()`.
 //!
 //! ## Example

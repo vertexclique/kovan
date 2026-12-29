@@ -138,8 +138,8 @@ fn sequential_prewrite_conflict_one_fails_cleanly() {
     );
 }
 
-/// After rollback, a new transaction can write to the same keys.
-/// Rollback records should exist in CF_WRITE.
+/// After rollback, a new transaction can write to the same keys: a dropped transaction
+/// took no lock and leaves no record.
 #[test]
 fn test_rollback_allows_new_writes() {
     let db = KovanMVCC::new();
@@ -149,7 +149,7 @@ fn test_rollback_allows_new_writes() {
         let mut txn = db.begin();
         txn.write("rkey1", b"phantom".to_vec()).unwrap();
         txn.write("rkey2", b"phantom".to_vec()).unwrap();
-        // Dropped here -- rollback runs, writes Rollback records
+        // Dropped here: nothing of it reached the storage
     }
 
     // A new transaction should be able to write to the same keys

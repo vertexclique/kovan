@@ -113,11 +113,12 @@ Lean: install elan once (`proofs/lean/README.md` says how). The recipes run
 - `tla/stm/`: `kovan_stm` (loads and their validation, a repeat load too, the commit's locking,
   clock, validation and publication, hooks, drops and retires), 38 configurations: 12 that must
   pass and 26 that must fail.
-- `tla/mvcc/`: `kovan_mvcc`'s Percolator transactions (registration, reads that meet locks, the
-  three prewrite passes, SSI, commit, rollback, the in-flight registry and `safe_read_ts`, the GC
-  and its watermark), and the version store of `InMemoryStorage` (a key's chain of versions, its
-  walks and jumps, the puts, the collections' cuts and the retire), 107 configurations: 38 that
-  must pass and 69 that must fail.
+- `tla/mvcc/`: `kovan_mvcc`'s Percolator transactions (registration, each transaction's word,
+  reads that meet locks, the three prewrite passes, the validation's looks at lock, word and
+  records, commit, rollback, a panic inside a commit, the in-flight registry and `safe_read_ts`,
+  the GC and its watermark), and the version store of `InMemoryStorage` (a key's chain of
+  versions, its walks and jumps, the puts, the collections' cuts and the retire), 153
+  configurations: 53 that must pass and 100 that must fail.
 - `tla/channel/`: `kovan_channel` (both flavors' list and counts, the wait lists and their
   cancel, the signals and the `AtomicWaker`, every wait, the bounded sends and the receiver count,
   the disconnect and the last receiver's drain, `select!`, the rendezvous and its wake by ticket,
@@ -179,8 +180,10 @@ Lean: install elan once (`proofs/lean/README.md` says how). The recipes run
   against any capacity, the sender and receiver counts (exactly one last drop), and the signal's
   word (of a notifier's `try_notify` and the owner's `cancel`, the first wins, every later loses).
 - `lean/Kovan/Mvcc.lean`: the MVCC store's oracle (unique and increasing for `2^64 - 1` calls),
-  `DefaultBackoff`'s schedule, `safe_read_ts`'s pin, and the version chains: prewrite's and the
-  SSI validation's checks exact, and both GC passes keep every read at or above the watermark.
+  `DefaultBackoff`'s schedule, `safe_read_ts`'s pin, and the version chains: prewrite's check
+  exact, the SSI validation's two looks missing no commit whatever is committed and collected
+  beside them and refusing no other key but one whose every commit is above `commit_ts`, and both
+  GC passes keeping every read at or above the watermark.
 - `lean/Kovan/Stm.lean`: the STM's lock word (the lock in bit 0, the version in the rest, packed
   and unpacked exactly by the code's masks), the clock (even, growing, no wrap before `2^63`
   commit attempts), a load's retry as a later commit, and the rank renaming the TLA+ model uses.

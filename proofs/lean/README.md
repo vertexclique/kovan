@@ -469,21 +469,26 @@ sender count of both flavors.
 | `wins_from_set`, `one_winner`, `cancel_lost` | the signal's word: once it left waiting no `try_notify` or `cancel` wins; from a fresh signal the first wins and every later loses; a cancel that lost found it woken |
 
 `Kovan/Mvcc.lean`, a model of `kovan-mvcc/src/timestamp_oracle.rs` (`get_timestamp`),
-`backoff.rs` (`DefaultBackoff`), `percolator.rs` (`safe_read_ts`, prewrite's pass 2, the SSI
-validation) and `storage.rs` with `versions.rs` (what a version chain answers, `gc_writes`,
-`gc_data`; the chain's steps under every interleaving are `proofs/tla/mvcc/Versions.tla`).
+`backoff.rs` (`DefaultBackoff`), `percolator.rs` (`safe_read_ts`), `percolator/commit.rs`
+(prewrite's pass 2, the validation's looks at the records of a key that was read) and `storage.rs`
+with `versions.rs` (what a version chain answers, `gc_writes`, `gc_data`; the chain's steps under
+every interleaving are `proofs/tla/mvcc/Versions.tla`).
 
 | theorem | what it says |
 |---------|--------------|
 | `answer_eq`, `answer_increasing`, `answer_overflows`, `answer_repeats`, `years_to_wrap` | the oracle answers `c + k + 1`, increasing until the counter wraps after `2^64 - 1 - c` calls, 584 years at one a nanosecond |
 | `gives_up_at_ninth_look`, `sleep_before_giving_up`, `shifts_fit` | `DefaultBackoff` gives up at the ninth look, after 3.1 ms of sleep, and its shifts fit |
 | `turn_le_now`, `turn_below_writers`, `turn_at_cap`, `pauses_le`, `merge_le` | `safe_read_ts` answers at most `oracle_now` and below every registered writer's `commit_ts`, answers by its cap, and `min_ts`'s merge keeps the least value |
-| `latest_some`, `latest_none`, `latest_ge`, `latest_congr` | the search from the top of a version chain |
+| `latest_some`, `latest_none`, `latest_ge`, `latest_congr`, `latest_ext` | the search from the top of a version chain |
 | `prewriteRejects_iff` | prewrite's check on the latest record rejects exactly when some record lies at or after `start_ts` |
-| `isCommit_isSome`, `ssiFails_exact` | the SSI validation on the latest commit fails a key exactly when it was committed after `start_ts` |
+| `isCommit_isSome`, `committedBetween_iff`, `ssiConflict_iff`, `ssiFails_iff`, `ssiFails_exact` | the validation refuses a key that was read exactly when it was committed after `start_ts` and at or before `commit_ts`, or when it has commits and every one is above `commit_ts`; and which commit it names |
+| `ssi_refuses_new_key` | the second case with nothing collected: a key committed for the first time after `commit_ts` is refused, though that is no conflict |
 | `ssiFailsRecord_exact`, `ssi_masked` | the rule before the fix, on the latest record, was exact only without a Rollback record above, and a concrete key it passed |
 | `gcWrites_keeps_reads`, `gcWrites_keeps_prewrite`, `gcWrites_loses_under_rollback` | `gc_writes` changes no read and no prewrite check at or above the watermark; the old rule lost a commit under a Rollback record |
 | `gcData_keeps_reads`, `gcData_loses_under_prewrite` | `gc_data` keeps every read's data at or above the watermark; the old rule lost it under a prewrite |
+| `gcWrites_look`, `ssiFails_gcWrites` | after a collection at any watermark the validation refuses every key it refused before, and besides them exactly those with a commit above `commit_ts` and at or below the watermark |
+| `ssiFails_putWrite`, `ssi_looks_sound`, `ssi_none_under` | the validation's two looks miss no conflict, whatever is committed and collected before them and between them, and a concrete key whose conflict a collection took |
+| `later_look`, `ssi_looks_exact` | beside collections at or below `commit_ts` and commits above it, the two looks refuse a key with a commit at or below `commit_ts` exactly when there is a conflict |
 
 `Kovan/Stm.lean`, a model of `kovan-stm/src/var.rs` (the lock word), `transaction.rs` (locking,
 unlocking, the version checks) and `lib.rs` (the clock).

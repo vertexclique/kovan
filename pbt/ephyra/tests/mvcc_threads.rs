@@ -1,12 +1,24 @@
-//! Transfers between keys of `KovanMVCC` on several threads.
+//! Transactions of `KovanMVCC` on several threads.
 //!
 //! What is checked, and where kovan-mvcc says so:
 //!
 //! - On several threads, transfers that are tried again until they commit move exactly what
 //!   they say at every isolation level, and a snapshot of all accounts holds their whole
 //!   total.
+//! - Whatever transactions several threads run, beside a thread that collects below
+//!   `KovanMVCC::gc_watermark`, what they report has a serial order: every read answered
+//!   its snapshot ("Entire transaction uses one snapshot"), two writers of a key did not
+//!   overlap (`MvccError::WriteConflict`), and nobody committed a key a `Serializable`
+//!   transaction read between its two timestamps (`MvccError::SerializationFailure`). The
+//!   check is `serial` of `kovan-mvcc/tests/support/serial.rs`, the one the crate's own
+//!   schedules use.
+
+/// The check of a history, shared with kovan-mvcc's tests.
+#[path = "../../../kovan-mvcc/tests/support/serial.rs"]
+mod history;
 
 use ephyra::prelude::*;
+use history::Did;
 use kovan_mvcc::{IsolationLevel, KovanMVCC, MvccError, Txn};
 use kovan_pbt_ephyra::{DEADLINE, serial, together};
 use std::thread;
@@ -156,4 +168,142 @@ fn transfers_on_several_threads_move_what_they_say_at_every_isolation_level(
         }
     };
     assert_eq!(last, expected, "the accounts after every transfer");
+}
+
+/// One step of a transaction.
+#[derive(Debug, Clone, Copy, Arbitrary)]
+enum Op {
+    Read(Key),
+    Write(Key),
+}
+
+/// One transaction: its steps, then its commit.
+#[derive(Debug, Clone, Arbitrary)]
+struct Program {
+    level: Level,
+    #[ephyra(gen = gens::vec(any::<Op>()).len(0..=5))]
+    ops: Vec<Op>,
+    /// Run once more, as a new transaction, when it did not commit.
+    again: bool,
+}
+
+/// A value names its writer: the writer's `start_ts`.
+fn writer_of(value: &[u8]) -> u64 {
+    u64::from_le_bytes(value.try_into().expect("a value names no writer"))
+}
+
+/// Runs the program as one transaction and says what it did. A read that gave up on a lock
+/// ends it there, with nothing committed.
+fn attempt(db: &KovanMVCC, program: &Program) -> Did {
+    let mut txn = db.begin_with_isolation(program.level.isolation());
+    let mut did = Did {
+        level: program.level.isolation(),
+        start_ts: txn.start_ts(),
+        commit_ts: None,
+        reads: Vec::new(),
+        writes: Vec::new(),
+    };
+    for op in &program.ops {
+        match *op {
+            Op::Read(Key(key)) => {
+                let key = key_bytes(key).to_vec();
+                // A read of its own write answers its buffer, and says nothing of others.
+                if did.writes.contains(&key) {
+                    continue;
+                }
+                match txn.read(&key) {
+                    Ok(value) => did.reads.push((key, value.as_deref().map(writer_of))),
+                    Err(MvccError::LockConflict { .. }) => return did,
+                    Err(error) => panic!("a read failed with {error}"),
+                }
+            }
+            Op::Write(Key(key)) => {
+                let key = key_bytes(key).to_vec();
+                txn.write(&key, did.start_ts.to_le_bytes().to_vec())
+                    .expect("a write is buffered");
+                if !did.writes.contains(&key) {
+                    did.writes.push(key);
+                }
+            }
+        }
+    }
+    match txn.commit() {
+        Ok(commit_ts) => did.commit_ts = Some(commit_ts),
+        Err(
+            MvccError::WriteConflict { .. }
+            | MvccError::SerializationFailure { .. }
+            | MvccError::LockConflict { .. },
+        ) => {}
+        Err(error) => panic!("a commit failed with {error}"),
+    }
+    did
+}
+
+/// One thread's work.
+enum Runs {
+    Programs(Vec<Program>),
+    Collections(usize),
+}
+
+#[ephyra::test(config = kovan_pbt_ephyra::config(), tests = 500)]
+fn histories_on_several_threads_have_a_serial_order(
+    #[ephyra(gen = gens::vec(gens::vec(any::<Program>()).len(0..=12)).len(2..=4))] threads: Vec<
+        Vec<Program>,
+    >,
+    #[ephyra(gen = gens::int(0usize..=20))] collections: usize,
+) {
+    let _serial = serial();
+    let db = KovanMVCC::new();
+    let seed = Program {
+        level: Level::RepeatableRead,
+        ops: (0..KEYS).map(|key| Op::Write(Key(key))).collect(),
+        again: false,
+    };
+    let seeded = attempt(&db, &seed);
+    assert!(seeded.commit_ts.is_some(), "the first commit failed");
+
+    let work: Vec<Runs> = threads
+        .into_iter()
+        .map(Runs::Programs)
+        .chain([Runs::Collections(collections)])
+        .collect();
+    let did: Vec<Vec<Did>> = together(work, |_, work| match work {
+        Runs::Programs(programs) => {
+            let mut did = Vec::new();
+            for program in &programs {
+                let first = attempt(&db, program);
+                let failed = first.commit_ts.is_none();
+                did.push(first);
+                if failed && program.again {
+                    thread::yield_now();
+                    did.push(attempt(&db, program));
+                }
+            }
+            did
+        }
+        Runs::Collections(collections) => {
+            for _ in 0..collections {
+                let watermark = db.gc_watermark();
+                for key in 0..KEYS {
+                    db.storage().gc_writes(&key_bytes(key), watermark);
+                    db.storage().gc_data(&key_bytes(key), watermark);
+                }
+                thread::yield_now();
+            }
+            Vec::new()
+        }
+    });
+
+    let all: Vec<Did> = [seeded]
+        .into_iter()
+        .chain(did.into_iter().flatten())
+        .collect();
+    if let Err(broken) = history::serial(&all) {
+        panic!("{broken}\n{all:#?}");
+    }
+    assert!(db.active_txns().is_empty(), "a transaction is left active");
+    assert!(
+        db.inflight_writes().is_empty(),
+        "a writer is left registered"
+    );
 }

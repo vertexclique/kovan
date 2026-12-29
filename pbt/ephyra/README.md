@@ -83,7 +83,7 @@ test file.
 | `tests/stm.rs` | a plain array | Reads, stores, commits, user errors and retries of transactions run one after another, with their commit and rollback hooks |
 | `tests/stm_threads.rs` | a plain array | Transfers on several threads with a reader of every account |
 | `tests/mvcc.rs` | a model of snapshot isolation; two sorted maps a key | Interleaved transactions at the three isolation levels: reads, atomic commits, write conflicts, serialization failures, commit timestamps, garbage collection below the watermark. `InMemoryStorage` by itself, called in any order with any timestamps: every read, both collections' counts and the listed keys |
-| `tests/mvcc_threads.rs` | the balances the transfers leave | Transfers on several threads tried again until they commit, at every isolation level |
+| `tests/mvcc_threads.rs` | the balances the transfers leave; the serial-order check of `kovan-mvcc/tests/support/serial.rs` | Transfers on several threads tried again until they commit, at every isolation level; any transactions on several threads beside collections at the watermark: snapshot reads, no two overlapping writers of a key, no commit of a key a `Serializable` transaction read between its two timestamps |
 
 Every file but `disruptor.rs` and the two of mvcc also counts its values: each one handed to a
 structure is dropped exactly once and never read after its drop

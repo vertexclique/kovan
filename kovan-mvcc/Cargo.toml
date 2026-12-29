@@ -32,7 +32,6 @@ shuttle = ["kovan/shuttle", "kovan-map/shuttle", "dep:shuttle"]
 uuid = { version = "1.18", features = ["v4"] }
 kovan = { workspace = true, features = ["std"] }
 kovan-map = { workspace = true, features = ["std"] }
-parking_lot = "0.12"
 shuttle = { version = "0.9.1", optional = true }
 
 # `uuid`'s v4 generator has no randomness source on wasm32-unknown-unknown and

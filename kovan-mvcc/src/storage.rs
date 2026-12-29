@@ -40,7 +40,8 @@ pub trait Storage: Send + Sync {
     fn get_latest_write(&self, key: &[u8], ts: u64) -> Option<(u64, WriteInfo)>;
     /// Get the latest Put or Delete write for a key with commit_ts <= ts, skipping Rollbacks
     fn get_latest_commit(&self, key: &[u8], ts: u64) -> Option<(u64, WriteInfo)>;
-    /// Record a write (commit)
+    /// Record a write (commit). A record put at a `commit_ts` that is there already hides
+    /// the older one until a collection takes it.
     fn put_write(&self, key: &[u8], commit_ts: u64, info: WriteInfo);
 
     /// The value the latest commit at or below `ts` left at the key: `None` where there is

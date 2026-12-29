@@ -322,6 +322,35 @@ Every crate goes to 0.2.7.
   variable's version does not say whose it is. There is one clock for the process now, and no
   signature changes. The commits of different engines now move one shared word. Present in
   0.2.6. Tests: `kovan-stm/tests/engines.rs`.
+- kovan-mvcc: a Serializable transaction could commit over a stale read. Its validation
+  looked at the records of each key it read and not at the key's lock, so it missed a writer
+  that had its `commit_ts` and had not written its record yet: a writer of a weaker level,
+  which did not take the commit mutex, or one of another `KovanMVCC` over the same storage. The
+  validation looks at the lock first now, then at the holder's `commit_ts`, then at the
+  records, for writers of every level. Present in 0.2.6; found by the Specular check in
+  `autospec/kovan-mvcc` (D-3). Tests: `kovan-mvcc/tests/commit_order.rs`
+  (`a_writer_without_its_record_is_seen_by_its_lock`, `a_lock_of_another_database_refuses`),
+  `kovan-mvcc/tests/shuttle_commit.rs`, and the property
+  `histories_on_several_threads_have_a_serial_order` of `pbt/ephyra/tests/mvcc_threads.rs`.
+- kovan-mvcc: a panic of the program's storage or timestamp oracle inside `commit` left the
+  transaction's locks for good, with half of the commit readable and collection stopped below
+  it. The drop that follows such a panic now finishes the commit: with the primary key's record
+  written the other keys are committed too, without it every key is rolled back, and the
+  transaction leaves both registries either way. A storage that panics again inside that drop
+  no longer ends the process: the first panic reaches the caller. Present in 0.2.6; found by
+  the same check (D-1). Tests: `kovan-mvcc/tests/commit_panics.rs`.
+- kovan-mvcc: a panic of the oracle inside `begin` left the transaction registered, which held
+  `gc_watermark` back for good. The entry goes when the panic unwinds. Present in 0.2.6; found
+  by the same check (D-2). Test: `a_begin_whose_oracle_panics_leaves_no_entry`.
+- kovan-mvcc: a `commit` of a transaction that wrote nothing kept it in the in-flight write
+  registry of a program that registered it there. Every commit leaves the registry now, a
+  refused one too; with external apply a committed writer stays until `mark_txn_applied`, as
+  before. Present in 0.2.6; found by the same check (D-5). Test: `a_commit_ends_its_writer` of
+  `kovan-mvcc/tests/commit_order.rs`.
+- kovan-mvcc: the Rollback record a refused Serializable commit left under each key it wrote
+  was never collected while it was above the key's latest commit, and every read of the key
+  walked those records. A refused commit writes no record now and leaves nothing behind.
+  Present in 0.2.6; found by the same check (D-7). Test: `a_refused_commit_leaves_nothing`.
 
 ### Added
 
@@ -413,6 +442,36 @@ Every crate goes to 0.2.7.
 
 ### Changed behaviour
 
+- kovan-mvcc: a commit waits for no other transaction, and Serializable commits run side by
+  side (see "Changed"). What a caller can see of it:
+  - `Txn::read` is held up only by the lock of a transaction that is committing at or below
+    the read's timestamp. It waited for every lock of a transaction that began before it; a
+    lock whose holder has not started to commit, or commits above the read, is passed now, and
+    the read answers the committed value under it.
+  - A Serializable `commit` answers `SerializationFailure` at once when a key it read is
+    locked by a transaction that commits between its two timestamps; it waited for that
+    transaction and then looked at its record. When that transaction is refused in its turn,
+    the first was refused for a commit that never happened: both try again.
+    `conflicting_ts` can therefore be a `commit_ts` whose records are not there yet.
+  - A Serializable `commit` answers `LockConflict` for a key it only read when the key is
+    locked by a transaction its database does not know (another `KovanMVCC` over the same
+    storage, or a lock put there by hand). Such a writer went unseen ("Fixed").
+  - A Serializable `commit` is refused for a key it read whose every commit is above its own
+    `commit_ts`, with the latest as `conflicting_ts`: a collection may have taken a commit
+    under it. A key that had no commit and gets its first one while the transaction commits
+    looks the same and is refused the same, though it is no conflict. A commit made after the
+    transaction took its `commit_ts` is otherwise no longer a reason to refuse it.
+  - A refused commit writes no Rollback record, so `MvccError::RollbackRecord` and
+    `WriteKind::Rollback` answer only for records a storage still holds or was given through
+    `Storage::put_write`. Both stay in the API.
+  - A transaction that is dropped without a commit asks the storage nothing: it holds no
+    lock. A commit that fails while it takes its locks gives back those it took and looks at
+    no other key. A lock an embedder puts under a running transaction's ID by hand has to be
+    taken away by hand.
+  - A `commit_ts` can be one that another transaction asked the oracle for, and a timestamp a
+    thread took can go unused. `TimestampOracle::get_timestamp` documents what the crate
+    relied on already: no timestamp twice, and a thread that is answered one sees what other
+    threads did before they were answered a smaller one. The two oracles of the crate do.
 - kovan-mvcc: a version that `gc_writes`, `gc_data` or `delete_data` of `InMemoryStorage`
   removes is freed by kovan's reclamation, where it was freed before the call returned (but
   for a value a reader still held). It stays allocated, its value with it, until the thread
@@ -483,6 +542,21 @@ Every crate goes to 0.2.7.
   percent fewer. Put and collected, a version runs 11 percent fewer instructions than it
   did. Tests: `kovan-mvcc/tests/version_store.rs`, `store_memory.rs` and
   `shuttle_versions.rs`, `pbt/ephyra/tests/mvcc.rs`; model: `proofs/tla/mvcc/Versions.tla`.
+- kovan-mvcc: a commit takes no lock of the process. A Serializable commit ran its validation
+  and its writes under one mutex of the instance; now every transaction owns one atomic word,
+  which holds its `commit_ts` or says that it is asking for one, and a validation that meets
+  another transaction's lock reads that word, and gives the other a `commit_ts` above its own
+  when the other is asking at that moment. No commit waits for another: of two that conflict
+  one is refused. `parking_lot` is no longer a dependency, and five crates leave the lock
+  file. A transaction that writes one key runs 15,820 instructions where it ran 16,713, a
+  Serializable one that reads a key and writes another 23,750 where it ran 24,398, and a read
+  563 where it ran 566; page faults and bytes held are as they were (`tools/perf-ab/README.md`,
+  "The commit of `kovan-mvcc`"). In the crate's benchmark a commit of one key takes 1,131 ns
+  where it took 1,224 and a read beside a writer 447 ns where it took 828; the newest-version
+  read is 31.7 ns where it was 31.0 and the read ten versions back 39.7 where it was 38.2
+  (laptop, four rounds).
+  Tests: `kovan-mvcc/tests/commit_order.rs`, `commit_panics.rs`, `shuttle_commit.rs` and
+  `model_findings.rs`, `pbt/ephyra/tests/mvcc_threads.rs`; model: `proofs/tla/mvcc/Mvcc.tla`.
 - kovan-map: the docs of `HopscotchMap` state its limit of 32 keys of one full hash, which the
   crate did not mention: an insert of a 33rd doubles the table until memory runs out. They name
   the two ways around it, a hasher seeded at random and the chained `HashMap`. The code is as

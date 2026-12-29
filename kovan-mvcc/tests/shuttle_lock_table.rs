@@ -1,16 +1,12 @@
 //! Shuttle model-checked test for `LockTable::try_lock`'s documented
 //! contract: "Returns Ok(()) if successful, Err if key is already locked".
 //!
-//! # Why this crate, and why it's a small, self-contained addition
+//! # What else runs under shuttle
 //!
-//! `kovan-mvcc`'s only other concurrency-relevant primitive is
-//! `parking_lot::Mutex` (used in `percolator.rs`'s SSI commit lock), which
-//! would need a shuttle-aware `parking_lot` shim (a real OS mutex used
-//! inside a shuttle-scheduled task can genuinely deadlock the whole test
-//! process: the thread holding it can be "descheduled" indefinitely from
-//! shuttle's point of view while still holding the real lock) -- out of
-//! scope for a small addition. `LockTable` avoids that entirely: it has no
-//! atomics or locks of its own, and is built solely on `kovan_map::HashMap`.
+//! The version store (`tests/shuttle_versions.rs`) and whole commits
+//! (`tests/shuttle_commit.rs`): the crate takes no blocking lock, and every
+//! atomic of its own is shuttle's under the `shuttle` feature. `LockTable`
+//! has no atomics of its own and is built solely on `kovan_map::HashMap`.
 //!
 //! # What this catches
 //!
