@@ -7,10 +7,11 @@
 //! threads alone): `compare.py` takes them from the others.
 
 use std::hint::black_box;
+use std::sync::Arc;
 
 use kovan::Atom;
 use kovan_map::{HashMap, HopscotchMap};
-use kovan_mvcc::KovanMVCC;
+use kovan_mvcc::{InMemoryStorage, KovanMVCC, Storage, WriteInfo, WriteKind};
 use kovan_queue::array_queue::ArrayQueue;
 use kovan_queue::disruptor::{Disruptor, DisruptorBuilder};
 use kovan_queue::seg_queue::SegQueue;
@@ -23,8 +24,12 @@ const THREADS: usize = 64;
 const OPS: u64 = 1_000_000;
 /// Stores of `atom-store`, keys of the maps and transactions of `stm`.
 const WRITES: u64 = 100_000;
-/// Transactions of `mvcc`.
+/// Transactions of `mvcc` and of `mvcc-read`.
 const MVCC_TXNS: u64 = 10_000;
+/// Keys of `mvcc-fill` and `mvcc-collect`, and the versions under each; `mvcc-keys` puts as
+/// many versions, one under a key.
+const MVCC_KEYS: u64 = 100;
+const MVCC_VERSIONS: u64 = 1_000;
 /// Capacity of the bounded queue and channel.
 const CAPACITY: usize = 1024;
 /// Keys of a small map, and the small maps made one after the other.
@@ -159,14 +164,57 @@ fn stm() {
     assert_eq!(stm.atomically(|tx| tx.load(&var)), WRITES);
 }
 
-fn mvcc() {
-    let db = KovanMVCC::new();
+fn mvcc(db: &KovanMVCC) {
     for i in 0..MVCC_TXNS {
         let mut txn = db.begin();
         txn.write("key", black_box(i.to_le_bytes().to_vec()))
             .expect("the write was buffered");
         black_box(txn.commit().expect("no transaction is in the way"));
     }
+}
+
+/// The commits of `mvcc`, then one transaction reads the key's newest version `OPS` times:
+/// its count less that of `mvcc` is the reads'.
+fn mvcc_read() {
+    let db = KovanMVCC::new();
+    mvcc(&db);
+    let reader = db.begin();
+    for _ in 0..OPS {
+        black_box(
+            reader
+                .read(black_box("key"))
+                .expect("no commit holds the key"),
+        );
+    }
+}
+
+/// `versions` committed versions under each of `keys` keys, put by the storage's own calls;
+/// with `collect`, every key's versions but its newest are then collected. The count of
+/// `mvcc-collect` less that of `mvcc-fill` is the collection's. No workload pays for the drop
+/// of what is left.
+fn mvcc_store(keys: u64, versions: u64, collect: bool) {
+    let storage = InMemoryStorage::new();
+    let mut ts = 1;
+    for key in 0..keys {
+        let key = key.to_le_bytes();
+        for _ in 0..versions {
+            storage.put_data(&key, ts, Arc::new(ts.to_le_bytes().to_vec()));
+            let committed = WriteInfo {
+                start_ts: ts,
+                kind: WriteKind::Put,
+            };
+            storage.put_write(&key, ts + 1, committed);
+            ts += 2;
+        }
+    }
+    if collect {
+        for key in 0..keys {
+            let key = key.to_le_bytes();
+            black_box(storage.gc_writes(&key, ts));
+            black_box(storage.gc_data(&key, ts));
+        }
+    }
+    std::mem::forget(storage);
 }
 
 fn main() {
@@ -201,7 +249,11 @@ fn main() {
         "channel-unbounded" => channel_workload!(kovan_channel::unbounded::<u64>()),
         "channel-bounded" => channel_workload!(kovan_channel::bounded::<u64>(CAPACITY)),
         "stm" => stm(),
-        "mvcc" => mvcc(),
+        "mvcc" => mvcc(&KovanMVCC::new()),
+        "mvcc-read" => mvcc_read(),
+        "mvcc-fill" => mvcc_store(MVCC_KEYS, MVCC_VERSIONS, false),
+        "mvcc-collect" => mvcc_store(MVCC_KEYS, MVCC_VERSIONS, true),
+        "mvcc-keys" => mvcc_store(MVCC_KEYS * MVCC_VERSIONS, 1, false),
         other => {
             eprintln!("perf-ab: unknown workload {other:?}; the list is in run.sh");
             std::process::exit(2);

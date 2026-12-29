@@ -2,6 +2,11 @@
 //! highest count of allocated bytes during a run, less the count before the structure was
 //! made. The producer is never more than `WINDOW` values ahead, so what is counted beyond
 //! the structure and those values is what the reclamation has retired and not yet freed.
+//! `mvcc-collected` and `mvcc-collected-large` are the store of `kovan-mvcc` under eight
+//! writers, eight readers and one collector, with values of 100 bytes and of one mebibyte: a
+//! writer is never more than a window of commits ahead of what the collector has removed
+//! from its key, so what is counted beyond those versions and the values the sixteen
+//! transactions hold is what the collections removed and the store had not yet freed.
 //! Only API that kovan 0.2.6 already has, so the same source builds against every tree.
 //!
 //! `retained [workload ...]` prints `workload,peak_bytes,ops_per_second` for the workloads
@@ -12,9 +17,10 @@
 //! unless the machine is quiet.
 
 use std::alloc::{GlobalAlloc, Layout, System};
+use std::array;
 use std::hint::black_box;
 use std::process::Command;
-use std::sync::atomic::{AtomicIsize, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicIsize, AtomicU64, AtomicUsize, Ordering};
 use std::thread;
 use std::time::Instant;
 
@@ -34,6 +40,14 @@ const WINDOW: u64 = 64;
 /// (it grows past 48 values), so no table is retired and the rate is that of the inserts and
 /// removes alone. With `WINDOW` the table grows and shrinks as the two threads fall.
 const LEVEL: u64 = 32;
+/// Writers of `mvcc-collected` and of `mvcc-collected-large`, and as many readers.
+const PARTIES: usize = 8;
+/// Commits of each writer of `mvcc-collected`.
+const COLLECTED_TXNS: u64 = 20_000;
+/// Commits of each writer of `mvcc-collected-large`, and how many it may be ahead of the
+/// collector: few, since each holds a mebibyte.
+const LARGE_TXNS: u64 = 400;
+const LARGE_WINDOW: u64 = 4;
 /// Runs of each workload.
 const ROUNDS: usize = 5;
 /// The argument that makes a process run the one workload named after it.
@@ -52,6 +66,16 @@ const WORKLOADS: &[(&str, u64, fn())] = &[
     ("atom", OPS, atom),
     ("stm", OPS, stm),
     ("mvcc", MVCC_TXNS, mvcc),
+    (
+        "mvcc-collected",
+        PARTIES as u64 * COLLECTED_TXNS,
+        mvcc_collected,
+    ),
+    (
+        "mvcc-collected-large",
+        PARTIES as u64 * LARGE_TXNS,
+        mvcc_collected_large,
+    ),
 ];
 
 static LIVE: AtomicIsize = AtomicIsize::new(0);
@@ -237,6 +261,59 @@ fn mvcc() {
             let _ = black_box(db.begin().read("key"));
         },
     );
+}
+
+/// `PARTIES` writers, each committing `txns` values of `value` bytes to a key of its own,
+/// a reader beside each, and one collector that goes over the keys with the store's
+/// watermark until the writers are done. A writer waits while it is `window` commits ahead
+/// of the records the collector has removed from its key, so a key never holds more than
+/// `window` versions and the one a collection keeps.
+fn collected(txns: u64, window: u64, value: usize) {
+    let db = KovanMVCC::new();
+    let keys: [String; PARTIES] = array::from_fn(|writer| format!("key-{writer}"));
+    let removed: [AtomicU64; PARTIES] = array::from_fn(|_| AtomicU64::new(0));
+    let writing = AtomicUsize::new(PARTIES);
+    let (db, keys, removed, writing) = (&db, &keys, &removed, &writing);
+    thread::scope(|s| {
+        for writer in 0..PARTIES {
+            s.spawn(move || {
+                for i in 0..txns {
+                    while i - removed[writer].load(Ordering::Acquire) >= window {
+                        thread::yield_now();
+                    }
+                    let mut txn = db.begin();
+                    txn.write(&keys[writer], vec![i as u8; value])
+                        .expect("the write was buffered");
+                    txn.commit().expect("no other transaction writes this key");
+                }
+                writing.fetch_sub(1, Ordering::Release);
+            });
+            // A read that meets a commit's lock answers an error: counted as a read.
+            s.spawn(move || {
+                while writing.load(Ordering::Acquire) != 0 {
+                    let _ = black_box(db.begin().read(&keys[writer]));
+                }
+            });
+        }
+        s.spawn(move || {
+            while writing.load(Ordering::Acquire) != 0 {
+                let watermark = db.gc_watermark();
+                for (key, removed) in keys.iter().zip(removed) {
+                    let records = db.storage().gc_writes(key.as_bytes(), watermark);
+                    black_box(db.storage().gc_data(key.as_bytes(), watermark));
+                    removed.fetch_add(records as u64, Ordering::Release);
+                }
+            }
+        });
+    });
+}
+
+fn mvcc_collected() {
+    collected(COLLECTED_TXNS, WINDOW, 100);
+}
+
+fn mvcc_collected_large() {
+    collected(LARGE_TXNS, LARGE_WINDOW, 1 << 20);
 }
 
 fn main() {

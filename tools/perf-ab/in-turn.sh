@@ -34,7 +34,8 @@ events="cycles:u,instructions:u${EXTRA:+,$EXTRA}"
 workloads=${WORKLOADS:-"none idle-threads pin-first pin-loop atom-load atom-store threads map-chained
   map-hopscotch map-chained-fill map-hopscotch-fill map-chained-small map-hopscotch-small
   map-chained-small-get map-hopscotch-small-get queue-array queue-seg disruptor-publish
-  disruptor-publish-multi channel-unbounded channel-bounded stm mvcc"}
+  disruptor-publish-multi channel-unbounded channel-bounded stm mvcc mvcc-read
+  mvcc-fill mvcc-collect mvcc-keys"}
 [ -n "$wall" ] || command -v "$perf" >/dev/null ||
   { echo "perf is required: set PERF or put it on PATH, or set WALL=1" >&2; exit 1; }
 command -v setarch >/dev/null || { echo "setarch is required on PATH" >&2; exit 1; }

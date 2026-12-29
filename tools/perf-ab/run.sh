@@ -58,7 +58,8 @@ bin="$run_dir/perf-ab"
 workloads=${WORKLOADS:-"none idle-threads pin-first pin-loop atom-load atom-store threads map-chained
   map-hopscotch map-chained-fill map-hopscotch-fill map-chained-small map-hopscotch-small
   map-chained-small-get map-hopscotch-small-get queue-array queue-seg disruptor-publish
-  disruptor-publish-multi channel-unbounded channel-bounded stm mvcc"}
+  disruptor-publish-multi channel-unbounded channel-bounded stm mvcc mvcc-read
+  mvcc-fill mvcc-collect mvcc-keys"}
 groups=(
   "instructions:u,cycles:u,page-faults,minor-faults,major-faults"
   "dTLB-load-misses:u,dTLB-store-misses:u,iTLB-load-misses:u,L1-icache-load-misses:u,branch-misses:u"

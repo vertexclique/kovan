@@ -23,8 +23,13 @@ others; `threads` has `idle-threads` (the same threads, doing nothing) taken ins
 `disruptor-publish-multi` the same with the many-producer sequencer, on one thread.
 A map's workload is 100,000 inserts, 1,000,000 gets and 100,000 removes; `-fill` is the
 inserts alone, `-small` a map of 1,000 keys made, filled and dropped 1,000 times, and
-`-small-get` 1,000,000 gets on one such map. `WORKLOADS="none map-chained-fill"` runs a
-part of the list.
+`-small-get` 1,000,000 gets on one such map. `mvcc` is 10,000 transactions that each write
+one key and commit; `mvcc-read` is those and then 1,000,000 reads of the key's newest version
+by one transaction, so its count less that of `mvcc` is the reads'. `mvcc-fill` puts 1,000
+committed versions under each of 100 keys by the storage's own calls, and `mvcc-collect` then
+collects every key's versions but its newest: its count less that of `mvcc-fill` is the
+collection's. `mvcc-keys` puts the same 100,000 versions one under a key.
+`WORKLOADS="none map-chained-fill"` runs a part of the list.
 
 ## The trees in turn
 
@@ -63,6 +68,13 @@ structure was made, and the rate, each the highest of five runs. What is counted
 structure and its 64 values is what the reclamation had retired and not yet freed. The peak
 depends on how the two threads fall against each other, so compare several runs of each tree,
 not one number of each; the rate means something only on a quiet machine.
+
+`mvcc-collected` and `mvcc-collected-large` are the store of `kovan-mvcc` under eight writers
+with a key each, eight readers and one collector, with values of 100 bytes and of one
+mebibyte. A writer is never more than 64 commits (4, for the mebibyte) ahead of what the
+collector has removed from its key, so what is counted beyond those versions and the values
+the sixteen transactions hold is what the collections removed and the store had not yet
+freed. `retained mvcc-collected mvcc-collected-large` runs the two alone.
 
 On a machine with other work, count instead: `COUNT_ROUNDS=3 tools/perf-ab/retained.sh <label>
 <tree>` also runs each workload under `perf stat` and writes
@@ -297,7 +309,7 @@ Peak bytes over the twelve runs:
 | `map-hopscotch-level` | 58,752 to 59,136 | 58,752 to 59,136 | 58,752 to 59,136 |
 | `atom` | 52,640 to 58,256 | 52,744 to 56,696 | 52,952 to 58,048 |
 | `stm` | 52,960 to 53,480 | 52,960 to 53,480 | 53,080 to 53,912 |
-| `mvcc` | 2,684,486 to 2,686,744 | 2,684,486 to 2,687,800 | 2,684,486 to 2,686,880 |
+| `mvcc` | 2,684,486 to 2,686,744 | 2,684,486 to 2,687,800 | 2,684,486 to 2,686,880 (3,098,595 to 3,101,013 with the lock-free store, below) |
 
 No tree holds more than another beyond what one tree's own runs differ by. A workload's count
 starts in a new process, so it includes what kovan allocates at its first use.
@@ -331,3 +343,70 @@ is above 0.2.6 (`map-hopscotch-level`, `atom`, `seg-queue`) the two ranges overl
 the range of #54 lies below that of 0.2.6 for `channel-unbounded`, `map-hopscotch-level`, `stm`
 and `mvcc`, and the two overlap for the other five, whose rounds differ by 3 to 19 percent
 within one tree.
+
+### The store of `kovan-mvcc`
+
+The lock-free version store came into #54 after the numbers above. Its own workloads on four
+trees in turn, #54 before the store and with it, are `results/mvcc-store.csv` (`in-turn.sh`
+with `EXTRA=page-faults:u,dTLB-load-misses:u,branch-misses:u`, nine runs, the lowest of each;
+the AMD Ryzen 7 5800H, rustc 1.100.0, beside other work, so the instructions and the page
+faults are the tree's and the other three counts are the least that machine gave):
+
+| workload | counter | 0.2.6 | #53 | #54 before | #54 | #54 against before |
+|---|---|---:|---:|---:|---:|---:|
+| `mvcc` | instructions | 179,065,749 | 179,054,127 | 174,114,423 | 165,466,647 | -5.0% |
+| | cycles | 55,743,111 | 56,010,769 | 54,240,054 | 48,532,651 | -10.5% |
+| | page faults | 636 | 628 | 629 | 689 | +9.5% |
+| | data TLB misses | 1,631 | 1,659 | 1,774 | 1,681 | -5.2% |
+| | branch misses | 130,067 | 130,029 | 143,287 | 80,483 | -43.8% |
+| `mvcc-read` | instructions | 1,717,067,628 | 1,717,056,016 | 1,716,116,241 | 716,468,411 | -58.3% |
+| | cycles | 431,453,588 | 453,148,699 | 423,796,661 | 205,710,370 | -51.5% |
+| | page faults | 636 | 628 | 629 | 689 | +9.5% |
+| | data TLB misses | 1,733 | 1,686 | 1,814 | 1,722 | -5.1% |
+| | branch misses | 131,032 | 130,431 | 143,918 | 81,161 | -43.6% |
+| `mvcc-fill` | instructions | 143,558,140 | 143,546,522 | 141,577,232 | 108,764,428 | -23.2% |
+| | cycles | 49,384,723 | 48,801,828 | 48,693,922 | 29,339,028 | -39.7% |
+| | page faults | 4,331 | 4,323 | 4,323 | 4,912 | +13.6% |
+| | data TLB misses | 9,764 | 10,226 | 10,044 | 10,205 | +1.6% |
+| | branch misses | 485,836 | 484,243 | 478,791 | 85,151 | -82.2% |
+| `mvcc-collect` | instructions | 185,223,113 | 185,211,484 | 183,242,160 | 162,468,194 | -11.3% |
+| | cycles | 70,241,997 | 69,054,318 | 69,272,911 | 50,228,368 | -27.5% |
+| | page faults | 4,331 | 4,323 | 4,324 | 4,912 | +13.6% |
+| | data TLB misses | 12,581 | 14,149 | 13,422 | 14,922 | +11.2% |
+| | branch misses | 509,065 | 507,541 | 499,343 | 93,438 | -81.3% |
+| `mvcc-keys` | instructions | 595,952,749 | 595,940,937 | 601,100,788 | 356,817,216 | -40.6% |
+| | cycles | 409,366,839 | 415,496,587 | 430,294,231 | 170,492,235 | -60.4% |
+| | page faults | 39,031 | 39,023 | 39,023 | 18,056 | -53.7% |
+| | data TLB misses | 779,842 | 822,855 | 785,209 | 155,439 | -80.2% |
+| | branch misses | 915,906 | 915,923 | 914,692 | 620,568 | -32.2% |
+
+By one operation, before the store and with it: a read of a key's newest version runs 551
+instructions where it ran 1,542 (`mvcc-read` less `mvcc`), a transaction that writes one key
+16,547 where it ran 17,411, a version put by the storage's calls 1,088 where it ran 1,416,
+and a key with one version 3,568 where it ran 6,011. The collection is what the store costs:
+538 instructions for each version it removes where it ran 417 (`mvcc-collect` less
+`mvcc-fill`), in 209 cycles where it ran 206; the versions' whole life, put and collected, is
+162 million instructions where it was 183. A version takes 104 bytes where it took 83, and a
+key 282 with its one version where it took 796 (`kovan-mvcc/tests/store_memory.rs`), so the
+page faults are 14 percent more for keys of a thousand versions and 54 percent fewer for
+keys of one. `mvcc-keys` runs 0.9 percent more instructions on #54 before the store than on
+0.2.6; that row was not measured before the store took its place.
+
+Retained bytes of the store, five runs of each tree in turn on the same machine
+(`results/mvcc-store-retained.csv`):
+
+| workload | 0.2.6 | #53 | #54 before | #54 |
+|---|---:|---:|---:|---:|
+| `mvcc` | 2,686,096 to 2,687,800 | 2,685,542 to 2,687,800 | 2,686,533 to 2,687,808 | 3,100,717 to 3,101,013 |
+| `mvcc-collected` | 297,580 to 350,174 | 290,373 to 332,409 | 300,991 to 340,612 | 475,869 to 614,606 |
+| `mvcc-collected-large` | 42,067,136 to 42,082,664 | 42,063,322 to 42,075,416 | 42,058,493 to 42,078,725 | 129,097,150 to 132,220,858 |
+
+`mvcc` collects nothing: its 20,000 versions take 104 bytes each where they took 83. In the
+other two the earlier trees free a version inside the collection that removes it, and the
+store hands it to kovan, which frees it when the collecting thread has retired 64 and every
+thread that was in a critical section has left it. At its peak that is 0.1 to 0.3 MB of
+100-byte values, and 83 to 86 MiB of mebibyte values beside the 40 MiB the eight keys keep
+(the 63 versions that wait in the collector's batch, and about twenty handed over). With a
+collector that calls `kovan::flush()` after each pass that removed a record, five further
+runs peak at 67,221,050 to 73,543,403 bytes with the mebibyte values and at 540,142 to
+586,554 with the 100-byte ones (that collector is not in the tool).
