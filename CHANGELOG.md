@@ -368,6 +368,11 @@ Every crate goes to 0.2.7.
   turn `std` on. With `std` nothing changes. Tests: the crate's suite runs with
   `--no-default-features --features no-std`, and `a_pause_runs_the_wait_hook_once`,
   `a_backoff_runs_the_wait_hook_once` and `the_built_in_hasher_is_fold_hash_with_its_fixed_seed`.
+- kovan-mvcc: `Storage::read_committed(key, ts)`, what is committed under a key at a
+  timestamp in one call. It is a provided method (the latest commit, then its data), so a
+  storage written for 0.2.6 builds as it did; `InMemoryStorage` answers it with one lookup of
+  the key, and `Txn::read` calls it. A storage that answers a Rollback record as the latest
+  commit gets `MvccError::StorageError` from it, where `Txn::read` panicked.
 - kovan-map: `HopscotchMap::get_with(key, f)` and `HopscotchMap::try_for_each(f)` read a map's
   entries where they are. `get_with` answers what the closure makes of the key's value, and
   calls nothing for an absent key; `try_for_each` calls its closure on every entry `iter`
@@ -408,6 +413,16 @@ Every crate goes to 0.2.7.
 
 ### Changed behaviour
 
+- kovan-mvcc: a version that `gc_writes`, `gc_data` or `delete_data` of `InMemoryStorage`
+  removes is freed by kovan's reclamation, where it was freed before the call returned (but
+  for a value a reader still held). It stays allocated, its value with it, until the thread
+  that removed it has retired 64 nodes, calls `kovan::flush()` or exits, and until every
+  thread that was in a critical section then has left it. Under eight writers, eight readers
+  and a collector the store held at its peak 0.1 to 0.3 MB more than before with values of
+  100 bytes, and 83 to 86 MiB more with values of one mebibyte, where the versions it kept
+  were 40 MiB; with a `kovan::flush()` after each of the collector's passes that was 24 to 30
+  MiB (`tools/perf-ab/README.md`, "The store of `kovan-mvcc`"). A program that collects
+  large values and wants their memory back sooner calls `kovan::flush()` after it collects.
 - kovan-channel: the drop of a bounded channel's last receiver drops the values queued in it
   when a sender still holds the channel (see "Fixed"): their destructors run in that drop, on
   the thread that drops the receiver, where they ran in the last sender's drop. A destructor
@@ -449,6 +464,25 @@ Every crate goes to 0.2.7.
 
 ### Changed
 
+- kovan-mvcc: `InMemoryStorage` keeps a key's versions in one chain of nodes that no call
+  locks, where it kept two `BTreeMap`s behind two mutexes for each key. A committed Put is one
+  node, both its write record and its data; a read walks the records from the newest, with
+  jumps over older ones, and takes the value from the node it finds. No call of the storage
+  waits for another: one that loses a race repeats its own step. A read of a key's newest
+  version runs 551 instructions where it ran 1,542, a transaction that writes one key 16,547
+  where it ran 17,411, and a key with one version takes 282 bytes where it took 796
+  (`tools/perf-ab/README.md`, "The store of `kovan-mvcc`"). On an AMD Ryzen 7 5800H beside
+  other work (`kovan-mvcc/benches/mvcc.rs`, the trees in turn, medians of five rounds)
+  `Txn::read` of the newest version takes 31 ns with one version under the key and 32 with a
+  thousand, where it took 54 and 84; of a version 500 back in a thousand 55 ns (73); beside a
+  thread that commits the same key 0.79 µs (1.07); a commit of ten keys takes 4.3 µs (5.7).
+  The collection pays for it: `gc_writes` and `gc_data` run 538 instructions for each version
+  they remove where they ran 417, and take 46 µs for a key of a thousand versions where they
+  took 32 (2.05 µs and 1.80 for a key of ten). A version takes 104 bytes where it took 83, so
+  keys of a thousand versions take 14 percent more page faults, and keys of one version 54
+  percent fewer. Put and collected, a version runs 11 percent fewer instructions than it
+  did. Tests: `kovan-mvcc/tests/version_store.rs`, `store_memory.rs` and
+  `shuttle_versions.rs`, `pbt/ephyra/tests/mvcc.rs`; model: `proofs/tla/mvcc/Versions.tla`.
 - kovan-map: the docs of `HopscotchMap` state its limit of 32 keys of one full hash, which the
   crate did not mention: an insert of a 33rd doubles the table until memory runs out. They name
   the two ways around it, a hasher seeded at random and the chained `HashMap`. The code is as

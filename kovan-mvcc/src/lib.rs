@@ -43,7 +43,9 @@ pub mod error;
 mod lock_table;
 pub mod percolator;
 pub mod storage;
+mod sync;
 mod timestamp_oracle;
+mod versions;
 
 // Export KovanMVCC and Txn directly from percolator
 pub use crate::backoff::{BackoffAction, BackoffStrategy, DefaultBackoff};

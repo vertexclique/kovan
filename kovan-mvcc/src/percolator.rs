@@ -586,47 +586,17 @@ impl Txn {
                 }
             }
 
-            // 2. Find latest non-rollback write in CF_WRITE with commit_ts <= read_ts
-            if let Some((commit_ts, write_info)) = self.storage.get_latest_commit(key, read_ts) {
-                // Track in read_set for Serializable
-                if let Some(ref read_set) = self.read_set
-                    && !read_set.contains_key(key)
-                {
-                    read_set.insert(key.to_vec(), ());
-                }
-                match write_info.kind {
-                    WriteKind::Put => {
-                        // 3. Retrieve data from CF_DATA using start_ts from WriteInfo
-                        return match self.storage.get_data(key, write_info.start_ts) {
-                            Some(value) => Ok(Some(value.as_ref().clone())),
-                            // A commit names data the storage no longer has.
-                            None => Err(MvccError::StorageError(format!(
-                                "the data of key '{}' committed at {} is missing",
-                                crate::error::render_key(key),
-                                commit_ts
-                            ))),
-                        };
-                    }
-                    WriteKind::Delete => {
-                        return Ok(None); // Deleted
-                    }
-                    WriteKind::Rollback => {
-                        unreachable!("get_latest_commit should never return Rollback");
-                    }
-                }
+            // 2. The key is tracked for Serializable, on a miss too (phantom prevention).
+            // Only a key not already tracked needs to be owned. A transaction that reads
+            // the same key repeatedly - a loop over a row, a re-check after a branch -
+            // otherwise pays an allocation per read for an entry it already has.
+            if let Some(ref read_set) = self.read_set
+                && !read_set.contains_key(key)
+            {
+                read_set.insert(key.to_vec(), ());
             }
-
-            // Track in read_set for Serializable even on misses (phantom prevention)
-            if let Some(ref read_set) = self.read_set {
-                // Only a key not already tracked needs to be owned. A
-                // transaction that reads the same key repeatedly - a loop
-                // over a row, a re-check after a branch - otherwise pays
-                // an allocation per read for an entry it already has.
-                if !read_set.contains_key(key) {
-                    read_set.insert(key.to_vec(), ());
-                }
-            }
-            return Ok(None);
+            // 3. The value the latest commit at or below read_ts left there.
+            return self.storage.read_committed(key, read_ts);
         }
     }
 

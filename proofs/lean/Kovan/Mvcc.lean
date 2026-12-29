@@ -26,7 +26,7 @@ chains.
    answers below the `commit_ts` of every writer still registered. It spins at most `SPIN_CAP`
    times, each time at most 64 PAUSEs, and `min_ts`'s merge of unstable passes is the least value
    any of them saw.
-4. A key's records (`CF_WRITE`, a `BTreeMap` from `commit_ts`) are looked up from the top:
+4. A key's records (`CF_WRITE`, the key's chain sorted by `commit_ts`) are looked up from the top:
    `get_latest_write(key, ts)` is the greatest record at or below `ts`, `get_latest_commit` the
    greatest Put or Delete. Prewrite rejects a key when the greatest record of any kind is at or
    after its `start_ts`, which is exactly when some record is. The SSI validation fails a key when
@@ -46,11 +46,12 @@ chains.
 ## What the model leaves out
 
 Timestamps are numbers, and `u64` arithmetic is arithmetic modulo `2^64` where the code wraps. A
-version chain is a function from timestamps to entries: the code's `BTreeMap` holds finitely many,
-and `range(..=ts).next_back()` is the search from `ts` down. That a key's commits come in the
-order of their `start_ts` (a commit on a key starts after the one before it committed) is the
-protocol's, which the TLA+ model checks (`FirstCommitterWins`); here it is a hypothesis of the one
-theorem that needs it. Nothing here is about threads or memory ordering.
+version chain is a function from timestamps to entries: the code's chain holds finitely many,
+newest first, and its walk to the first record at or below `ts` is the search from `ts` down.
+That a key's commits come in the order of their `start_ts` (a commit on a key starts after the
+one before it committed) is the protocol's, which the TLA+ model checks (`FirstCommitterWins`);
+here it is a hypothesis of the one theorem that needs it. Nothing here is about threads or memory
+ordering: the chain's steps under every interleaving are `proofs/tla/mvcc/Versions.tla`.
 -/
 
 namespace Kovan.Mvcc
@@ -332,7 +333,7 @@ theorem latest_congr {p q : Nat → Bool} {k n : Nat} (hkn : k ≤ n) (hp : p k 
       simp only [hpn, Bool.false_eq_true, ↓reduceIte]
       exact ih hkn' (fun u hu hu' => hpq u hu (by omega))
 
-/-- A key's records, from `commit_ts` (the `BTreeMap` of `CF_WRITE`). -/
+/-- A key's records, from `commit_ts` (the chain of `CF_WRITE`). -/
 abbrev Writes := Nat → Option Rec
 
 /-- `get_latest_write(key, ts)`: the greatest record at or below `ts`, of any kind. -/

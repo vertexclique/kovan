@@ -115,7 +115,9 @@ Lean: install elan once (`proofs/lean/README.md` says how). The recipes run
   pass and 26 that must fail.
 - `tla/mvcc/`: `kovan_mvcc`'s Percolator transactions (registration, reads that meet locks, the
   three prewrite passes, SSI, commit, rollback, the in-flight registry and `safe_read_ts`, the GC
-  and its watermark), 53 configurations: 17 that must pass and 36 that must fail.
+  and its watermark), and the version store of `InMemoryStorage` (a key's chain of versions, its
+  walks and jumps, the puts, the collections' cuts and the retire), 107 configurations: 38 that
+  must pass and 69 that must fail.
 - `tla/channel/`: `kovan_channel` (both flavors' list and counts, the wait lists and their
   cancel, the signals and the `AtomicWaker`, every wait, the bounded sends and the receiver count,
   the disconnect and the last receiver's drain, `select!`, the rendezvous and its wake by ticket,

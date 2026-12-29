@@ -470,7 +470,8 @@ sender count of both flavors.
 
 `Kovan/Mvcc.lean`, a model of `kovan-mvcc/src/timestamp_oracle.rs` (`get_timestamp`),
 `backoff.rs` (`DefaultBackoff`), `percolator.rs` (`safe_read_ts`, prewrite's pass 2, the SSI
-validation) and `storage.rs` (the version chains, `gc_writes`, `gc_data`).
+validation) and `storage.rs` with `versions.rs` (what a version chain answers, `gc_writes`,
+`gc_data`; the chain's steps under every interleaving are `proofs/tla/mvcc/Versions.tla`).
 
 | theorem | what it says |
 |---------|--------------|

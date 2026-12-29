@@ -22,18 +22,18 @@ path = "src/lib.rs"
 # Takes the memory of the lock table's map nodes from kovan's magazine cache
 # (`kovan/recycle`): see kovan's crate docs.
 recycle = ["kovan-map/recycle"]
-# See `kovan`'s `shuttle` feature doc. `LockTable` has no atomics of its
-# own (it's built entirely on `kovan_map::HashMap`), so this crate needs no
-# type-swap plumbing of its own -- just the cascade so `HashMap`'s
-# `insert_if_absent` (the lock-acquire primitive `LockTable::try_lock`
-# calls) is shuttle-instrumented.
-shuttle = ["kovan-map/shuttle"]
+# See `kovan`'s `shuttle` feature doc. The atomics of a key's versions
+# (`src/sync.rs`) are shuttle's under this feature, and the cascade makes
+# kovan's and the maps' shuttle's too, so that a shuttle test schedules a
+# thread at each step of the version store and of `LockTable::try_lock`.
+shuttle = ["kovan/shuttle", "kovan-map/shuttle", "dep:shuttle"]
 
 [dependencies]
 uuid = { version = "1.18", features = ["v4"] }
 kovan = { workspace = true, features = ["std"] }
 kovan-map = { workspace = true, features = ["std"] }
 parking_lot = "0.12"
+shuttle = { version = "0.9.1", optional = true }
 
 # `uuid`'s v4 generator has no randomness source on wasm32-unknown-unknown and
 # fails with a compile_error! unless one is named explicitly. Without this the

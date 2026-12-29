@@ -17,9 +17,15 @@
 //! - Commit timestamps grow, and a transaction's is above its start.
 //! - A collection below `KovanMVCC::gc_watermark` changes no read: "no active transaction
 //!   reads below it, nor any that begins after".
+//! - `InMemoryStorage` by itself, called as the `Storage` trait allows and no transaction
+//!   does (any timestamps, equal ones too, in any order, collections at any watermark),
+//!   answers every read as two sorted maps of each key do: its records by `commit_ts`, its
+//!   data by `start_ts`.
 
 use ephyra::prelude::*;
-use kovan_mvcc::{IsolationLevel, KovanMVCC, MvccError, Txn};
+use kovan_mvcc::{
+    InMemoryStorage, IsolationLevel, KovanMVCC, MvccError, Storage, Txn, WriteInfo, WriteKind,
+};
 use kovan_pbt_ephyra::serial;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -331,4 +337,171 @@ fn interleaved_transactions_follow_snapshot_isolation(
             "key {key} after the last step"
         );
     }
+}
+
+/// A timestamp of the storage's calls: few, so that the calls meet at equal ones.
+#[derive(Debug, Clone, Copy, Arbitrary)]
+struct Ts(#[ephyra(gen = gens::int(0u64..=9))] u64);
+
+#[derive(Debug, Clone, Copy, Arbitrary)]
+enum Kind {
+    Put,
+    Delete,
+    Rollback,
+}
+
+impl Kind {
+    fn of(self) -> WriteKind {
+        match self {
+            Kind::Put => WriteKind::Put,
+            Kind::Delete => WriteKind::Delete,
+            Kind::Rollback => WriteKind::Rollback,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Arbitrary)]
+enum Call {
+    PutData(Key, Ts, u8),
+    DeleteData(Key, Ts),
+    /// A record at the first timestamp that names the second as its `start_ts`.
+    PutWrite(Key, Ts, Ts, Kind),
+    CollectWrites(Key, Ts),
+    CollectData(Key, Ts),
+}
+
+/// A key of the storage as two sorted maps: its records by `commit_ts`, its data by
+/// `start_ts`.
+#[derive(Default)]
+struct Sorted {
+    writes: BTreeMap<u64, (u64, WriteKind)>,
+    data: BTreeMap<u64, u8>,
+}
+
+impl Sorted {
+    fn write(&self, ts: u64) -> Option<(u64, u64, WriteKind)> {
+        let latest = self.writes.range(..=ts).next_back();
+        latest.map(|(commit_ts, (start_ts, kind))| (*commit_ts, *start_ts, *kind))
+    }
+
+    fn commit(&self, ts: u64) -> Option<(u64, u64, WriteKind)> {
+        self.writes
+            .range(..=ts)
+            .rev()
+            .find(|(_, (_, kind))| *kind != WriteKind::Rollback)
+            .map(|(commit_ts, (start_ts, kind))| (*commit_ts, *start_ts, *kind))
+    }
+
+    /// The value, none, or `Err` for a commit whose data is gone.
+    fn read(&self, ts: u64) -> Result<Option<u8>, ()> {
+        match self.commit(ts) {
+            Some((_, start_ts, WriteKind::Put)) => {
+                self.data.get(&start_ts).copied().map(Some).ok_or(())
+            }
+            _ => Ok(None),
+        }
+    }
+}
+
+fn named(answer: Option<(u64, WriteInfo)>) -> Option<(u64, u64, WriteKind)> {
+    answer.map(|(commit_ts, info)| (commit_ts, info.start_ts, info.kind))
+}
+
+#[ephyra::test(config = kovan_pbt_ephyra::config(), tests = 10_000)]
+fn a_storage_answers_what_two_sorted_maps_would(
+    #[ephyra(gen = gens::vec(any::<Call>()).len(0..=60))] calls: Vec<Call>,
+) {
+    let _serial = serial();
+    let store = InMemoryStorage::new();
+    let mut sorted: [Sorted; KEYS] = Default::default();
+    for (at, call) in calls.iter().enumerate() {
+        let key = match *call {
+            Call::PutData(Key(key), Ts(start_ts), value) => {
+                store.put_data(&key_bytes(key), start_ts, std::sync::Arc::new(vec![value]));
+                sorted[key].data.insert(start_ts, value);
+                key
+            }
+            Call::DeleteData(Key(key), Ts(start_ts)) => {
+                store.delete_data(&key_bytes(key), start_ts);
+                sorted[key].data.remove(&start_ts);
+                key
+            }
+            Call::PutWrite(Key(key), Ts(commit_ts), Ts(start_ts), kind) => {
+                let info = WriteInfo {
+                    start_ts,
+                    kind: kind.of(),
+                };
+                store.put_write(&key_bytes(key), commit_ts, info);
+                sorted[key].writes.insert(commit_ts, (start_ts, kind.of()));
+                key
+            }
+            Call::CollectWrites(Key(key), Ts(watermark)) => {
+                // The records under the latest commit at or below the watermark go.
+                let removed = match sorted[key].commit(watermark) {
+                    Some((keep, _, _)) => {
+                        let kept = sorted[key].writes.split_off(&keep);
+                        std::mem::replace(&mut sorted[key].writes, kept).len()
+                    }
+                    None => 0,
+                };
+                assert_eq!(
+                    store.gc_writes(&key_bytes(key), watermark),
+                    removed,
+                    "call {at}: the records a collection at {watermark} removed"
+                );
+                key
+            }
+            Call::CollectData(Key(key), Ts(watermark)) => {
+                // The data under that of the latest commit at or below the watermark goes.
+                let removed = match sorted[key].commit(watermark) {
+                    Some((_, start_ts, _)) => {
+                        let kept = sorted[key].data.split_off(&start_ts);
+                        std::mem::replace(&mut sorted[key].data, kept).len()
+                    }
+                    None => 0,
+                };
+                assert_eq!(
+                    store.gc_data(&key_bytes(key), watermark),
+                    removed,
+                    "call {at}: the data a collection at {watermark} removed"
+                );
+                key
+            }
+        };
+        let (bytes, expected) = (key_bytes(key), &sorted[key]);
+        for ts in 0..=10 {
+            assert_eq!(
+                named(store.get_latest_write(&bytes, ts)),
+                expected.write(ts),
+                "call {at}: the latest record of key {key} at or below {ts}"
+            );
+            assert_eq!(
+                named(store.get_latest_commit(&bytes, ts)),
+                expected.commit(ts),
+                "call {at}: the latest commit of key {key} at or below {ts}"
+            );
+            assert_eq!(
+                store.get_data(&bytes, ts).map(|value| value[0]),
+                expected.data.get(&ts).copied(),
+                "call {at}: the data of key {key} at {ts}"
+            );
+            match (store.read_committed(&bytes, ts), expected.read(ts)) {
+                (Ok(read), Ok(value)) => assert_eq!(
+                    read.map(|bytes| bytes[0]),
+                    value,
+                    "call {at}: what is committed under key {key} at {ts}"
+                ),
+                (Err(MvccError::StorageError(_)), Err(())) => {}
+                (read, value) => {
+                    panic!("call {at}: a read of key {key} at {ts} answered {read:?} for {value:?}")
+                }
+            }
+        }
+    }
+
+    let mut listed = store.scan_write_keys();
+    listed.sort();
+    let with_records = (0..KEYS).filter(|key| !sorted[*key].writes.is_empty());
+    let expected: Vec<Vec<u8>> = with_records.map(|key| key_bytes(key).to_vec()).collect();
+    assert_eq!(listed, expected, "the keys that have a record");
 }
