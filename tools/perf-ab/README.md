@@ -21,6 +21,12 @@ The workloads are in `src/main.rs`. `none` (the process alone) is taken from eac
 others; `threads` has `idle-threads` (the same threads, doing nothing) taken instead.
 `disruptor-publish` is 1,000,000 publishes into a disruptor with no handler, and
 `disruptor-publish-multi` the same with the many-producer sequencer, on one thread.
+`disruptor-pass` is 1,000,000 events through a ring of the raw types on one thread: each is
+claimed, published, asked for through a consumer's barrier, and the consumer's sequence, which
+gates the ring, is stored. The event is there when the barrier is asked, so it is what an event
+costs a producer and a consumer with no wait in it. `-yield` and `-block` are the same with the
+yielding and the blocking strategy, `-own` with a wait strategy written in the tool, which a
+barrier checks, and `-multi` and `-multi-block` with the many-producer sequencer.
 A map's workload is 100,000 inserts, 1,000,000 gets and 100,000 removes; `-fill` is the
 inserts alone, `-small` a map of 1,000 keys made, filled and dropped 1,000 times, and
 `-small-get` 1,000,000 gets on one such map. `mvcc` is 10,000 transactions that each write
@@ -167,6 +173,9 @@ threads). That CPU does not count `dTLB-store-misses`.
 With the process's start taken out, `pr54.csv` has fewer instructions than 0.2.6 in every
 workload but two: `queue-array` runs 11 more of 87 million, and `queue-seg` 1.02 million more of
 265 million (0.39 percent), which is the tool's source and not the queue's (see "The numbers").
+A fix made after those files were taken adds a third: `disruptor-publish-multi`, a ring of many
+producers that no consumer gates, runs 140 instructions a claim where 0.2.6 runs 135 ("The
+disruptor's waits and its claim without a consumer").
 A pin and its drop run 65 instructions for 68, the channels 2 and 4 percent fewer, the
 disruptor 4, mvcc 3, stm 19, the first pin 66; the maps are in a table below. The process alone
 runs 65 more (630,320). It takes 7 to 9 page faults fewer than 0.2.6 in every workload that
@@ -510,3 +519,39 @@ commit holds what the store held.
 | `mvcc` | 2,684,486 to 2,687,808 | 2,684,486 to 2,687,808 | 3,098,957 to 3,100,853 | 3,099,399 to 3,099,511 |
 | `mvcc-collected` | 248,760 to 329,544 | 292,569 to 329,142 | 405,853 to 685,096 | 539,008 to 647,519 |
 | `mvcc-collected-large` | 42,060,820 to 42,077,209 | 42,057,765 to 42,073,125 | 131,152,794 to 132,209,201 | 130,107,555 to 131,156,160 |
+
+### The disruptor's waits and its claim without a consumer
+
+Four fixes of the disruptor in pull request #54: a consumer of the blocking strategy behind
+another consumer, a wait strategy of the program's own that answers too much, a consumer that
+asked again while its event was written, and many producers in a ring that no consumer gates.
+By one event (the workload less the process alone, by 1,000,000), `in-turn.sh`, nine runs, the
+laptop, four trees: instructions, the cycles of #54 before the fixes and with them, and the
+page faults of the workload above those of the process alone (`results/queue-waits.csv`).
+
+| workload | 0.2.6 | #53 | #54 before | #54 | change | cycles before | with | page faults before | with |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `disruptor-publish` | 129.03 | 129.02 | 124.02 | 124.02 | -0.0% | 33.4 | 32.0 | 16 | 16 |
+| `disruptor-publish-multi` | 135.04 | 135.03 | 130.03 | 140.02 | +7.7% | 36.1 | 37.3 | 16 | 16 |
+| `disruptor-pass` | 198.02 | 198.01 | 193.01 | 193.01 | +0.0% | 48.4 | 47.2 | 14 | 14 |
+| `disruptor-pass-yield` | 203.02 | 203.01 | 198.01 | 198.01 | +0.0% | 50.3 | 50.4 | 14 | 14 |
+| `disruptor-pass-block` | 252.02 | 252.01 | 247.01 | 246.01 | -0.4% | 228.9 | 226.8 | 14 | 14 |
+| `disruptor-pass-own` | 198.02 | 198.01 | 193.01 | 238.01 | +23.3% | 46.3 | 58.8 | 14 | 14 |
+| `disruptor-pass-multi` | 220.03 | 220.02 | 215.02 | 215.01 | -0.0% | 53.2 | 52.1 | 15 | 15 |
+| `disruptor-pass-multi-block` | 274.03 | 274.02 | 269.02 | 268.01 | -0.4% | 235.4 | 231.5 | 15 | 15 |
+
+- The crate's three strategies run the instructions they ran, on both sequencers (the
+  blocking one 1 fewer): how a barrier tells its own strategies from another crate's is
+  decided when the barrier is made, and its wait for a publish is a call that is not made
+  while events are there.
+- `disruptor-pass-own`, a strategy written in the tool: 45 instructions and about 12 cycles a
+  wait more. That is the check: one call more to reach the strategy, each of its reads of a
+  sequencer through the view that can only be read, and the dependent cursor read once more
+  for the cut. A consumer waits once a batch, so with more than one event in a batch it is
+  less an event.
+- `disruptor-publish-multi`, many producers and no consumer: 10 instructions a claim more.
+  Each claim now looks whether its slot's turn before is published; nothing looked before,
+  which was the defect. With a consumer (`disruptor-pass-multi`) a claim is as it was.
+- The cycles are the lowest of nine runs on a machine that ran other work (load average 10
+  to 12). `queue-array`, whose code is the same in the four trees, read 21.2, 21.3, 21.3 and
+  22.0 in the same runs, and `queue-seg` 69.0, 68.8, 69.1 and 69.4.

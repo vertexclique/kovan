@@ -13,7 +13,11 @@ use kovan::Atom;
 use kovan_map::{HashMap, HopscotchMap};
 use kovan_mvcc::{InMemoryStorage, IsolationLevel, KovanMVCC, Storage, WriteInfo, WriteKind};
 use kovan_queue::array_queue::ArrayQueue;
-use kovan_queue::disruptor::{Disruptor, DisruptorBuilder};
+use kovan_queue::disruptor::{
+    AlertException, BlockingWaitStrategy, BusySpinWaitStrategy, Disruptor, DisruptorBuilder,
+    MultiProducerSequencer, ProcessingSequenceBarrier, Sequence, Sequencer,
+    SingleProducerSequencer, WaitStrategy, YieldingWaitStrategy,
+};
 use kovan_queue::seg_queue::SegQueue;
 use kovan_stm::Stm;
 
@@ -164,6 +168,59 @@ fn disruptor_publish(builder: DisruptorBuilder<u64, fn() -> u64>) {
     }
 }
 
+/// One event through a ring on one thread: claimed, published, waited for through a
+/// consumer's barrier, and the consumer's sequence stored. The event is there when the barrier
+/// is asked, so this is what a consumer pays an event with no wait in it, and what a producer
+/// pays in a ring that a consumer gates.
+fn disruptor_pass(wait: Arc<dyn WaitStrategy>, many: bool) {
+    let sequencer: Arc<dyn Sequencer> = if many {
+        Arc::new(MultiProducerSequencer::new(CAPACITY, wait.clone()))
+    } else {
+        Arc::new(SingleProducerSequencer::new(CAPACITY, wait.clone()))
+    };
+    let barrier = ProcessingSequenceBarrier::new(wait, sequencer.clone(), sequencer.clone());
+    let consumed = Arc::new(Sequence::new(-1));
+    sequencer.add_gating_sequences(vec![consumed.clone()]);
+    for _ in 0..OPS {
+        let next = black_box(&sequencer).next();
+        sequencer.publish(next);
+        // The tests a processor makes of the answer (`BatchEventProcessor::run`).
+        match black_box(&barrier).wait_for(next) {
+            Ok(available) if next > available => panic!("the event is not there"),
+            Ok(available) => consumed.set(available),
+            Err(AlertException) => panic!("nobody alerted the barrier"),
+        }
+    }
+}
+
+/// A wait strategy of the program's own, which answers the cursor as the busy-spin strategy
+/// of the crate does.
+struct Plain;
+
+impl WaitStrategy for Plain {
+    fn wait_for(
+        &self,
+        sequence: i64,
+        _cursor: &Arc<dyn Sequencer>,
+        dependent: &Arc<dyn Sequencer>,
+        barrier: &ProcessingSequenceBarrier,
+    ) -> Result<i64, AlertException> {
+        loop {
+            let alerted = barrier.is_alerted();
+            let available = dependent.get_cursor();
+            if available >= sequence {
+                return Ok(available);
+            }
+            if alerted {
+                return Err(AlertException);
+            }
+            std::hint::spin_loop();
+        }
+    }
+
+    fn signal_all_when_blocking(&self) {}
+}
+
 /// Send and receive pairs on one thread: the channel holds at most one value, so neither
 /// side waits. The two flavors have the same methods and no trait.
 macro_rules! channel_workload {
@@ -291,6 +348,12 @@ fn main() {
         "disruptor-publish-multi" => {
             disruptor_publish(Disruptor::builder((|| 0_u64) as fn() -> u64).multi_producer())
         }
+        "disruptor-pass" => disruptor_pass(Arc::new(BusySpinWaitStrategy), false),
+        "disruptor-pass-yield" => disruptor_pass(Arc::new(YieldingWaitStrategy), false),
+        "disruptor-pass-block" => disruptor_pass(Arc::new(BlockingWaitStrategy::new()), false),
+        "disruptor-pass-own" => disruptor_pass(Arc::new(Plain), false),
+        "disruptor-pass-multi" => disruptor_pass(Arc::new(BusySpinWaitStrategy), true),
+        "disruptor-pass-multi-block" => disruptor_pass(Arc::new(BlockingWaitStrategy::new()), true),
         "channel-unbounded" => channel_workload!(kovan_channel::unbounded::<u64>()),
         "channel-bounded" => channel_workload!(kovan_channel::bounded::<u64>(CAPACITY)),
         "stm" => stm(),
