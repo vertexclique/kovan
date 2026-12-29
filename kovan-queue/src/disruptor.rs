@@ -196,6 +196,10 @@ impl Sequencer for SingleProducerSequencer {
 /// Multi Producer Sequencer.
 ///
 /// Thread-safe for multiple producers.
+///
+/// A claim waits until its slot is free: until every gating sequence has
+/// passed the slot's event of the turn before, or, in a ring with no gating
+/// sequence, until that event is published.
 pub struct MultiProducerSequencer {
     /// Sequences to gate on.
     gating_sequences: Atom<Vec<Arc<Sequence>>>,
@@ -225,10 +229,12 @@ impl MultiProducerSequencer {
     /// When `buffer_size` is above the largest power of two a `usize` holds.
     pub fn new(buffer_size: usize, wait_strategy: Arc<dyn WaitStrategy>) -> Self {
         let buffer_size = slots_for(buffer_size);
-        let mut available_buffer = Vec::with_capacity(buffer_size);
-        for _ in 0..buffer_size {
-            available_buffer.push(AtomicI64::new(-1));
-        }
+        // Each slot starts as published in the turn before the first: no
+        // sequence a consumer asks for, and what the first claim of a slot
+        // in a ring that nothing gates waits for (`next`).
+        let available_buffer: Vec<AtomicI64> = (0..buffer_size)
+            .map(|slot| AtomicI64::new(slot as i64 - buffer_size as i64))
+            .collect();
 
         Self {
             gating_sequences: Atom::new(Vec::new()),
@@ -251,15 +257,31 @@ impl Sequencer for MultiProducerSequencer {
         let wrap_point = next - self.buffer_size as i64;
         let gating_sequences: &[Arc<Sequence>] = self.gating_sequences.load_with(&guard).as_slice();
 
-        let min_seq =
-            |seqs: &[Arc<Sequence>]| seqs.iter().map(|s| s.get()).min().unwrap_or(i64::MAX);
+        let min_seq = |seqs: &[Arc<Sequence>]| seqs.iter().map(|s| s.get()).min();
 
-        let mut min_gating_sequence = min_seq(gating_sequences);
+        let Some(mut min_gating_sequence) = min_seq(gating_sequences) else {
+            // Nothing gates the ring. A consumer's sequence would say that
+            // the slot's turn before this one is over, since a consumer
+            // passes only what is published; with none, that turn's publish
+            // says it. Without this wait two producers a turn apart write
+            // one slot at once.
+            //
+            // The record is found before anything here calls, so the
+            // sequencer is not needed across a call: a claim in a ring with
+            // consumers keeps the registers and the instructions it had.
+            let turn_before = &self.available_buffer[(wrap_point as usize) & self.mask];
+            drop(guard);
+            while turn_before.load(Ordering::Acquire) != wrap_point {
+                kovan::yield_now();
+            }
+            return next;
+        };
 
         while wrap_point > min_gating_sequence {
             stop_if_a_consumer_ended(gating_sequences);
             kovan::yield_now();
-            min_gating_sequence = min_seq(gating_sequences);
+            // The list is the one that had a minimum above.
+            min_gating_sequence = min_seq(gating_sequences).unwrap_or(i64::MAX);
         }
 
         next
@@ -325,7 +347,7 @@ impl ProcessingSequenceBarrier {
         cursor_sequencer: Arc<dyn Sequencer>,
     ) -> Self {
         Self {
-            wait_strategy,
+            wait_strategy: wait::checked(wait_strategy, &dependent_sequencer, &cursor_sequencer),
             dependent_sequencer,
             cursor_sequencer,
             alerted: AtomicBool::new(false),
@@ -333,6 +355,16 @@ impl ProcessingSequenceBarrier {
     }
 
     /// Waits for the given sequence to be available.
+    ///
+    /// The answer is the highest sequence that may be read. Below `sequence`
+    /// it says that nothing may be read yet: with many producers a strategy
+    /// answers from a sequence's claim on, and the answer is cut at the first
+    /// sequence that is not published. The barrier has then waited the
+    /// strategy's way for that publish or an alert, and the caller asks
+    /// again.
+    // Inlined into the caller's loop, whose own test of the answer is this
+    // function's test for nothing to hand on.
+    #[inline]
     pub fn wait_for(&self, sequence: i64) -> Result<i64, AlertException> {
         let available = self.wait_strategy.wait_for(
             sequence,
@@ -342,9 +374,22 @@ impl ProcessingSequenceBarrier {
         )?;
 
         // Ensure the sequence is fully published (crucial for MP).
-        Ok(self
+        let highest = self
             .cursor_sequencer
-            .get_highest_published_sequence(sequence, available))
+            .get_highest_published_sequence(sequence, available);
+        if highest < sequence {
+            self.await_publish(sequence);
+        }
+        Ok(highest)
+    }
+
+    /// Nothing to hand on for `sequence`: it is claimed and still written.
+    /// Asking the strategy again at once would be a busy wait whatever the
+    /// strategy, since its cursor holds the sequence already.
+    #[cold]
+    fn await_publish(&self, sequence: i64) {
+        self.wait_strategy
+            .kovan_await_publish(wait::Internal, sequence, self);
     }
 
     /// Whether the ring's sequencer has `sequence` published.
@@ -633,7 +678,11 @@ impl<T> BatchEventProcessor<T> {
                         continue;
                     }
                     while next_sequence <= available_sequence {
-                        // SAFETY: The barrier guarantees that the sequence is available for reading.
+                        // SAFETY: the barrier answers only sequences that are published and that
+                        // the consumer in front, if there is one, is done with: its own
+                        // strategies answer the cursor they read, and it cuts any other's answer
+                        // at that cursor. This processor's sequence, which gates the producers,
+                        // stays below the batch until it is handled.
                         let event = unsafe { self.ring_buffer.get_unchecked(next_sequence) };
                         self.handler.on_event(
                             event,

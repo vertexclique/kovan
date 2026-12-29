@@ -221,6 +221,43 @@ Every crate goes to 0.2.7.
   is published, and stops if it is not. In 0.2.6 as well. Tests:
   `kovan-queue/tests/disruptor_shutdown.rs`
   (`an_alerted_consumer_stops_behind_a_sequence_that_is_never_published`, and its control).
+- kovan-queue: a wait strategy of the program's own can no longer make a handler read an event
+  while it is written. `WaitStrategy` is a safe trait, and with one producer a consumer read
+  every slot up to the strategy's answer: one sequence too many, an ordinary off-by-one, was a
+  data race in a program without `unsafe`, and a strategy could also publish through the
+  sequencer it is handed. A barrier now takes the answer of the crate's three strategies as it
+  is and checks any other: the answer is cut at the dependent sequencer's cursor, read after
+  it, and the sequencers such a strategy is handed can only be read. The crate's own strategies
+  run the instructions they ran. In 0.2.6 as well. Tests:
+  `kovan-queue/tests/disruptor_wait.rs` (`an_answer_that_is_too_high_is_cut_at_the_cursor`,
+  `an_answer_that_is_too_high_is_cut_at_the_consumer_in_front`,
+  `no_handler_gets_an_event_that_is_still_written`,
+  `a_strategy_can_only_read_the_sequencers_it_is_handed`); model:
+  `proofs/tla/disruptor` (`DR_over_answer`, `DR_mut_answer_trusted`).
+- kovan-queue: a consumer of `BlockingWaitStrategy` behind another consumer (the raw types)
+  gets an event as soon as the one in front is done with it. It slept on the sequence of the
+  consumer in front, which nobody signals, until the next publish, and once the ring was full
+  there was none: the pipeline stood still. The strategy sleeps on the ring's cursor now, and
+  then looks for the consumer in front with a yield between two looks. In 0.2.6 as well.
+  Tests: `kovan-queue/tests/disruptor_wait.rs`
+  (`a_blocking_consumer_behind_another_gets_what_the_other_is_done_with`,
+  `an_alerted_blocking_consumer_behind_another_stops_while_the_other_is_at_work`); model:
+  `DR_chain_block`, `DR_live_chain_block`, `DR_mut_sleep_on_dependent`.
+- kovan-queue: with the many-producer sequencer, a consumer of `BlockingWaitStrategy` sleeps
+  while its next event is claimed and still written. It asked again at full speed until the
+  publish, a whole processor for as long as the publishing closure took. A barrier that has
+  nothing to hand on now waits the strategy's way for that publish or an alert: the blocking
+  strategy sleeps, the yielding one yields every hundredth look (it never yielded there, which
+  without `std` and with one thread of control left the producer no turn), the busy-spin one is
+  asked again as before. In 0.2.6 as well. Tests: `kovan-queue/tests/disruptor_wait.rs`
+  (`a_blocking_consumer_sleeps_while_its_event_is_written`) and, without `std`,
+  `kovan-queue/tests/wait_hook.rs`; model: `BlockingSleeps`, `DR_mut_block_asks_again`.
+- kovan-queue: in a ring of the many-producer sequencer that no consumer gates (the raw types),
+  a claim waits for the publish of its slot's turn before. Every claim passed at once, so two
+  producers a turn of the ring apart were handed one slot and both wrote it. A ring with a
+  consumer registered claims as it did. In 0.2.6 as well. Tests:
+  `kovan-queue/tests/disruptor_no_consumer.rs` and, without `std`,
+  `kovan-queue/tests/wait_hook.rs`; model: `DR_ungated`, `DR_mut_ungated_passes`.
 - kovan-map: the claim of a slot in `HopscotchMap` acquires as well as releases. By the rules
   of the language a `get` could miss a key that was in the map throughout, when the slot the
   key had moved out of was taken by a `compute` during the lookup: the compute fills its slot
@@ -508,6 +545,19 @@ Every crate goes to 0.2.7.
   `new` and `with_capacity` of both maps of kovan-map; they are there now. Nothing a 0.2.6
   manifest could name is gone. Checked by CI: each crate's suite runs with
   `--no-default-features` (`.github/workflows/no-std.sh`).
+- kovan-queue: a wait strategy that is not one of the crate's three is checked by its barrier
+  (see "Fixed"). What such a strategy can see of it: `next`, `publish` and
+  `add_gating_sequences` on the two sequencers it is handed panic, reading them is as it was,
+  and an answer above the dependent sequencer's cursor is cut to that cursor, so the events
+  above it are handed out one wait later. A `ProcessingSequenceBarrier::wait_for` that answers
+  below the sequence asked for (many producers, the sequence claimed and not published) has
+  waited the strategy's way before it answers: with `BlockingWaitStrategy` it returns once that
+  sequence is published or the barrier alerted, where it returned at once.
+- kovan-queue: `MultiProducerSequencer::next` in a ring with no gating sequence waits (with
+  `kovan::yield_now` between two looks) until the sequence one turn of the ring before is
+  published. It returned at once: a program that claims more sequences than the ring has
+  slots without publishing them, with no consumer registered, now waits at the claim that
+  would hand out a slot a second time.
 - kovan-queue, kovan-channel: with `default-features = false` and nothing else turning their
   `std` feature on, the back-off of a retry that keeps losing spins where it yielded
   (`crossbeam-utils` is then built without its `std`). The crates had no default feature in

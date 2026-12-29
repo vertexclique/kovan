@@ -20,7 +20,7 @@ State 1: <Initial predicate>
 /\ gave = {}
 /\ asleep = {}
 /\ mutex = NONE
-/\ avail = (0 :> -1 @@ 1 :> -1)
+/\ avail = (0 :> -2 @@ 1 :> -1)
 
 State 2: <Produce line 19, col 8 to line 19, col 77 of module MC_Disruptor>
 /\ bad = {}
@@ -40,7 +40,7 @@ State 2: <Produce line 19, col 8 to line 19, col 77 of module MC_Disruptor>
 /\ gave = {}
 /\ asleep = {}
 /\ mutex = NONE
-/\ avail = (0 :> -1 @@ 1 :> -1)
+/\ avail = (0 :> -2 @@ 1 :> -1)
 
 State 3: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
 /\ bad = {}
@@ -60,7 +60,7 @@ State 3: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
 /\ gave = {}
 /\ asleep = {}
 /\ mutex = NONE
-/\ avail = (0 :> -1 @@ 1 :> -1)
+/\ avail = (0 :> -2 @@ 1 :> -1)
 
 State 4: <MCNext line 29, col 29 to line 29, col 60 of module MC_Disruptor>
 /\ bad = {}
@@ -80,7 +80,7 @@ State 4: <MCNext line 29, col 29 to line 29, col 60 of module MC_Disruptor>
 /\ gave = {}
 /\ asleep = {}
 /\ mutex = NONE
-/\ avail = (0 :> -1 @@ 1 :> -1)
+/\ avail = (0 :> -2 @@ 1 :> -1)
 
 State 5: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
 /\ bad = {}
@@ -100,7 +100,7 @@ State 5: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
 /\ gave = {}
 /\ asleep = {}
 /\ mutex = NONE
-/\ avail = (0 :> -1 @@ 1 :> -1)
+/\ avail = (0 :> -2 @@ 1 :> -1)
 
 State 6: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
 /\ bad = {}
@@ -120,7 +120,7 @@ State 6: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
 /\ gave = {}
 /\ asleep = {}
 /\ mutex = NONE
-/\ avail = (0 :> -1 @@ 1 :> -1)
+/\ avail = (0 :> -2 @@ 1 :> -1)
 
 State 7: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
 /\ bad = {}
@@ -140,7 +140,7 @@ State 7: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
 /\ gave = {}
 /\ asleep = {}
 /\ mutex = NONE
-/\ avail = (0 :> -1 @@ 1 :> -1)
+/\ avail = (0 :> -2 @@ 1 :> -1)
 
 State 8: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
 /\ bad = {}
@@ -160,35 +160,15 @@ State 8: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
 /\ gave = {}
 /\ asleep = {}
 /\ mutex = NONE
-/\ avail = (0 :> -1 @@ 1 :> -1)
+/\ avail = (0 :> -2 @@ 1 :> -1)
 
-State 9: <MCNext line 29, col 29 to line 29, col 60 of module MC_Disruptor>
+State 9: <Produce line 19, col 8 to line 19, col 77 of module MC_Disruptor>
 /\ bad = {}
 /\ handled = (c1 :> 0)
 /\ loc = ( p1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
   c1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
   m :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] )
-/\ pc = (p1 :> "idle" @@ c1 :> "cr_read" @@ m :> "idle")
-/\ slot = (0 :> 0 @@ 1 :> -1)
-/\ cseq = (c1 :> -1)
-/\ cnt = (p1 :> 1)
-/\ cursor = 0
-/\ alerted = (c1 :> FALSE)
-/\ claim = 0
-/\ published = {0}
-/\ dead = {}
-/\ gave = {}
-/\ asleep = {}
-/\ mutex = NONE
-/\ avail = (0 :> -1 @@ 1 :> -1)
-
-State 10: <Produce line 19, col 8 to line 19, col 77 of module MC_Disruptor>
-/\ bad = {}
-/\ handled = (c1 :> 0)
-/\ loc = ( p1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
-  c1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
-  m :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] )
-/\ pc = (p1 :> "pn_pin" @@ c1 :> "cr_read" @@ m :> "idle")
+/\ pc = (p1 :> "pn_pin" @@ c1 :> "ws_cursor" @@ m :> "idle")
 /\ slot = (0 :> 0 @@ 1 :> -1)
 /\ cseq = (c1 :> -1)
 /\ cnt = (p1 :> 2)
@@ -200,15 +180,15 @@ State 10: <Produce line 19, col 8 to line 19, col 77 of module MC_Disruptor>
 /\ gave = {}
 /\ asleep = {}
 /\ mutex = NONE
-/\ avail = (0 :> -1 @@ 1 :> -1)
+/\ avail = (0 :> -2 @@ 1 :> -1)
 
-State 11: <MCNext line 29, col 29 to line 29, col 60 of module MC_Disruptor>
+State 10: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
 /\ bad = {}
 /\ handled = (c1 :> 0)
 /\ loc = ( p1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
   c1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
   m :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] )
-/\ pc = (p1 :> "pn_pin" @@ c1 :> "dead" @@ m :> "idle")
+/\ pc = (p1 :> "pn_claim" @@ c1 :> "ws_cursor" @@ m :> "idle")
 /\ slot = (0 :> 0 @@ 1 :> -1)
 /\ cseq = (c1 :> -1)
 /\ cnt = (p1 :> 2)
@@ -216,33 +196,53 @@ State 11: <MCNext line 29, col 29 to line 29, col 60 of module MC_Disruptor>
 /\ alerted = (c1 :> FALSE)
 /\ claim = 0
 /\ published = {0}
-/\ dead = {c1}
+/\ dead = {}
 /\ gave = {}
 /\ asleep = {}
 /\ mutex = NONE
-/\ avail = (0 :> -1 @@ 1 :> -1)
+/\ avail = (0 :> -2 @@ 1 :> -1)
 
-State 12: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
+State 11: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
 /\ bad = {}
 /\ handled = (c1 :> 0)
-/\ loc = ( p1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+/\ loc = ( p1 :> [seq |-> 1, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
   c1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
   m :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] )
-/\ pc = (p1 :> "pn_claim" @@ c1 :> "dead" @@ m :> "idle")
+/\ pc = (p1 :> "pn_gate" @@ c1 :> "ws_cursor" @@ m :> "idle")
 /\ slot = (0 :> 0 @@ 1 :> -1)
 /\ cseq = (c1 :> -1)
 /\ cnt = (p1 :> 2)
 /\ cursor = 0
 /\ alerted = (c1 :> FALSE)
-/\ claim = 0
+/\ claim = 1
 /\ published = {0}
-/\ dead = {c1}
+/\ dead = {}
 /\ gave = {}
 /\ asleep = {}
 /\ mutex = NONE
-/\ avail = (0 :> -1 @@ 1 :> -1)
+/\ avail = (0 :> -2 @@ 1 :> -1)
 
-State 13: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
+State 12: <MCNext line 29, col 29 to line 29, col 60 of module MC_Disruptor>
+/\ bad = {}
+/\ handled = (c1 :> 0)
+/\ loc = ( p1 :> [seq |-> 1, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  c1 :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
+  m :> [seq |-> 0, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] )
+/\ pc = (p1 :> "pn_gate" @@ c1 :> "cr_read" @@ m :> "idle")
+/\ slot = (0 :> 0 @@ 1 :> -1)
+/\ cseq = (c1 :> -1)
+/\ cnt = (p1 :> 2)
+/\ cursor = 0
+/\ alerted = (c1 :> FALSE)
+/\ claim = 1
+/\ published = {0}
+/\ dead = {}
+/\ gave = {}
+/\ asleep = {}
+/\ mutex = NONE
+/\ avail = (0 :> -2 @@ 1 :> -1)
+
+State 13: <MCNext line 29, col 29 to line 29, col 60 of module MC_Disruptor>
 /\ bad = {}
 /\ handled = (c1 :> 0)
 /\ loc = ( p1 :> [seq |-> 1, k |-> 1, min |-> 1000, next |-> 0, a |-> 0, s |-> 0] @@
@@ -260,7 +260,7 @@ State 13: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
 /\ gave = {}
 /\ asleep = {}
 /\ mutex = NONE
-/\ avail = (0 :> -1 @@ 1 :> -1)
+/\ avail = (0 :> -2 @@ 1 :> -1)
 
 State 14: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
 /\ bad = {}
@@ -280,7 +280,7 @@ State 14: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
 /\ gave = {}
 /\ asleep = {}
 /\ mutex = NONE
-/\ avail = (0 :> -1 @@ 1 :> -1)
+/\ avail = (0 :> -2 @@ 1 :> -1)
 
 State 15: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
 /\ bad = {}
@@ -300,7 +300,7 @@ State 15: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
 /\ gave = {}
 /\ asleep = {}
 /\ mutex = NONE
-/\ avail = (0 :> -1 @@ 1 :> -1)
+/\ avail = (0 :> -2 @@ 1 :> -1)
 
 State 16: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
 /\ bad = {}
@@ -320,7 +320,7 @@ State 16: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
 /\ gave = {}
 /\ asleep = {}
 /\ mutex = NONE
-/\ avail = (0 :> -1 @@ 1 :> -1)
+/\ avail = (0 :> -2 @@ 1 :> -1)
 
 State 17: <Produce line 19, col 8 to line 19, col 77 of module MC_Disruptor>
 /\ bad = {}
@@ -340,7 +340,7 @@ State 17: <Produce line 19, col 8 to line 19, col 77 of module MC_Disruptor>
 /\ gave = {}
 /\ asleep = {}
 /\ mutex = NONE
-/\ avail = (0 :> -1 @@ 1 :> -1)
+/\ avail = (0 :> -2 @@ 1 :> -1)
 
 State 18: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
 /\ bad = {}
@@ -360,7 +360,7 @@ State 18: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
 /\ gave = {}
 /\ asleep = {}
 /\ mutex = NONE
-/\ avail = (0 :> -1 @@ 1 :> -1)
+/\ avail = (0 :> -2 @@ 1 :> -1)
 
 State 19: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
 /\ bad = {}
@@ -380,8 +380,8 @@ State 19: <Produce line 18, col 8 to line 18, col 39 of module MC_Disruptor>
 /\ gave = {}
 /\ asleep = {}
 /\ mutex = NONE
-/\ avail = (0 :> -1 @@ 1 :> -1)
+/\ avail = (0 :> -2 @@ 1 :> -1)
 
 State 20: Stuttering
-Finished checking temporal properties in 00s at 2026-12-24 21:16:16
+Finished checking temporal properties in 00s at 2026-12-29 21:12:40
 415 states generated, 219 distinct states found, 0 states left on queue.

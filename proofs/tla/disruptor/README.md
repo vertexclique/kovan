@@ -12,16 +12,21 @@ barrier's alert flag, and the blocking strategy's lock and condition variable.
 - A publish pins, claims the next sequence, takes the minimum of the gating sequences one load
   at a time, and waits (yields and takes the minimum again) while its slot is still one a
   gating consumer has not finished. A producer that has to wait while one of those sequences is
-  marked as ended panics, with its claim never published. Then it writes the slot and publishes
-  (the cursor's store, or the availability record's), and signals.
+  marked as ended panics, with its claim never published. With no gating sequence a claim of
+  the many-producer sequencer waits for the publish of its slot's turn before. Then it writes
+  the slot and publishes (the cursor's store, or the availability record's), and signals.
 - A consumer asks its barrier for its next sequence. The busy-spin and the yielding strategy
   look at the alert, then at the cursor of what the barrier depends on (the producers, or the
-  consumer in front); the blocking strategy looks at the cursor first, then takes the lock,
-  looks again, looks at the alert, and sleeps. After an alert a strategy answers what is left,
-  else the alert. The barrier cuts the answer at the last sequence published without a gap
-  (many producers). The consumer hands each event of the batch to its handler, then stores its
-  sequence. With nothing in the batch it asks again, unless it is alerted and its next sequence
-  is still not published: then it stops.
+  consumer in front); the blocking strategy looks at that cursor first, then takes the lock,
+  looks at the ring's cursor and at the alert, and sleeps; once the ring has the sequence it
+  releases the lock and looks for the dependent cursor again, with a yield between two looks.
+  After an alert a strategy answers what is left, else the alert. The barrier cuts the answer
+  of a strategy that is not the crate's own at the dependent cursor, and every answer at the
+  last sequence published without a gap (many producers). With nothing left to hand on, the
+  barrier of the blocking strategy sleeps under the strategy's lock until that sequence is
+  published or the barrier is alerted. The consumer hands each event of the batch to its
+  handler, then stores its sequence. With nothing in the batch it asks again, unless it is
+  alerted and its next sequence is still not published: then it stops.
 - A handler may panic, which ends its consumer; one that a `Disruptor` started marks its
   sequence as ended while the panic unwinds.
 - The drop of the producer alerts every barrier (the flag's store, then the signal), then joins
@@ -35,7 +40,13 @@ What is left out or folded, and why it changes nothing:
   words in the same order and differ in the pause only. The blocking strategy of a build
   without `std` (the cursor, the alert, a yield, and again) is that loop entered one look
   later: its first look at the cursor either answers what the spinning loop answers there,
-  alerted or not, or changes nothing, so the spinning actions cover it.
+  alerted or not, or changes nothing, so the spinning actions cover it. Where the barrier has
+  nothing to hand on, the yielding strategy looks at the availability record until the
+  sequence is published or the barrier alerted, and the blocking one of a build without `std`
+  yields once: both are the spinning actions' next round, which looks at the same words.
+- A strategy that is not the crate's own is one that answers a sequence too much
+  (`OverAnswer`). The sequencers it is handed can only be read, so it has no step that changes
+  the ring.
 - The gating list is made once, before any consumer runs (`launch`), and never changes in a
   run: `add_gating_sequences` while producers publish is the raw types' business and not
   modelled. The pin of a publish stands for the load of the list under its guard.
@@ -60,7 +71,8 @@ What is left out or folded, and why it changes nothing:
 - `NoDeadGate`: no producer goes on waiting for the sequence of a consumer that has ended.
 - `NoLostWakeup`: a consumer asleep whose event is there, or whose barrier is alerted, has a
   signal on its way.
-- `BlockingSleeps`: the blocking strategy answers only when an event can be handled.
+- `BlockingSleeps`: a consumer of the blocking strategy does not ask again for an event that
+  is still written.
 - `AllHandledAtDrop`: when the producer's drop returns, every consumer whose handler did not
   panic has handled every event published (up to the first sequence nobody published).
 - `AllDone` (the `*_live` configurations, under weak fairness of every thread): every publish
@@ -89,25 +101,40 @@ Found by the Specular check of the queue (`autospec/kovan-queue`), present in 0.
   finds its next sequence still not published stops (`BatchEventProcessor::run`).
   `kovan-queue/tests/disruptor_shutdown.rs` holds the code to it.
 
-## Findings that are open
+- **A blocking consumer behind another consumer slept for good** (`DR_mut_sleep_on_dependent`,
+  `DR_mut_sleep_on_dependent_live`; D-5). It slept on the sequence of the consumer in front,
+  and the only signals are a publish's and an alert's: once the ring was full, the publish
+  waited for it. Only the raw types make such a chain. Fix: the blocking strategy sleeps on the
+  ring's cursor, and then looks for the dependent one with a yield between two looks
+  (`BlockOut`, `YieldCursor`, `YieldAlert`).
+- **A wait strategy written by the user that answered too much made a data race**
+  (`DR_mut_answer_trusted`, `DR_mut_answer_trusted_chain`; D-7). `WaitStrategy` is a safe
+  trait, and the barrier trusted the answer up to the cut at the published sequences, which
+  with one producer is no cut. Fix: a barrier takes the answer of the crate's own strategies
+  as it is, and cuts any other's at the dependent cursor, read after the answer (`Cut`). The
+  code also hands such a strategy sequencers that can only be read; a strategy that publishes
+  through the one it is handed is not in the model.
+- **The blocking strategy spun while an event was being written** (`DR_mut_block_asks_again`;
+  D-9). With many producers a strategy answers from the claimed cursor, so for a sequence
+  claimed and not published it answered, the barrier found nothing to hand on, and the consumer
+  asked again at once. Fix: a barrier that has nothing to hand on waits the strategy's way for
+  that publish or an alert before it answers: the blocking strategy sleeps under its lock
+  (`PublishLock` to `PublishUnlock`), the yielding one looks at the record and yields every
+  hundredth look, the busy-spin one is asked again as before. The last two are one list of
+  actions here, as their waits are.
+- **Many producers with no gating sequence wrote one slot at once** (`DR_mut_ungated_passes`;
+  D-11). With no consumer registered the minimum of no sequence is `i64::MAX`, and two
+  producers a turn apart were given the same slot. Only the raw types make a ring with no
+  gating sequence and more than one producer. Fix: with no gating sequence a claim of the
+  many-producer sequencer waits for the publish of the slot's turn before (`Turn`); each slot's
+  record starts at the sequence of the turn before the first.
 
-The model has these as the code does, so each configuration below breaks its property until
-the code changes. They are the `DR_open_*` rows of `EXPECTED.txt`.
-
-- **A blocking consumer behind another consumer sleeps for good** (`DR_open_chain_block`,
-  `DR_open_chain_block_live`; D-5). It sleeps on the sequence of the consumer in front, and the
-  only signals are a publish's and an alert's. Only the raw types make such a chain.
-- **A wait strategy written by the user that answers too much makes a data race**
-  (`DR_open_over_answer`, `DR_open_over_answer_chain`; D-7). `WaitStrategy` is a safe trait,
-  and the barrier trusts the answer up to the cut at the published sequences, which with one
-  producer is no cut.
-- **The blocking strategy spins while an event is being written** (`DR_open_block_spins`; D-9).
-  With many producers it answers from the claimed cursor, so for a sequence claimed and not
-  published it answers, the barrier finds nothing to handle, and the consumer asks again at
-  once.
-- **Many producers with no gating sequence write one slot at once** (`DR_open_no_gate`; D-11).
-  With no consumer registered the minimum of no sequence is `i64::MAX`, and two producers a
-  turn apart are given the same slot. Only the raw types make a ring with no gating sequence.
+The last four were also put back in the code, 20 wrong versions of `disruptor.rs` and
+`disruptor/wait.rs` in all (the sleep on the dependent cursor, an answer taken as it is, a view
+that claims or publishes, a wait left out or one that never yields, a claim that waits for
+nothing or for the wrong record, and so on): each fails a test of
+`kovan-queue/tests/disruptor_wait.rs`, `disruptor_no_consumer.rs` or `wait_hook.rs`, and the
+first two kinds also a property of `pbt/ephyra/tests/disruptor.rs` (2026-12-29).
 
 ## Configurations
 
@@ -122,6 +149,10 @@ the code changes. They are the `DR_open_*` rows of `EXPECTED.txt`.
 | `DR_chain_spin` | a consumer behind another one (raw types), spinning, stopped stage by stage | pass |
 | `DR_chain_last_gates` | the same, only the one behind gates the ring | pass |
 | `DR_chain_multi` | the same on the many-producer sequencer, two producers | pass |
+| `DR_chain_block` | a consumer behind another one, blocking, stopped stage by stage | pass |
+| `DR_over_answer` | a strategy of the user's that answers one sequence too much, one producer | pass |
+| `DR_over_answer_chain` | the same, two producers, a consumer behind another one, only the one behind gates the ring | pass |
+| `DR_ungated` | two producers and no gating sequence (raw types) | pass |
 | `DR_handler_panic` | a handler may panic, one producer | pass |
 | `DR_handler_panic_multi` | handlers may panic, two producers | pass |
 | `DR_pin_panic_single` | the pin of a publish may panic, one producer | pass |
@@ -133,6 +164,7 @@ the code changes. They are the `DR_open_*` rows of `EXPECTED.txt`.
 | `DR_live_handler_panic_multi` | handlers may panic, two producers, two consumers | `AllDone` holds |
 | `DR_live_pin_panic` | the pin may panic, the many-producer sequencer | `AllDone` holds |
 | `DR_live_gap` | a claimed sequence given up (raw ring) | `AllDone` holds |
+| `DR_live_chain_block` | a consumer behind another one, blocking, a ring that fills up | `AllDone` holds |
 | `DR_wit_chain_alerted_at_once` | witness: every barrier of a chain alerted at once, as the drop does for consumers side by side | `AllHandledAtDrop` broken |
 | `DR_mut_claim_first` | 0.2.6: the claim, then the pin, one producer | `OnlyPublished` broken |
 | `DR_mut_claim_first_live` | the same, the many-producer sequencer | `AllDone` broken |
@@ -151,13 +183,15 @@ the code changes. They are the `DR_open_*` rows of `EXPECTED.txt`.
 | `DR_mut_alert_no_signal` | an alert that wakes nobody | `NoLostWakeup` broken |
 | `DR_mut_alert_drops` | an alert that stops a consumer with events left | `AllHandledAtDrop` broken |
 | `DR_mut_behind_ring` | a second stage that waits for the producers | `StageOrder` broken |
-| `DR_open_chain_block`, `DR_open_chain_block_live` | open, D-5 | `NoLostWakeup`, `AllDone` broken |
-| `DR_open_over_answer`, `DR_open_over_answer_chain` | open, D-7 | `NoSlotRace` broken |
-| `DR_open_block_spins` | open, D-9 | `BlockingSleeps` broken |
-| `DR_open_no_gate` | open, D-11 | `NoSlotRace` broken |
+| `DR_mut_sleep_on_dependent` | 0.2.6: the blocking strategy sleeps on the dependent cursor, a consumer behind another one | `NoLostWakeup` broken |
+| `DR_mut_sleep_on_dependent_live` | the same with a ring that fills up | `AllDone` broken |
+| `DR_mut_answer_trusted` | 0.2.6: the answer of any strategy taken as it is, one producer | `NoSlotRace` broken |
+| `DR_mut_answer_trusted_chain` | the same, two producers, a consumer behind another one | `NoSlotRace` broken |
+| `DR_mut_block_asks_again` | 0.2.6: no wait for a sequence that is claimed and not published | `BlockingSleeps` broken |
+| `DR_mut_ungated_passes` | 0.2.6: a claim that waits for nothing in a ring without a gating sequence | `NoSlotRace` broken |
 
-Every property has a mutation that breaks it but `BlockingSleeps`, which the open finding D-9
-breaks.
+Every property has a mutation that breaks it. `BlockingSleeps` is checked in every passing
+configuration of the blocking strategy.
 
 ## Code map
 
@@ -166,22 +200,26 @@ A plain number is a line of `kovan-queue/src/disruptor.rs`, one with `w:` before
 
 | action | lines |
 |---|---|
-| `Pin`, `Claim` | 149, 150-151 (one producer); 247, 248-249 (many) |
-| `Gate` | 156-167, 252-263; the mark at 68-74, 81-85 |
-| `Write` | 546-547 |
-| `Publish` | 173, 269-270 |
-| `SignalLock`, `SignalNotify`, `SignalUnlock` | w:202, w:203, w:204 |
-| `SpinAlert`, `SpinCursor` | w:55, w:58-60 (busy-spin); w:85, w:88-90 (yielding) |
-| `AfterAlert` | w:30-37 |
-| `BlockFirst` | w:151-152 |
-| `BlockLock`, `BlockCondition`, `BlockAlert`, `BlockSleep` | w:153, w:154, w:155, w:158 |
-| `BlockLast`, `BlockUnlock` | w:162, w:163 |
-| `BarrierCheck` | 290-297, 302-305 (from 345-347) |
-| `EmptyAlert`, `EmptyPublished` | 625-634, with 351-355 |
-| `Handle`, `StoreSequence` | 635-644, 645 |
-| `HandlerPanics` | 638, with 659-666 |
-| `RunAlerted` | 647-651 |
-| `CloseAlert`, `CloseNext`, `CloseJoin` | 555-557 with 363-366; 564-570 |
+| `Pin`, `Claim` | 149, 150-151 (one producer); 253, 254-255 (many) |
+| `Gate` | 156-167, 258-285; the mark at 68-74, 81-85 |
+| `Turn` | 262-277; the record's start at 232-237 |
+| `Write` | 591-592 |
+| `Publish` | 173, 291-292 |
+| `SignalLock`, `SignalNotify`, `SignalUnlock` | w:349, w:350, w:351 |
+| `SpinAlert`, `SpinCursor` | w:173, w:176-178 (busy-spin); w:207, w:210-212 (yielding) |
+| `AfterAlert` | w:148-155 |
+| `BlockFirst` | w:292-295 |
+| `BlockLock`, `BlockCondition`, `BlockAlert`, `BlockSleep` | w:301, w:302, w:303, w:306 |
+| `BlockOut`, `YieldCursor`, `YieldAlert` | w:308, w:313-316, w:317-320 |
+| `BlockUnlock` | w:304 |
+| `Cut` | w:100, the strategy wrapped at w:63-78 |
+| `PublishLock`, `PublishCondition`, `PublishAlert`, `PublishSleep`, `PublishUnlock` | 380-381 and 390-392, then w:361, w:362, w:362, w:363, w:365 |
+| `BarrierCheck` | 312-319, 324-327 (from 377-379) |
+| `EmptyAlert`, `EmptyPublished` | 670-679, with 396-400 |
+| `Handle`, `StoreSequence` | 680-693, 694 |
+| `HandlerPanics` | 687, with 708-715 |
+| `RunAlerted` | 696-700 |
+| `CloseAlert`, `CloseNext`, `CloseJoin` | 600-602 with 408-411; 609-615 |
 
 This model began as the one the Specular check of the queue built from the code
 (`autospec/kovan-queue/spec/disruptor.tla`, which stays as the record of the revision it
@@ -189,14 +227,13 @@ checked, with the fixes it suggested as switches); here it follows the code as i
 
 ## TLC results
 
-The run recorded in `tlc-run.txt` (8 workers for a passing configuration, one for a
-violation, at low priority on a 16-core machine shared with other work): 46 of 46
-configurations match `EXPECTED.txt`, in 125 s of TLC time. The largest are `DR_size4`
-(2,476,683 distinct states, 19 s), `DR_multi_block` (1,298,487, 11 s), `DR_multi_spin`
-(519,323, 8 s), `DR_single_block` (485,715, 5 s) and `DR_live_handler_panic_multi` (476,913,
-24 s). Each of the 24 configurations expected to break a property (the witness, the 17
-mutations and the 6 rows of the open findings) leaves its counterexample in
-`<name>_counterexample.txt`.
+The run recorded in `tlc-run.txt` (16 workers for a passing configuration, one for a
+violation, at low priority on a 16-core machine): 51 of 51 configurations match
+`EXPECTED.txt`, in 103 s of TLC time. The largest are `DR_size4` (2,476,683 distinct states,
+12 s), `DR_multi_block` (1,054,325, 7 s), `DR_single_block` (562,912, 4 s), `DR_multi_spin`
+(519,323, 5 s) and `DR_live_handler_panic_multi` (476,913, 18 s). Each of the 24
+configurations expected to break a property (the witness and the 23 mutations) leaves its
+counterexample in `<name>_counterexample.txt`.
 
 The configurations are small: rings of 1, 2 and 4 slots, up to 3 producers and 3 consumers,
 up to 6 events. What they show holds for those sizes; the code's arithmetic on sequences

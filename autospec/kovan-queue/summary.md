@@ -13,13 +13,13 @@ Done on 2026-12-23 and 2026-12-24.
 | D-2 | fixed: a publish that has to wait panics once a handler has panicked, and the drop of the `Producer` passes the panic on | `kovan-queue/tests/disruptor_handler_panic.rs` |
 | D-3 | fixed: a publish pins before it claims | `kovan-queue/tests/no_id.rs` |
 | D-4 | fixed: an alerted consumer stops behind a sequence that is never published | `kovan-queue/tests/disruptor_shutdown.rs` |
-| D-5 | open | |
+| D-5 | fixed: the blocking strategy sleeps on the ring's cursor, then looks for the consumer in front with a yield between two looks | `kovan-queue/tests/disruptor_wait.rs` |
 | D-6 | fixed: the producer is made before the first consumer is started | `kovan-queue/tests/disruptor_start_with.rs`, `kovan-queue/tests/no_id.rs` |
-| D-7 | open | |
+| D-7 | fixed: a barrier cuts the answer of a strategy that is not the crate's own at the dependent cursor, and hands it sequencers that can only be read | `kovan-queue/tests/disruptor_wait.rs` |
 | D-8 | fixed: a size no power of two holds panics | `kovan-queue/tests/disruptor_sizes.rs` |
-| D-9 | open | |
+| D-9 | fixed: a barrier with nothing to hand on waits the strategy's way for the publish or an alert; the blocking strategy sleeps | `kovan-queue/tests/disruptor_wait.rs`, `kovan-queue/tests/wait_hook.rs` |
 | D-10 | fixed: dropping a `SegQueue` needs no thread ID | `kovan-queue/tests/no_id.rs` |
-| D-11 | open | |
+| D-11 | fixed: with no gating sequence a claim waits for the publish of its slot's turn before | `kovan-queue/tests/disruptor_no_consumer.rs`, `kovan-queue/tests/wait_hook.rs` |
 
 Two fixes differ from what the model's `DR_fixed_*` configurations describe. For D-2 the code
 keeps no record for the whole ring: a consumer that a `Disruptor` started marks its own gating
@@ -28,6 +28,12 @@ A processor that a program runs itself through the raw types does not mark anyth
 the stop is in `BatchEventProcessor::run` (an empty answer, an alerted barrier and a next
 sequence that is still not published), not in the wait strategies' answer after an alert,
 because the blocking strategy answers before it looks at the alert.
+
+The reproduction tests of D-5, D-7, D-9 and D-11 (`repro/tests/test_bug5_*`, `test_bug7_*`,
+`test_bug9_*`, `test_bug11_*`) pass on the fixed code: 15 tests, 2026-12-29, one run each. Of
+the decisions listed below, D-7 is settled without a change to the trait: what a strategy is
+handed are sequencers still, which answer its reads and panic on a claim, a publish or a new
+gating sequence. For D-11 the ring is made safe, not ruled out.
 
 The reproductions under `repro/` and the scripts beside them are the record of the confirmation
 at the revision checked. At the head of this pull request an entry marked fixed no longer

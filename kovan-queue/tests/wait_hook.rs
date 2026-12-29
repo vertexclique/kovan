@@ -108,6 +108,49 @@ fn a_yielding_wait_runs_the_yield_function() {
     within_a_minute(|| consumer_waits(Arc::new(YieldingWaitStrategy)));
 }
 
+/// Waits for event 0 of the many-producer sequencer while it is claimed and
+/// not published: the wait itself publishes it. The claim is in the cursor,
+/// so the strategy answers and the barrier has nothing to hand on.
+fn consumer_waits_for_a_claimed_event(strategy: Arc<dyn WaitStrategy>) {
+    let sequencer: Arc<dyn Sequencer> =
+        Arc::new(MultiProducerSequencer::new(2, Arc::clone(&strategy)));
+    let barrier =
+        ProcessingSequenceBarrier::new(strategy, Arc::clone(&sequencer), Arc::clone(&sequencer));
+    assert_eq!(sequencer.next(), 0);
+    let before = on_wait(move || sequencer.publish(0));
+    assert_eq!(barrier.wait_for(0).ok(), Some(-1));
+    assert_eq!(WAITS.with(Cell::get) - before, 1);
+    assert_eq!(barrier.wait_for(0).ok(), Some(0));
+}
+
+#[test]
+fn a_blocking_wait_for_a_claimed_event_runs_the_yield_function() {
+    within_a_minute(|| consumer_waits_for_a_claimed_event(Arc::new(BlockingWaitStrategy::new())));
+}
+
+#[test]
+fn a_yielding_wait_for_a_claimed_event_runs_the_yield_function() {
+    within_a_minute(|| consumer_waits_for_a_claimed_event(Arc::new(YieldingWaitStrategy)));
+}
+
+#[test]
+fn a_claim_without_consumers_runs_the_yield_function_until_the_last_turn_is_published() {
+    within_a_minute(|| {
+        let sequencer = Arc::new(MultiProducerSequencer::new(
+            2,
+            Arc::new(BusySpinWaitStrategy),
+        ));
+        assert_eq!(sequencer.next(), 0);
+        assert_eq!(sequencer.next(), 1);
+        let publisher = Arc::clone(&sequencer);
+        let before = on_wait(move || publisher.publish(0));
+        assert_eq!(sequencer.next(), 2);
+        assert_eq!(WAITS.with(Cell::get) - before, 1);
+        // The hook holds the sequencer: drop it.
+        ON_WAIT.with(|s| *s.borrow_mut() = None);
+    });
+}
+
 #[test]
 fn an_alert_ends_a_blocking_wait() {
     within_a_minute(|| {

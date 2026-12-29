@@ -77,7 +77,7 @@ test file.
 | `tests/atom.rs` | a plain value, a plain `Option` | Every `Atom` and `AtomOption` operation; guards and removed values keep what they hold; no increment made through `rcu` is lost |
 | `tests/map.rs` | `std::collections::BTreeMap` | Every operation of `HashMap` and `HopscotchMap`, the conditional writes and their closure counts, `len`, iteration, clones, capacity; threads on keys of their own; increments of shared keys through `compute`; one winner per absent key |
 | `tests/queue.rs` | `VecDeque` | `ArrayQueue` as a bounded queue of the next power of two; `SegQueue` as an unbounded one; every value pushed by several threads comes out once, in its producer's order; a short history of pushes and pops on threads that start together is linearizable, a "full" and a "none" included |
-| `tests/disruptor.rs` | the events published | Every disruptor handler is handed every event in order |
+| `tests/disruptor.rs` | the events published | Every disruptor handler is handed every event in order, also with a wait strategy of the program's own that answers too much; consumers one behind the other are each handed every event, none before the one in front is done with it |
 | `tests/channel.rs` | `VecDeque` | Both channel flavors through any number of handles: order, `is_full`, `is_empty`, disconnection of either end, `recv_deadline`; every message sent by several threads is received once, in its sender's order, a rendezvous channel included |
 | `tests/select.rs` | a `VecDeque` per channel | `select!` with a `default` arm takes the head of a channel that has one |
 | `tests/stm.rs` | a plain array | Reads, stores, commits, user errors and retries of transactions run one after another, with their commit and rollback hooks |
