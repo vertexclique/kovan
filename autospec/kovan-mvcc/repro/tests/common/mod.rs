@@ -24,8 +24,10 @@ impl Serial {
     }
 }
 
-/// Runs the three, U at `level`: U has its commit timestamp, then R begins, then T commits, then
-/// the oracle's answer reaches U. When T cannot commit before that, U goes on after a while.
+/// Runs the three, U at `level`: the oracle has U's commit timestamp, then R begins, then T
+/// commits, then the oracle's answer reaches U. When T cannot commit before that, U goes on
+/// after a while. A T that finds U still asking gives U a timestamp above its own, so U's commit
+/// can be above T's.
 pub fn one_of_each(level: IsolationLevel) -> Serial {
     let db = &KovanMVCC::with_oracle(Arc::new(Remote::default()));
     let turns = &*Box::leak(Box::new(Turns::default()));
@@ -68,12 +70,8 @@ pub fn one_of_each(level: IsolationLevel) -> Serial {
         });
         let wait = "a transaction's thread panicked";
         let (t_saw_u, t) = t.join().expect(wait);
-        let u = u.join().expect(wait);
+        u.join().expect(wait);
         let (r_saw_u, r_saw_t) = r.join().expect(wait);
-        assert!(
-            t.is_none_or(|t| u < t),
-            "U took its timestamp after T: {u}, {t:?}"
-        );
         Serial {
             t,
             t_saw_u,

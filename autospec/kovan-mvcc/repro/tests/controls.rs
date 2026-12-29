@@ -81,13 +81,13 @@ fn control_2_a_dropped_transaction_is_not_registered() {
     assert_eq!(collect(&db, "k", db.gc_watermark()), 2000);
 }
 
-/// D-3: the same three transactions with the writer Serializable as well.
+/// D-3: the same three transactions with the writer Serializable as well. The reader of the
+/// stale value is refused, or commits below the writer.
 #[test]
-fn control_3_with_every_transaction_serializable_the_stale_read_is_refused() {
+fn control_3_with_every_transaction_serializable_there_is_a_serial_order() {
     let _serial = serial();
     let seen = one_of_each(SERIALIZABLE);
     assert!(seen.has_a_serial_order(), "{seen:?}");
-    assert!(seen.t.is_none(), "its read is stale: {seen:?}");
 }
 
 /// D-4: the same collection while the writer has not committed yet.
@@ -152,9 +152,10 @@ fn control_6_a_lock_taken_before_the_second_try_stays() {
     assert!(table.is_locked_by(b"k", 2));
 }
 
-/// D-7: one commit of the key above the Rollback records, and the same collection removes them.
+/// D-7: one commit of the key above the refused ones, and the same collection finds nothing of
+/// theirs to remove.
 #[test]
-fn control_7_a_later_commit_lets_the_rollback_records_go() {
+fn control_7_a_later_commit_has_nothing_of_the_refused_ones_under_it() {
     let _serial = serial();
     const FAILURES: usize = 1000;
     let db = KovanMVCC::new();
@@ -166,7 +167,7 @@ fn control_7_a_later_commit_lets_the_rollback_records_go() {
         txn.commit().expect_err("its read is stale");
     }
     put(&db, "cold", "v").expect("no rival");
-    assert_eq!(collect(&db, "cold", db.gc_watermark()), FAILURES);
+    assert_eq!(collect(&db, "cold", db.gc_watermark()), 0);
 }
 
 /// D-8: the same steps with the bound that waits for every transaction.

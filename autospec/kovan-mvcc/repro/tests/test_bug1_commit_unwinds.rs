@@ -7,8 +7,9 @@
 //! first step, so the drop that follows a panic rolls back nothing.
 //!
 //! The first three tests show one consequence each; two go through every point of a commit at
-//! which the program's own code (its storage, its oracle) can panic. In the last one `Drop` runs
-//! its rollback, and that panics: the registration ends after the rollback only.
+//! which the program's own code (its storage, its oracle) can panic. The last one was a `Drop`
+//! whose rollback panicked, so that the registration never ended: the drop of a transaction
+//! nobody committed asks the storage nothing now, and the test holds it to that.
 
 use kovan_mvcc::KovanMVCC;
 use kovan_mvcc_autospec_repro::*;
@@ -123,14 +124,16 @@ fn a_panic_at_any_point_of_a_refused_commit_leaves_nothing() {
 }
 
 #[test]
-fn a_drop_that_panicked_holds_no_watermark_back() {
+fn a_drop_on_a_failing_device_holds_no_watermark_back() {
     let db = on_a_device();
     let mut txn = db.begin();
     let start_ts = txn.start_ts();
     txn.write("k", b"new".to_vec()).expect("buffered");
-    // Nobody commits it. `Drop` asks the storage first whether it holds the lock of `k`.
+    // Nobody commits it, and the device fails at the first thing it is asked.
     fail_at(1);
-    assert_eq!(caught(|| drop(txn)), "the device failed");
+    drop(txn);
+    assert_eq!(passed(), Vec::<String>::new(), "the drop asked the device");
+    fail_at(0);
     put(&db, "k", "v").expect("no rival");
     let watermark = db.gc_watermark();
     assert!(

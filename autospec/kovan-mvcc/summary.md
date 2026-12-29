@@ -7,8 +7,24 @@ and 24.
 
 ## State in pull request #54
 
-Every entry is open at the head of this pull request. `without-the-mutexes.md` is the
-input of the change that removes the crate's locks, which has not been made.
+| Entry | State | Where |
+|---|---|---|
+| D-1 | fixed: a commit that unwinds gives back what it took, or goes on to its end once its primary is committed | `kovan-mvcc/tests/commit_panics.rs`, `proofs/tla/mvcc` (`MV_panic`, `MV_panic_skew`) |
+| D-2 | fixed: a `begin` whose oracle panics leaves no entry | `kovan-mvcc/tests/commit_panics.rs` (`a_begin_whose_oracle_panics_leaves_no_entry`) |
+| D-3 | fixed: a validation looks at the lock of every key it read, and at its holder's `commit_ts` | `kovan-mvcc/tests/commit_order.rs`, `shuttle_commit.rs`, `proofs/tla/mvcc` (`SerialReads`) |
+| D-5 | fixed: every end of a commit ends its writer's registration | `kovan-mvcc/tests/commit_order.rs` (`a_commit_ends_its_writer`) |
+| D-7 | fixed: a refused commit writes no Rollback record | `kovan-mvcc/tests/commit_order.rs` (`a_refused_commit_leaves_nothing`) |
+| D-4, D-6, D-8, D-9, D-10, D-11 | open | - |
+
+The crate's two kinds of mutex are gone: the version store and the commit take no lock.
+`without-the-mutexes.md` was the input of that change. The model in `spec/` is of the revision
+checked; the model of the code as it is now is `proofs/tla/mvcc`.
+
+Four reproductions were written against the order of steps of the revision checked and say
+now what the fixed commit does: a control no longer asks that the later transaction took its
+timestamp second, the control of D-7 and its test expect no Rollback record, and the drop of
+D-1 on a failing device expects that nothing is asked of the device. The tests of the open
+entries fail at the head as they did.
 
 The reproductions under `repro/` and the scripts beside them are the record of the confirmation
 at the revision checked. At the head of this pull request an entry marked fixed no longer

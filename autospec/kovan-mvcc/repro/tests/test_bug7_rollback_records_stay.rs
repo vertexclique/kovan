@@ -1,8 +1,11 @@
-//! D-7: the Rollback records Serializable transactions leave above a key's latest commit are
-//! never collected, and every read of the key walks them.
+//! D-7: the Rollback records Serializable transactions left above a key's latest commit were
+//! never collected, and every read of the key walked them.
 //!
 //! `Storage::gc_writes`: "GC: Remove write records with commit_ts < watermark, keeping the
 //! latest visible version. Returns the number of records removed."
+//!
+//! A refused commit writes no record now, so the test asks for what the entry asked: after any
+//! number of refused commits and a collection, the key has no record.
 
 use kovan_mvcc::{KovanMVCC, MvccError};
 use kovan_mvcc_autospec_repro::*;
@@ -23,7 +26,7 @@ fn read_time(db: &KovanMVCC) -> Duration {
 }
 
 #[test]
-fn a_collection_removes_the_rollback_records_below_its_watermark() {
+fn refused_commits_leave_no_record_under_the_key() {
     let mut kept = Vec::new();
     for failures in [0, 1_000, 10_000, 100_000] {
         let db = KovanMVCC::new();
@@ -51,10 +54,11 @@ fn a_collection_removes_the_rollback_records_below_its_watermark() {
              read of the key takes {:?}",
             read_time(&db)
         );
-        kept.push(failures - removed);
+        let record = db.storage().get_latest_write(b"cold", u64::MAX);
+        kept.push((failures, record));
     }
     assert!(
-        kept.iter().all(|kept| *kept == 0),
-        "records of ended transactions below the watermark, kept: {kept:?}"
+        kept.iter().all(|(_, record)| record.is_none()),
+        "refused commits and the key's newest record: {kept:?}"
     );
 }
