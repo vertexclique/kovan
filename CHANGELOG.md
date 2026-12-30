@@ -384,6 +384,10 @@ Every crate goes to 0.2.7.
   refused one too; with external apply a committed writer stays until `mark_txn_applied`, as
   before. Present in 0.2.6; found by the same check (D-5). Test: `a_commit_ends_its_writer` of
   `kovan-mvcc/tests/commit_order.rs`.
+- kovan-mvcc: the docs of `mark_txn_applied` said it does nothing without `external_apply`
+  (it removes the transaction's in-flight registration in either mode), and those of
+  `safe_read_ts` named an `is_empty` check the function does not make. Both sentences now say
+  what the code does. Found by the same check (D-10).
 - kovan-mvcc: the Rollback record a refused Serializable commit left under each key it wrote
   was never collected while it was above the key's latest commit, and every read of the key
   walked those records. A refused commit writes no record now and leaves nothing behind.

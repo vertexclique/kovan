@@ -412,7 +412,9 @@ impl KovanMVCC {
     }
 
     /// Signal that write txn `txn_id`'s external physical effects are now
-    /// durably visible to readers. No-op unless `external_apply`. Idempotent.
+    /// durably visible to readers. Removes the transaction's in-flight
+    /// registration, with `external_apply` or without: without it `commit`
+    /// has removed it already and the call finds nothing. Idempotent.
     pub fn mark_txn_applied(&self, txn_id: u128) {
         self.inflight_writes.unregister(txn_id);
     }
@@ -420,8 +422,8 @@ impl KovanMVCC {
     /// The read horizon a snapshot read pins to: `oracle_now`, bounded
     /// strictly below any in-flight writer, resolved via a BOUNDED TTAS
     /// spin. Semantics:
-    /// - No in-flight writer (OLAP / quiesced): returns `oracle_now` after a
-    ///   single wait-free `is_empty` check. Zero spin, zero syscall.
+    /// - No in-flight writer (OLAP / quiesced): returns `oracle_now` after
+    ///   one pass over the empty registry. Zero spin, zero syscall.
     /// - An in-flight writer started at/below `oracle_now` (it might commit
     ///   into this snapshot but its apply may be mid-flight): spin briefly
     ///   with exponential PAUSE backoff to let short OLTP writers land, so
