@@ -1,7 +1,7 @@
 -------------------------------- MODULE Mvcc --------------------------------
 (***************************************************************************)
-(* kovan-mvcc (kovan-mvcc/src/percolator.rs, percolator/commit.rs,          *)
-(* storage.rs, timestamp_oracle.rs) at the grain of its atomic steps.       *)
+(* kovan-mvcc (kovan-mvcc/src/percolator.rs and percolator/, storage.rs,    *)
+(* timestamp_oracle.rs) at the grain of its atomic steps.                   *)
 (*                                                                          *)
 (* Each process is one transaction running a fixed program (MC_Mvcc.tla):   *)
 (* its isolation level, its reads, writes and deletes, and its end (commit  *)

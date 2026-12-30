@@ -10,8 +10,8 @@ sections on the version store come after the protocol's, and the lock's after th
 
 ## The protocol: what is transcribed
 
-`kovan-mvcc` (`kovan-mvcc/src/percolator.rs`, `percolator/commit.rs`, `storage.rs`,
-`timestamp_oracle.rs`) at the grain of its atomic steps: the timestamp oracle, the three columns
+`kovan-mvcc` (`kovan-mvcc/src/percolator.rs`, `percolator/registry.rs`, `percolator/commit.rs`,
+`storage.rs`, `timestamp_oracle.rs`) at the grain of its atomic steps: the timestamp oracle, the three columns
 of `InMemoryStorage` (each key's lock, its records by `commit_ts`, its data by `start_ts`), the
 two registries, each transaction's word, and the transactions. Each process is one transaction
 running a fixed program (`MC_Mvcc.tla`): its isolation level, its reads, writes and deletes in
@@ -106,7 +106,7 @@ What is left out or folded, and why it changes nothing:
 
 - Memory orderings. The model is sequentially consistent, as every model here. kovan-mvcc's own
   atomics are the oracle's and `issued`'s `SeqCst` ones, the epoch's `Release` fetch-add and
-  `Acquire` loads, each transaction's word (`percolator.rs`, `percolator/commit.rs`) and those of
+  `Acquire` loads, each transaction's word (`percolator/registry.rs`, `percolator/commit.rs`) and those of
   the version chain (`versions.rs`), these two with a reason beside each; everything else goes
   through `kovan_map`, whose families and tests cover its orderings. The word's rest on those
   reasons. The chain's are run, not proved: CI's Miri run (`.github/workflows/miri.sh`) runs the
@@ -838,13 +838,13 @@ there before 0.2.7.
 
 | label | function | code | step |
 |---|---|---|---|
-| `BG0` | `begin_with_isolation`, `ActiveTxnRegistry::enter` | `percolator.rs` | the registry's insert of the word, its bound `issued` |
+| `BG0` | `begin_with_isolation`, `ActiveTxnRegistry::enter` | `percolator.rs`, `percolator/registry.rs` | the registry's insert of the word, its bound `issued` |
 | `BG1` | `begin_with_isolation`, `take_timestamp`, `get_timestamp` | `percolator.rs`, `timestamp_oracle.rs` | `start_ts`, the counter's fetch-add, `issued`'s fetch-max |
 | `BG1b` | (`oracle_load_store`) | | the store of the value loaded |
 | `BG2` | `begin_with_isolation` | `percolator.rs` | `start_ts` in the word's `begun`, in place of the bound |
 | `OP` | `write`, `delete`, `read` | `percolator.rs` | the thread's own work: the buffer, a read of a buffered key, a Repeatable Read or Serializable `read_ts` |
-| `XR1` | `InflightWriteRegistry::register` (the embedder) | `percolator.rs` | the registry's insert |
-| `XR2` | the same | `percolator.rs` | the epoch's fetch-add |
+| `XR1` | `InflightWriteRegistry::register` (the embedder) | `percolator/registry.rs` | the registry's insert |
+| `XR2` | the same | `percolator/registry.rs` | the epoch's fetch-add |
 | `RO` | `read`, `take_timestamp` | `percolator.rs` | ReadCommitted's `read_ts` |
 | `RL` | `read`, `Storage::read_at`; `wait_for`, `lock_below`, `get_lock` | `percolator.rs`, `storage.rs` | the key's lock loaded: by `read_at` at the read's start, by `wait_for` after each wait |
 | `RH` | `wait_for`, `stamp_of`, `DefaultBackoff::backoff` | `percolator.rs`, `backoff.rs` | the word of the lock's holder: read on, settle it, look again, or give up: `Err(LockConflict)` |
@@ -861,12 +861,12 @@ there before 0.2.7.
 | `PF` | `prewrite`, `unlock` | `percolator/commit.rs` | a lock taken released, in the order taken |
 | `RBP` | `commit_registered` | `percolator/commit.rs` | the in-flight registry's removal after a failed prewrite |
 | `ST` | `commit_registered` | `percolator/commit.rs` | STAMPING in the word |
-| `CT` | `commit_registered`, `TxnWord::settle`, `take_timestamp` | `percolator/commit.rs`, `percolator.rs` | a timestamp for its own word, `issued`'s fetch-max |
-| `SW` | `TxnWord::settle` | `percolator.rs` | the word's compare-exchange from STAMPING to it |
+| `CT` | `commit_registered`, `TxnWord::settle`, `take_timestamp` | `percolator/commit.rs`, `percolator/registry.rs`, `percolator.rs` | a timestamp for its own word, `issued`'s fetch-max |
+| `SW` | `TxnWord::settle` | `percolator/registry.rs` | the word's compare-exchange from STAMPING to it |
 | `SK` | `validate`, `validate_key`, `get_lock` | `percolator/commit.rs`, `storage.rs` | the lock of a key of the read set |
 | `SH` | `validate_key`, `stamp_of` | `percolator/commit.rs`, `percolator.rs` | the word of the lock's holder |
-| `GT` | `ActiveTxnRegistry::stamp_of`, `TxnWord::settle`, `take_timestamp` | `percolator.rs` | `CT` for the holder, by a validation or a read |
-| `GW` | `TxnWord::settle` | `percolator.rs` | `SW` for the holder |
+| `GT` | `ActiveTxnRegistry::stamp_of`, `TxnWord::settle`, `take_timestamp` | `percolator/registry.rs`, `percolator.rs` | `CT` for the holder, by a validation or a read |
+| `GW` | `TxnWord::settle` | `percolator/registry.rs` | `SW` for the holder |
 | `SG` | `validate_key`, `holds` | `percolator/commit.rs` | the lock again, its holder without a word |
 | `SR` | `validate_key`, `get_latest_commit` | `percolator/commit.rs`, `storage.rs` | the key's latest commit, and the latest at or below `commit_ts` |
 | `CP1` | `commit_primary`, `get_lock` | `percolator/commit.rs`, `storage.rs` | the primary's lock, its own |
@@ -889,12 +889,12 @@ there before 0.2.7.
 | `FW2` | `abandon`, `recorded`, `put_write` | `percolator/commit.rs`, `storage.rs` | its record written unless it is there |
 | `FW3` | `abandon`, `delete_lock` | `percolator/commit.rs`, `storage.rs` | its lock deleted |
 | `HZ0` | `safe_read_ts` (the embedder's `oracle_now`) | `percolator.rs` | `oracle_now` from the oracle |
-| `HZ1` | `min_ts` | `percolator.rs` | the epoch loaded |
-| `HZ2` | `min_ts` | `percolator.rs` | the walk's start |
-| `HZ3` | `min_ts` | `percolator.rs` | the walk's end |
-| `HZ4` | `min_ts`, `safe_read_ts` | `percolator.rs` | the epoch again, the merge; the answer, or a spin |
-| `GC0` | `gc_watermark`, `min_active_ts` | `percolator.rs` | `issued` loaded, the walk's start |
-| `GC1` | `min_active_ts`, `gc_watermark` | `percolator.rs` | the walk's end, the least of the two |
+| `HZ1` | `min_ts` | `percolator/registry.rs` | the epoch loaded |
+| `HZ2` | `min_ts` | `percolator/registry.rs` | the walk's start |
+| `HZ3` | `min_ts` | `percolator/registry.rs` | the walk's end |
+| `HZ4` | `min_ts`, `safe_read_ts` | `percolator/registry.rs`, `percolator.rs` | the epoch again, the merge; the answer, or a spin |
+| `GC0` | `gc_watermark`, `min_active_ts` | `percolator.rs`, `percolator/registry.rs` | `issued` loaded, the walk's start |
+| `GC1` | `min_active_ts`, `gc_watermark` | `percolator.rs`, `percolator/registry.rs` | the walk's end, the least of the two |
 | `GC2` | `gc_writes` of the storage and of the chain | `storage.rs`, `versions.rs` | one key's records, a step here; its own steps are `Versions.tla`'s |
 | `GC3` | `gc_data` of the storage and of the chain | `storage.rs`, `versions.rs` | one key's data, a step here; its own steps are `Versions.tla`'s |
 
