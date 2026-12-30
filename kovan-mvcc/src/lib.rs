@@ -39,6 +39,27 @@
 //! let val = txn.read("key1").unwrap().expect("Should find key");
 //! assert_eq!(val, b"value1");
 //! ```
+//!
+//! # Without `std`
+//!
+//! With `default-features = false, features = ["no-std"]` the crate is `no_std` and needs
+//! `alloc`; `std` is on by default, and wins if both are on. The program gives each thread's
+//! state as kovan's crate docs say. Two things differ from the build with `std`:
+//!
+//! - [`DefaultBackoff`] spins and runs [`kovan::yield_now`] where it sleeps with `std`.
+//! - A transaction's ID ([`Txn::txn_id`]) is not a random UUID: its high 64 bits are one
+//!   timestamp that the database takes from its oracle at its first `begin`, its low 64 bits
+//!   count the database's transactions. Such IDs are unique wherever the oracle's timestamps
+//!   are, which a storage needs already. They can be guessed, which nothing in the crate
+//!   relies on.
+//!
+//! A panic inside `commit` that unwinds leaves the transaction's keys usable in both builds.
+//! A second panic while that first one unwinds ends the program without `std`, where there is
+//! nothing to catch it with.
+
+#![cfg_attr(all(feature = "no-std", not(feature = "std"), not(test)), no_std)]
+
+extern crate alloc;
 
 pub mod backoff;
 pub mod error;
@@ -48,6 +69,12 @@ pub mod storage;
 mod sync;
 mod timestamp_oracle;
 mod versions;
+
+// The unit tests of a build without `std` keep their threads' state in
+// thread-locals of `std`, which the test program has.
+#[cfg(all(test, feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod test_local;
 
 // Export KovanMVCC and Txn directly from percolator
 pub use crate::backoff::{BackoffAction, BackoffStrategy, DefaultBackoff};

@@ -2,7 +2,7 @@
 # The multi-version store's timestamps, backoff, read horizon and version chains
 
 This file checks the arithmetic `kovan-mvcc` rests on (`kovan-mvcc/src/timestamp_oracle.rs`,
-`backoff.rs`, `percolator.rs`, `percolator/commit.rs`, `storage.rs`). The TLA+ model in
+`backoff.rs`, `percolator.rs`, `percolator/ids.rs`, `percolator/commit.rs`, `storage.rs`). The TLA+ model in
 `proofs/tla/mvcc` checks how transactions interleave; it counts timestamps without wrapping, folds
 the backoff's count and the spin caps, and takes each version-chain call as one step. Here the
 code's own constants and formulas are taken as they are: the oracle's 64-bit counter,
@@ -20,7 +20,8 @@ the lookups and the garbage collection of `InMemoryStorage`'s version chains.
 2. `DefaultBackoff` answers `Yield` for attempts 0 to 2, `Retry` after sleeping
    `100 << (attempt - 3)` microseconds for attempts 3 to 7, and `Abort` from attempt 8: a read that
    keeps meeting a lock gives up at its ninth look, after 3100 microseconds of sleep, and answers
-   `Err(LockConflict)`. Neither shift (nor the wasm spin's) overflows.
+   `Err(LockConflict)`. Neither shift (nor the spin's, which a wasm build and a build without
+   `std` run in place of the sleep) overflows.
 3. `safe_read_ts` answers at most `oracle_now`. Past its spin cap it pins below the oldest
    writer's `start_ts` `m`, answering `min(oracle_now, m.saturating_sub(1))`; either way it
    answers below the `commit_ts` of every writer still registered. It spins at most `SPIN_CAP`
@@ -52,6 +53,12 @@ the lookups and the garbage collection of `InMemoryStorage`'s version chains.
    below the watermark names, and those above it: a read at or above the watermark still finds
    its data. Before the fix it kept the greatest data version, and a prewrite not yet committed
    took the committed version's data under it (`gc_keeps_latest_data`).
+
+8. Without `std` a transaction's ID is `(prefix << 64) | count`: the prefix is one timestamp
+   the database took from its oracle, the count its own 64-bit counter. Two such IDs are equal
+   only when both halves are. Two databases over one oracle have two prefixes (point 1), so they
+   share no ID, and one database's IDs differ until its count wraps, after `2^64` transactions.
+   With `std` the ID is a random UUID, which this file does not model.
 
 ## What the model leaves out
 
@@ -108,6 +115,27 @@ theorem answer_repeats {c j : Nat} (hc : c < u64) : answer c (u64 - c + j) = ans
 /-- From 0, at one timestamp per nanosecond, the counter wraps after 584 years. -/
 theorem years_to_wrap : u64 / (10 ^ 9 * 60 * 60 * 24 * 365) = 584 := by decide
 
+/-! ## The transaction ID of a build without `std` -/
+
+/-- `Ids::next` without `std`, `(prefix << 64) | count`: the prefix is one timestamp of the
+oracle, the count the database's `fetch_add`, each a `u64`. -/
+def txnId (pre count : Nat) : Nat := pre * u64 + count
+
+/-- Two IDs are equal only when both halves are: no transaction of a database has the ID of
+another database's, whose prefix is another timestamp, nor of another transaction of its own. -/
+theorem txnId_inj {p q c d : Nat} (hc : c < u64) (hd : d < u64) :
+    txnId p c = txnId q d ↔ p = q ∧ c = d := by
+  unfold txnId
+  unfold u64 at *
+  omega
+
+/-- An ID fits the 128 bits of `Txn::txn_id`. -/
+theorem txnId_fits {p c : Nat} (hp : p < u64) (hc : c < u64) : txnId p c < u64 * u64 := by
+  unfold txnId
+  calc p * u64 + c < p * u64 + u64 := by omega
+    _ = (p + 1) * u64 := by rw [Nat.add_mul, Nat.one_mul]
+    _ ≤ u64 * u64 := Nat.mul_le_mul_right u64 (by omega)
+
 /-! ## The backoff of a read that meets a lock -/
 
 /-- `BackoffAction`. -/
@@ -124,7 +152,8 @@ def backoff (attempt : Nat) : Action :=
 /-- The sleep of attempts 3 to 7, `100 << (attempt - 3)` microseconds. -/
 def sleepMicros (attempt : Nat) : Nat := 100 <<< (attempt - 3)
 
-/-- The wasm build's spin instead, `64_u32 << (attempt - 3)` PAUSEs. -/
+/-- The spin of a wasm build and of a build without `std` instead, `64_u32 << (attempt - 3)`
+PAUSEs. -/
 def wasmSpins (attempt : Nat) : Nat := 64 <<< (attempt - 3)
 
 /-- A read's attempt count starts at 0 and goes up by one each time it looks again: no count

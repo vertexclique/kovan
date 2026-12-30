@@ -5,6 +5,10 @@
 //! panic (`MV_panic`, `MV_panic_skew`); the wrong rules are `panic_leaves_locks` and
 //! `panic_rolls_back` there.
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 mod support;
 
 use kovan_mvcc::{IsolationLevel, KovanMVCC, LockInfo, LockType, Storage, Txn};
@@ -239,6 +243,10 @@ fn a_struck_commit_ends_its_writer() {
 
 /// A storage that keeps panicking strikes the cleanup too: that second panic ends inside
 /// the drop, the first one reaches the caller, and the transaction is no longer registered.
+///
+/// With `std` only: without it the crate has nothing to catch the second panic with, and
+/// the program ends, as the crate docs say.
+#[cfg(any(feature = "std", not(feature = "no-std")))]
 #[test]
 fn a_storage_that_keeps_panicking_ends_no_process() {
     let calls = {

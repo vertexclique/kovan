@@ -33,6 +33,11 @@ pub trait BackoffStrategy: Send + Sync {
 ///
 /// The native path is deliberately left byte-identical -- the `cfg` wraps the
 /// single sleep statement, nothing else.
+///
+/// # Without `std`
+///
+/// There is no sleep: the same spin, and then [`kovan::yield_now`], which runs what the
+/// program named in `kovan::local!` for a wait.
 pub struct DefaultBackoff;
 
 impl BackoffStrategy for DefaultBackoff {
@@ -40,12 +45,17 @@ impl BackoffStrategy for DefaultBackoff {
         match attempt {
             0..3 => BackoffAction::Yield,
             3..8 => {
-                #[cfg(not(target_arch = "wasm32"))]
+                #[cfg(all(
+                    not(target_arch = "wasm32"),
+                    any(feature = "std", not(feature = "no-std"))
+                ))]
                 std::thread::sleep(std::time::Duration::from_micros(100 << (attempt - 3)));
-                #[cfg(target_arch = "wasm32")]
+                #[cfg(any(target_arch = "wasm32", all(feature = "no-std", not(feature = "std"))))]
                 for _ in 0..(64_u32 << (attempt - 3)) {
                     core::hint::spin_loop();
                 }
+                #[cfg(all(feature = "no-std", not(feature = "std")))]
+                kovan::yield_now();
                 BackoffAction::Retry
             }
             _ => BackoffAction::Abort,

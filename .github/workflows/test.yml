@@ -117,7 +117,7 @@ jobs:
         run: cargo test --workspace --lib --tests --features nightly --target x86_64-unknown-linux-gnu
 
   # Each crate built without `std`: for bare targets, and the crate's whole suite through
-  # the std-free paths (see the script). kovan-mvcc needs `std`.
+  # the std-free paths (see the script).
   no-std:
     name: Without std (${{ matrix.crate }})
     runs-on: ubuntu-latest
@@ -125,7 +125,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        crate: [kovan, kovan-map, kovan-stm, kovan-queue, kovan-channel]
+        crate: [kovan, kovan-map, kovan-stm, kovan-queue, kovan-channel, kovan-mvcc]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable

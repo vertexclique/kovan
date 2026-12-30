@@ -469,7 +469,8 @@ sender count of both flavors.
 | `wins_from_set`, `one_winner`, `cancel_lost` | the signal's word: once it left waiting no `try_notify` or `cancel` wins; from a fresh signal the first wins and every later loses; a cancel that lost found it woken |
 
 `Kovan/Mvcc.lean`, a model of `kovan-mvcc/src/timestamp_oracle.rs` (`get_timestamp`),
-`backoff.rs` (`DefaultBackoff`), `percolator.rs` (`safe_read_ts`), `percolator/commit.rs`
+`backoff.rs` (`DefaultBackoff`), `percolator.rs` (`safe_read_ts`), `percolator/ids.rs` (the
+transaction ID of a build without `std`), `percolator/commit.rs`
 (prewrite's pass 2, the validation's looks at the records of a key that was read) and `storage.rs`
 with `versions.rs` (what a version chain answers, `gc_writes`, `gc_data`; the chain's steps under
 every interleaving are `proofs/tla/mvcc/Versions.tla`).
@@ -477,6 +478,7 @@ every interleaving are `proofs/tla/mvcc/Versions.tla`).
 | theorem | what it says |
 |---------|--------------|
 | `answer_eq`, `answer_increasing`, `answer_overflows`, `answer_repeats`, `years_to_wrap` | the oracle answers `c + k + 1`, increasing until the counter wraps after `2^64 - 1 - c` calls, 584 years at one a nanosecond |
+| `txnId_inj`, `txnId_fits` | without `std` a transaction's ID, a timestamp of the oracle and a count, equals another only when both halves do, and fits 128 bits |
 | `gives_up_at_ninth_look`, `sleep_before_giving_up`, `shifts_fit` | `DefaultBackoff` gives up at the ninth look, after 3.1 ms of sleep, and its shifts fit |
 | `turn_le_now`, `turn_below_writers`, `turn_at_cap`, `pauses_le`, `merge_le` | `safe_read_ts` answers at most `oracle_now` and below every registered writer's `commit_ts`, answers by its cap, and `min_ts`'s merge keeps the least value |
 | `latest_some`, `latest_none`, `latest_ge`, `latest_congr`, `latest_ext` | the search from the top of a version chain |

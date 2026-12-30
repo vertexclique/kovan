@@ -491,6 +491,19 @@ Every crate goes to 0.2.7.
   nothing else changes. Tests: `kovan-channel/tests/without_std.rs`, the crate's whole suite run with
   `--no-default-features --features no-std`, and `kovan-channel/tests/select_test.rs`
   (`a_select_arm_keeps_its_callers_names`).
+- kovan-mvcc builds without the standard library (the new `no-std` feature, with the default
+  features off and `alloc`), with every item it has with `std`. `std` is a new feature, on by
+  default, that forwards to kovan and kovan-map; `recycle` and `shuttle` turn it on, and
+  `default-features = false` alone is the build with `std`. Without `std` two things differ.
+  `DefaultBackoff` spins and runs `kovan::yield_now()` where it sleeps. A transaction's ID is
+  not a random UUID: its high 64 bits are one timestamp the database takes from its oracle at
+  its first `begin`, its low 64 bits count the database's transactions, so IDs are unique
+  wherever the oracle's timestamps are (`txnId_inj` of `proofs/lean/Kovan/Mvcc.lean`). A second
+  panic while one unwinds out of `commit` ends the program, where the build with `std`
+  catches it. With `std` nothing changes: a transaction runs the instructions it ran
+  (`tools/perf-ab/README.md`, "`kovan-mvcc` with its `std` feature"). Tests:
+  `kovan-mvcc/tests/txn_ids.rs` and the crate's whole suite run with
+  `--no-default-features --features no-std`.
 - kovan-channel: `kovan_channel::Instant` and `kovan_channel::clock!(f)`, the time source of a
   program without `std`: `f: fn() -> core::time::Duration` gives the time since a fixed point.
   Only a program that uses `after`, `tick` or `Instant::now()` needs the line, and one without it

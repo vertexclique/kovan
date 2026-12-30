@@ -20,6 +20,10 @@
 //!   don't race each other on the read path. Sequentially that is just
 //!   "read 50 keys back", already covered elsewhere in this file.
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../../kovan/tests/support/local.rs"]
+mod local;
+
 // On wasm32 there is no libtest runner; the wasm-bindgen harness supplies one.
 // Aliasing its attribute to `test` lets every case below run unmodified on both
 // native (libtest) and wasm32-unknown-unknown (wasm-bindgen-test).

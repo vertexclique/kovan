@@ -1,6 +1,10 @@
 //! What a key and its versions take in `InMemoryStorage`, and that a collection gives it
 //! back. One test, in a file of its own: it counts every allocation of the process.
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 #[path = "../../kovan/tests/support/steady_memory.rs"]
 mod steady_memory;
 

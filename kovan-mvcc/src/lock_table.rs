@@ -1,3 +1,6 @@
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+
 /// Lock information stored separately from version chains
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LockInfo {
@@ -10,7 +13,7 @@ pub struct LockInfo {
     /// per key in the transaction; sharing it allocates once and bumps a
     /// refcount thereafter, which is the difference between O(keys) and
     /// O(1) allocations on the prewrite path.
-    pub primary_key: std::sync::Arc<[u8]>,
+    pub primary_key: Arc<[u8]>,
     pub lock_type: LockType,
     /// Optimization: Store small values directly in lock
     pub short_value: Option<Vec<u8>>,

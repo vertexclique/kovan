@@ -1,8 +1,12 @@
 use crate::error::MvccError;
 use crate::lock_table::{LockInfo, Locks, claim};
 
+use alloc::boxed::Box;
+use alloc::format;
+use alloc::sync::Arc;
+use alloc::vec;
+use alloc::vec::Vec;
 use core::mem::ManuallyDrop;
-use std::sync::Arc;
 
 /// Represents the type of write operation
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

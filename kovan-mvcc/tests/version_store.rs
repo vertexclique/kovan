@@ -2,6 +2,10 @@
 //! its `Storage` calls to what two sorted maps answer, in any order of calls, on long chains
 //! with collections, and with readers beside a writer and a collector on real threads.
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 use kovan_mvcc::{InMemoryStorage, LockInfo, MvccError, Storage, Value, WriteInfo, WriteKind};
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};

@@ -751,6 +751,27 @@ lower in their page: one draw for a tree, which a pad ahead of all functions doe
 vary. Which of the two it is was not found. It is the size of what this comparison cannot
 tell.
 
+### `kovan-mvcc` with its `std` feature
+
+Pull request #54 gives the crate the features `std`, on by default, and `no-std`. The build
+with `std` before and after that change, the two trees in turn, the fewest of five runs
+(`results/mvcc-std-feature-count.csv`):
+
+| workload | instructions before | after | difference |
+|---|---:|---:|---:|
+| `none` | 627,778 | 627,775 | -3 |
+| `mvcc` | 158,074,948 | 158,074,916 | -32 |
+| `mvcc-read` | 693,076,422 | 693,076,456 | +34 |
+| `mvcc-serializable` | 236,628,962 | 236,629,037 | +75 |
+| `mvcc-keys` | 356,785,572 | 356,785,603 | +31 |
+| `mvcc-fill` | 108,709,786 | 108,709,783 | -3 |
+| `mvcc-collect` | 162,413,659 | 162,413,597 | -62 |
+
+A run is 10,000 transactions or a million reads, so the totals differ by less than one
+instruction in a hundred transactions, in both directions: what the process does before
+`main` moves by as much. The cycles in that file were counted while the machine ran other
+builds, and are not compared.
+
 ### The disruptor's waits and its claim without a consumer
 
 Four fixes of the disruptor in pull request #54: a consumer of the blocking strategy behind

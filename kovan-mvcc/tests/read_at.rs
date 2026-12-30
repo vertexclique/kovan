@@ -3,6 +3,10 @@
 //! `read_at` and the trait's provided one to the same answers, and a transaction's read to
 //! one call of it.
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 use kovan_mvcc::{
     BackoffAction, BackoffStrategy, InMemoryStorage, IsolationLevel, KovanMVCC, LockInfo, LockType,
     MvccError, Storage, Value, WriteInfo, WriteKind,

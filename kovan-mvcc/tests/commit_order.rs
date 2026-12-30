@@ -5,6 +5,10 @@
 //! what T read. Each test says which rule of `proofs/tla/mvcc/Mvcc.tla` it pins; the wrong
 //! rule it catches is the mutation of that name there.
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 mod support;
 
 use kovan_mvcc::{

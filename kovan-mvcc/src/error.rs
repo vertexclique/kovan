@@ -1,4 +1,6 @@
-use std::fmt;
+use alloc::string::String;
+use alloc::vec::Vec;
+use core::fmt;
 
 /// Typed errors for MVCC operations
 #[derive(Debug, Clone)]
@@ -45,13 +47,13 @@ pub enum MvccError {
 /// replacement characters, so two distinct binary keys never print
 /// identically.
 pub(crate) fn render_key(key: &[u8]) -> String {
-    match std::str::from_utf8(key) {
+    match core::str::from_utf8(key) {
         Ok(text) => String::from(text),
         Err(_) => {
             let mut out = String::with_capacity(2 + key.len() * 2);
             out.push_str("0x");
             for b in key {
-                use std::fmt::Write as _;
+                use core::fmt::Write as _;
                 let _ = write!(out, "{b:02x}");
             }
             out
@@ -108,4 +110,4 @@ impl fmt::Display for MvccError {
     }
 }
 
-impl std::error::Error for MvccError {}
+impl core::error::Error for MvccError {}

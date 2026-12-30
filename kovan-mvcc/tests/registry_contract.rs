@@ -4,6 +4,10 @@
 //! `InflightWriteRegistry` keeps the first timestamp, `ActiveTxnRegistry`
 //! takes the new one.
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 use kovan_mvcc::{ActiveTxnRegistry, InflightWriteRegistry};
 
 /// Registering a writer again keeps its first `start_ts`, later or earlier.

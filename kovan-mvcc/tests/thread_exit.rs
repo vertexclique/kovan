@@ -4,6 +4,10 @@
 //! keys: every read returns a value some commit wrote, conflicts come back as
 //! errors, and nothing panics.
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 #[path = "../../kovan/tests/support/thread_exit.rs"]
 mod thread_exit;
 

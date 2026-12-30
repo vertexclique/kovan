@@ -289,7 +289,7 @@ The crates on top build the same way, each with
 | `kovan-stm` | everything | nothing |
 | `kovan-queue` | everything but `Disruptor::start`, which spawns threads; `Disruptor::start_with` hands each handler's loop to a task or thread the program spawns | nothing |
 | `kovan-channel` | everything; a blocking call looks, runs `yield:` and looks again in place of parking | `kovan_channel::clock!(f)` if it uses `after`, `tick` or `Instant::now()`: `f` gives the time since a fixed point |
-| `kovan-mvcc` | needs `std` | |
+| `kovan-mvcc` | everything; `DefaultBackoff` spins and runs `yield:` where it sleeps, and a transaction's ID is a timestamp of the oracle and a count in place of a random UUID | nothing |
 
 Wherever one of them waits for another thread, it runs `yield:`.
 

@@ -3,6 +3,10 @@
 //! a Rollback record blinded, two GC passes that dropped a live version, and a
 //! GC watermark that passed a transaction while it began or committed.
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 mod support;
 
 use kovan_mvcc::{IsolationLevel, KovanMVCC, LockInfo, LockType, MvccError, WriteInfo, WriteKind};

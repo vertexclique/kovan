@@ -4,6 +4,10 @@
 //! - RepeatableRead: transaction-wide snapshot (standard SI)
 //! - Serializable: SI + read-set validation (SSI)
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 use kovan_mvcc::{IsolationLevel, KovanMVCC, MvccError};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Barrier};

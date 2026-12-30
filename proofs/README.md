@@ -181,7 +181,8 @@ Lean: install elan once (`proofs/lean/README.md` says how). The recipes run
   against any capacity, the sender and receiver counts (exactly one last drop), and the signal's
   word (of a notifier's `try_notify` and the owner's `cancel`, the first wins, every later loses).
 - `lean/Kovan/Mvcc.lean`: the MVCC store's oracle (unique and increasing for `2^64 - 1` calls),
-  `DefaultBackoff`'s schedule, `safe_read_ts`'s pin, and the version chains: prewrite's check
+  the transaction ID of a build without `std` (equal to another only when its timestamp and its
+  count are), `DefaultBackoff`'s schedule, `safe_read_ts`'s pin, and the version chains: prewrite's check
   exact, the SSI validation's two looks missing no commit whatever is committed and collected
   beside them and refusing no other key but one whose every commit is above `commit_ts`, and both
   GC passes keeping every read at or above the watermark.

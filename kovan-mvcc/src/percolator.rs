@@ -4,12 +4,14 @@ use crate::lock_table::{LockInfo, LockType};
 use crate::storage::{InMemoryStorage, Storage, Value};
 use crate::sync::AtomicU64;
 use crate::timestamp_oracle::{LocalTimestampOracle, TimestampOracle};
+use alloc::sync::Arc;
+use alloc::vec::Vec;
 use core::convert::Infallible;
+use core::sync::atomic::Ordering;
 use kovan_map::HopscotchMap;
-use std::sync::Arc;
-use std::sync::atomic::Ordering;
 
 mod commit;
+mod ids;
 
 /// A transaction's word: it has not asked for its `commit_ts`, or its commit was refused.
 const OPEN: u64 = 0;
@@ -326,10 +328,12 @@ pub struct KovanMVCC {
     /// `mark_txn_applied` after its external physical apply; when false
     /// (default) commit unregisters immediately (standalone contract).
     external_apply: bool,
+    /// Where each transaction's ID comes from.
+    ids: ids::Ids,
 }
 
-impl std::fmt::Debug for KovanMVCC {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Debug for KovanMVCC {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("KovanMVCC")
             .field("active_txns", &self.active_txns.len())
             .finish()
@@ -358,6 +362,7 @@ impl KovanMVCC {
             inflight_writes: Arc::new(InflightWriteRegistry::new()),
             external_apply: false,
             issued: Arc::new(AtomicU64::new(0)),
+            ids: ids::Ids::new(),
         }
     }
 
@@ -370,6 +375,7 @@ impl KovanMVCC {
             inflight_writes: Arc::new(InflightWriteRegistry::new()),
             external_apply: false,
             issued: Arc::new(AtomicU64::new(0)),
+            ids: ids::Ids::new(),
         }
     }
 
@@ -385,6 +391,7 @@ impl KovanMVCC {
             inflight_writes: Arc::new(InflightWriteRegistry::new()),
             external_apply: false,
             issued: Arc::new(AtomicU64::new(0)),
+            ids: ids::Ids::new(),
         }
     }
 
@@ -465,7 +472,7 @@ impl KovanMVCC {
                     // atomic write, no syscall, no lock held.
                     let spins = 1u32 << attempt.min(6);
                     for _ in 0..spins {
-                        std::hint::spin_loop();
+                        core::hint::spin_loop();
                     }
                 }
             }
@@ -507,7 +514,7 @@ impl KovanMVCC {
     }
 
     pub fn begin_with_isolation(&self, isolation_level: IsolationLevel) -> Txn {
-        let txn_id = uuid::Uuid::new_v4().as_u128();
+        let txn_id = self.ids.next(&*self.ts_oracle, &self.issued);
 
         // BG0: entered before start_ts is taken, under a bound at most start_ts, so no GC
         // watermark passes this transaction between the two steps (`gc_watermark`).
@@ -586,7 +593,10 @@ pub struct Txn {
 }
 
 impl Txn {
-    /// Get the transaction ID.
+    /// Get the transaction ID: its own among all transactions that share a storage.
+    ///
+    /// A random UUID with `std`. Without it, one timestamp of the database's oracle in the
+    /// high 64 bits and a count in the low ones (see the crate docs, "Without `std`").
     pub fn txn_id(&self) -> u128 {
         self.txn_id
     }
@@ -667,7 +677,7 @@ impl Txn {
         {
             match self.backoff.backoff(attempts) {
                 BackoffAction::Retry => {}
-                BackoffAction::Yield => std::thread::yield_now(),
+                BackoffAction::Yield => kovan::yield_now(),
                 BackoffAction::Abort => {
                     // The holder commits into this snapshot, so no answer would be
                     // sound: the caller decides. The read tracked the key, so a

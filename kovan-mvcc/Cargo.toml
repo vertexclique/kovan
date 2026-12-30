@@ -8,7 +8,7 @@ license.workspace = true
 repository.workspace = true
 description = "Multi-Version Concurrency Control (MVCC) implementation based on the Percolator model using Kovan"
 keywords = ["concurrency", "mvcc", "transaction", "percolator", "database"]
-categories = ["concurrency", "database-implementations"]
+categories = ["concurrency", "database-implementations", "no-std"]
 readme.workspace = true
 # Shares kovan's test harnesses by path (kovan/tests/support), which a
 # published package of this crate does not hold.
@@ -19,26 +19,41 @@ name = "kovan_mvcc"
 path = "src/lib.rs"
 
 [features]
+default = ["std"]
+# Sleeps in the default backoff and takes each transaction's ID from the
+# operating system's random source.
+std = ["kovan/std", "kovan-map/std"]
+# Builds without the standard library (it needs `alloc`), with
+# `default-features = false, features = ["no-std"]`: see the crate docs,
+# "Without `std`". `std` wins if both are on.
+no-std = ["kovan/no-std", "kovan-map/no-std"]
 # Takes the memory of the lock table's map nodes from kovan's magazine cache
 # (`kovan/recycle`): see kovan's crate docs.
-recycle = ["kovan-map/recycle"]
+recycle = ["std", "kovan-map/recycle"]
 # See `kovan`'s `shuttle` feature doc. The atomics of a key's versions
 # (`src/sync.rs`) are shuttle's under this feature, and the cascade makes
 # kovan's and the maps' shuttle's too, so that a shuttle test schedules a
 # thread at each step of the version store and of `LockTable::try_lock`.
-shuttle = ["kovan/shuttle", "kovan-map/shuttle", "dep:shuttle"]
+shuttle = ["std", "kovan/shuttle", "kovan-map/shuttle", "dep:shuttle"]
 
 [dependencies]
-uuid = { version = "1.18", features = ["v4"] }
-kovan = { workspace = true, features = ["std"] }
-kovan-map = { workspace = true, features = ["std"] }
+kovan = { workspace = true }
+kovan-map = { workspace = true }
 shuttle = { version = "0.9.1", optional = true }
+
+# The transaction ID of a build with `std` is a random UUID. A target without
+# an operating system has no build with `std`, and `uuid`'s generator does not
+# compile for it, so the crate is left out there: a dependency cannot be tied
+# to the absence of a feature, and `default-features = false` alone must stay
+# the build with `std` that it was before the `no-std` feature.
+[target.'cfg(not(target_os = "none"))'.dependencies]
+uuid = { version = "1.18", features = ["v4"] }
 
 # `uuid`'s v4 generator has no randomness source on wasm32-unknown-unknown and
 # fails with a compile_error! unless one is named explicitly. Without this the
 # crate cannot build for wasm at all, even though nothing else in it is
 # target-specific.
-[target.'cfg(target_arch = "wasm32")'.dependencies]
+[target.'cfg(all(target_arch = "wasm32", not(target_os = "none")))'.dependencies]
 uuid = { version = "1.18", features = ["v4", "js"] }
 
 # `shuttle` (its `corosensei` stack switcher) and `rand`'s default

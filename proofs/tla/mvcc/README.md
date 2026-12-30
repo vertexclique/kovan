@@ -145,7 +145,9 @@ What is left out or folded, and why it changes nothing:
   the oracle answers `c + k + 1`, increasing, until the counter reaches `u64::MAX`, and what comes
   after.
 - Transaction ids are the process ids: distinct, which is all the protocol asks of them (random
-  122-bit ids are distinct but for a chance the model does not take). `short_value` is always `None`
+  122-bit ids are distinct but for a chance the model does not take; those of a build without
+  `std`, a timestamp of the oracle and a count, are distinct while the oracle's timestamps are:
+  `txnId_inj` of `proofs/lean/Kovan/Mvcc.lean`). `short_value` is always `None`
   in the code. `LockInfo::primary_key` is never read by anything in the crate (no transaction
   resolves another's lock), so the model leaves it out.
 - Taken together: `begin`'s load of `issued` and the registry's insert (a bound loaded earlier is

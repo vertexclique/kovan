@@ -29,7 +29,7 @@ set -euo pipefail
 x86="${RUSTFLAGS:--C target-feature=+cmpxchg16b}"
 bare=(x86_64-unknown-none thumbv7em-none-eabihf)
 crates=("$@")
-[ ${#crates[@]} -eq 0 ] && crates=(kovan kovan-map kovan-stm kovan-queue kovan-channel)
+[ ${#crates[@]} -eq 0 ] && crates=(kovan kovan-map kovan-stm kovan-queue kovan-channel kovan-mvcc)
 
 # The x86-64 flag names no feature of another architecture.
 flags_of() {

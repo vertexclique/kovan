@@ -11,9 +11,11 @@ use super::{OPEN, STAMPING, Txn, WriteBuffer, take_timestamp};
 use crate::error::MvccError;
 use crate::lock_table::{LockInfo, LockType};
 use crate::storage::{Value, WriteInfo, WriteKind};
+use alloc::string::ToString;
+use alloc::sync::Arc;
+use alloc::vec::Vec;
 use core::convert::Infallible;
-use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use core::sync::atomic::Ordering;
 
 /// A key a commit writes, the lock it takes and the value it puts.
 type Intent = (Vec<u8>, LockInfo, Option<Value>);
@@ -313,6 +315,14 @@ fn for_each_write(writes: &WriteBuffer, mut f: impl FnMut(&[u8], LockType)) {
 
 /// Runs `work` while a panic unwinds: a second panic ends here, where it would end the
 /// process, and the first goes on to the caller of `commit`.
+#[cfg(any(feature = "std", not(feature = "no-std")))]
 pub(super) fn shielded(work: impl FnOnce()) {
     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(work));
+}
+
+/// Runs `work` while a panic unwinds. Without `std` there is nothing to catch a second panic
+/// with: it ends the program.
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+pub(super) fn shielded(work: impl FnOnce()) {
+    work();
 }
