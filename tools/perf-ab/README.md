@@ -85,13 +85,20 @@ one place for that, and two builds of one source can differ by more than the 24 
 tools/perf-ab/layouts.sh mvcc,mvcc-read before=<tree> after=<tree>
 ```
 
-`layouts.sh` moves the code. It builds each tree's tool once for every length of `PADS` (24
-by default), with a static of that many bytes before `main`, and runs the workloads in every
-binary, the trees in turn, `RUNS` rounds, keeping of a binary the run with the fewest of the
-first event of `EVENTS` (the data TLB misses by default). It prints each tree's least, median
-and greatest count of every event over the layouts. One build of a tree took 2,467 page
-walks in a workload where its 35 others took 1,657 to 1,779 (see "The read of
-`kovan-mvcc`").
+`layouts.sh` moves the code. It builds each tree's tool once for every length of `PADS`
+(twelve by default), with that many bytes ahead of the program's functions, and runs the
+workloads in every binary, the trees in turn, `RUNS` rounds, keeping of a binary the run
+with the fewest of the first event of `EVENTS` (the data TLB misses by default). It prints
+each tree's least, median and greatest count of every event over the builds, and at how
+many placements the builds are: a pad moves every function by its length, rounded up to 16
+bytes.
+
+Its first form put the pad into the read-only data, as a static. That moves the code and
+the statics by whole pages only (a page-aligned table of the tool lies behind the pad, and
+the linker keeps each section's place in its page), so pads within one page gave one
+placement, built twice. The results below that name the first form are of that kind: the
+build of a tree with no pad took 2,467 page walks in a workload where its 35 builds with
+one, at three placements, took 1,657 to 1,779 (see "The read of `kovan-mvcc`").
 
 ## Retained bytes
 
@@ -597,14 +604,17 @@ the answer where the caller reads it. One that answered an enum ran 559 instruct
 
 In the table of counts the three workloads that commit take 29 to 44 percent more data TLB
 misses (page walks) with the read, `mvcc` among them, which runs none of the changed code.
-That is where one build of the tool put its code, and not the read. `layouts.sh` builds each
-tree's tool with a static of 0 to 11,500 bytes before `main`, which moves what the linker
-lays after it: 36 builds of each of the two trees and 12 of 0.2.6, every workload in every
-binary, the trees in turn, nine rounds, the fewest walks of a binary kept
-(`results/mvcc-read-layouts.csv`, taken with the script's first form: the same static, pads
-and rounds):
+That is where one build of the tool put its code, and not the read. The first form of
+`layouts.sh` built each tree's tool with a static of 0 to 11,500 bytes in its read-only
+data, which moves what the linker lays after it: 36 builds of each of the two trees and 12
+of 0.2.6, every workload in every binary, the trees in turn, nine rounds, the fewest walks
+of a binary kept (`results/mvcc-read-layouts.csv`). Such a pad moves the code and the
+statics by whole pages, so the 36 builds of a tree are four placements and not 36: no pad,
+and one, two and three pages on (1, 16, 12 and 7 builds, read from the section addresses of
+the binaries); the 12 of 0.2.6 are two (8 and 4). The builds of one placement repeat its
+measurement.
 
-| workload | tree | layouts | page walks, least | median | greatest | page faults |
+| workload | tree | builds | page walks, least | median | greatest | page faults |
 |---|---|---:|---:|---:|---:|---:|
 | `mvcc` | 0.2.6 | 12 | 1,684 | 1,792 | 1,868 | 635 |
 |  | before | 36 | 1,675 | 1,742 | 1,803 | 687 to 688 |
@@ -617,8 +627,8 @@ and rounds):
 |  | with the read | 36 | 2,210 | 2,370 | 2,977 | 685 to 686 |
 
 The greatest of `mvcc` and of `mvcc-read` with the read is one build of the 36, the one with
-no pad, which is the build the table of counts was taken with: the other 35 take 1,657 to
-1,779 and 1,687 to 1,862. It took that many in every run of it, and in each of three further
+no pad, a placement of its own and the build the table of counts was taken with: the other
+35, at three placements, take 1,657 to 1,779 and 1,687 to 1,862. It took that many in every run of it, and in each of three further
 builds from the same source. The million reads of `mvcc-read` take no walk of their own in
 either tree (a median of 1,761 in both, beside `mvcc`'s 1,742 and 1,730). In that one build
 the walks more are reloads of 4 KiB pages (2,336 for 1,605 to 1,671 in seven other builds of
@@ -626,16 +636,16 @@ the two trees), with the reloads of 2 MiB pages, the TLB flushes and the branch 
 the others; which page it walks for was not found (the processor gives no data address for
 the event). It is also the slowest of its tree's 36 builds in `mvcc` (47.57 million cycles
 for a median of 45.39), as the build with no pad of the tree before is slower than most of
-its own (47.18 for a median of 45.99): over the layouts the read's tree takes 1.3 percent
+its own (47.18 for a median of 45.99): over the builds the read's tree takes 1.3 percent
 fewer cycles in `mvcc` where the table of counts, of the two builds with no pad, has 0.2.
 
 `mvcc-serializable` is not told apart by this run. The fewest walks of a binary's nine
 rounds are more with the read at 23 of the 36 pads (by 64 at the median of the differences,
 of 2,300 walks, or 0.006 a transaction), and the median of a binary's nine rounds is fewer
-(2,480 for 2,503 at the median layout). The nine rounds of one binary differ by more than
+(2,480 for 2,503 at the median build). The nine rounds of one binary differ by more than
 the two trees do: the machine ran other work (load average 10 to 13), and a program on the
 processor's second thread shares its TLB. Page faults are as before, and the least cycles of
-a layout lie within those of before (68.96 to 70.59 million for 68.72 to 73.49). To be taken
+a build lie within those of before (68.96 to 70.59 million for 68.72 to 73.49). To be taken
 again on a machine that runs nothing else and has the counters.
 
 Retained bytes, five runs of each tree in turn (`results/mvcc-read-retained.csv`): the read
@@ -800,13 +810,15 @@ Above 0.2.6:
 - Data TLB misses beyond 5 percent, four rows: `mvcc`, `mvcc-read` and `mvcc-serializable`
   (2,384, 2,376 and 2,579 for 1,755, 1,712 and 2,155 of 0.2.6) and `map-hopscotch-small`
   (7,268 for 4,265). The first three are this one build of the tool ("The read of
-  `kovan-mvcc`"): over 36 layouts of it they take a median of 1,730, 1,761 and 2,370, for
-  1,792, 1,852 and 2,266 of 0.2.6 over 12, the last with 685 page faults for 634.
-  `map-hopscotch-small` is not one build: over the twelve layouts both trees have, the
-  fewest of nine rounds (`results/final-layouts.csv`, which has `map-chained` and
-  `queue-seg` too) are 1,533, 4,693 and 4,807 (least, median, greatest) for 0.2.6 and 4,858,
-  6,702 and 7,935 here, and run for run in turn this tree took more in 87 of 108, by 2,136
-  at the median, in fewer cycles (a median of 377.3 million for 382.7). `queue-seg` took
+  `kovan-mvcc`"): over 36 builds of it, at four placements, they take a median of 1,730,
+  1,761 and 2,370, for 1,792, 1,852 and 2,266 of 0.2.6 over 12 builds at two, the last with
+  685 page faults for 634.
+  `map-hopscotch-small` is not one build: over the twelve pads both trees have (three
+  placements of this tree and two of 0.2.6), the fewest of nine rounds
+  (`results/final-layouts.csv`, which has `map-chained` and `queue-seg` too) are 1,533,
+  4,693 and 4,807 (least, median, greatest) for 0.2.6 and 4,858, 6,702 and 7,935 here, and
+  run for run in turn this tree took more in 87 of 108, by 2,136 at the median, in fewer
+  cycles (a median of 377.3 million for 382.7). `queue-seg` took
   more in 85 of 108 by 303, with the same fewest (758 and 760), and `map-chained` in 52 of
   108. The machine ran other work throughout, and a count there follows what the
   processor's second thread runs (the two share the TLB): one binary of 0.2.6 took 1,561 to

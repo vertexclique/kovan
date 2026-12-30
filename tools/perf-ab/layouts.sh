@@ -3,21 +3,28 @@
 #
 #   tools/perf-ab/layouts.sh <workload>[,<workload>...] <label>=<tree directory> ...
 #
-# The page walks of a process this short move with where one build of the tool puts its
-# code and its statics, by more than two trees differ: a count from one build says which
-# tree drew the better build. This builds each tree's tool once for every length of PADS,
-# with a static of that many bytes before `main` (read once, so that the linker keeps it and
-# what it lays after it moves), and runs each workload in every binary: RUNS rounds, the
-# trees in turn inside a round and in the other order in the next, and of a binary the run
-# with the fewest of the first event is kept. It prints each tree's least, median and
-# greatest count of every event over the layouts. placements.sh moves the heap and the
-# stack and leaves the code where it lies; this moves the code and leaves them. Every binary
-# is run from a path of one length, with address space randomization off, as in run.sh.
+# The page walks, the branch misses and the cycles of a process this short move with where
+# one build of the tool puts its code, by more than two trees differ: a count from one
+# build says which tree drew the better build. This builds each tree's tool once for every
+# length of PADS, with that many bytes ahead of the program's functions (a section of its
+# own in the code, which the linker is told to keep), and runs each workload in every
+# binary: RUNS rounds, the trees in turn inside a round and in the other order in the next,
+# and of a binary the run with the fewest of the first event is kept. It prints each tree's
+# least, median and greatest count of every event over the builds, and at how many
+# placements the builds are. placements.sh moves the heap and the stack and leaves the code
+# where it lies; this moves the code and leaves them. Every binary is run from a path of
+# one length, with address space randomization off, as in run.sh.
+#
+# A pad moves every function behind it by its length, rounded up to the 16 bytes functions
+# are aligned to, so two pads that round to the same length are one placement built twice.
+# The statics move with the code only by whole pages, once the code has grown by one. A
+# build's placement is read from the size of its `.text`.
 #
 # EVENTS (a list for `perf stat -e`, default
-# dTLB-load-misses:u,dTLB-loads:u,page-faults:u,instructions:u,cycles:u), PADS (default 0 to
-# 5,750 by 250), CPU (default 3), RUNS (default 9), PERF (default perf) and OUT (a file, one
-# line for each workload, tree and pad: the kept run's counts) can be set.
+# dTLB-load-misses:u,dTLB-loads:u,page-faults:u,instructions:u,cycles:u), PADS (default
+# twelve lengths from 0 to 16,320, at each of the four places in a cache line), CPU (default
+# 3), RUNS (default 9), PERF (default perf) and OUT (a file, one line for each workload,
+# tree and pad: the size of `.text` and the kept run's counts) can be set.
 set -euo pipefail
 
 [ $# -ge 2 ] || { echo "usage: $0 <workload>[,<workload>...] <label>=<tree directory> ..." >&2; exit 2; }
@@ -28,9 +35,10 @@ cpu=${CPU:-3}
 runs=${RUNS:-9}
 perf=${PERF:-perf}
 events=${EVENTS:-dTLB-load-misses:u,dTLB-loads:u,page-faults:u,instructions:u,cycles:u}
-pads=${PADS:-$(seq -s ' ' 0 250 5750)}
+pads=${PADS:-0 16 32 48 112 224 464 960 1968 4000 8080 16320}
 command -v "$perf" >/dev/null || { echo "perf is required: set PERF or put it on PATH" >&2; exit 1; }
 command -v setarch >/dev/null || { echo "setarch is required on PATH" >&2; exit 1; }
+command -v readelf >/dev/null || { echo "readelf is required on PATH" >&2; exit 1; }
 
 run_dir=${TMPDIR:-/tmp}/kovan-perf-ab-layouts
 mkdir "$run_dir" 2>/dev/null ||
@@ -61,10 +69,15 @@ if source.count(before) != 1:
     sys.exit(f'{path}: no single `fn main() {{` to put the pad before')
 open(path, 'w').write(source.replace(
     before,
-    f'static LAYOUT_PAD: [u8; {pad}] = [7; {pad}];\n\n{before}    std::hint::black_box(&LAYOUT_PAD);\n'))
+    'core::arch::global_asm!(".pushsection .text.layout_pad,\\"axR\\",@progbits", '
+    f'".skip {pad}, 0xcc", ".popsection");\n\n{before}'))
 PY
     (cd "$tool" && cargo build --release --target-dir "$tool/target") >&2
-    cp "$tool/target/release/perf-ab" "$run_dir/$(printf 't%03d-%05d' ${#labels[@]} "$pad")"
+    binary="$run_dir/$(printf 't%03d-%05d' ${#labels[@]} "$pad")"
+    cp "$tool/target/release/perf-ab" "$binary"
+    text=$(readelf -SW "$binary" | awk '{ for (i = 1; i < NF; i++) if ($i == ".text") print $(i + 4) }')
+    [ -n "$text" ] || { echo "no .text section in the build of $label with a pad of $pad" >&2; exit 1; }
+    echo "${#labels[@]},$pad,$text" >> "$run_dir/placed"
   done
   rm -rf "$tool"
   labels+=("$label")
@@ -94,12 +107,16 @@ for workload in $workloads; do
   echo "measured $workload" >&2
 done
 
-python3 - "$run_dir/samples" "$events" "${OUT:-}" "${labels[@]}" <<'PY'
+python3 - "$run_dir/samples" "$run_dir/placed" "$events" "${OUT:-}" "${labels[@]}" <<'PY'
 import statistics, sys
 
-samples, out = sys.argv[1], sys.argv[3]
-events = [event.split(':')[0] for event in sys.argv[2].split(',')]
-labels = sys.argv[4:]
+samples, placed, out = sys.argv[1], sys.argv[2], sys.argv[4]
+events = [event.split(':')[0] for event in sys.argv[3].split(',')]
+labels = sys.argv[5:]
+text = {}
+for line in open(placed):
+    tree, pad, size = line.split(',')
+    text[int(tree), int(pad)] = size.strip()
 runs = {}
 for line in open(samples):
     workload, tree, pad, run, event, value = line.rstrip('\n').split(',')
@@ -114,11 +131,12 @@ for workload in dict.fromkeys(key[0] for key in runs):
                 for (w, t, pad), of in runs.items() if (w, t) == (workload, tree)}
         for event in events:
             each = [kept[pad][event] for pad in kept]
+            places = len({text[tree, pad] for pad in kept})
             print(f'{workload} {label}: {event} least {min(each):,}, median {statistics.median(each):,.0f}, '
-                  f'greatest {max(each):,}; {len(each)} layouts')
-        rows += [f'{workload},{label},{pad},' + ','.join(str(kept[pad][event]) for event in events)
+                  f'greatest {max(each):,}; {len(each)} builds at {places} placements')
+        rows += [f'{workload},{label},{pad},{text[tree, pad]},' + ','.join(str(kept[pad][event]) for event in events)
                  for pad in sorted(kept)]
 if out:
     with open(out, 'w') as file:
-        file.write(','.join(['workload', 'tree', 'pad'] + events) + '\n' + '\n'.join(rows) + '\n')
+        file.write(','.join(['workload', 'tree', 'pad', 'text_size'] + events) + '\n' + '\n'.join(rows) + '\n')
 PY
