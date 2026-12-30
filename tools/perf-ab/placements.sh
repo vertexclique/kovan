@@ -18,8 +18,13 @@
 # (`UNITS=1000000` gives one read's). Where the code lies is not moved: for that, compare
 # builds of one tree.
 #
+# EXTRA names further events to count (a list for `perf stat -e`, as in in-turn.sh): each is
+# printed as the cycles are, the lowest count of a place and then the least, median and
+# greatest over the places. A data TLB or cache miss count moves with the place too.
+#
 # CPU (default 3), RUNS (default 5), PERF (default perf) and OUT (a file for the places, one
-# line each: `tree,heap,stack,cycles,instructions`) can be set.
+# line each: `tree,heap,stack,cycles,instructions` and a column for each event of EXTRA) can
+# be set.
 set -euo pipefail
 
 [ $# -ge 2 ] || { echo "usage: $0 <workload> <label>=<tree directory> ..." >&2; exit 2; }
@@ -31,6 +36,7 @@ runs=${RUNS:-5}
 perf=${PERF:-perf}
 base=${BASE:-}
 units=${UNITS:-1}
+extra=${EXTRA:-}
 command -v "$perf" >/dev/null || { echo "perf is required: set PERF or put it on PATH" >&2; exit 1; }
 command -v setarch >/dev/null || { echo "setarch is required on PATH" >&2; exit 1; }
 command -v cc >/dev/null || { echo "cc is required on PATH" >&2; exit 1; }
@@ -66,7 +72,7 @@ for heap in 0 40 104 296 1032 2088; do
     for run in $(seq "$runs"); do
       for measured in $base "$workload"; do
         for i in "${!labels[@]}"; do
-          setarch "$(uname -m)" -R "$perf" stat -x, -e cycles:u,instructions:u -o "$run_dir/stat" -- \
+          setarch "$(uname -m)" -R "$perf" stat -x, -e "cycles:u,instructions:u${extra:+,$extra}" -o "$run_dir/stat" -- \
             env -i LD_PRELOAD="$run_dir/shift.so" KOVAN_PERF_AB_HEAP="$heap" S="$pad" \
             taskset -c "$cpu" "$run_dir/$(printf 't%03d' "$i")" "$measured" > "$run_dir/out" ||
             { echo "workload $measured failed in ${labels[$i]}" >&2; exit 1; }
@@ -85,11 +91,12 @@ for heap in 0 40 104 296 1032 2088; do
   done
 done
 
-python3 - "$run_dir/samples" "$workload" "$base" "$units" "${OUT:-}" "${labels[@]}" <<'PY'
+python3 - "$run_dir/samples" "$workload" "$base" "$units" "${OUT:-}" "$extra" "${labels[@]}" <<'PY'
 import statistics, sys
 
 samples, workload, base, units, out = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), sys.argv[5]
-labels = sys.argv[6:]
+further = [event.split(':')[0] for event in sys.argv[6].split(',') if event]
+labels = sys.argv[7:]
 lowest = {}
 for line in open(samples):
     tree, heap, stack, measured, counter, value = line.rstrip('\n').split(',')
@@ -101,7 +108,7 @@ for line in open(samples):
 places = sorted({key[1:3] for key in lowest})
 rows = []
 for tree, label in enumerate(labels):
-    counts = {'cycles': [], 'instructions': []}
+    counts = {counter: [] for counter in ['cycles', 'instructions'] + further}
     for heap, stack in places:
         at = {}
         for counter in counts:
@@ -112,12 +119,17 @@ for tree, label in enumerate(labels):
             sys.exit(f'{label}: a count was not measured with the heap at +{heap} and the stack at -{stack}')
         for counter in counts:
             counts[counter].append(at[counter])
-        rows.append(f'{label},{heap},{stack},{at["cycles"]:.1f},{at["instructions"]:.1f}')
+        rows.append(f'{label},{heap},{stack},' + ','.join(f'{at[counter]:.1f}' for counter in counts))
     cycles, instructions = counts['cycles'], counts['instructions']
     print(f'{label}: cycles least {min(cycles):,.1f}, median {statistics.median(cycles):,.1f}, '
           f'greatest {max(cycles):,.1f}; instructions {min(instructions):,.1f} to {max(instructions):,.1f}; '
           f'{len(places)} places')
+    for counter in further:
+        each = counts[counter]
+        print(f'{label}: {counter} least {min(each):,.1f}, median {statistics.median(each):,.1f}, '
+              f'greatest {max(each):,.1f}')
 if out:
     with open(out, 'w') as file:
-        file.write('tree,heap,stack,cycles,instructions\n' + '\n'.join(rows) + '\n')
+        file.write(','.join(['tree', 'heap', 'stack', 'cycles', 'instructions'] + further) + '\n'
+                   + '\n'.join(rows) + '\n')
 PY

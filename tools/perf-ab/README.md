@@ -81,6 +81,18 @@ off first, and `UNITS` divides what is left. It does not move the code: a build 
 one place for that, and two builds of one source can differ by more than the 24 places do
 (see "The commit of `kovan-mvcc`").
 
+```sh
+tools/perf-ab/layouts.sh mvcc,mvcc-read before=<tree> after=<tree>
+```
+
+`layouts.sh` moves the code. It builds each tree's tool once for every length of `PADS` (24
+by default), with a static of that many bytes before `main`, and runs the workloads in every
+binary, the trees in turn, `RUNS` rounds, keeping of a binary the run with the fewest of the
+first event of `EVENTS` (the data TLB misses by default). It prints each tree's least, median
+and greatest count of every event over the layouts. One build of a tree took 2,467 page
+walks in a workload where its 35 others took 1,657 to 1,779 (see "The read of
+`kovan-mvcc`").
+
 ## Retained bytes
 
 ```sh
@@ -520,6 +532,164 @@ commit holds what the store held.
 | `mvcc-collected` | 248,760 to 329,544 | 292,569 to 329,142 | 405,853 to 685,096 | 539,008 to 647,519 |
 | `mvcc-collected-large` | 42,060,820 to 42,077,209 | 42,057,765 to 42,073,125 | 131,152,794 to 132,209,201 | 130,107,555 to 131,156,160 |
 
+### The read of `kovan-mvcc`
+
+The read as one call of its storage came into #54 after the commit without a mutex and the
+disruptor's fixes. The mvcc workloads on four trees in turn, #54 before the read and with it,
+are `results/mvcc-read.csv` (`in-turn.sh` with
+`EXTRA=page-faults:u,dTLB-load-misses:u,branch-misses:u`, nine runs, the lowest of each, the
+same machine beside other work, 2026-12-30):
+
+| workload | counter | 0.2.6 | #53 | #54 before | #54 | #54 against before |
+|---|---|---:|---:|---:|---:|---:|
+| `mvcc` | instructions | 180,495,898 | 180,484,265 | 158,195,163 | 158,175,221 | -0.0% |
+| | cycles | 56,326,890 | 55,897,533 | 45,934,254 | 45,834,015 | -0.2% |
+| | page faults | 636 | 627 | 688 | 687 | -0.1% |
+| | data TLB misses | 1,710 | 1,738 | 1,663 | 2,396 | +44.1% |
+| | branch misses | 133,311 | 128,148 | 80,606 | 80,258 | -0.4% |
+| `mvcc-read` | instructions | 1,730,497,823 | 1,730,486,193 | 721,196,680 | 693,176,721 | -3.9% |
+| | cycles | 471,928,857 | 469,380,792 | 248,237,616 | 183,822,970 | -25.9% |
+| | page faults | 636 | 627 | 688 | 687 | -0.1% |
+| | data TLB misses | 1,739 | 1,867 | 1,693 | 2,375 | +40.3% |
+| | branch misses | 133,467 | 133,548 | 80,946 | 80,902 | -0.1% |
+| `mvcc-serializable` | instructions | 264,275,948 | 264,264,315 | 237,499,212 | 236,729,269 | -0.3% |
+| | cycles | 81,403,636 | 80,843,821 | 69,109,208 | 68,096,670 | -1.5% |
+| | page faults | 635 | 627 | 688 | 687 | -0.1% |
+| | data TLB misses | 2,206 | 2,163 | 1,881 | 2,428 | +29.1% |
+| | branch misses | 159,932 | 159,456 | 137,626 | 116,984 | -15.0% |
+| `mvcc-fill` | instructions | 143,702,085 | 143,690,462 | 108,710,031 | 108,710,077 | +0.0% |
+| | cycles | 49,680,961 | 48,693,401 | 29,372,743 | 29,429,481 | +0.2% |
+| | page faults | 4,331 | 4,322 | 4,910 | 4,909 | -0.0% |
+| | data TLB misses | 10,529 | 11,691 | 10,199 | 10,236 | +0.4% |
+| | branch misses | 476,074 | 474,844 | 85,623 | 85,707 | +0.1% |
+| `mvcc-collect` | instructions | 185,367,401 | 185,355,713 | 162,413,791 | 162,413,835 | +0.0% |
+| | cycles | 69,103,990 | 68,234,884 | 49,472,757 | 49,421,764 | -0.1% |
+| | page faults | 4,331 | 4,322 | 4,910 | 4,909 | -0.0% |
+| | data TLB misses | 14,406 | 15,882 | 14,427 | 14,913 | +3.4% |
+| | branch misses | 499,136 | 498,896 | 93,094 | 92,446 | -0.7% |
+| `mvcc-keys` | instructions | 595,953,293 | 595,941,435 | 356,785,786 | 356,785,831 | +0.0% |
+| | cycles | 407,369,224 | 408,288,701 | 165,317,356 | 167,064,712 | +1.1% |
+| | page faults | 39,031 | 39,022 | 18,054 | 18,053 | -0.0% |
+| | data TLB misses | 775,651 | 843,827 | 142,110 | 161,547 | +13.7% |
+| | branch misses | 912,742 | 911,797 | 613,141 | 613,713 | +0.1% |
+
+By one operation, at 24 places of the heap and the stack (`placements.sh`, five runs a place,
+`results/mvcc-read-places.csv`), in one build of the tool for each tree:
+
+| by one | tree | cycles, least | median | greatest | instructions |
+|---|---|---:|---:|---:|---:|
+| read | before | 156.5 | 157.0 | 157.7 | 563.0 |
+| | with the read | 137.2 | 137.7 | 140.4 | 535.0 |
+| transaction | before | 4,537.6 | 4,564.1 | 4,592.4 | 15,824.7 |
+| | with the read | 4,521.0 | 4,541.2 | 4,568.5 | 15,822.7 |
+| Serializable transaction | before | 6,915.7 | 6,943.9 | 7,027.0 | 23,755.1 |
+| | with the read | 6,794.4 | 6,829.9 | 6,918.7 | 23,678.1 |
+
+A read runs 28 instructions fewer in 19 cycles fewer: the storage is called once where it was
+called twice, and one guard is entered and left where two were (the entry is an atomic
+exchange). The form of the method matters as much as its count. Two other forms were measured at the same 24 places and
+dropped. One that answered the lock met through a parameter ran 544 instructions a read in a
+median of 188.7 cycles, 31 more than before: with something left to do after the storage's
+call, `Txn::read` copied the 48 bytes of the answer on their way out, sixteen at a time
+behind the eight-byte stores that had just written them (`ls_bad_status2.stli_other`). In
+the form kept the storage's call is the last thing `Txn::read` does, and the storage writes
+the answer where the caller reads it. One that answered an enum ran 559 instructions.
+
+In the table of counts the three workloads that commit take 29 to 44 percent more data TLB
+misses (page walks) with the read, `mvcc` among them, which runs none of the changed code.
+That is where one build of the tool put its code, and not the read. `layouts.sh` builds each
+tree's tool with a static of 0 to 11,500 bytes before `main`, which moves what the linker
+lays after it: 36 builds of each of the two trees and 12 of 0.2.6, every workload in every
+binary, the trees in turn, nine rounds, the fewest walks of a binary kept
+(`results/mvcc-read-layouts.csv`, taken with the script's first form: the same static, pads
+and rounds):
+
+| workload | tree | layouts | page walks, least | median | greatest | page faults |
+|---|---|---:|---:|---:|---:|---:|
+| `mvcc` | 0.2.6 | 12 | 1,684 | 1,792 | 1,868 | 635 |
+|  | before | 36 | 1,675 | 1,742 | 1,803 | 687 to 688 |
+|  | with the read | 36 | 1,657 | 1,730 | 2,467 | 686 to 687 |
+| `mvcc-read` | 0.2.6 | 12 | 1,773 | 1,852 | 2,029 | 635 |
+|  | before | 36 | 1,701 | 1,761 | 1,855 | 687 to 688 |
+|  | with the read | 36 | 1,687 | 1,761 | 2,450 | 686 to 687 |
+| `mvcc-serializable` | 0.2.6 | 12 | 2,029 | 2,266 | 2,539 | 634 |
+|  | before | 36 | 2,178 | 2,331 | 2,691 | 686 to 687 |
+|  | with the read | 36 | 2,210 | 2,370 | 2,977 | 685 to 686 |
+
+The greatest of `mvcc` and of `mvcc-read` with the read is one build of the 36, the one with
+no pad, which is the build the table of counts was taken with: the other 35 take 1,657 to
+1,779 and 1,687 to 1,862. It took that many in every run of it, and in each of three further
+builds from the same source. The million reads of `mvcc-read` take no walk of their own in
+either tree (a median of 1,761 in both, beside `mvcc`'s 1,742 and 1,730). In that one build
+the walks more are reloads of 4 KiB pages (2,336 for 1,605 to 1,671 in seven other builds of
+the two trees), with the reloads of 2 MiB pages, the TLB flushes and the branch misses of
+the others; which page it walks for was not found (the processor gives no data address for
+the event). It is also the slowest of its tree's 36 builds in `mvcc` (47.57 million cycles
+for a median of 45.39), as the build with no pad of the tree before is slower than most of
+its own (47.18 for a median of 45.99): over the layouts the read's tree takes 1.3 percent
+fewer cycles in `mvcc` where the table of counts, of the two builds with no pad, has 0.2.
+
+`mvcc-serializable` is not told apart by this run. The fewest walks of a binary's nine
+rounds are more with the read at 23 of the 36 pads (by 64 at the median of the differences,
+of 2,300 walks, or 0.006 a transaction), and the median of a binary's nine rounds is fewer
+(2,480 for 2,503 at the median layout). The nine rounds of one binary differ by more than
+the two trees do: the machine ran other work (load average 10 to 13), and a program on the
+processor's second thread shares its TLB. Page faults are as before, and the least cycles of
+a layout lie within those of before (68.96 to 70.59 million for 68.72 to 73.49). To be taken
+again on a machine that runs nothing else and has the counters.
+
+Retained bytes, five runs of each tree in turn (`results/mvcc-read-retained.csv`): the read
+holds what the commit held.
+
+| workload | 0.2.6 | #53 | #54 before | #54 |
+|---|---:|---:|---:|---:|
+| `mvcc` | 2,685,904 to 2,687,352 | 2,686,744 to 2,686,752 | 3,099,431 to 3,099,516 | 3,099,431 to 3,099,511 |
+| `mvcc-collected` | 275,160 to 329,595 | 301,644 to 345,549 | 516,781 to 619,736 | 532,584 to 618,585 |
+| `mvcc-collected-large` | 42,062,213 to 42,073,551 | 42,050,257 to 42,072,118 | 130,100,956 to 132,191,605 | 126,957,681 to 132,267,919 |
+
+The crate's criterion benchmark, nanoseconds an operation, nine rounds of the two trees in
+turn on eight processors of the same machine beside other work (the method of
+`tools/bench-ab.py`, each tree's bench executable built once and started from a path of the
+same length; the rounds are `results/mvcc-read-bench.csv`). Against #54 before the read:
+
+| row | before, least | median | greatest | with the read, least | median | greatest | median against median |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `mvcc_read_newest/1` | 31.1 | 32.4 | 33.1 | 29.4 | 30.1 | 33.4 | -7.3% |
+| `mvcc_read_newest/16` | 31.1 | 31.6 | 34.4 | 29.1 | 29.6 | 31.7 | -6.4% |
+| `mvcc_read_newest/1000` | 31.0 | 32.2 | 34.4 | 29.1 | 29.4 | 31.6 | -8.5% |
+| `mvcc_read_back/10` | 38.6 | 39.5 | 42.3 | 35.5 | 36.3 | 39.9 | -8.0% |
+| `mvcc_read_back/100` | 46.0 | 46.9 | 48.5 | 42.7 | 43.6 | 47.1 | -7.1% |
+| `mvcc_read_back/500` | 53.2 | 54.3 | 59.6 | 50.3 | 51.6 | 56.3 | -5.0% |
+| `mvcc_read_absent` | 17.0 | 17.4 | 18.0 | 14.6 | 14.8 | 16.6 | -14.6% (apart) |
+| `mvcc_commit/1` | 1,087 | 1,139 | 1,339 | 1,102 | 1,130 | 1,225 | -0.7% |
+| `mvcc_commit/10` | 3,889 | 4,021 | 4,317 | 3,775 | 3,882 | 4,326 | -3.4% |
+| `mvcc_serializable_commit/1` | 1,651 | 1,702 | 1,840 | 1,654 | 1,711 | 1,786 | +0.5% |
+| `mvcc_serializable_commit/10` | 2,482 | 2,558 | 2,888 | 2,442 | 2,508 | 2,594 | -1.9% |
+| `mvcc_serializable_commit/100` | 22,426 | 22,736 | 25,132 | 21,703 | 22,246 | 22,806 | -2.2% |
+| `mvcc_read_beside_writer` | 492.2 | 501.4 | 624.1 | 479.8 | 493.6 | 583.1 | -1.6% |
+
+Every read row's median and least round are lower with the read; the rounds of the two trees
+overlap in all but the read of an absent key, so no other row is told apart by this run
+alone. It agrees with the counted cycles above, which do not overlap at any of the 24 places.
+The commit rows are within the spread of their rounds.
+
+The read rows had been above the tree before the commit without a mutex by 2 to 4 percent
+("The commit of `kovan-mvcc`"). Against that tree, the same nine rounds in turn:
+
+| row | before the commit, least | median | greatest | with the read, least | median | greatest | median against median |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `mvcc_read_newest/1` | 30.9 | 31.9 | 32.8 | 29.0 | 30.1 | 32.8 | -5.7% |
+| `mvcc_read_newest/16` | 31.1 | 31.6 | 32.4 | 29.1 | 30.1 | 34.8 | -4.7% |
+| `mvcc_read_newest/1000` | 30.6 | 31.0 | 36.6 | 29.1 | 30.1 | 32.2 | -2.9% |
+| `mvcc_read_back/10` | 37.7 | 38.2 | 39.3 | 35.6 | 36.7 | 41.1 | -4.1% |
+| `mvcc_read_back/100` | 45.5 | 46.1 | 53.2 | 43.7 | 44.5 | 48.8 | -3.5% |
+| `mvcc_read_back/500` | 53.2 | 53.8 | 63.6 | 50.8 | 52.4 | 56.4 | -2.7% |
+| `mvcc_read_absent` | 17.1 | 17.6 | 28.5 | 14.7 | 15.2 | 16.2 | -13.5% (apart) |
+| `mvcc_read_beside_writer` | 814 | 883 | 1,068 | 483 | 508 | 563 | -42.4% (apart) |
+
+`mvcc_read_beside_writer` differs between the two runs (494 and 508 ns with the read): a
+writer thread runs beside the read, and the row follows what else the machine does.
+
 ### The disruptor's waits and its claim without a consumer
 
 Four fixes of the disruptor in pull request #54: a consumer of the blocking strategy behind
@@ -555,3 +725,98 @@ page faults of the workload above those of the process alone (`results/queue-wai
 - The cycles are the lowest of nine runs on a machine that ran other work (load average 10
   to 12). `queue-array`, whose code is the same in the four trees, read 21.2, 21.3, 21.3 and
   22.0 in the same runs, and `queue-seg` 69.0, 68.8, 69.1 and 69.4.
+
+### Every workload on the tree with all of the above
+
+The files of "Results here" were taken before the store, the commit and the read of
+`kovan-mvcc` and before the disruptor's fixes. Every workload again on the tree as it is
+(2026-12-30), kovan 0.2.6 and #53 beside it:
+
+- `results/final-counts.csv`: `in-turn.sh` with
+  `EXTRA=page-faults:u,dTLB-load-misses:u,branch-misses:u`, nine runs, the lowest of each, on
+  the AMD Ryzen 7 5800H beside other work (load average 7 to 16). The instructions and the
+  page faults are the tree's; the cycles are the least that machine gave in nine runs.
+- `results/final-wall.csv`: `WALL=1 RUNS=15 in-turn.sh` on the second machine while it ran
+  nothing else (AMD EPYC 7R13, load average 0.0), milliseconds from the start of a process to
+  its end, the lowest of 15. The process alone is 4.9 of them.
+
+Instructions and page faults with the process alone taken out; cycles and milliseconds of the
+whole process:
+
+| workload | instructions 0.2.6 | #53 | this branch | against 0.2.6 | cycles against 0.2.6 | page faults 0.2.6 | #53 | this branch | milliseconds 0.2.6 | #53 | this branch | against 0.2.6 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `none` | 632,271 | 632,257 | 628,151 | -0.7% | -2.0% | 198 | 197 | 197 | 5.03 | 4.83 | 4.88 | -3.0% |
+| `idle-threads` | 481,196 | 481,196 | 481,158 | -0.0% | -2.3% | 5 | 5 | 5 | 7.28 | 7.61 | 7.38 | +1.5% |
+| `pin-first` | 17,473 | 5,866 | 5,869 | -66.4% | -2.0% | 19 | 11 | 11 | 4.69 | 4.95 | 4.74 | +1.0% |
+| `pin-loop` | 68,017,455 | 68,005,846 | 65,005,851 | -4.4% | -0.6% | 19 | 11 | 11 | 9.21 | 9.45 | 9.31 | +1.0% |
+| `atom-load` | 62,017,527 | 62,005,920 | 62,005,934 | -0.0% | +0.9% | 19 | 11 | 11 | 11.00 | 11.03 | 11.03 | +0.3% |
+| `atom-store` | 38,662,506 | 38,650,897 | 38,284,364 | -1.0% | -7.0% | 20 | 12 | 12 | 6.86 | 6.76 | 6.74 | -1.9% |
+| `threads` | 538,747 | 524,287 | 524,018 | -2.7% | -16.1% | 276 | 16 | 16 | 8.11 | 7.40 | 7.45 | -8.2% |
+| `map-chained` | 210,299,596 | 210,289,001 | 206,920,908 | -1.6% | -2.2% | 1,975 | 1,967 | 1,967 | 36.23 | 33.13 | 32.96 | -9.0% |
+| `map-hopscotch` | 377,828,787 | 377,817,800 | 374,398,181 | -0.9% | -4.4% | 7,356 | 7,348 | 7,348 | 88.32 | 87.73 | 86.47 | -2.1% |
+| `map-chained-fill` | 52,118,048 | 52,106,442 | 50,633,479 | -2.8% | -6.6% | 1,975 | 1,967 | 1,967 | 16.87 | 15.97 | 15.74 | -6.7% |
+| `map-hopscotch-fill` | 156,243,336 | 156,231,732 | 153,518,061 | -1.7% | +0.1% | 7,356 | 7,348 | 7,348 | 41.47 | 41.27 | 41.30 | -0.4% |
+| `map-chained-small` | 5,407,614,386 | 5,407,602,777 | 1,772,058,534 | -67.2% | -56.5% | 1,065 | 1,057 | 1,057 | 456.13 | 448.51 | 230.09 | -49.6% |
+| `map-hopscotch-small` | 1,266,911,934 | 1,266,900,323 | 1,244,824,292 | -1.7% | -3.3% | 85 | 77 | 77 | 125.17 | 122.63 | 122.95 | -1.8% |
+| `map-chained-small-get` | 139,430,472 | 139,418,865 | 135,783,327 | -2.6% | -4.5% | 42 | 34 | 34 | 15.70 | 15.84 | 16.08 | +2.4% |
+| `map-hopscotch-small-get` | 128,216,172 | 128,204,563 | 128,182,420 | -0.0% | -4.2% | 85 | 77 | 77 | 13.86 | 13.97 | 13.73 | -1.0% |
+| `queue-array` | 87,018,388 | 87,018,390 | 87,018,389 | +0.0% | +0.1% | 4 | 4 | 4 | 10.86 | 11.12 | 10.85 | -0.1% |
+| `queue-seg` | 265,836,868 | 265,825,261 | 265,982,415 | +0.1% | +0.1% | 29 | 21 | 21 | 23.94 | 23.96 | 23.98 | +0.2% |
+| `disruptor-publish` | 129,031,259 | 129,019,654 | 124,019,681 | -3.9% | +0.8% | 23 | 15 | 16 | 14.42 | 14.50 | 14.20 | -1.5% |
+| `disruptor-publish-multi` | 135,038,187 | 135,026,579 | 140,021,987 | +3.7% | +1.3% | 24 | 16 | 17 | 15.09 | 15.03 | 15.22 | +0.9% |
+| `disruptor-pass` | 198,020,420 | 198,008,812 | 193,008,837 | -2.5% | -0.3% | 21 | 13 | 14 | 18.17 | 18.28 | 18.04 | -0.7% |
+| `disruptor-pass-yield` | 203,020,326 | 203,008,717 | 198,008,741 | -2.5% | +0.0% | 21 | 13 | 14 | 18.94 | 19.12 | 18.94 | +0.0% |
+| `disruptor-pass-block` | 252,020,614 | 252,009,007 | 246,009,018 | -2.4% | -1.0% | 21 | 13 | 14 | 399.82 | 401.39 | 402.44 | +0.7% |
+| `disruptor-pass-own` | 198,020,310 | 198,008,703 | 238,009,630 | +20.2% | +28.3% | 21 | 13 | 14 | 17.85 | 18.07 | 21.48 | +20.3% |
+| `disruptor-pass-multi` | 220,027,208 | 220,015,602 | 215,011,008 | -2.3% | -2.2% | 22 | 14 | 15 | 19.44 | 19.71 | 19.27 | -0.9% |
+| `disruptor-pass-multi-block` | 274,027,588 | 274,015,979 | 268,011,399 | -2.2% | +2.7% | 22 | 14 | 15 | 402.93 | 401.00 | 405.69 | +0.7% |
+| `channel-unbounded` | 558,981,129 | 558,969,521 | 539,250,441 | -3.5% | -6.0% | 21 | 13 | 13 | 38.15 | 41.02 | 36.85 | -3.4% |
+| `channel-bounded` | 640,419,696 | 640,408,090 | 625,180,709 | -2.4% | -4.4% | 21 | 13 | 13 | 46.75 | 47.70 | 43.76 | -6.4% |
+| `stm` | 138,898,894 | 138,887,287 | 113,180,598 | -18.5% | -19.7% | 22 | 14 | 14 | 15.88 | 15.89 | 13.90 | -12.5% |
+| `mvcc` | 179,863,709 | 179,852,095 | 157,547,155 | -12.4% | -18.9% | 438 | 430 | 490 | 29.48 | 29.23 | 25.98 | -11.9% |
+| `mvcc-read` | 1,729,865,632 | 1,729,854,018 | 692,548,654 | -60.0% | -60.9% | 438 | 430 | 490 | 141.45 | 143.97 | 67.75 | -52.1% |
+| `mvcc-serializable` | 263,643,758 | 263,632,141 | 236,101,199 | -10.4% | -16.5% | 437 | 430 | 490 | 36.89 | 36.35 | 32.50 | -11.9% |
+| `mvcc-fill` | 143,069,897 | 143,058,287 | 108,082,007 | -24.5% | -40.8% | 4,133 | 4,125 | 4,712 | 27.27 | 26.85 | 22.75 | -16.6% |
+| `mvcc-collect` | 184,735,513 | 184,723,728 | 161,785,774 | -12.4% | -27.6% | 4,133 | 4,125 | 4,712 | 29.72 | 29.14 | 25.98 | -12.6% |
+| `mvcc-keys` | 595,320,850 | 595,309,138 | 356,157,766 | -40.2% | -61.3% | 38,833 | 38,825 | 17,856 | 252.48 | 250.44 | 106.86 | -57.7% |
+
+Above 0.2.6:
+
+- Instructions, four rows. `queue-array` runs 1 more of 87 million and `queue-seg` 0.05
+  percent, which is the tool's source ("The numbers"). `disruptor-publish-multi` (3.7 percent:
+  140 a claim where 0.2.6 runs 135) and `disruptor-pass-own` (20 percent: 238 a wait where
+  0.2.6 runs 198) are the two checks of "The disruptor's waits and its claim without a
+  consumer": a ring of many producers that no consumer gates, and a wait strategy that is not
+  the crate's. Both were wrong without the check; the crate's own strategies and a ring with
+  a consumer run fewer instructions than 0.2.6.
+- Page faults, five of the six mvcc rows: a version takes 104 bytes where it took 83 ("The
+  store of `kovan-mvcc`"). `mvcc-keys`, keys of one version, takes less than half. Against
+  #53 the eight disruptor rows take one page fault more, and seven fewer than 0.2.6; they
+  took it before the disruptor's fixes too, and where it lies was not counted by address as
+  the one of "Results here" was.
+- Cycles beyond half a percent, besides those two: `atom-load` (0.9 percent), `disruptor-publish`
+  (0.8) and `disruptor-pass-multi-block` (2.7), each with the instructions of 0.2.6 or fewer,
+  in nine runs on a machine that ran other work.
+- Data TLB misses beyond 5 percent, four rows: `mvcc`, `mvcc-read` and `mvcc-serializable`
+  (2,384, 2,376 and 2,579 for 1,755, 1,712 and 2,155 of 0.2.6) and `map-hopscotch-small`
+  (7,268 for 4,265). The first three are this one build of the tool ("The read of
+  `kovan-mvcc`"): over 36 layouts of it they take a median of 1,730, 1,761 and 2,370, for
+  1,792, 1,852 and 2,266 of 0.2.6 over 12, the last with 685 page faults for 634.
+  `map-hopscotch-small` is not one build: over the twelve layouts both trees have, the
+  fewest of nine rounds (`results/final-layouts.csv`, which has `map-chained` and
+  `queue-seg` too) are 1,533, 4,693 and 4,807 (least, median, greatest) for 0.2.6 and 4,858,
+  6,702 and 7,935 here, and run for run in turn this tree took more in 87 of 108, by 2,136
+  at the median, in fewer cycles (a median of 377.3 million for 382.7). `queue-seg` took
+  more in 85 of 108 by 303, with the same fewest (758 and 760), and `map-chained` in 52 of
+  108. The machine ran other work throughout, and a count there follows what the
+  processor's second thread runs (the two share the TLB): one binary of 0.2.6 took 1,561 to
+  77,287 in 24 runs one after another. What this tree does that loses more of the
+  hopscotch workload's pages to that was not found. To be taken on a machine that runs
+  nothing else and has the counters.
+- Milliseconds beyond half a percent, besides those two: `idle-threads` (1.5 percent),
+  `pin-first` and `pin-loop` (1.0), `map-chained-small-get` (2.4), `disruptor-pass-block` and
+  `disruptor-pass-multi-block` (0.7). Each runs the instructions of 0.2.6 or fewer. The rows
+  that are a percent or two above change from one build of the tool to the next: in
+  `results/wall.csv`, taken two days earlier on the same machine, `pin-loop` was 0.7 percent
+  below 0.2.6 and `map-chained-small-get` 1.1 below, and `map-hopscotch-small-get` 2.9 above
+  where it is 1.0 below here. The process alone moves by 4 percent between the three trees.
