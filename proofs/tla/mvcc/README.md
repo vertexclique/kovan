@@ -1,11 +1,12 @@
-# The multi-version concurrency control (`Mvcc.tla`, `Versions.tla`)
+# The multi-version concurrency control (`Mvcc.tla`, `Versions.tla`, `Locks.tla`)
 
-One family of [kovan's TLA+ models](../README.md), which says how to run them. Two models:
-`Mvcc.tla` is the protocol, in which each call of the storage is one step, and `Versions.tla`
+One family of [kovan's TLA+ models](../README.md), which says how to run them. Three models:
+`Mvcc.tla` is the protocol, in which each call of the storage is one step, `Versions.tla`
 is the storage of one key at its own atomic steps, which shows that each of its calls takes
-effect in one of them (`ReadsRight`, `ListIsStore`). The configurations `MV_*` run the first
-(`MC_Mvcc.tla`), `VS_*` the second (`MC_Versions.tla`). The sections on the version store come
-after the protocol's.
+effect in one of them (`ReadsRight`, `ListIsStore`), and `Locks.tla` is the lock of one key
+as the public calls take it, a second time by its holder too. The configurations `MV_*` run
+the first (`MC_Mvcc.tla`), `VS_*` the second (`MC_Versions.tla`), `LK_*` the third. The
+sections on the version store come after the protocol's, and the lock's after those.
 
 ## The protocol: what is transcribed
 
@@ -777,7 +778,55 @@ effect and the test does not: `claim_again` by the check that a version is claim
 keeps.
 
 
+## The lock of a key (`Locks.tla`)
+
+`LockTable::try_lock` and `InMemoryStorage::put_lock` take a lock by one function, `claim`
+of `lock_table.rs`. In a commit a transaction locks each key once (`PL` of `Mvcc.tla`), and
+the model of the protocol goes no further. The public calls allow more: a transaction may
+lock a key it holds, to put a new record on its lock, and any caller may release any lock
+(`LockTable::unlock`, `Storage::delete_lock`). `Locks.tla` is that: transactions that claim
+one key several times, and a releaser that takes whatever lock is there. Each step is one
+call of the map, which is linearizable (`../hopscotch`).
+
+A claim is the map's `insert_if_absent` (`LK1`): a free key is the claimant's, a key of
+another is refused. A claimant that finds its own lock puts the new record with `replace_if`
+(`LK2`), which writes only over a lock that is still its own. Between the two calls the lock
+may have been released and the key taken by another: then the claim is refused as at `LK1`.
+Released and still free, the key is claimed again at `LK1`.
+
+| property | says |
+|---|---|
+| `HolderHolds` | a transaction that was answered `Ok` holds the key until somebody releases it |
+| `OneHolder` | no two transactions are answered `Ok` for the key with no release between |
+| `Termination` | every claim ends once the releases do |
+
+| configuration | what it runs | result |
+|---|---|---|
+| `LK_relock` | two transactions, two claims each, two releases | passes, 631 distinct states |
+| `LK_three` | three transactions, three claims each, three releases | passes, 26,068 distinct states |
+| `LK_mut_relock_overwrites` | the second lock put with a plain insert, as in 0.2.6 | `HolderHolds` broken, a trace of 9 states |
+| `LK_wit_claim_again` | witness: a second lock finds the key released and claims it again | `NoClaimAgainW` broken, the arm is reached |
+
+The mutation's trace is the defect (D-6 of `autospec/kovan-mvcc`): transaction 1 holds the
+key and finds its own lock at `LK1`; the lock is released; transaction 2 claims the free key
+and is answered `Ok`; transaction 1's insert puts its record over the lock of 2, and both
+were answered `Ok`.
+
+On the code, `tests/shuttle_lock_table.rs` runs `LK_relock`'s two claimants and its release
+against `LockTable` and against `InMemoryStorage` (`shuttle_a_second_lock_overwrites_no_other_*`,
+2,000 runs of each of two schedulers). With the plain insert put back in `claim` both fail:
+"transaction 2 was given the key and released nothing". The two arms of `LK2` that need
+another thread between the two calls have unit tests in `lock_table.rs`, which do that
+thread's part at a hook between them.
+
 ## Code map
+
+### `Locks.tla`
+
+| label | function | step |
+|---|---|---|
+| `LK1` | `claim`, again when `LK2` found the key released | the lock's `insert_if_absent` |
+| `LK2` | `replace_own` | the lock's `replace_if`, over the transaction's own lock only |
 
 ### `Mvcc.tla`
 
@@ -879,26 +928,29 @@ them.
 
 The run recorded in `tlc-run.txt` (as many workers as the machine has threads for a passing
 configuration, one for a violation, at low priority on a 16-thread machine shared with other
-work): 154 of 154 configurations match `EXPECTED.txt`, in 1,396 s of TLC time, 1,080 s for the
-100 of `Mvcc.tla` and 316 s for the 54 of `Versions.tla`.
+work): 158 of 158 configurations match `EXPECTED.txt`, in 1,646 s of TLC time, 1,235 s for the
+100 of `Mvcc.tla`, 407 s for the 54 of `Versions.tla` and 4 s for the 4 of `Locks.tla`.
 
-Of `Mvcc.tla` the largest passing ones are `MV_rw` (15,825,532 distinct states, 109 s), `MV_si`
-and `MV_inert_secondaries_first` (9,667,304 each, 67 s and 65 s), `MV_gc_validation` (9,474,266,
-53 s), `MV_ext` (8,060,154, 49 s) and `MV_gc_rollback` (6,763,216, 37 s). The longest run that
-breaks a property is `MV_mut_one_look_at_records` (7,216,204 distinct states, 292 s, on one
+Of `Mvcc.tla` the largest passing ones are `MV_rw` (15,825,532 distinct states, 177 s), `MV_si`
+and `MV_inert_secondaries_first` (9,667,304 each, 91 s and 88 s), `MV_gc_validation` (9,474,266,
+79 s), `MV_ext` (8,060,154, 62 s) and `MV_gc_rollback` (6,763,216, 50 s). The longest run that
+breaks a property is `MV_mut_one_look_at_records` (7,216,204 distinct states, 255 s, on one
 worker): its trace needs two commits of one key, and a collection between the validation's look at
 the key's lock and its look at the records.
 
 Of `Versions.tla` the largest passing ones are `VS_replace_cut` (5,402,078 distinct states,
-43 s), `VS_jumps` (3,262,300, 33 s), `VS_data` (3,181,996, 26 s), `VS_order` (2,129,473, 21 s)
-and `VS_far` (1,665,054, 16 s). The longest run that breaks a property is
-`VS_mut_rollback_end_alone` (173,490 distinct states, 12 s); every other mutation and witness
+63 s), `VS_jumps` (3,262,300, 41 s), `VS_data` (3,181,996, 39 s), `VS_order` (2,129,473, 30 s)
+and `VS_far` (1,665,054, 22 s). The longest run that breaks a property is
+`VS_mut_rollback_end_alone` (173,490 distinct states, 10 s); every other mutation and witness
 of the store ends within 4 s.
+
+Of `Locks.tla` the larger passing one is `LK_three` (26,068 distinct states, 2 s);
+`LK_mut_relock_overwrites` breaks `HolderHolds` after 233 distinct states, with a trace of 9.
 
 The traces of the six configurations that break a liveness property are not the same behaviour in
 every run. All six of this run's (`MV_mut_read_waits`, `MV_mut_secondary_keeps_lock`,
 `MV_mut_spin_unbounded`, `MV_mut_undecided_waited_for`, `MV_mut_wait_any_lock`,
 `VS_mut_frozen_waited_for`) differ from those of the run before it, and each breaks the property
-`EXPECTED.txt` names. The other 94 traces that both runs have are the same in both, but for the
-lines of the model they name. Every passing configuration reaches as many states as it did
-before the read's other order of looks (`MV_mut_read_records_first`) was written into the model.
+`EXPECTED.txt` names. The other 95 traces that both runs have are the same in both. Every
+passing configuration of `Mvcc.tla` and `Versions.tla` reaches as many states as it did before
+`Locks.tla` joined the family.

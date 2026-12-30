@@ -384,6 +384,17 @@ Every crate goes to 0.2.7.
   refused one too; with external apply a committed writer stays until `mark_txn_applied`, as
   before. Present in 0.2.6; found by the same check (D-5). Test: `a_commit_ends_its_writer` of
   `kovan-mvcc/tests/commit_order.rs`.
+- kovan-mvcc: `LockTable::try_lock` and `InMemoryStorage::put_lock`, called by a transaction
+  for a key it held, looked the lock up and then put the new record with a plain insert. A
+  lock released between the two (by `unlock` or `delete_lock`, which any caller may use) and
+  taken by another transaction was overwritten, and both transactions had been answered
+  `Ok`. The record now goes over the transaction's own lock only: taken by another, the key
+  answers `LockConflict`; released and free, it is claimed again. A first lock of a key, which
+  is all a commit does, runs 10 instructions fewer, the second write being out of line
+  (`tools/perf-ab/README.md`, "The lock of `kovan-mvcc`, taken a second time"). Present in
+  0.2.6; found by the same check (D-6). Tests: `shuttle_a_second_lock_overwrites_no_other_*`
+  of `kovan-mvcc/tests/shuttle_lock_table.rs` and the unit tests of `lock_table.rs`; model:
+  `proofs/tla/mvcc/Locks.tla`.
 - kovan-mvcc: the docs of `mark_txn_applied` said it does nothing without `external_apply`
   (it removes the transaction's in-flight registration in either mode), and those of
   `safe_read_ts` named an `is_empty` check the function does not make. Both sentences now say

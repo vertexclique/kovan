@@ -700,6 +700,57 @@ The read rows had been above the tree before the commit without a mutex by 2 to 
 `mvcc_read_beside_writer` differs between the two runs (494 and 508 ns with the read): a
 writer thread runs beside the read, and the row follows what else the machine does.
 
+### The lock of `kovan-mvcc`, taken a second time
+
+A fix in pull request #54 (D-6 of `autospec/kovan-mvcc`): a transaction that locked a key it
+held could overwrite another transaction's lock. `LockTable::try_lock` and
+`InMemoryStorage::put_lock` take a lock by one function now, and its second write is a
+conditional replace, out of line. A commit locks each key once: that path lost the plain
+insert it never ran, and nothing was added to it.
+
+The tree before against the tree with the fix, with `layouts.sh` in its second form: twelve
+builds of each at twelve placements of the code, every workload in every binary, the trees
+in turn, seven rounds, of a binary the run with the fewest cycles kept
+(`results/mvcc-lock-layouts.csv`; AMD Ryzen 7 5800H beside other work):
+
+| workload | tree | instructions, median | cycles, least | median | greatest | branch misses, median |
+|---|---|---:|---:|---:|---:|---:|
+| `mvcc` | before | 158,174,974 | 44.23 M | 45.50 M | 48.40 M | 81,802 |
+|  | with the fix | 158,074,962 | 44.37 M | 45.33 M | 48.20 M | 81,481 |
+| `mvcc-serializable` | before | 236,729,021 | 68.16 M | 68.88 M | 73.38 M | 119,994 |
+|  | with the fix | 236,628,998 | 67.66 M | 68.72 M | 72.66 M | 117,462 |
+| `mvcc-keys` | before | 356,785,588 | 160.69 M | 161.78 M | 162.71 M | 616,611 |
+|  | with the fix | 356,785,589 | 161.69 M | 163.33 M | 164.60 M | 615,614 |
+
+A transaction runs 10 instructions fewer: 15,745 for 15,755 with one key, 23,600 for 23,610
+at the Serializable level. The cycles of the two workloads that commit are not told apart:
+the tree with the fix takes more at 4 and at 6 of the twelve placements, and the placements
+of one tree differ by 9 and by 8 percent.
+
+Much of what the placements differ by is branch misses. In each tree one or two placements
+of the twelve take some 25,000 more of them than the rest in `mvcc`, two or three a
+transaction (111,797 for 71,491 to 84,355 before; 109,677 and 107,080 for 69,313 to 87,586
+with the fix), and about a million cycles with them (46.46 M at both such placements of the
+tree with the fix, for its median of 45.33 M). The slowest build of each tree is the one
+with the longest pad (48.40 M and 48.20 M), with no more misses than the median.
+
+The script's first form shows what a count of builds is worth without that: eight builds of
+each tree a page apart (`results/mvcc-lock-pages.csv`), in which every function keeps its
+place in its page, so the seven with a pad share one draw. There the tree with the fix took
+2.4 and 2.1 percent more cycles at the median of the two workloads, and in `mvcc` 100,535
+to 117,792 branch misses in the seven builds with a pad for 72,839 in the one without;
+before took 80,770 to 82,703 in seven of its eight and 102,749 in one. One placement,
+measured seven times.
+
+`mvcc-keys` runs none of the changed code (`put_data` and `put_write`; a profile of it
+holds no function of the lock) and the same instructions, and takes 0.8 percent more cycles
+at the median with the fix, more at 11 of the 12 placements, with the same branch misses.
+The fix makes the code 688 bytes shorter, so in every build of its tree the functions
+behind the changed one lie that much nearer to those ahead of it, and the statics 512 bytes
+lower in their page: one draw for a tree, which a pad ahead of all functions does not
+vary. Which of the two it is was not found. It is the size of what this comparison cannot
+tell.
+
 ### The disruptor's waits and its claim without a consumer
 
 Four fixes of the disruptor in pull request #54: a consumer of the blocking strategy behind

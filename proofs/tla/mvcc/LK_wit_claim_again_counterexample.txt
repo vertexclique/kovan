@@ -1,0 +1,59 @@
+Error: Invariant NoClaimAgainW is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ again = FALSE
+/\ lock = 0
+/\ told = <<FALSE, FALSE>>
+/\ left = <<2, 2>>
+/\ takes = 2
+/\ pc = (0 :> "R0" @@ 1 :> "T0" @@ 2 :> "T0")
+
+State 2: <T0 line 89, col 13 to line 95, col 55 of module Locks>
+/\ again = FALSE
+/\ lock = 0
+/\ told = <<FALSE, FALSE>>
+/\ left = <<1, 2>>
+/\ takes = 2
+/\ pc = (0 :> "R0" @@ 1 :> "LK1" @@ 2 :> "T0")
+
+State 3: <LK1 line 97, col 14 to line 109, col 50 of module Locks>
+/\ again = FALSE
+/\ lock = 1
+/\ told = <<TRUE, FALSE>>
+/\ left = <<1, 2>>
+/\ takes = 2
+/\ pc = (0 :> "R0" @@ 1 :> "T0" @@ 2 :> "T0")
+
+State 4: <T0 line 89, col 13 to line 95, col 55 of module Locks>
+/\ again = FALSE
+/\ lock = 1
+/\ told = <<TRUE, FALSE>>
+/\ left = <<0, 2>>
+/\ takes = 2
+/\ pc = (0 :> "R0" @@ 1 :> "LK1" @@ 2 :> "T0")
+
+State 5: <LK1 line 97, col 14 to line 109, col 50 of module Locks>
+/\ again = FALSE
+/\ lock = 1
+/\ told = <<TRUE, FALSE>>
+/\ left = <<0, 2>>
+/\ takes = 2
+/\ pc = (0 :> "R0" @@ 1 :> "LK2" @@ 2 :> "T0")
+
+State 6: <R0 line 133, col 7 to line 141, col 36 of module Locks>
+/\ again = FALSE
+/\ lock = 0
+/\ told = <<FALSE, FALSE>>
+/\ left = <<0, 2>>
+/\ takes = 1
+/\ pc = (0 :> "R0" @@ 1 :> "LK2" @@ 2 :> "T0")
+
+State 7: <LK2 line 117, col 14 to line 129, col 49 of module Locks>
+/\ again = TRUE
+/\ lock = 0
+/\ told = <<FALSE, FALSE>>
+/\ left = <<0, 2>>
+/\ takes = 1
+/\ pc = (0 :> "R0" @@ 1 :> "LK1" @@ 2 :> "T0")
+
+187 states generated, 108 distinct states found, 42 states left on queue.

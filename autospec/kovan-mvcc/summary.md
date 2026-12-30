@@ -14,8 +14,9 @@ and 24.
 | D-3 | fixed: a validation looks at the lock of every key it read, and at its holder's `commit_ts` | `kovan-mvcc/tests/commit_order.rs`, `shuttle_commit.rs`, `proofs/tla/mvcc` (`SerialReads`) |
 | D-5 | fixed: every end of a commit ends its writer's registration | `kovan-mvcc/tests/commit_order.rs` (`a_commit_ends_its_writer`) |
 | D-7 | fixed: a refused commit writes no Rollback record | `kovan-mvcc/tests/commit_order.rs` (`a_refused_commit_leaves_nothing`) |
+| D-6 | fixed: a second lock of a key by its holder writes over its own lock only | `kovan-mvcc/tests/shuttle_lock_table.rs` (`shuttle_a_second_lock_overwrites_no_other_*`), `proofs/tla/mvcc` (`Locks.tla`, `LK_mut_relock_overwrites`) |
 | D-10 | fixed: the sentences of `mark_txn_applied` and `safe_read_ts` say what the code does; the third went with the crate's text on its locks | `repro/tests/test_bug10_documents.rs` |
-| D-4, D-6, D-8, D-9, D-11 | open | - |
+| D-4, D-8, D-9, D-11 | open | - |
 
 The crate's two kinds of mutex are gone: the version store and the commit take no lock.
 `without-the-mutexes.md` was the input of that change. The model in `spec/` is of the revision

@@ -1,5 +1,5 @@
 use crate::error::MvccError;
-use crate::lock_table::LockInfo;
+use crate::lock_table::{LockInfo, Locks, claim};
 
 use core::mem::ManuallyDrop;
 use std::sync::Arc;
@@ -180,7 +180,7 @@ unsafe impl Sync for ChainPtr {}
 /// back sooner calls [`kovan::flush`] after it collects.
 pub struct InMemoryStorage {
     /// CF_LOCK: Key -> LockInfo
-    locks: HopscotchMap<Vec<u8>, LockInfo>,
+    locks: Locks,
 
     /// CF_WRITE and CF_DATA: Key -> its versions. Taken out by the drop alone.
     chains: ManuallyDrop<HopscotchMap<Vec<u8>, ChainPtr>>,
@@ -264,21 +264,7 @@ impl Storage for InMemoryStorage {
     }
 
     fn put_lock(&self, key: &[u8], lock: LockInfo) -> Result<(), MvccError> {
-        match self.locks.insert_if_absent(key.to_vec(), lock.clone()) {
-            None => Ok(()), // Acquired
-            Some(existing) => {
-                if existing.txn_id == lock.txn_id {
-                    // We own it. Overwrite to update info if needed.
-                    self.locks.insert(key.to_vec(), lock);
-                    Ok(())
-                } else {
-                    Err(MvccError::LockConflict {
-                        key: key.to_vec(),
-                        holder_txn: existing.txn_id,
-                    })
-                }
-            }
-        }
+        claim(&self.locks, key, lock)
     }
 
     fn delete_lock(&self, key: &[u8]) {

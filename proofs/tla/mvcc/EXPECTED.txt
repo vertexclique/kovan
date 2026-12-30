@@ -153,3 +153,7 @@ VS_wit_walk_for_cut                  MC_Versions        violated:NoWalkForCutW
 VS_wit_cut_under_cut                 MC_Versions        violated:NoCutUnderCutW
 VS_wit_aside                         MC_Versions        violated:NoAsideW
 VS_wit_long_jump                     MC_Versions        violated:NoLongJumpW
+LK_relock                            Locks              pass
+LK_three                             Locks              pass
+LK_mut_relock_overwrites             Locks              violated:HolderHolds
+LK_wit_claim_again                   Locks              violated:NoClaimAgainW
