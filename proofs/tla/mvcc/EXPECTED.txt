@@ -9,6 +9,7 @@ MV_live_ext                          MC_Mvcc            pass
 MV_live_readers                      MC_Mvcc            pass
 MV_mut_oracle_load_store             MC_Mvcc            violated:TsIncreasing
 MV_mut_read_ignores_lock             MC_Mvcc            violated:SnapshotRead
+MV_mut_read_records_first            MC_Mvcc            violated:SnapshotRead
 MV_mut_read_data_column              MC_Mvcc            violated:NoDirtyRead
 MV_mut_skip_newer_commit             MC_Mvcc            violated:FirstCommitterWins
 MV_mut_check_before_lock             MC_Mvcc            violated:FirstCommitterWins

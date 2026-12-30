@@ -69,6 +69,35 @@ pub trait Storage: Send + Sync {
         }
     }
 
+    /// A read's two looks in one call: the key's lock, and then what
+    /// [`read_committed`](Self::read_committed) answers at `ts`.
+    ///
+    /// A lock of a transaction that began at or below `ts` is handed to `held` before
+    /// anything else is read: `held` waits while its holder may still commit at or below
+    /// `ts`, and its `Err` is the read's answer. After its `Ok` the records are read with
+    /// no other look at the lock, which may still be there: its holder commits above `ts`.
+    /// An implementation calls `held` with nothing of its own held (a guard, a latch):
+    /// `held` calls the storage again, and may take long.
+    ///
+    /// The provided body asks [`get_lock`](Self::get_lock) and then `read_committed`; a
+    /// storage whose two lookups share something (a guard, a latch, a round trip) answers
+    /// both in one call. The lock is looked at first, in every implementation: a commit
+    /// writes its record before it lets its lock go, so a read that looked at the records
+    /// first could find neither.
+    fn read_at(
+        &self,
+        key: &[u8],
+        ts: u64,
+        held: &dyn Fn(LockInfo) -> Result<(), MvccError>,
+    ) -> Result<Option<Vec<u8>>, MvccError> {
+        if let Some(lock) = self.get_lock(key)
+            && lock.start_ts <= ts
+        {
+            held(lock)?;
+        }
+        self.read_committed(key, ts)
+    }
+
     /// Get data for a key at a specific start_ts
     fn get_data(&self, key: &[u8], start_ts: u64) -> Option<Value>;
     /// Write data for a key at a specific start_ts
@@ -101,6 +130,30 @@ pub(crate) fn missing_data(key: &[u8], commit_ts: u64) -> MvccError {
         crate::error::render_key(key),
         commit_ts
     ))
+}
+
+/// What the latest commit at or below `ts` left in the key's chain: its record, and the value
+/// beside it, copied under the guard.
+///
+/// Inlined: as a call its answer is copied twice on the way out, each time with loads that
+/// wait for the stores before them.
+#[inline(always)]
+fn value_at(
+    chain: &Chain,
+    key: &[u8],
+    ts: u64,
+    guard: &Guard,
+) -> Result<Option<Vec<u8>>, MvccError> {
+    let Some(at) = chain.latest_commit(ts, guard) else {
+        return Ok(None);
+    };
+    if at.kind() == WriteKind::Delete {
+        return Ok(None);
+    }
+    match chain.value_of(at, guard) {
+        Some(value) => Ok(Some(value.as_ref().clone())),
+        None => Err(missing_data(key, at.commit_ts())),
+    }
 }
 
 /// A key's chain in the map: made with the key's first version, freed with the storage, and
@@ -147,6 +200,23 @@ impl InMemoryStorage {
         // SAFETY: a chain in the map lives as long as the storage.
         self.chains
             .get_with(key, |chain| f(unsafe { &*chain.0 }, &pin()))
+    }
+
+    /// The rest of a read at `ts` that met `lock`, with no guard held: what `held` says, and
+    /// then the records.
+    ///
+    /// Out of line: a read that meets no such lock, the common one, runs none of it.
+    #[cold]
+    #[inline(never)]
+    fn read_behind(
+        &self,
+        key: &[u8],
+        ts: u64,
+        lock: LockInfo,
+        held: &dyn Fn(LockInfo) -> Result<(), MvccError>,
+    ) -> Result<Option<Vec<u8>>, MvccError> {
+        held(lock)?;
+        self.read_committed(key, ts)
     }
 
     /// The key's chain, made if the key has none.
@@ -236,19 +306,28 @@ impl Storage for InMemoryStorage {
 
     /// One lookup of the key: the record, and the value beside it, copied under the guard.
     fn read_committed(&self, key: &[u8], ts: u64) -> Result<Option<Vec<u8>>, MvccError> {
-        self.on_chain(key, |chain, guard| {
-            let Some(at) = chain.latest_commit(ts, guard) else {
-                return Ok(None);
-            };
-            if at.kind() == WriteKind::Delete {
-                return Ok(None);
-            }
-            match chain.value_of(at, guard) {
-                Some(value) => Ok(Some(value.as_ref().clone())),
-                None => Err(missing_data(key, at.commit_ts())),
-            }
-        })
-        .unwrap_or(Ok(None))
+        self.on_chain(key, |chain, guard| value_at(chain, key, ts, guard))
+            .unwrap_or(Ok(None))
+    }
+
+    /// One guard for the two lookups: each map's own is nested in it, and the chain is
+    /// walked under it. The answer is written once, where the caller's lies.
+    fn read_at(
+        &self,
+        key: &[u8],
+        ts: u64,
+        held: &dyn Fn(LockInfo) -> Result<(), MvccError>,
+    ) -> Result<Option<Vec<u8>>, MvccError> {
+        let guard = pin();
+        let below = |lock: &LockInfo| (lock.start_ts <= ts).then(|| lock.clone());
+        if let Some(lock) = self.locks.get_with(key, below).flatten() {
+            drop(guard);
+            return self.read_behind(key, ts, lock, held);
+        }
+        // SAFETY: a chain in the map lives as long as the storage.
+        self.chains
+            .get_with(key, |chain| value_at(unsafe { &*chain.0 }, key, ts, &guard))
+            .unwrap_or(Ok(None))
     }
 
     fn put_data(&self, key: &[u8], start_ts: u64, value: Value) {

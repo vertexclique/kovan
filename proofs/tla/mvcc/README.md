@@ -28,15 +28,21 @@ OPEN until it commits, STAMPING from before it asks the oracle for its `commit_t
   place of the bound.
 - `write` and `delete` only buffer; the first key written is the primary. A read of a buffered
   key answers the buffer.
-- `read` takes `read_ts` (a fresh timestamp under ReadCommitted, `start_ts` otherwise) and loads
-  the key's lock. For a lock of a transaction that started at or before `read_ts` it looks at the
-  holder's word. OPEN, or a `commit_ts` above `read_ts`, it reads on: the holder commits above
+- `read` takes `read_ts` (a fresh timestamp under ReadCommitted, `start_ts` otherwise) and asks
+  the storage for both of its looks in one call, `Storage::read_at`: the key's lock first, and
+  then the records. `InMemoryStorage` makes the two lookups under one guard, which changes no
+  step: a guard holds memory, not a writer. A lock of a transaction that started at or before
+  `read_ts` is handed back to the transaction (`wait_for`), with no guard held, and it looks at
+  the holder's word. OPEN, or a `commit_ts` above `read_ts`, it reads on: the holder commits above
   `read_ts`, if it commits. STAMPING, it settles the word as a validation does (below) and goes by
   what the word holds then. A `commit_ts` at or below `read_ts`, or no word (the holder ended, or
   is of another database instance), it backs off and looks again, or gives up and answers
-  `Err(LockConflict)` (`BackoffAction::Abort`). Then it loads the latest Put or Delete record at or
-  before `read_ts` and the data at the `start_ts` that record names; data that is gone is
-  `Err(StorageError)`. A Serializable read puts the key in its read set on every path.
+  `Err(LockConflict)` (`BackoffAction::Abort`). Then the storage loads the latest Put or Delete
+  record at or before `read_ts` and the data at the `start_ts` that record names; data that is
+  gone is `Err(StorageError)`. A Serializable read puts the key in its read set before the call,
+  on every path. The lock is looked at before the records because a commit writes its record
+  before it lets its lock go: the other order misses a commit between the two looks
+  (`MV_mut_read_records_first`).
 - `commit` prewrites. Pass 1 takes each key's lock in sorted order with `insert_if_absent` (another
   transaction's lock is a `LockConflict`). Pass 2 loads each key's latest record of any kind and
   refuses one at or after `start_ts`. Pass 3 writes the data at `start_ts`. A failed pass releases
@@ -320,6 +326,7 @@ alone.
 |---|---|---|
 | `MV_mut_oracle_load_store` | `get_timestamp` as a load and a store of the counter, at begin | `TsIncreasing` broken |
 | `MV_mut_read_ignores_lock` | a read goes to the write column without loading the key's lock | `SnapshotRead` broken |
+| `MV_mut_read_records_first` | `read_at` loads the write column and only then the key's lock | `SnapshotRead` broken |
 | `MV_mut_read_data_column` | a read answers the latest data at or below its timestamp, without the write column | `NoDirtyRead` broken |
 | `MV_mut_rollback_deletes_range` | rollback's `delete_data` drops every version at or below its `start_ts` | `VersionData` broken |
 | `MV_mut_skip_newer_commit` | pass 2 lets a commit at or after `start_ts` pass | `FirstCommitterWins` broken |
@@ -461,7 +468,7 @@ the same rule breaks `PrimaryDecides` in `MV_mut_secondaries_first`, so it is in
 
 ## The protocol: the same rules on the code
 
-Four kinds of test hold the code to the model.
+Five kinds of test hold the code to the model.
 
 - `kovan-mvcc/tests/commit_order.rs`, written schedules. Its storage and oracle
   (`tests/support/stage.rs`) run a hook before or after a named call, so a test stops one
@@ -469,7 +476,14 @@ Four kinds of test hold the code to the model.
   `commit_ts` and its record, a whole commit inside each step of another, a read beside a holder
   that is asking for its `commit_ts`. The stage checks every change of a key as it is made: by the
   holder of the key's lock, above every record, the primary first (`HolderWrites`, `AddsNewest`,
-  `PrimaryHeld`).
+  `PrimaryHeld`). The stage has no `read_at` of its own: its reads are the trait's provided one,
+  the lock's call and then the records', with a hook at each.
+- `kovan-mvcc/tests/read_at.rs` and `shuttle_read_at.rs`: a read's one call of its storage
+  (`RL`, `RW`, `RD`). The in-memory storage's `read_at` and the provided one hand the same locks
+  to the wait and answer the same; the wait runs before the records are read, with no guard held;
+  a read waits for as long as the lock is held, and is in the read set whatever it found. The
+  in-memory storage makes its two lookups in one call that no hook divides: under shuttle a read
+  beside a commit meets the lock or the record at every change of thread between them.
 - `kovan-mvcc/tests/commit_panics.rs`: a panic at each call a commit makes into its storage and its
   oracle, before the call and after it, for a commit that goes through, one that validates, one
   that is refused and one that meets a lock (`MV_panic`, `MV_panic_skew`). After each, every key
@@ -516,11 +530,23 @@ the code, one at a time, and the tests named here failed:
 | `skip_newer_commit`, `check_before_lock`, `conflict_keeps_locks` | `commit_order::a_commit_between_check_and_lock_is_seen` |
 | `prewrite_keeps_locks` | `commit_order::a_prewrite_that_meets_a_lock_gives_back_what_it_took` |
 | `lock_get_then_insert` | `shuttle_commit::one_lock_holder`, `shuttle_commit::lost_update` |
-| `read_ignores_lock`, `read_passes_at_its_ts`, `read_skips_wait` | `commit_order::a_read_waits_for_a_commit_at_or_below_it` |
+| `provided_ignores_lock`, `provided_skips_wait`, `wait_skipped`, `read_passes_at_its_ts` | `commit_order::a_read_waits_for_a_commit_at_or_below_it` |
+| `provided_ignores_lock`, `provided_waits_for_later`, `provided_passes_at_its_ts`, `provided_drops_the_waits_error`, `provided_skips_wait` | `read_at::the_provided_read_at_hands_a_lock_at_or_below_the_timestamp_to_the_wait` |
+| `provided_records_first`, `provided_reads_before_wait`, `provided_drops_the_waits_error` | `read_at::the_provided_read_at_looks_at_the_lock_before_the_records` |
+| `own_ignores_lock`, `own_waits_for_later`, `own_passes_at_its_ts`, `own_drops_the_waits_error`, `own_skips_wait` | `read_at::the_storages_own_read_at_hands_a_lock_at_or_below_the_timestamp_to_the_wait` |
+| `own_ignores_lock`, `own_waits_for_later`, `own_passes_at_its_ts`, `read_data_column` | `pbt/ephyra/tests/mvcc.rs`: `a_storage_answers_what_two_sorted_maps_would` |
+| `own_records_first` | `shuttle_read_at::shuttle_a_read_beside_a_commit_meets_the_lock_or_the_record` |
+| `own_waits_under_its_guard`, `own_reads_before_wait` | `read_at::the_storages_own_read_at_waits_before_the_records_with_nothing_held` |
+| `provided_reads_before_wait` | `read_at::the_provided_read_at_waits_before_the_records_with_nothing_held` |
+| `own_ignores_lock`, `own_skips_wait` | `read_at::a_read_that_meets_a_lock_asks_its_backoff_looks_again_and_reads` |
+| `relook_ignores_lock` | `read_at::a_read_waits_for_as_long_as_the_lock_is_held` |
+| `read_untracked`, `giveup_untracked` | `read_at::a_serializable_read_is_validated_whatever_it_found` |
+| `read_is_two_calls` | `read_at::a_read_is_one_call_of_the_storage` |
+| `own_drops_the_waits_error`, `wait_skipped`, `giveup_answers_none` | `read_at::a_read_that_gives_up_reads_nothing_and_names_the_key_and_the_holder` |
 | `read_passes_stamping` | `commit_order::a_read_beside_a_stamping_holder_repeats` |
 | `read_waits_for_open`, `read_waits_for_above`, `read_data_column`, `drop_keeps_entry` | `commit_order::a_read_passes_a_holder_that_commits_above_it` |
 | `wait_keeps_first_lock` | `commit_order::a_read_that_waited_looks_at_the_lock_again` |
-| `read_waits_for_later` | `commit_order::a_read_passes_a_lock_taken_after_its_timestamp` |
+| `provided_waits_for_later`, `relook_waits_for_later` | `commit_order::a_read_passes_a_lock_taken_after_its_timestamp` |
 | `giveup_answers_none` | `model_findings::a_read_that_gives_up_on_a_lock_says_so`, `commit_order::a_read_gives_up_when_its_backoff_says_so` |
 | `read_waits` | `commit_order::a_read_gives_up_when_its_backoff_says_so` |
 | `cap_returns_now` | `safe_read_watermark::external_apply_pins_below_inflight_writer` |
@@ -549,7 +575,10 @@ eight failed its first run (`lock_not_looked_at`, `undecided_passed_over`, `skip
 `check_before_lock`, `read_ignores_lock`, `lock_get_then_insert`, `validate_after_primary`,
 `gc_keeps_latest_data`), and `stamp_after_ts` and `walk_only` none: their windows are a few
 instructions wide, and the written schedule and the shuttle test of the table are what catch
-them.
+them. (`read_ignores_lock` was the transaction's own look at the lock; since `read_at` it is
+`own_ignores_lock` and `provided_ignores_lock`.) `own_records_first` failed the thread
+property's first run too, and none of the programs of `shuttle_commit.rs`: its own shuttle test
+is what catches it every time.
 
 ## The version store: what is transcribed
 
@@ -766,10 +795,11 @@ there before 0.2.7.
 | `XR1` | `InflightWriteRegistry::register` (the embedder) | `percolator.rs` | the registry's insert |
 | `XR2` | the same | `percolator.rs` | the epoch's fetch-add |
 | `RO` | `read`, `take_timestamp` | `percolator.rs` | ReadCommitted's `read_ts` |
-| `RL` | `read`, `lock_below`, `get_lock` | `percolator.rs`, `storage.rs` | the key's lock loaded, at the read's start and after each wait |
+| `RL` | `read`, `Storage::read_at`; `wait_for`, `lock_below`, `get_lock` | `percolator.rs`, `storage.rs` | the key's lock loaded: by `read_at` at the read's start, by `wait_for` after each wait |
 | `RH` | `wait_for`, `stamp_of`, `DefaultBackoff::backoff` | `percolator.rs`, `backoff.rs` | the word of the lock's holder: read on, settle it, look again, or give up: `Err(LockConflict)` |
-| `RW` | `read_committed`, `Chain::latest_commit` | `storage.rs`, `versions.rs` | the latest Put or Delete at or before `read_ts` |
-| `RD` | `read_committed`, `Chain::value_of` | `storage.rs`, `versions.rs` | the value beside the record, or the data at the record's `start_ts`, or None |
+| `RW` | `read_at`, `read_committed` (after a wait), `value_at`, `Chain::latest_commit` | `storage.rs`, `versions.rs` | the latest Put or Delete at or before `read_ts` |
+| `RD` | the same, `Chain::value_of` | `storage.rs`, `versions.rs` | the value beside the record, or the data at the record's `start_ts`, or None |
+| `RK` | none: `MV_mut_read_records_first` alone | | the lock, looked at after the records |
 | `DR2` | `Drop for Txn` | `percolator.rs` | a transaction whose commit never ran: the in-flight registry's removal |
 | `DR1` | `Drop for Txn` | `percolator.rs` | then the active registry's |
 | `CM0` | `commit`, `commit_registered` | `percolator.rs`, `percolator/commit.rs` | the return of a commit without writes |
@@ -849,24 +879,26 @@ them.
 
 The run recorded in `tlc-run.txt` (as many workers as the machine has threads for a passing
 configuration, one for a violation, at low priority on a 16-thread machine shared with other
-work): 153 of 153 configurations match `EXPECTED.txt`, in 1,873 s of TLC time, 1,475 s for the 99
-of `Mvcc.tla` and 398 s for the 54 of `Versions.tla`.
+work): 154 of 154 configurations match `EXPECTED.txt`, in 1,396 s of TLC time, 1,080 s for the
+100 of `Mvcc.tla` and 316 s for the 54 of `Versions.tla`.
 
-Of `Mvcc.tla` the largest passing ones are `MV_rw` (15,825,532 distinct states, 163 s), `MV_si`
-and `MV_inert_secondaries_first` (9,667,304 each, 102 s and 136 s), `MV_gc_validation` (9,474,266,
-81 s), `MV_ext` (8,060,154, 98 s) and `MV_gc_rollback` (6,763,216, 67 s). The longest run that
-breaks a property is `MV_mut_one_look_at_records` (7,216,204 distinct states, 294 s, on one
+Of `Mvcc.tla` the largest passing ones are `MV_rw` (15,825,532 distinct states, 109 s), `MV_si`
+and `MV_inert_secondaries_first` (9,667,304 each, 67 s and 65 s), `MV_gc_validation` (9,474,266,
+53 s), `MV_ext` (8,060,154, 49 s) and `MV_gc_rollback` (6,763,216, 37 s). The longest run that
+breaks a property is `MV_mut_one_look_at_records` (7,216,204 distinct states, 292 s, on one
 worker): its trace needs two commits of one key, and a collection between the validation's look at
 the key's lock and its look at the records.
 
 Of `Versions.tla` the largest passing ones are `VS_replace_cut` (5,402,078 distinct states,
-57 s), `VS_jumps` (3,262,300, 39 s), `VS_data` (3,181,996, 36 s), `VS_order` (2,129,473, 32 s)
-and `VS_far` (1,665,054, 18 s). The longest run that breaks a property is
-`VS_mut_rollback_end_alone` (173,490 distinct states, 15 s); every other mutation and witness
+43 s), `VS_jumps` (3,262,300, 33 s), `VS_data` (3,181,996, 26 s), `VS_order` (2,129,473, 21 s)
+and `VS_far` (1,665,054, 16 s). The longest run that breaks a property is
+`VS_mut_rollback_end_alone` (173,490 distinct states, 12 s); every other mutation and witness
 of the store ends within 4 s.
 
 The traces of the six configurations that break a liveness property are not the same behaviour in
-every run. Five of this run's (`MV_mut_read_waits`, `MV_mut_secondary_keeps_lock`,
-`MV_mut_undecided_waited_for`, `MV_mut_wait_any_lock`, `VS_mut_frozen_waited_for`) differ from an
-earlier run's, `MV_mut_spin_unbounded`'s does not, and each breaks the property `EXPECTED.txt`
-names. The other 94 traces are the same in both runs.
+every run. All six of this run's (`MV_mut_read_waits`, `MV_mut_secondary_keeps_lock`,
+`MV_mut_spin_unbounded`, `MV_mut_undecided_waited_for`, `MV_mut_wait_any_lock`,
+`VS_mut_frozen_waited_for`) differ from those of the run before it, and each breaks the property
+`EXPECTED.txt` names. The other 94 traces that both runs have are the same in both, but for the
+lines of the model they name. Every passing configuration reaches as many states as it did
+before the read's other order of looks (`MV_mut_read_records_first`) was written into the model.

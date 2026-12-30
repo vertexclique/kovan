@@ -630,25 +630,25 @@ impl Txn {
             IsolationLevel::ReadCommitted => take_timestamp(&*self.ts_oracle, &self.issued),
             IsolationLevel::RepeatableRead | IsolationLevel::Serializable => self.start_ts,
         };
-        if let Some(lock) = self.lock_below(key, read_ts) {
-            self.wait_for(key, read_ts, lock)?;
-        }
-        // RW, RD. Tracked on a miss too (phantom prevention).
+        // Tracked whatever the read finds: a miss (phantom prevention), and a lock it gives
+        // up on, which a Serializable commit then validates.
         self.track(key);
-        self.storage.read_committed(key, read_ts)
+        // RL, then RW and RD: one call of the storage, which writes its answer where the
+        // caller's lies.
+        let held = move |lock| self.wait_for(key, read_ts, lock);
+        self.storage.read_at(key, read_ts, &held)
     }
 
     /// RL: the lock on `key` of a transaction that began at or before `read_ts`. One that
     /// began later commits above it and holds no read at `read_ts` up.
-    #[inline(always)]
     fn lock_below(&self, key: &[u8], read_ts: u64) -> Option<LockInfo> {
         self.storage
             .get_lock(key)
             .filter(|lock| lock.start_ts <= read_ts)
     }
 
-    /// The rest of a read at `read_ts` that met `lock`: waits while its holder, and each
-    /// one the key has after it, may commit into the read's snapshot.
+    /// What a read at `read_ts` does about `lock`: waits while its holder, and each one the
+    /// key has after it, may commit into the read's snapshot.
     ///
     /// Out of line: a read that meets no such lock, the common one, runs none of it and
     /// keeps none of its state.
@@ -668,9 +668,8 @@ impl Txn {
                 BackoffAction::Yield => std::thread::yield_now(),
                 BackoffAction::Abort => {
                     // The holder commits into this snapshot, so no answer would be
-                    // sound: the caller decides. The key is still tracked, so a
+                    // sound: the caller decides. The read tracked the key, so a
                     // Serializable commit validates it.
-                    self.track(key);
                     return Err(MvccError::LockConflict {
                         key: key.to_vec(),
                         holder_txn: lock.txn_id,

@@ -48,7 +48,7 @@ State 1: <Initial predicate>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 2: <BG0 line 1198, col 14 to line 1210, col 76 of module Mvcc>
+State 2: <BG0 line 1228, col 14 to line 1240, col 76 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -96,7 +96,7 @@ State 2: <BG0 line 1198, col 14 to line 1210, col 76 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 3: <BG1 line 1212, col 14 to line 1230, col 58 of module Mvcc>
+State 3: <BG1 line 1242, col 14 to line 1260, col 58 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -144,7 +144,7 @@ State 3: <BG1 line 1212, col 14 to line 1230, col 58 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 4: <OP line 1259, col 13 to line 1298, col 34 of module Mvcc>
+State 4: <OP line 1289, col 13 to line 1328, col 34 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -192,7 +192,7 @@ State 4: <OP line 1259, col 13 to line 1298, col 34 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 5: <BG0 line 1198, col 14 to line 1210, col 76 of module Mvcc>
+State 5: <BG0 line 1228, col 14 to line 1240, col 76 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -240,7 +240,7 @@ State 5: <BG0 line 1198, col 14 to line 1210, col 76 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 6: <BG1 line 1212, col 14 to line 1230, col 58 of module Mvcc>
+State 6: <BG1 line 1242, col 14 to line 1260, col 58 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -288,7 +288,7 @@ State 6: <BG1 line 1212, col 14 to line 1230, col 58 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 7: <OP line 1259, col 13 to line 1298, col 34 of module Mvcc>
+State 7: <OP line 1289, col 13 to line 1328, col 34 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -336,7 +336,7 @@ State 7: <OP line 1259, col 13 to line 1298, col 34 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 8: <RL line 1341, col 13 to line 1353, col 38 of module Mvcc>
+State 8: <RL line 1371, col 13 to line 1384, col 38 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -384,7 +384,7 @@ State 8: <RL line 1341, col 13 to line 1353, col 38 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 9: <PL line 1465, col 13 to line 1501, col 34 of module Mvcc>
+State 9: <PL line 1526, col 13 to line 1562, col 34 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 0>>
 /\ inflight = {}
@@ -432,7 +432,7 @@ State 9: <PL line 1465, col 13 to line 1501, col 34 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 10: <PL line 1465, col 13 to line 1501, col 34 of module Mvcc>
+State 10: <PL line 1526, col 13 to line 1562, col 34 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 1>>
 /\ inflight = {}
@@ -480,7 +480,7 @@ State 10: <PL line 1465, col 13 to line 1501, col 34 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 11: <PC line 1546, col 13 to line 1585, col 75 of module Mvcc>
+State 11: <PC line 1607, col 13 to line 1646, col 75 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 1>>
 /\ inflight = {}
@@ -528,7 +528,7 @@ State 11: <PC line 1546, col 13 to line 1585, col 75 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 12: <PC line 1546, col 13 to line 1585, col 75 of module Mvcc>
+State 12: <PC line 1607, col 13 to line 1646, col 75 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 1>>
 /\ inflight = {}
@@ -576,7 +576,7 @@ State 12: <PC line 1546, col 13 to line 1585, col 75 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 13: <PD line 1587, col 13 to line 1606, col 75 of module Mvcc>
+State 13: <PD line 1648, col 13 to line 1667, col 75 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 1>>
 /\ inflight = {}
@@ -624,7 +624,7 @@ State 13: <PD line 1587, col 13 to line 1606, col 75 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 14: <PD line 1587, col 13 to line 1606, col 75 of module Mvcc>
+State 14: <PD line 1648, col 13 to line 1667, col 75 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 1>>
 /\ inflight = {}
@@ -672,7 +672,7 @@ State 14: <PD line 1587, col 13 to line 1606, col 75 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 15: <ST line 1608, col 13 to line 1619, col 34 of module Mvcc>
+State 15: <ST line 1669, col 13 to line 1680, col 34 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 1>>
 /\ inflight = {}
@@ -720,7 +720,7 @@ State 15: <ST line 1608, col 13 to line 1619, col 34 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 16: <CT line 1621, col 13 to line 1632, col 57 of module Mvcc>
+State 16: <CT line 1682, col 13 to line 1693, col 57 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 1>>
 /\ inflight = {}
@@ -768,7 +768,7 @@ State 16: <CT line 1621, col 13 to line 1632, col 57 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 17: <SW line 1634, col 13 to line 1653, col 75 of module Mvcc>
+State 17: <SW line 1695, col 13 to line 1714, col 75 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 1>>
 /\ inflight = {}
@@ -816,7 +816,7 @@ State 17: <SW line 1634, col 13 to line 1653, col 75 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 18: <CP1 line 1841, col 14 to line 1852, col 47 of module Mvcc>
+State 18: <CP1 line 1902, col 14 to line 1913, col 47 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 1>>
 /\ inflight = {}
@@ -864,7 +864,7 @@ State 18: <CP1 line 1841, col 14 to line 1852, col 47 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 19: <CP2 line 1854, col 14 to line 1866, col 39 of module Mvcc>
+State 19: <CP2 line 1915, col 14 to line 1927, col 39 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 1>>
 /\ inflight = {}

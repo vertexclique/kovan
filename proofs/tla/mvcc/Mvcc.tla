@@ -166,6 +166,10 @@ MutOracle == Mutation = "oracle_load_store"
 \* read_ignores_lock: a read goes to the write column without looking at the key's lock
 \* (SnapshotRead).
 MutIgnoreLock == Mutation = "read_ignores_lock"
+\* read_records_first: read_at looks at the write column and only then at the key's lock, so a
+\* commit that writes its record and lets its lock go between the two looks is missed
+\* (SnapshotRead). What follows a wait is in its order: ho stays set from the wait on.
+MutReadRecFirst == Mutation = "read_records_first"
 \* read_data_column: a read answers the latest data at or below its timestamp, without the
 \* write column (NoDirtyRead).
 MutDataColumn == Mutation = "read_data_column"
@@ -451,9 +455,12 @@ XR2: \* register's insert_epoch.fetch_add(1), after the insert
 RO: \* ReadCommitted: read_ts = ts_oracle.get_timestamp()
     readTs[self] := clock + 1 || clock := clock + 1 || hiTs := Max2(hiTs, clock + 1)
         || issued := Max2(issued, clock + 1) || errs := errs \cup TsErr(clock + 1);
-RL: \* storage.get_lock(key): a lock of a transaction that started at or before read_ts
+RL: \* storage.read_at's look at the key's lock, and after each wait wait_for's get_lock: a
+    \* lock of a transaction that started at or before read_ts (read_records_first: the records
+    \* first, RK)
     with hd = lock[OpK(self, i)] do
-        if hd # 0 /\ startTs[hd] <= readTs[self] /\ ~MutIgnoreLock then
+        if hd # 0 /\ startTs[hd] <= readTs[self] /\ ~MutIgnoreLock
+           /\ ~(MutReadRecFirst /\ ho = 0) then
             ho := hd;
             goto RH;
         else
@@ -466,12 +473,12 @@ RH: \* active_txns.stamp_of(lock.txn_id), the holder's word: a transaction that 
     if Registered(ho) /\ stamp[ho] = STAMPING /\ ~MutReadPassStamping then
         goto GT;
     elsif Registered(ho) /\ (stamp[ho] = 0 \/ stamp[ho] > readTs[self]) then
-        ho := 0;
+        ho := IF MutReadRecFirst THEN ho ELSE 0;
         goto RW;
     else
         either
             \* BackoffAction::Yield or Retry: look again
-            ho := 0;
+            ho := IF MutReadRecFirst THEN ho ELSE 0;
             goto RL;
         or
             await ~MutReadWaits;
@@ -485,9 +492,13 @@ RH: \* active_txns.stamp_of(lock.txn_id), the holder's word: a transaction that 
             goto OP;
         end either;
     end if;
-RW: \* storage.get_latest_commit(key, read_ts): the latest Put or Delete record at or before it
+RW: \* read_at's, and after a wait read_committed's, walk of the key's chain: the latest Put or
+    \* Delete record at or before read_ts
     with k = OpK(self, i), r = LatestCommit(wr[k], readTs[self]) do
-        if MutDataColumn then
+        if MutReadRecFirst /\ ho = 0 then
+            rc := r;
+            goto RK;
+        elsif MutDataColumn then
             errs := errs \cup ReadErr(k, readTs[self], LatestData(data[k], readTs[self]).val);
             i := i + 1;
             readTs[self] := 0;
@@ -499,10 +510,28 @@ RW: \* storage.get_latest_commit(key, read_ts): the latest Put or Delete record 
             errs := errs \cup ReadErr(k, readTs[self], NONE);
             i := i + 1;
             readTs[self] := 0;
+            ho := 0;
             goto OP;
         end if;
     end with;
-RD: \* storage.get_data(key, write_info.start_ts)
+RK: \* read_records_first only: the key's lock, looked at after the records. With one the read
+    \* waits and looks at both again; without one it answers what it found before
+    with k = OpK(self, i), hd = lock[OpK(self, i)] do
+        if hd # 0 /\ startTs[hd] <= readTs[self] then
+            ho := hd;
+            rc := NoRec;
+            goto RH;
+        elsif rc.kind = "put" then
+            goto RD;
+        else
+            errs := errs \cup ReadErr(k, readTs[self], NONE);
+            i := i + 1;
+            readTs[self] := 0;
+            rc := NoRec;
+            goto OP;
+        end if;
+    end with;
+RD: \* the value beside the record, in the same walk: the data at the record's start_ts
     with k = OpK(self, i), v = DataAt(data[k], rc.st) do
         if v = NONE then
             \* the data is gone: the read answers Err(StorageError)
@@ -513,6 +542,7 @@ RD: \* storage.get_data(key, write_info.start_ts)
         i := i + 1;
         readTs[self] := 0;
         rc := NoRec;
+        ho := 0;
         goto OP;
     end with;
 
@@ -1050,7 +1080,7 @@ GC3: \* storage.gc_data(key, watermark)
     end with;
 end process;
 end algorithm; *)
-\* BEGIN TRANSLATION (chksum(pcal) = "f215c9ca" /\ chksum(tla) = "e74b4f68")
+\* BEGIN TRANSLATION (chksum(pcal) = "29405918" /\ chksum(tla) = "6ee16da5")
 VARIABLES clock, hiTs, lock, wr, data, startTs, commitTs, readTs, cdone, 
           issued, regTs, active, gThru, gEver, inflight, epoch, hThru, hEver, 
           stamp, taken, failed, unwound, errs, pc
@@ -1341,6 +1371,7 @@ RO(self) == /\ pc[self] = "RO"
 RL(self) == /\ pc[self] = "RL"
             /\ LET hd == lock[OpK(self, i[self])] IN
                  IF hd # 0 /\ startTs[hd] <= readTs[self] /\ ~MutIgnoreLock
+                    /\ ~(MutReadRecFirst /\ ho[self] = 0)
                     THEN /\ ho' = [ho EXCEPT ![self] = hd]
                          /\ pc' = [pc EXCEPT ![self] = "RH"]
                     ELSE /\ pc' = [pc EXCEPT ![self] = "RW"]
@@ -1357,10 +1388,10 @@ RH(self) == /\ pc[self] = "RH"
                   THEN /\ pc' = [pc EXCEPT ![self] = "GT"]
                        /\ UNCHANGED << readTs, errs, i, ho >>
                   ELSE /\ IF Registered(ho[self]) /\ (stamp[ho[self]] = 0 \/ stamp[ho[self]] > readTs[self])
-                             THEN /\ ho' = [ho EXCEPT ![self] = 0]
+                             THEN /\ ho' = [ho EXCEPT ![self] = IF MutReadRecFirst THEN ho[self] ELSE 0]
                                   /\ pc' = [pc EXCEPT ![self] = "RW"]
                                   /\ UNCHANGED << readTs, errs, i >>
-                             ELSE /\ \/ /\ ho' = [ho EXCEPT ![self] = 0]
+                             ELSE /\ \/ /\ ho' = [ho EXCEPT ![self] = IF MutReadRecFirst THEN ho[self] ELSE 0]
                                         /\ pc' = [pc EXCEPT ![self] = "RL"]
                                         /\ UNCHANGED <<readTs, errs, i>>
                                      \/ /\ ~MutReadWaits
@@ -1379,26 +1410,55 @@ RH(self) == /\ pc[self] = "RH"
 RW(self) == /\ pc[self] = "RW"
             /\ LET k == OpK(self, i[self]) IN
                  LET r == LatestCommit(wr[k], readTs[self]) IN
-                   IF MutDataColumn
-                      THEN /\ errs' = (errs \cup ReadErr(k, readTs[self], LatestData(data[k], readTs[self]).val))
-                           /\ i' = [i EXCEPT ![self] = i[self] + 1]
-                           /\ readTs' = [readTs EXCEPT ![self] = 0]
-                           /\ pc' = [pc EXCEPT ![self] = "OP"]
-                           /\ rc' = rc
-                      ELSE /\ IF r.kind = "put"
-                                 THEN /\ rc' = [rc EXCEPT ![self] = r]
-                                      /\ pc' = [pc EXCEPT ![self] = "RD"]
-                                      /\ UNCHANGED << readTs, errs, i >>
-                                 ELSE /\ errs' = (errs \cup ReadErr(k, readTs[self], NONE))
+                   IF MutReadRecFirst /\ ho[self] = 0
+                      THEN /\ rc' = [rc EXCEPT ![self] = r]
+                           /\ pc' = [pc EXCEPT ![self] = "RK"]
+                           /\ UNCHANGED << readTs, errs, i, ho >>
+                      ELSE /\ IF MutDataColumn
+                                 THEN /\ errs' = (errs \cup ReadErr(k, readTs[self], LatestData(data[k], readTs[self]).val))
                                       /\ i' = [i EXCEPT ![self] = i[self] + 1]
                                       /\ readTs' = [readTs EXCEPT ![self] = 0]
                                       /\ pc' = [pc EXCEPT ![self] = "OP"]
-                                      /\ rc' = rc
+                                      /\ UNCHANGED << rc, ho >>
+                                 ELSE /\ IF r.kind = "put"
+                                            THEN /\ rc' = [rc EXCEPT ![self] = r]
+                                                 /\ pc' = [pc EXCEPT ![self] = "RD"]
+                                                 /\ UNCHANGED << readTs, errs, 
+                                                                 i, ho >>
+                                            ELSE /\ errs' = (errs \cup ReadErr(k, readTs[self], NONE))
+                                                 /\ i' = [i EXCEPT ![self] = i[self] + 1]
+                                                 /\ readTs' = [readTs EXCEPT ![self] = 0]
+                                                 /\ ho' = [ho EXCEPT ![self] = 0]
+                                                 /\ pc' = [pc EXCEPT ![self] = "OP"]
+                                                 /\ rc' = rc
             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                             cdone, issued, regTs, active, gThru, gEver, 
                             inflight, epoch, hThru, hEver, stamp, taken, 
-                            failed, unwound, todo, acq, left, ck, ld, ho, now, 
-                            att, scans, cons, bef, mn, h, rd, wm, gk, gr, bnd >>
+                            failed, unwound, todo, acq, left, ck, ld, now, att, 
+                            scans, cons, bef, mn, h, rd, wm, gk, gr, bnd >>
+
+RK(self) == /\ pc[self] = "RK"
+            /\ LET k == OpK(self, i[self]) IN
+                 LET hd == lock[OpK(self, i[self])] IN
+                   IF hd # 0 /\ startTs[hd] <= readTs[self]
+                      THEN /\ ho' = [ho EXCEPT ![self] = hd]
+                           /\ rc' = [rc EXCEPT ![self] = NoRec]
+                           /\ pc' = [pc EXCEPT ![self] = "RH"]
+                           /\ UNCHANGED << readTs, errs, i >>
+                      ELSE /\ IF rc[self].kind = "put"
+                                 THEN /\ pc' = [pc EXCEPT ![self] = "RD"]
+                                      /\ UNCHANGED << readTs, errs, i, rc >>
+                                 ELSE /\ errs' = (errs \cup ReadErr(k, readTs[self], NONE))
+                                      /\ i' = [i EXCEPT ![self] = i[self] + 1]
+                                      /\ readTs' = [readTs EXCEPT ![self] = 0]
+                                      /\ rc' = [rc EXCEPT ![self] = NoRec]
+                                      /\ pc' = [pc EXCEPT ![self] = "OP"]
+                           /\ ho' = ho
+            /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
+                            cdone, issued, regTs, active, gThru, gEver, 
+                            inflight, epoch, hThru, hEver, stamp, taken, 
+                            failed, unwound, todo, acq, left, ck, ld, now, att, 
+                            scans, cons, bef, mn, h, rd, wm, gk, gr, bnd >>
 
 RD(self) == /\ pc[self] = "RD"
             /\ LET k == OpK(self, i[self]) IN
@@ -1409,12 +1469,13 @@ RD(self) == /\ pc[self] = "RD"
                    /\ i' = [i EXCEPT ![self] = i[self] + 1]
                    /\ readTs' = [readTs EXCEPT ![self] = 0]
                    /\ rc' = [rc EXCEPT ![self] = NoRec]
+                   /\ ho' = [ho EXCEPT ![self] = 0]
                    /\ pc' = [pc EXCEPT ![self] = "OP"]
             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                             cdone, issued, regTs, active, gThru, gEver, 
                             inflight, epoch, hThru, hEver, stamp, taken, 
-                            failed, unwound, todo, acq, left, ck, ld, ho, now, 
-                            att, scans, cons, bef, mn, h, rd, wm, gk, gr, bnd >>
+                            failed, unwound, todo, acq, left, ck, ld, now, att, 
+                            scans, cons, bef, mn, h, rd, wm, gk, gr, bnd >>
 
 DR1(self) == /\ pc[self] = "DR1"
              /\ /\ active' = active \ {self}
@@ -2128,7 +2189,7 @@ FW3(self) == /\ pc[self] = "FW3"
 
 Tx(self) == BG0(self) \/ BG1(self) \/ BG1b(self) \/ BG2(self) \/ OP(self)
                \/ XR1(self) \/ XR2(self) \/ RO(self) \/ RL(self)
-               \/ RH(self) \/ RW(self) \/ RD(self) \/ DR1(self)
+               \/ RH(self) \/ RW(self) \/ RK(self) \/ RD(self) \/ DR1(self)
                \/ DR2(self) \/ CM0(self) \/ PL(self) \/ PL2(self)
                \/ PF(self) \/ RBP(self) \/ PC(self) \/ PD(self) \/ ST(self)
                \/ CT(self) \/ SW(self) \/ SK(self) \/ SH(self) \/ SG(self)

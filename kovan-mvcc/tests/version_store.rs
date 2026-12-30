@@ -92,6 +92,15 @@ fn check(store: &InMemoryStorage, reference: &Reference, ts: u64, what: &str) {
         (Err(MvccError::StorageError(_)), None) => {}
         (read, expected) => panic!("{what}: read_committed({ts}): {read:?} for {expected:?}"),
     }
+    // No key of these tests is locked: `read_at` hands nothing out and answers the same.
+    let handed = |lock: LockInfo| -> Result<(), MvccError> {
+        panic!("{what}: read_at({ts}) handed out {lock:?}")
+    };
+    match (store.read_at(KEY, ts, &handed), reference.read(ts)) {
+        (Ok(read), Some(expected)) => assert_eq!(read, expected, "{what}: read_at({ts})"),
+        (Err(MvccError::StorageError(_)), None) => {}
+        (read, expected) => panic!("{what}: read_at({ts}): {read:?} for {expected:?}"),
+    }
 }
 
 fn value(of: u64) -> Value {

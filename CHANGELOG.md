@@ -439,6 +439,12 @@ Every crate goes to 0.2.7.
   storage written for 0.2.6 builds as it did; `InMemoryStorage` answers it with one lookup of
   the key, and `Txn::read` calls it. A storage that answers a Rollback record as the latest
   commit gets `MvccError::StorageError` from it, where `Txn::read` panicked.
+- kovan-mvcc: `Storage::read_at(key, ts, held)`, a read's two looks in one call: the key's
+  lock, which is handed to `held` when its transaction began at or below `ts`, and then what
+  `read_committed` answers. `held` waits for the lock's holder, and its error is the read's
+  answer. It is a provided method (`get_lock`, then `read_committed`), so a storage written
+  for 0.2.6 builds as it did and is asked what it was asked; `InMemoryStorage` answers it
+  under one guard, and `Txn::read` calls it.
 - kovan-map: `HopscotchMap::get_with(key, f)` and `HopscotchMap::try_for_each(f)` read a map's
   entries where they are. `get_with` answers what the closure makes of the key's value, and
   calls nothing for an absent key; `try_for_each` calls its closure on every entry `iter`
@@ -607,6 +613,19 @@ Every crate goes to 0.2.7.
   (laptop, four rounds).
   Tests: `kovan-mvcc/tests/commit_order.rs`, `commit_panics.rs`, `shuttle_commit.rs` and
   `model_findings.rs`, `pbt/ephyra/tests/mvcc_threads.rs`; model: `proofs/tla/mvcc/Mvcc.tla`.
+- kovan-mvcc: a read is one call of its storage. `Txn::read` asked for the key's lock and then
+  for what is committed, each lookup under a guard of its own. Now `InMemoryStorage` makes
+  the two lookups under one guard, in one call. A read runs 535 instructions where it ran 563, and
+  at 24 places of the heap and the stack a median of 137.7 cycles where it took 157.0; a
+  Serializable transaction that reads one key and writes another runs 23,678 instructions
+  where it ran 23,755 (`tools/perf-ab/README.md`, "The read of `kovan-mvcc`"). Page faults
+  and bytes held are as they were. In the crate's benchmark the newest-version read takes
+  30.1 ns where it took 32.4 and the read ten versions back 36.3 where it took 39.5, and
+  against the tree before the commit without a mutex 30.1 for 31.9 and 36.7 for 38.2
+  (medians of nine rounds in turn on the laptop beside other work; the rounds of the two
+  trees overlap in every read row but that of an absent key, 14.9 ns for 17.4).
+  Tests: `kovan-mvcc/tests/read_at.rs` and `shuttle_read_at.rs`, the storage property of
+  `pbt/ephyra/tests/mvcc.rs`; model: `MV_mut_read_records_first` in `proofs/tla/mvcc`.
 - kovan-map: the docs of `HopscotchMap` state its limit of 32 keys of one full hash, which the
   crate did not mention: an insert of a 33rd doubles the table until memory runs out. They name
   the two ways around it, a hasher seeded at random and the chained `HashMap`. The code is as

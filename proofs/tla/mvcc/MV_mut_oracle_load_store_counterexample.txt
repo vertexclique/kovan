@@ -48,7 +48,7 @@ State 1: <Initial predicate>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 2: <BG0 line 1198, col 14 to line 1210, col 76 of module Mvcc>
+State 2: <BG0 line 1228, col 14 to line 1240, col 76 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -96,7 +96,7 @@ State 2: <BG0 line 1198, col 14 to line 1210, col 76 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 3: <BG1 line 1212, col 14 to line 1230, col 58 of module Mvcc>
+State 3: <BG1 line 1242, col 14 to line 1260, col 58 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -144,7 +144,7 @@ State 3: <BG1 line 1212, col 14 to line 1230, col 58 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 4: <BG0 line 1198, col 14 to line 1210, col 76 of module Mvcc>
+State 4: <BG0 line 1228, col 14 to line 1240, col 76 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -192,7 +192,7 @@ State 4: <BG0 line 1198, col 14 to line 1210, col 76 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 5: <BG1 line 1212, col 14 to line 1230, col 58 of module Mvcc>
+State 5: <BG1 line 1242, col 14 to line 1260, col 58 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -240,7 +240,7 @@ State 5: <BG1 line 1212, col 14 to line 1230, col 58 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 6: <BG1b line 1232, col 15 to line 1246, col 64 of module Mvcc>
+State 6: <BG1b line 1262, col 15 to line 1276, col 64 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -288,7 +288,7 @@ State 6: <BG1b line 1232, col 15 to line 1246, col 64 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 7: <BG1b line 1232, col 15 to line 1246, col 64 of module Mvcc>
+State 7: <BG1b line 1262, col 15 to line 1276, col 64 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}

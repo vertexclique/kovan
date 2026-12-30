@@ -20,11 +20,14 @@
 //! - `InMemoryStorage` by itself, called as the `Storage` trait allows and no transaction
 //!   does (any timestamps, equal ones too, in any order, collections at any watermark),
 //!   answers every read as two sorted maps of each key do: its records by `commit_ts`, its
-//!   data by `start_ts`.
+//!   data by `start_ts`. Its `read_at` hands a key's lock to the read's wait where the
+//!   lock's transaction began at or below the read, and only there, and answers what
+//!   `read_committed` does.
 
 use ephyra::prelude::*;
 use kovan_mvcc::{
-    InMemoryStorage, IsolationLevel, KovanMVCC, MvccError, Storage, Txn, WriteInfo, WriteKind,
+    InMemoryStorage, IsolationLevel, KovanMVCC, LockInfo, LockType, MvccError, Storage, Txn,
+    WriteInfo, WriteKind,
 };
 use kovan_pbt_ephyra::serial;
 use std::collections::{BTreeMap, BTreeSet};
@@ -350,6 +353,9 @@ enum Call {
     PutWrite(Key, Ts, Ts, Kind),
     CollectWrites(Key, Ts),
     CollectData(Key, Ts),
+    /// The key's lock, of a transaction that began at the timestamp.
+    Lock(Key, Ts),
+    Unlock(Key),
 }
 
 /// A key of the storage as two sorted maps: its records by `commit_ts`, its data by
@@ -396,6 +402,8 @@ fn a_storage_answers_what_two_sorted_maps_would(
     let _serial = serial();
     let store = InMemoryStorage::new();
     let mut sorted: [Sorted; KEYS] = Default::default();
+    // The `start_ts` of each key's lock.
+    let mut locks = [None; KEYS];
     for (at, call) in calls.iter().enumerate() {
         let key = match *call {
             Call::PutData(Key(key), Ts(start_ts), value) => {
@@ -449,6 +457,24 @@ fn a_storage_answers_what_two_sorted_maps_would(
                 );
                 key
             }
+            Call::Lock(Key(key), Ts(start_ts)) => {
+                // One transaction holds every lock: a second lock of a key replaces its first.
+                let lock = LockInfo {
+                    txn_id: 1,
+                    start_ts,
+                    primary_key: key_bytes(key).as_slice().into(),
+                    lock_type: LockType::Put,
+                    short_value: None,
+                };
+                store.put_lock(&key_bytes(key), lock).unwrap();
+                locks[key] = Some(start_ts);
+                key
+            }
+            Call::Unlock(Key(key)) => {
+                store.delete_lock(&key_bytes(key));
+                locks[key] = None;
+                key
+            }
         };
         let (bytes, expected) = (key_bytes(key), &sorted[key]);
         for ts in 0..=10 {
@@ -467,15 +493,34 @@ fn a_storage_answers_what_two_sorted_maps_would(
                 expected.data.get(&ts).copied(),
                 "call {at}: the data of key {key} at {ts}"
             );
-            match (store.read_committed(&bytes, ts), expected.read(ts)) {
-                (Ok(read), Ok(value)) => assert_eq!(
-                    read.map(|bytes| bytes[0]),
-                    value,
-                    "call {at}: what is committed under key {key} at {ts}"
-                ),
-                (Err(MvccError::StorageError(_)), Err(())) => {}
-                (read, value) => {
-                    panic!("call {at}: a read of key {key} at {ts} answered {read:?} for {value:?}")
+            // `read_at` hands the key's lock to its wait where the lock's transaction began
+            // at or below the read, and answers what `read_committed` does.
+            let handed = std::cell::Cell::new(None);
+            let wait = |lock: LockInfo| {
+                assert_eq!(handed.replace(Some(lock.start_ts)), None, "handed twice");
+                Ok(())
+            };
+            let at_once = store.read_at(&bytes, ts, &wait);
+            assert_eq!(
+                handed.get(),
+                locks[key].filter(|start_ts| *start_ts <= ts),
+                "call {at}: the lock of key {key} a read at {ts} hands to its wait"
+            );
+            let reads = [
+                ("read_committed", store.read_committed(&bytes, ts)),
+                ("read_at", at_once),
+            ];
+            for (call, read) in reads {
+                match (read, expected.read(ts)) {
+                    (Ok(read), Ok(value)) => assert_eq!(
+                        read.map(|bytes| bytes[0]),
+                        value,
+                        "call {at}: what {call} finds committed under key {key} at {ts}"
+                    ),
+                    (Err(MvccError::StorageError(_)), Err(())) => {}
+                    (read, value) => panic!(
+                        "call {at}: {call} of key {key} at {ts} answered {read:?} for {value:?}"
+                    ),
                 }
             }
         }
