@@ -4,8 +4,9 @@
 //! ([`InflightWriteRegistry`]). An entry of the first is in the map from before its
 //! transaction takes its `start_ts` until its keys are settled.
 
-use crate::sync::AtomicU64;
+use crate::sync::{AtomicBool, AtomicU64};
 use alloc::sync::Arc;
+use alloc::vec::Vec;
 use core::convert::Infallible;
 use core::sync::atomic::Ordering;
 use kovan_map::HopscotchMap;
@@ -14,6 +15,10 @@ use kovan_map::HopscotchMap;
 pub(super) const OPEN: u64 = 0;
 /// A transaction's word: it is asking the oracle for its `commit_ts`.
 pub(super) const STAMPING: u64 = u64::MAX;
+/// Where a transaction began, once it ended and could not take its entry out of the active
+/// registry: above every timestamp, so the entry holds no watermark back. No oracle answers
+/// it.
+const ENDED: u64 = u64::MAX;
 
 /// What other transactions read of one: where it began, and its `commit_ts`.
 ///
@@ -66,17 +71,38 @@ impl Active {
             Active::Txn(word) => word.begun.load(Ordering::Relaxed),
         }
     }
+
+    /// [`begun`](Self::begun), or `None` for an entry whose transaction ended and left it
+    /// behind ([`ActiveTxnRegistry::mark_ended`]). One load: an entry registered again by
+    /// hand beside this call is read as ended or at its new timestamp.
+    fn live_begun(&self) -> Option<u64> {
+        match self {
+            Active::At(ts) => Some(*ts),
+            Active::Txn(word) => {
+                Some(word.begun.load(Ordering::Relaxed)).filter(|begun| *begun != ENDED)
+            }
+        }
+    }
+
+    /// Its transaction ended and left it behind.
+    fn ended(&self) -> bool {
+        self.live_begun().is_none()
+    }
 }
 
 /// Registry of active transactions, used for GC watermark computation.
 pub struct ActiveTxnRegistry {
     txns: HopscotchMap<u128, Active>,
+    /// An entry may be marked as ended and not yet taken out
+    /// ([`mark_ended`](Self::mark_ended)).
+    ended: AtomicBool,
 }
 
 impl ActiveTxnRegistry {
     pub fn new() -> Self {
         Self {
             txns: HopscotchMap::new(),
+            ended: AtomicBool::new(false),
         }
     }
 
@@ -106,6 +132,49 @@ impl ActiveTxnRegistry {
         self.txns.insert(txn_id, Active::Txn(word));
     }
 
+    /// Marks the entry of `word`'s transaction as ended: what its end does where it cannot
+    /// take the entry out (`Ending` of `percolator.rs`). Two stores and no pin.
+    #[cold]
+    pub(super) fn mark_ended(&self, word: &TxnWord) {
+        // EN1
+        word.begun.store(ENDED, Ordering::Release);
+        // EN2, after the mark: a sweep that clears this finds the mark.
+        self.ended.store(true, Ordering::Release);
+    }
+
+    /// The entries, without those of the transactions that ended and left them behind
+    /// before this call.
+    fn live(&self) -> &HopscotchMap<u128, Active> {
+        // Relaxed: a mark this load does not see is one of a transaction that ends
+        // beside this call.
+        if self.ended.load(Ordering::Relaxed) {
+            self.sweep();
+        }
+        &self.txns
+    }
+
+    /// Takes out every entry marked as ended.
+    #[cold]
+    fn sweep(&self) {
+        // SW0, before the walk: an entry marked behind the walk sets it again (EN2), and
+        // the next call sweeps.
+        self.ended.store(false, Ordering::Release);
+        // SW1
+        let mut ended = Vec::new();
+        let Ok(()) = self.txns.try_for_each::<Infallible>(|txn_id, active| {
+            if active.ended() {
+                ended.push(*txn_id);
+            }
+            Ok(())
+        });
+        #[cfg(all(test, not(feature = "shuttle")))]
+        tests::at_sw2(self);
+        // SW2. Only while it is marked: an entry registered again by hand stays.
+        for txn_id in ended {
+            self.txns.remove_if(&txn_id, Active::ended);
+        }
+    }
+
     /// SH, RH (GT, GW): the word of the transaction `txn_id`, settled.
     ///
     /// `Some(OPEN)`: it has not asked for its `commit_ts`, or it was refused. Any other
@@ -126,10 +195,19 @@ impl ActiveTxnRegistry {
     /// The least timestamp of the entries that count, by reference: the walk clones no
     /// entry, so it writes no line of a running transaction.
     fn least(&self, counts: impl Fn(u64) -> bool) -> Option<u64> {
+        // An entry marked as ended reads as `ENDED`, above every timestamp: it lowers no
+        // answer, and only the answer `ENDED` can be made of such entries alone.
+        match self.least_of(|active| Some(active.begun()).filter(|ts| counts(*ts))) {
+            Some(ENDED) => self.least_of(|active| active.live_begun().filter(|ts| counts(*ts))),
+            least => least,
+        }
+    }
+
+    /// WK: the least of the entries' answers, after a sweep if one is due.
+    fn least_of(&self, ts_of: impl Fn(&Active) -> Option<u64>) -> Option<u64> {
         let mut least: Option<u64> = None;
-        let Ok(()) = self.txns.try_for_each::<Infallible>(|_, active| {
-            let ts = active.begun();
-            if counts(ts) {
+        let Ok(()) = self.live().try_for_each::<Infallible>(|_, active| {
+            if let Some(ts) = ts_of(active) {
                 least = Some(least.map_or(ts, |least| least.min(ts)));
             }
             Ok(())
@@ -141,9 +219,11 @@ impl ActiveTxnRegistry {
     /// Returns None if no transactions are active.
     ///
     /// A walk can miss a transaction that registers while it runs, so this
-    /// alone is not a GC watermark: [`KovanMVCC::gc_watermark`](super::KovanMVCC::gc_watermark) bounds it by
+    /// alone is not a GC watermark: [`KovanMVCC::gc_watermark`] bounds it by
     /// a timestamp taken before the walk, below every one such a transaction
     /// can start at.
+    ///
+    /// [`KovanMVCC::gc_watermark`]: super::KovanMVCC::gc_watermark
     pub fn min_active_ts(&self) -> Option<u64> {
         self.least(|_| true)
     }
@@ -157,12 +237,12 @@ impl ActiveTxnRegistry {
 
     /// Returns the number of active transactions.
     pub fn len(&self) -> usize {
-        self.txns.len()
+        self.live().len()
     }
 
     /// Returns true if there are no active transactions.
     pub fn is_empty(&self) -> bool {
-        self.txns.is_empty()
+        self.live().is_empty()
     }
 }
 
@@ -288,6 +368,7 @@ impl Default for InflightWriteRegistry {
 #[cfg(all(test, not(feature = "shuttle")))]
 mod tests {
     use super::*;
+    use crate::percolator::KovanMVCC;
 
     fn word(stamp: u64) -> Arc<TxnWord> {
         Arc::new(TxnWord {
@@ -344,6 +425,154 @@ mod tests {
         registry.unregister(1);
         registry.unregister(2);
         assert!(registry.is_empty());
+    }
+
+    /// EN1 alone: the mark of a transaction that is ending right now, before EN2.
+    fn mark(word: &TxnWord) {
+        word.begun.store(ENDED, Ordering::Release);
+    }
+
+    #[test]
+    fn an_entry_marked_as_ended_holds_no_watermark_back() {
+        let registry = ActiveTxnRegistry::new();
+        let gone = word(OPEN);
+        registry.enter(1, Arc::clone(&gone));
+        mark(&gone);
+        assert_eq!(registry.min_active_ts(), None, "alone");
+        assert_eq!(registry.min_active_ts_bounded(10, 5), None);
+
+        registry.register(2, 6);
+        assert_eq!(registry.min_active_ts(), Some(6), "beside an open one");
+        assert_eq!(registry.min_active_ts_bounded(10, 5), Some(6));
+        assert_eq!(
+            registry.min_active_ts_bounded(20, 5),
+            None,
+            "the open one is too old to count"
+        );
+        assert_eq!(registry.len(), 2, "no sweep is due before EN2");
+
+        // A timestamp registered by hand may be the greatest there is: it is no mark.
+        registry.register(3, u64::MAX);
+        registry.unregister(2);
+        assert_eq!(registry.min_active_ts(), Some(u64::MAX));
+    }
+
+    #[test]
+    fn an_entry_marked_as_ended_is_taken_out_by_the_next_walk() {
+        let registry = ActiveTxnRegistry::new();
+        let (gone, open) = (word(OPEN), word(OPEN));
+        registry.enter(1, Arc::clone(&gone));
+        registry.enter(2, Arc::clone(&open));
+
+        registry.mark_ended(&gone);
+        assert_eq!(open.begun.load(Ordering::Relaxed), 3);
+        assert_eq!(gone.begun.load(Ordering::Relaxed), ENDED);
+        assert_eq!(registry.txns.len(), 2, "the mark takes nothing out");
+        assert_eq!(registry.len(), 1, "the count's sweep does");
+        assert!(!registry.ended.load(Ordering::Relaxed));
+        assert_eq!(registry.min_active_ts(), Some(3));
+        assert_eq!(
+            registry.stamp_of(1, || 9),
+            None,
+            "nobody finds the transaction that ended"
+        );
+        registry.unregister(2);
+        assert!(registry.is_empty());
+    }
+
+    #[test]
+    fn a_watermark_takes_the_ended_entries_out() {
+        let registry = ActiveTxnRegistry::new();
+        let (gone, open) = (word(OPEN), word(OPEN));
+        registry.enter(1, Arc::clone(&gone));
+        registry.enter(2, Arc::clone(&open));
+        registry.mark_ended(&gone);
+        assert_eq!(registry.min_active_ts_bounded(10, 9), Some(3));
+        assert_eq!(registry.txns.len(), 1);
+        registry.unregister(2);
+
+        registry.enter(4, Arc::clone(&gone));
+        registry.mark_ended(&gone);
+        assert_eq!(registry.min_active_ts(), None);
+        assert_eq!(registry.txns.len(), 0);
+    }
+
+    #[test]
+    fn a_marked_entry_registered_again_by_hand_stays() {
+        let registry = ActiveTxnRegistry::new();
+        let gone = word(OPEN);
+        registry.enter(1, Arc::clone(&gone));
+        registry.mark_ended(&gone);
+        registry.register(1, 9);
+        assert_eq!(registry.len(), 1);
+        assert_eq!(registry.min_active_ts(), Some(9));
+        registry.unregister(1);
+        assert!(registry.is_empty());
+    }
+
+    std::thread_local! {
+        /// What a test does to the registry between SW1 and SW2 of this thread's next
+        /// sweep: the part of another thread, at the one place where it matters.
+        static AT_SW2: core::cell::Cell<Option<fn(&ActiveTxnRegistry)>> =
+            const { core::cell::Cell::new(None) };
+    }
+
+    pub(super) fn at_sw2(registry: &ActiveTxnRegistry) {
+        if let Some(step) = AT_SW2.take() {
+            step(registry);
+        }
+    }
+
+    #[test]
+    fn an_entry_marked_behind_a_sweeps_walk_is_taken_out_by_the_next() {
+        let registry = ActiveTxnRegistry::new();
+        let gone = word(OPEN);
+        registry.enter(1, Arc::clone(&gone));
+        registry.mark_ended(&gone);
+        // The walk of the sweep is over when another transaction's ending unwinds.
+        AT_SW2.set(Some(|registry| {
+            let late = word(OPEN);
+            registry.enter(7, Arc::clone(&late));
+            registry.mark_ended(&late);
+        }));
+        assert_eq!(registry.len(), 1, "the sweep took out the one it saw");
+        assert!(
+            registry.ended.load(Ordering::Relaxed),
+            "the late mark is not forgotten: its sweep is due"
+        );
+        assert_eq!(registry.len(), 0);
+        assert!(!registry.ended.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn an_entry_registered_again_behind_a_sweeps_walk_stays() {
+        let registry = ActiveTxnRegistry::new();
+        let gone = word(OPEN);
+        registry.enter(1, Arc::clone(&gone));
+        registry.mark_ended(&gone);
+        // The sweep has collected the entry when the embedder registers its id again.
+        AT_SW2.set(Some(|registry| registry.register(1, 9)));
+        assert_eq!(registry.len(), 1);
+        assert_eq!(registry.min_active_ts(), Some(9));
+    }
+
+    #[test]
+    fn an_end_that_takes_its_entry_out_marks_nothing() {
+        let db = KovanMVCC::new();
+        let mut writer = db.begin();
+        writer.write("k", b"v".to_vec()).expect("buffered");
+        let (reader, dropped) = (db.begin(), db.begin());
+        let words = [&writer, &reader, &dropped].map(|txn| Arc::clone(&txn.word));
+        writer.commit().expect("no rival");
+        reader.commit().expect("nothing to commit");
+        drop(dropped);
+        assert!(!db.active_txns.ended.load(Ordering::Relaxed));
+        assert!(
+            words
+                .iter()
+                .all(|word| word.begun.load(Ordering::Relaxed) != ENDED)
+        );
+        assert_eq!(db.active_txns.txns.len(), 0);
     }
 
     #[test]

@@ -157,3 +157,13 @@ LK_relock                            Locks              pass
 LK_three                             Locks              pass
 LK_mut_relock_overwrites             Locks              violated:HolderHolds
 LK_wit_claim_again                   Locks              violated:NoClaimAgainW
+EN_ended                             Ended              pass
+EN_hand                              Ended              pass
+EN_two_sweeps                        Ended              pass
+EN_mut_ended_stays                   Ended              violated:PassesTheEnded
+EN_mut_flag_before_mark              Ended              violated:Swept
+EN_mut_sweep_clears_last             Ended              violated:Swept
+EN_mut_ended_is_least                Ended              violated:AnswerIsAStart
+EN_mut_sweep_removes_any             Ended              violated:HandStays
+EN_wit_exact                         Ended              violated:NoExactW
+EN_wit_late_hand                     Ended              violated:NoLateHandW

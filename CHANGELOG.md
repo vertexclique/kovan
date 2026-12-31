@@ -399,6 +399,16 @@ Every crate goes to 0.2.7.
   (it removes the transaction's in-flight registration in either mode), and those of
   `safe_read_ts` named an `is_empty` check the function does not make. Both sentences now say
   what the code does. Found by the same check (D-10).
+- kovan-mvcc: a transaction that was committed or dropped on a thread with no kovan thread ID
+  (all 65,536 in use) stayed in the active registry for good, and `gc_watermark()` never
+  passed its `start_ts` again. Its end takes its entry out with a call of the map, which pins
+  and so panics there. The unwinding now marks the transaction's own word as ended, which
+  needs no thread ID: no watermark counts a marked entry, and the registry's next walk
+  (`gc_watermark`, `min_active_ts`, `min_active_ts_bounded`, `len`, `is_empty`) takes it out.
+  The other half of the finding, a process that ended there, went with the map's drop that
+  needs no thread ID (above). Present in 0.2.6; found by the same check (D-11). Tests:
+  `kovan-mvcc/tests/no_id.rs` and the unit tests of `percolator/registry.rs`; model:
+  `proofs/tla/mvcc/Ended.tla`.
 - kovan-mvcc: the Rollback record a refused Serializable commit left under each key it wrote
   was never collected while it was above the key's latest commit, and every read of the key
   walked those records. A refused commit writes no record now and leaves nothing behind.

@@ -40,6 +40,8 @@
 
 #![cfg(feature = "shuttle")]
 
+// The crate's atomics, of which `versions.rs` takes some.
+#[allow(unused_imports)]
 #[path = "../src/sync.rs"]
 mod sync;
 

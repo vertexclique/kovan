@@ -772,6 +772,38 @@ instruction in a hundred transactions, in both directions: what the process does
 `main` moves by as much. The cycles in that file were counted while the machine ran other
 builds, and are not compared.
 
+### The end of a `kovan-mvcc` transaction
+
+A fix in pull request #54 (D-11 of `autospec/kovan-mvcc`): a transaction that ended on a
+thread kovan had no thread ID for stayed in the active registry. The end now holds a value
+across the removal of its entry and forgets it after the removal; only an unwind runs the
+value's code, which marks the entry with two stores. The tree before against the tree with
+the fix, the two in turn, the fewest of five runs (`results/mvcc-end-count.csv`):
+
+| workload | instructions before | after | difference |
+|---|---:|---:|---:|
+| `none` | 627,791 | 627,791 | 0 |
+| `mvcc` | 158,074,934 | 158,074,906 | -28 |
+| `mvcc-read` | 693,076,457 | 693,076,413 | -44 |
+| `mvcc-serializable` | 236,628,967 | 236,609,285 | -19,682 |
+| `mvcc-keys` | 356,785,565 | 356,785,561 | -4 |
+| `mvcc-fill` | 108,709,801 | 108,709,800 | -1 |
+| `mvcc-collect` | 162,413,567 | 162,413,565 | -2 |
+
+A run is 10,000 transactions or a million reads. An end that takes its entry out runs what
+it ran: six rows differ by less than one instruction in two hundred transactions. A
+Serializable transaction runs two instructions fewer, which the fix did not aim at and
+whose cause was not looked for. The registries moved to a file of their own in the commit
+before, which changed none of the three rows counted for it by more than 12 instructions
+(`results/mvcc-end-move-count.csv`, three runs; its last column is the tree with the fix). The cycles in the file were
+counted while the machine ran other work, and are not compared.
+
+A first form of the value held two references, to the transaction's word and to the
+registry's flag. With it a commit ran one instruction more (9,975 more in the 10,000
+transactions of `mvcc`; the file of that count was not kept): the word's address was loaded
+before the removal so that the unwind had it. The value holds the transaction now, which
+the end has in a register already.
+
 ### The disruptor's waits and its claim without a consumer
 
 Four fixes of the disruptor in pull request #54: a consumer of the blocking strategy behind

@@ -1,0 +1,801 @@
+Error: Invariant Swept is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ flag = FALSE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = FALSE
+/\ pc = (1 :> "E0" @@ 2 :> "E0" @@ 11 :> "W0" @@ 13 :> "W0")
+/\ inmap = <<TRUE, TRUE>>
+/\ sawGone = (11 :> {} @@ 13 :> {})
+/\ open = <<TRUE, TRUE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 1 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<1, 2>>
+
+State 2: <E0 line 164, col 13 to line 176, col 33 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = FALSE
+/\ pc = (1 :> "EN1" @@ 2 :> "E0" @@ 11 :> "W0" @@ 13 :> "W0")
+/\ inmap = <<TRUE, TRUE>>
+/\ sawGone = (11 :> {} @@ 13 :> {})
+/\ open = <<FALSE, TRUE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 1 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<1, 2>>
+
+State 3: <EN1 line 199, col 14 to line 204, col 34 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = FALSE
+/\ pc = (1 :> "EN2" @@ 2 :> "E0" @@ 11 :> "W0" @@ 13 :> "W0")
+/\ inmap = <<TRUE, TRUE>>
+/\ sawGone = (11 :> {} @@ 13 :> {})
+/\ open = <<FALSE, TRUE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 1 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 2>>
+
+State 4: <EN2 line 206, col 14 to line 211, col 34 of module Ended>
+/\ flag = TRUE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = FALSE
+/\ pc = (1 :> "Done" @@ 2 :> "E0" @@ 11 :> "W0" @@ 13 :> "W0")
+/\ inmap = <<TRUE, TRUE>>
+/\ sawGone = (11 :> {} @@ 13 :> {})
+/\ open = <<FALSE, TRUE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 1 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 2>>
+
+State 5: <E0 line 164, col 13 to line 176, col 33 of module Ended>
+/\ flag = TRUE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = FALSE
+/\ pc = (1 :> "Done" @@ 2 :> "EN1" @@ 11 :> "W0" @@ 13 :> "W0")
+/\ inmap = <<TRUE, TRUE>>
+/\ sawGone = (11 :> {} @@ 13 :> {})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 1 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 2>>
+
+State 6: <W0 line 216, col 13 to line 222, col 72 of module Ended>
+/\ flag = TRUE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = FALSE
+/\ pc = (1 :> "Done" @@ 2 :> "EN1" @@ 11 :> "LV" @@ 13 :> "W0")
+/\ inmap = <<TRUE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 1 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 2>>
+
+State 7: <LV line 224, col 13 to line 230, col 42 of module Ended>
+/\ flag = TRUE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = FALSE
+/\ pc = (1 :> "Done" @@ 2 :> "EN1" @@ 11 :> "SW0" @@ 13 :> "W0")
+/\ inmap = <<TRUE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 1 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 2>>
+
+State 8: <SW0 line 232, col 14 to line 241, col 73 of module Ended>
+/\ flag = TRUE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = FALSE
+/\ pc = (1 :> "Done" @@ 2 :> "EN1" @@ 11 :> "SW1" @@ 13 :> "W0")
+/\ inmap = <<TRUE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 1 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {1, 2} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 2>>
+
+State 9: <SW1 line 243, col 14 to line 255, col 79 of module Ended>
+/\ flag = TRUE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = FALSE
+/\ pc = (1 :> "Done" @@ 2 :> "EN1" @@ 11 :> "SW1" @@ 13 :> "W0")
+/\ inmap = <<TRUE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {1} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 1 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {2} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 2>>
+
+State 10: <SW1 line 243, col 14 to line 255, col 79 of module Ended>
+/\ flag = TRUE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = FALSE
+/\ pc = (1 :> "Done" @@ 2 :> "EN1" @@ 11 :> "SW1" @@ 13 :> "W0")
+/\ inmap = <<TRUE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {1} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 1 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 2>>
+
+State 11: <EN1 line 199, col 14 to line 204, col 34 of module Ended>
+/\ flag = TRUE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = FALSE
+/\ pc = (1 :> "Done" @@ 2 :> "EN2" @@ 11 :> "SW1" @@ 13 :> "W0")
+/\ inmap = <<TRUE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {1} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 1 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 12: <EN2 line 206, col 14 to line 211, col 34 of module Ended>
+/\ flag = TRUE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = FALSE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "SW1" @@ 13 :> "W0")
+/\ inmap = <<TRUE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {1} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 1 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 13: <SW1 line 243, col 14 to line 255, col 79 of module Ended>
+/\ flag = TRUE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = FALSE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "SW2" @@ 13 :> "W0")
+/\ inmap = <<TRUE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {1} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 1 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 14: <SW2 line 257, col 14 to line 269, col 79 of module Ended>
+/\ flag = TRUE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = FALSE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "SW2" @@ 13 :> "W0")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 1 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 15: <SW2 line 257, col 14 to line 269, col 79 of module Ended>
+/\ flag = TRUE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = FALSE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "SW3" @@ 13 :> "W0")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 1 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 16: <SW3 line 271, col 14 to line 279, col 34 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = FALSE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "WK0" @@ 13 :> "W0")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 1 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 17: <WK0 line 281, col 14 to line 286, col 78 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = FALSE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "WK1" @@ 13 :> "W0")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 1 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {1, 2} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 18: <WK1 line 288, col 14 to line 300, col 78 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = FALSE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "WK1" @@ 13 :> "W0")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 1 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {2} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 19: <WK1 line 288, col 14 to line 300, col 78 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = FALSE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "WK1" @@ 13 :> "W0")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 99 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 1 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 20: <WK1 line 288, col 14 to line 300, col 78 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = FALSE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "WK2" @@ 13 :> "W0")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 99 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 1 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 21: <WK2 line 302, col 14 to line 310, col 79 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = TRUE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "LV" @@ 13 :> "W0")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 99 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 2 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 22: <LV line 224, col 13 to line 230, col 42 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = TRUE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "WK0" @@ 13 :> "W0")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 99 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 2 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 23: <WK0 line 281, col 14 to line 286, col 78 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = TRUE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "WK1" @@ 13 :> "W0")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 2 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {1, 2} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 24: <WK1 line 288, col 14 to line 300, col 78 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = TRUE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "WK1" @@ 13 :> "W0")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 2 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {2} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 25: <WK1 line 288, col 14 to line 300, col 78 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = TRUE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "WK1" @@ 13 :> "W0")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 2 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 26: <WK1 line 288, col 14 to line 300, col 78 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = TRUE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "WK2" @@ 13 :> "W0")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 2 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 27: <WK2 line 302, col 14 to line 310, col 79 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> FALSE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = TRUE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "WK3" @@ 13 :> "W0")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 2 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 28: <WK3 line 312, col 14 to line 318, col 68 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> TRUE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = TRUE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "Done" @@ 13 :> "W0")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 2 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 29: <W0 line 216, col 13 to line 222, col 72 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> TRUE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = TRUE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "Done" @@ 13 :> "LV")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {1, 2})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 2 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 30: <LV line 224, col 13 to line 230, col 42 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> TRUE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = TRUE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "Done" @@ 13 :> "WK0")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {1, 2})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 2 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 31: <WK0 line 281, col 14 to line 286, col 78 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> TRUE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = TRUE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "Done" @@ 13 :> "WK1")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {1, 2})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 2 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {1, 2})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 32: <WK1 line 288, col 14 to line 300, col 78 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> TRUE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = TRUE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "Done" @@ 13 :> "WK1")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {1, 2})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 2 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {2})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 33: <WK1 line 288, col 14 to line 300, col 78 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> TRUE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = TRUE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "Done" @@ 13 :> "WK1")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {1, 2})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 99)
+/\ late = FALSE
+/\ pass = (11 :> 2 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 34: <WK1 line 288, col 14 to line 300, col 78 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> TRUE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = TRUE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "Done" @@ 13 :> "WK2")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {1, 2})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 99)
+/\ late = FALSE
+/\ pass = (11 :> 2 @@ 13 :> 1)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 35: <WK2 line 302, col 14 to line 310, col 79 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> TRUE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = TRUE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "Done" @@ 13 :> "LV")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {1, 2})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 99)
+/\ late = FALSE
+/\ pass = (11 :> 2 @@ 13 :> 2)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 36: <LV line 224, col 13 to line 230, col 42 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> TRUE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = TRUE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "Done" @@ 13 :> "WK0")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {1, 2})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 99)
+/\ late = FALSE
+/\ pass = (11 :> 2 @@ 13 :> 2)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 37: <WK0 line 281, col 14 to line 286, col 78 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> TRUE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = TRUE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "Done" @@ 13 :> "WK1")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {1, 2})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 2 @@ 13 :> 2)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {1, 2})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 38: <WK1 line 288, col 14 to line 300, col 78 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> TRUE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = TRUE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "Done" @@ 13 :> "WK1")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {1, 2})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 2 @@ 13 :> 2)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {2})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 39: <WK1 line 288, col 14 to line 300, col 78 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> TRUE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = TRUE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "Done" @@ 13 :> "WK1")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {1, 2})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 2 @@ 13 :> 2)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 40: <WK1 line 288, col 14 to line 300, col 78 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> TRUE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = TRUE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "Done" @@ 13 :> "WK2")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {1, 2})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 2 @@ 13 :> 2)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 41: <WK2 line 302, col 14 to line 310, col 79 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> TRUE @@ 13 :> FALSE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = TRUE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "Done" @@ 13 :> "WK3")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {1, 2})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 2 @@ 13 :> 2)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+State 42: <WK3 line 312, col 14 to line 318, col 68 of module Ended>
+/\ flag = FALSE
+/\ done = (11 :> TRUE @@ 13 :> TRUE)
+/\ answer = (11 :> 0 @@ 13 :> 0)
+/\ exact = TRUE
+/\ pc = (1 :> "Done" @@ 2 :> "Done" @@ 11 :> "Done" @@ 13 :> "Done")
+/\ inmap = <<FALSE, TRUE>>
+/\ sawGone = (11 :> {1} @@ 13 :> {1, 2})
+/\ open = <<FALSE, FALSE>>
+/\ found = (11 :> {} @@ 13 :> {})
+/\ sawOpen = (11 :> {} @@ 13 :> {})
+/\ least = (11 :> 0 @@ 13 :> 0)
+/\ late = FALSE
+/\ pass = (11 :> 2 @@ 13 :> 2)
+/\ id = << >>
+/\ todo = (11 :> {} @@ 13 :> {})
+/\ byhand = {}
+/\ begun = <<99, 99>>
+
+5170 states generated, 2979 distinct states found, 5 states left on queue.

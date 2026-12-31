@@ -117,9 +117,10 @@ Lean: install elan once (`proofs/lean/README.md` says how). The recipes run
   reads that meet locks, the three prewrite passes, the validation's looks at lock, word and
   records, commit, rollback, a panic inside a commit, the in-flight registry and `safe_read_ts`,
   the GC and its watermark), and the version store of `InMemoryStorage` (a key's chain of
-  versions, its walks and jumps, the puts, the collections' cuts and the retire), and a
-  key's lock taken a second time by its holder, 158 configurations: 55 that must pass and
-  103 that must fail.
+  versions, its walks and jumps, the puts, the collections' cuts and the retire), a
+  key's lock taken a second time by its holder, and the end of a transaction that cannot take
+  its entry out of the registry, 168 configurations: 58 that must pass and 110 that must
+  fail.
 - `tla/channel/`: `kovan_channel` (both flavors' list and counts, the wait lists and their
   cancel, the signals and the `AtomicWaker`, every wait, the bounded sends and the receiver count,
   the disconnect and the last receiver's drain, `select!`, the rendezvous and its wake by ticket,

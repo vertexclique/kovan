@@ -1,12 +1,14 @@
-# The multi-version concurrency control (`Mvcc.tla`, `Versions.tla`, `Locks.tla`)
+# The multi-version concurrency control (`Mvcc.tla`, `Versions.tla`, `Locks.tla`, `Ended.tla`)
 
-One family of [kovan's TLA+ models](../README.md), which says how to run them. Three models:
+One family of [kovan's TLA+ models](../README.md), which says how to run them. Four models:
 `Mvcc.tla` is the protocol, in which each call of the storage is one step, `Versions.tla`
 is the storage of one key at its own atomic steps, which shows that each of its calls takes
-effect in one of them (`ReadsRight`, `ListIsStore`), and `Locks.tla` is the lock of one key
-as the public calls take it, a second time by its holder too. The configurations `MV_*` run
-the first (`MC_Mvcc.tla`), `VS_*` the second (`MC_Versions.tla`), `LK_*` the third. The
-sections on the version store come after the protocol's, and the lock's after those.
+effect in one of them (`ReadsRight`, `ListIsStore`), `Locks.tla` is the lock of one key
+as the public calls take it, a second time by its holder too, and `Ended.tla` is the end of
+a transaction that cannot take its entry out of the active registry. The configurations
+`MV_*` run the first (`MC_Mvcc.tla`), `VS_*` the second (`MC_Versions.tla`), `LK_*` the
+third, `EN_*` the fourth. The sections on the version store come after the protocol's, the
+lock's after those, and the registry's last.
 
 ## The protocol: what is transcribed
 
@@ -821,7 +823,84 @@ against `LockTable` and against `InMemoryStorage` (`shuttle_a_second_lock_overwr
 another thread between the two calls have unit tests in `lock_table.rs`, which do that
 thread's part at a hook between them.
 
+## The end that cannot take its entry out (`Ended.tla`)
+
+A transaction leaves the active registry by a call of the map (`UR` and `DR1` of `Mvcc.tla`).
+That call pins, and on a thread that gets no kovan thread ID, every one of the 65,536 being
+in use, the pin panics: in 0.2.6 the entry stayed for good and no watermark passed its
+`start_ts` again (D-11 of `autospec/kovan-mvcc`). The unwinding now drops an `Ending`, which
+calls `mark_ended`: it stores `ENDED`, above every timestamp, into the transaction's own word
+(`EN1`) and then sets the registry's flag (`EN2`). Neither pins. A walk of the registry that finds the flag sweeps
+first: it clears the flag (`SW0`), collects the marked entries (`SW1`) and removes each with
+`remove_if`, while it is still marked (`SW2`). The walk for the least start (`WK1`) reads a
+marked entry as `ENDED`, which lowers no answer; an answer of `ENDED` itself can only be made
+of marked entries, and is taken again without them.
+
+`Ended.tla` is that: transactions that end by a removal or by the mark, walkers that sweep
+and answer the least start, a last walker that begins when every other thread is done, and
+the embedder's thread, which registers the id of a transaction that is over again by hand
+(`ActiveTxnRegistry::register` stores into the word of an entry that is there) and
+unregisters it. Each step is one call of the map or one load or store of a word, and a walk
+reads an entry at a time, in any order.
+
+| property | says |
+|---|---|
+| `WatermarkSound` | no walk answers above the start of a transaction that was open from its first step to its last, and none answers "no transaction" beside one |
+| `PassesTheEnded` | no walk answers the start of a transaction that was over before the walk began |
+| `AnswerIsAStart` | a walk answers a start or none, never the mark |
+| `Swept` | once every thread is done and one more walk has run, no marked entry is in the map |
+| `HandStays` | an entry registered by hand stays, at its timestamp, until it is unregistered by hand |
+| `Termination` | every end and every walk ends |
+
+| configuration | what it runs | result |
+|---|---|---|
+| `EN_ended` | three transactions, two of them ending by the mark, a walk beside them and the last walk | passes, 21,492 distinct states |
+| `EN_hand` | two transactions ending by the mark, a walk, the embedder's thread and the last walk | passes, 14,532 distinct states |
+| `EN_two_sweeps` | two transactions ending by the mark, two walks at once and the last walk; no liveness | passes, 694,190 distinct states |
+| `EN_mut_ended_stays` | the unwinding leaves the entry as it is, as in 0.2.6 | `PassesTheEnded` broken, a trace of 10 states |
+| `EN_mut_flag_before_mark` | the flag set before the word is marked | `Swept` broken, a trace of 35 states |
+| `EN_mut_sweep_clears_last` | the sweep clears the flag after its removals | `Swept` broken, a trace of 42 states |
+| `EN_mut_ended_is_least` | a walk that found only marked entries answers the mark | `AnswerIsAStart` broken, a trace of 13 states |
+| `EN_mut_sweep_removes_any` | the sweep removes what it collected with a plain remove | `HandStays` broken, a trace of 12 states |
+| `EN_wit_exact` | witness: a walk finds only marked entries and is taken again | `NoExactW` broken, the arm is reached |
+| `EN_wit_late_hand` | witness: an entry a sweep collected is registered again by hand before its `remove_if` | `NoLateHandW` broken, the case is reached |
+
+The two orders are what the flag rests on. The mark comes before the flag, and the flag is
+cleared before the walk: a sweep that clears a flag finds every mark stored before it was
+set, and a mark stored behind the sweep's walk sets the flag again. `EN_mut_flag_before_mark`
+and `EN_mut_sweep_clears_last` each leave a marked entry in the map with the flag clear, which
+no later walk takes out.
+
+An id registered by hand while its transaction is still ending goes with that end, by the
+removal or by the mark, as it did before: the model's embedder waits for the end.
+
+On the code, `tests/no_id.rs` hands out every thread ID and ends a reader, a transaction with
+a buffered write and one with a buffered delete on a thread without one, by a drop and by a
+commit: the registry is empty, the watermark is above their starts, and the key takes a new
+commit. The unit tests of `percolator/registry.rs` have the single steps: the mark without the flag,
+the sweep, and at a hook between `SW1` and `SW2` the two cases that need another thread there
+(an entry marked behind the walk, and one registered again by hand).
+
 ## Code map
+
+### `Ended.tla`
+
+| label | function | step |
+|---|---|---|
+| `E0` | `Txn::commit`, `Txn::drop` | the transaction's last read is over |
+| `UR` | `ActiveTxnRegistry::unregister` | the map's `remove` (`UR` and `DR1` of `Mvcc.tla`) |
+| `EN1` | `Ending::drop`, `ActiveTxnRegistry::mark_ended` | `ENDED` stored into the transaction's word |
+| `EN2` | `mark_ended` | the registry's flag set |
+| `LV` | `ActiveTxnRegistry::live` | the flag loaded |
+| `SW0` | `ActiveTxnRegistry::sweep` | the flag cleared |
+| `SW1` | `sweep` | the walk that collects the marked entries, an entry a step |
+| `SW2` | `sweep` | `remove_if` of each, only while it is marked |
+| `WK0`, `WK1` | `ActiveTxnRegistry::least_of` | the walk for the least start, an entry a step |
+| `WK2` | `ActiveTxnRegistry::least` | an answer of `ENDED` is taken again, without the marked entries |
+| `WK3` | `least` | the answer |
+| `H0`, `H1` | `ActiveTxnRegistry::register`, `unregister` | the embedder's registration by hand of an id whose transaction is over, and its removal |
+
+`SW3`, `ENa` and `ENb` are steps of the mutations only.
 
 ### `Locks.tla`
 
@@ -929,30 +1008,37 @@ them.
 ## TLC results
 
 The run recorded in `tlc-run.txt` (as many workers as the machine has threads for a passing
-configuration, one for a violation, at low priority on a 16-thread machine shared with other
-work): 158 of 158 configurations match `EXPECTED.txt`, in 1,646 s of TLC time, 1,235 s for the
-100 of `Mvcc.tla`, 407 s for the 54 of `Versions.tla` and 4 s for the 4 of `Locks.tla`.
+configuration, one for a violation, at low priority on a 16-thread machine that ran other builds
+throughout): 168 of 168 configurations match `EXPECTED.txt`, in 2,001 s of TLC time, 1,513 s for
+the 100 of `Mvcc.tla`, 458 s for the 54 of `Versions.tla`, 6 s for the 4 of `Locks.tla` and 24 s
+for the 10 of `Ended.tla`. The run before it, of the 158 configurations of the first three
+models, took 1,646 s on the same machine with less beside it. Of those 158, 156 reach the
+number of states they reached then; `MV_mut_spin_unbounded` and `VS_mut_frozen_waited_for`,
+which break a liveness property, stop at another, with another trace (below).
 
-Of `Mvcc.tla` the largest passing ones are `MV_rw` (15,825,532 distinct states, 177 s), `MV_si`
-and `MV_inert_secondaries_first` (9,667,304 each, 91 s and 88 s), `MV_gc_validation` (9,474,266,
-79 s), `MV_ext` (8,060,154, 62 s) and `MV_gc_rollback` (6,763,216, 50 s). The longest run that
-breaks a property is `MV_mut_one_look_at_records` (7,216,204 distinct states, 255 s, on one
+Of `Mvcc.tla` the largest passing ones are `MV_rw` (15,825,532 distinct states, 152 s), `MV_si`
+and `MV_inert_secondaries_first` (9,667,304 each, 97 s and 138 s), `MV_gc_validation` (9,474,266,
+96 s), `MV_ext` (8,060,154, 63 s) and `MV_gc_rollback` (6,763,216, 80 s). The longest run that
+breaks a property is `MV_mut_one_look_at_records` (7,216,204 distinct states, 305 s, on one
 worker): its trace needs two commits of one key, and a collection between the validation's look at
 the key's lock and its look at the records.
 
 Of `Versions.tla` the largest passing ones are `VS_replace_cut` (5,402,078 distinct states,
-63 s), `VS_jumps` (3,262,300, 41 s), `VS_data` (3,181,996, 39 s), `VS_order` (2,129,473, 30 s)
-and `VS_far` (1,665,054, 22 s). The longest run that breaks a property is
-`VS_mut_rollback_end_alone` (173,490 distinct states, 10 s); every other mutation and witness
+69 s), `VS_jumps` (3,262,300, 50 s), `VS_data` (3,181,996, 41 s), `VS_order` (2,129,473, 31 s)
+and `VS_far` (1,665,054, 23 s). The longest run that breaks a property is
+`VS_mut_rollback_end_alone` (173,490 distinct states, 13 s); every other mutation and witness
 of the store ends within 4 s.
 
 Of `Locks.tla` the larger passing one is `LK_three` (26,068 distinct states, 2 s);
 `LK_mut_relock_overwrites` breaks `HolderHolds` after 233 distinct states, with a trace of 9.
 
+Of `Ended.tla` the largest is `EN_two_sweeps` (694,190 distinct states, 6 s); `EN_ended` and
+`EN_hand`, which check the liveness property too, take 4 s and 2 s, and no mutation or witness
+more than 2 s.
+
 The traces of the six configurations that break a liveness property are not the same behaviour in
 every run. All six of this run's (`MV_mut_read_waits`, `MV_mut_secondary_keeps_lock`,
 `MV_mut_spin_unbounded`, `MV_mut_undecided_waited_for`, `MV_mut_wait_any_lock`,
 `VS_mut_frozen_waited_for`) differ from those of the run before it, and each breaks the property
-`EXPECTED.txt` names. The other 95 traces that both runs have are the same in both. Every
-passing configuration of `Mvcc.tla` and `Versions.tla` reaches as many states as it did before
-`Locks.tla` joined the family.
+`EXPECTED.txt` names. The other 97 traces that both runs have are the same in both, and the 7 of
+`Ended.tla` are the ones its configurations wrote when they were first run alone.

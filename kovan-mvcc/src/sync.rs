@@ -3,8 +3,8 @@
 //! kovan's, which is `core`'s wherever the target has one.
 
 #[cfg(not(feature = "shuttle"))]
-pub(crate) use core::sync::atomic::{AtomicPtr, AtomicU32};
+pub(crate) use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32};
 #[cfg(not(feature = "shuttle"))]
 pub(crate) use kovan::AtomicU64;
 #[cfg(feature = "shuttle")]
-pub(crate) use shuttle::sync::atomic::{AtomicPtr, AtomicU32, AtomicU64};
+pub(crate) use shuttle::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32, AtomicU64};

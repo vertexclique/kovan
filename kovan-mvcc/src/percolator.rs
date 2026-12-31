@@ -462,14 +462,26 @@ impl Txn {
     /// A panic of the storage or of the oracle inside it unwinds to the caller with the
     /// transaction whole or gone: if the primary key's record was written the other keys
     /// are committed too, and if not, every key is rolled back.
+    ///
+    /// On a thread that gets no kovan thread ID, every one being in use, a commit panics
+    /// before it takes a lock, as each call that pins does, and so does the drop of a
+    /// transaction. The transaction is over all the same: no watermark waits for it.
     pub fn commit(mut self) -> Result<u64, MvccError> {
         self.end = End::Committing;
         let result = self.commit_registered();
         self.end = End::Done;
         // UR. Only now: until its keys are settled, a GC watermark must not pass this
         // transaction, and a validation that finds its lock must find its word.
-        self.active_txns.unregister(self.txn_id);
+        self.leave();
         result
+    }
+
+    /// UR, DR1: out of the active registry, or marked as ended where the removal cannot
+    /// run (see [`Ending`]).
+    fn leave(&self) {
+        let ending = Ending(self);
+        self.active_txns.unregister(self.txn_id);
+        core::mem::forget(ending);
     }
 
     /// The word of the transaction `txn_id` of this database, settled.
@@ -492,21 +504,39 @@ impl Txn {
     }
 }
 
+/// What a transaction that ends holds while it takes its entry out of the active registry.
+///
+/// The removal is a map operation, which pins, and a thread that can get no kovan thread ID
+/// panics there. Dropped by that unwinding, this marks the transaction's own word as ended,
+/// which needs no pin: no watermark counts the entry, and the registry's next walk takes it
+/// out. Forgotten once the entry is out, it does nothing. It holds the transaction and
+/// nothing of it, so an end that goes through loads nothing for it.
+struct Ending<'a>(&'a Txn);
+
+impl Drop for Ending<'_> {
+    fn drop(&mut self) {
+        self.0.active_txns.mark_ended(&self.0.word);
+    }
+}
+
 impl Drop for Txn {
     fn drop(&mut self) {
         match self.end {
             End::Done => {}
             // No key to walk: only `commit` takes locks.
             End::Open => {
+                // Before DR2, which pins as DR1 does when the registry holds a writer.
+                let ending = Ending(self);
                 // DR2, DR1
                 self.inflight_writes.unregister(self.txn_id);
                 self.active_txns.unregister(self.txn_id);
+                core::mem::forget(ending);
             }
             // PX: a panic unwinds out of `commit`. A second one in here would end the
             // process, so each half runs shielded, and the entry goes whatever the keys do.
             End::Committing => {
                 commit::shielded(|| self.abandon());
-                commit::shielded(|| self.active_txns.unregister(self.txn_id));
+                commit::shielded(|| self.leave());
             }
         }
     }
