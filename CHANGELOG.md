@@ -424,6 +424,22 @@ Every crate goes to 0.2.7.
   Tests: `kovan-mvcc/tests/collected_snapshot.rs`, `tests/version_store.rs`,
   `tests/shuttle_read_at.rs`; model: `NoSilentMiss` and `NoFalseAlarm` of `Versions.tla`,
   the watermark `"any"` of `Mvcc.tla`.
+- kovan-mvcc: a Serializable commit no longer answers `SerializationFailure` for a key it read
+  that another transaction committed for the first time after it took its `commit_ts`. 0.2.6
+  refused every key committed after the transaction's `start_ts`. The validation of this
+  release passes a commit above `commit_ts`, and as first written it still refused a key whose
+  every commit was above it, since a collection might have taken an older one. It now asks
+  the key's floor (`Storage::gc_floor`) after that
+  look: 0 says that no collection took a record of the key, and the key is good. Under another
+  floor, which takes a collection above the `commit_ts` of an open transaction (one
+  `gc_watermark()` never asks for), and over a storage that names no floor, the commit is
+  refused as before; a storage that wraps another forwards `gc_floor` to it. The second
+  look and the floor's question are a function of their own, out of line: a commit runs 1
+  instruction fewer than before the change and a Serializable commit 13 fewer
+  (`tools/perf-ab/README.md`). Tests:
+  `kovan-mvcc/tests/commit_order.rs`; model: `RefusedExactly`, `MV_mut_none_refused`,
+  `MV_mut_floor_ignored`, `MV_mut_floor_before_look`; Lean: `ssi_floor_sound`,
+  `ssiConflictFloor_exact`.
 - kovan-mvcc: the Rollback record a refused Serializable commit left under each key it wrote
   was never collected while it was above the key's latest commit, and every read of the key
   walked those records. A refused commit writes no record now and leaves nothing behind.
@@ -552,11 +568,14 @@ Every crate goes to 0.2.7.
   - A Serializable `commit` answers `LockConflict` for a key it only read when the key is
     locked by a transaction its database does not know (another `KovanMVCC` over the same
     storage, or a lock put there by hand). Such a writer went unseen ("Fixed").
-  - A Serializable `commit` is refused for a key it read whose every commit is above its own
-    `commit_ts`, with the latest as `conflicting_ts`: a collection may have taken a commit
-    under it. A key that had no commit and gets its first one while the transaction commits
-    looks the same and is refused the same, though it is no conflict. A commit made after the
-    transaction took its `commit_ts` is otherwise no longer a reason to refuse it.
+  - A commit made after a Serializable transaction took its `commit_ts` is no longer a reason
+    to refuse it; 0.2.6 refused for every commit after its `start_ts`. One case is left: a
+    key it read whose every commit is above its own `commit_ts`, after a collection took
+    records of the key (one above the `commit_ts` of an open transaction, which
+    `gc_watermark()` never asks for), or over a storage that names no floor
+    (`Storage::gc_floor`). The collection may have taken a commit under them, and the commit
+    is refused with the latest as `conflicting_ts`. A key that gets its first commit while
+    the transaction commits is good.
   - A refused commit writes no Rollback record, so `MvccError::RollbackRecord` and
     `WriteKind::Rollback` answer only for records a storage still holds or was given through
     `Storage::put_write`. Both stay in the API.

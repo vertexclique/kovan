@@ -276,6 +276,109 @@ fn a_collection_hides_no_commit() {
     stage.finish(&[&db]);
 }
 
+/// `floor_before_look`: the floor is read after the second look. A collection between the
+/// two looks takes the commit the second one is for, and raises the floor before it does.
+#[test]
+fn a_collection_between_the_two_looks_hides_no_commit() {
+    let (stage, db) = world();
+    let start = seed(&db, &[X, Y]);
+    let t = validating(&db);
+    let (first, first_did) = acting(&db, RepeatableRead, &[], &[X]).commit();
+    let first = first.expect("the first writer commits");
+    let inside = Out::new();
+    let (out, again) = (inside.clone(), db.clone());
+    // The validation has its commit_ts: a second writer commits above it.
+    stage.at(after(Call::Oracle), move || {
+        out.put(acting(&again, RepeatableRead, &[], &[X]).commit());
+    });
+    // The first look found the second writer's commit: the collection comes before the
+    // second, at a watermark of the embedder's own.
+    let (taken, storage) = (Out::new(), stage.clone());
+    let took = taken.clone();
+    stage.at(before(Call::LatestCommit).of(X).nth(2), move || {
+        took.put((storage.gc_writes(X, u64::MAX), storage.gc_data(X, u64::MAX)));
+    });
+    let (t_answer, t_did) = t.commit();
+    let (second, second_did) = inside.take();
+    let second = second.expect("the second writer commits");
+    assert_eq!(
+        taken.take(),
+        (2, 2),
+        "the seed's and the first writer's versions go"
+    );
+    assert_eq!(db.storage().gc_floor(X), Some(second));
+    assert!(first < second);
+    refused_for(&t_answer, X, second);
+    serial(&[start, t_did, first_did, second_did]).unwrap();
+    stage.finish(&[&db]);
+}
+
+/// `second_look_passes`: a commit between the two timestamps is a conflict under a newer
+/// commit too. The first look finds the newer one, above `commit_ts`; the second, under the
+/// bound, finds the conflict and names it.
+#[test]
+fn a_commit_under_a_newer_one_is_a_conflict() {
+    let (stage, db) = world();
+    let start = seed(&db, &[X, Y]);
+    let t = validating(&db);
+    let (first, first_did) = acting(&db, RepeatableRead, &[], &[X]).commit();
+    let first = first.expect("the first writer commits");
+    let inside = Out::new();
+    let (out, again) = (inside.clone(), db.clone());
+    // The validation has its commit_ts: a second writer commits above it.
+    stage.at(after(Call::Oracle), move || {
+        out.put(acting(&again, RepeatableRead, &[], &[X]).commit());
+    });
+    let (t_answer, t_did) = t.commit();
+    let (second, second_did) = inside.take();
+    assert!(first < second.expect("the second writer commits"));
+    refused_for(&t_answer, X, first);
+    serial(&[start, t_did, first_did, second_did]).unwrap();
+    stage.finish(&[&db]);
+}
+
+/// `none_refused`: a key that had no commit when T read it, committed for the first time
+/// after T took its `commit_ts`, is no conflict. No collection took a record of it, which
+/// its floor says, and T commits.
+#[test]
+fn a_key_first_committed_above_commit_ts_is_good() {
+    let (stage, db) = world();
+    let start = seed(&db, &[Y]);
+    let t = acting(&db, Serializable, &[Z], &[Y]);
+    let inside = Out::new();
+    let (out, again) = (inside.clone(), db.clone());
+    stage.at(after(Call::Oracle), move || {
+        out.put(acting(&again, RepeatableRead, &[], &[Z]).commit());
+    });
+    let (t_answer, t_did) = t.commit();
+    let (w_answer, w_did) = inside.take();
+    let committed = t_answer.expect("a key first committed above commit_ts refuses nobody");
+    assert!(committed < w_answer.expect("the writer commits"));
+    assert_eq!(db.storage().gc_floor(Z), Some(0));
+    serial(&[start, t_did, w_did]).unwrap();
+    stage.finish(&[&db]);
+}
+
+/// The same over a storage that names no floor: nothing says that no collection took a
+/// commit of the key, and T is refused, as it was before the storage could say.
+#[test]
+fn a_key_first_committed_above_commit_ts_is_refused_where_no_floor_is_named() {
+    let (stage, db) = world();
+    stage.name_no_floor();
+    let start = seed(&db, &[Y]);
+    let t = acting(&db, Serializable, &[Z], &[Y]);
+    let inside = Out::new();
+    let (out, again) = (inside.clone(), db.clone());
+    stage.at(after(Call::Oracle), move || {
+        out.put(acting(&again, RepeatableRead, &[], &[Z]).commit());
+    });
+    let (t_answer, t_did) = t.commit();
+    let (w_answer, w_did) = inside.take();
+    refused_for(&t_answer, Z, w_answer.expect("the writer commits"));
+    serial(&[start, t_did, w_did]).unwrap();
+    stage.finish(&[&db]);
+}
+
 /// `failed_word_kept`, `unregister_first`: a transaction that is refused says so before it
 /// unlocks, and stays known until its keys are settled, so that it refuses nobody.
 #[test]

@@ -9,6 +9,7 @@ State 1: <Initial predicate>
 /\ i = <<1, 1, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = << >>
@@ -49,7 +50,7 @@ State 1: <Initial predicate>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 2: <BG0 line 1250, col 14 to line 1262, col 81 of module Mvcc>
+State 2: <BG0 line 1299, col 14 to line 1311, col 81 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -58,6 +59,7 @@ State 2: <BG0 line 1250, col 14 to line 1262, col 81 of module Mvcc>
 /\ i = <<1, 1, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = << >>
@@ -98,7 +100,7 @@ State 2: <BG0 line 1250, col 14 to line 1262, col 81 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 3: <BG1 line 1264, col 14 to line 1282, col 69 of module Mvcc>
+State 3: <BG1 line 1313, col 14 to line 1331, col 69 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -107,6 +109,7 @@ State 3: <BG1 line 1264, col 14 to line 1282, col 69 of module Mvcc>
 /\ i = <<1, 1, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = << >>
@@ -147,7 +150,7 @@ State 3: <BG1 line 1264, col 14 to line 1282, col 69 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 4: <OP line 1311, col 13 to line 1350, col 38 of module Mvcc>
+State 4: <OP line 1360, col 13 to line 1399, col 42 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -156,6 +159,7 @@ State 4: <OP line 1311, col 13 to line 1350, col 38 of module Mvcc>
 /\ i = <<3, 1, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = << >>
@@ -196,7 +200,7 @@ State 4: <OP line 1311, col 13 to line 1350, col 38 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 5: <PL line 1557, col 13 to line 1593, col 38 of module Mvcc>
+State 5: <PL line 1609, col 13 to line 1645, col 42 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 0>>
 /\ inflight = {}
@@ -205,6 +209,7 @@ State 5: <PL line 1557, col 13 to line 1593, col 38 of module Mvcc>
 /\ i = <<3, 1, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = << >>
@@ -245,7 +250,7 @@ State 5: <PL line 1557, col 13 to line 1593, col 38 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 6: <BG0 line 1250, col 14 to line 1262, col 81 of module Mvcc>
+State 6: <BG0 line 1299, col 14 to line 1311, col 81 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 0>>
 /\ inflight = {}
@@ -254,6 +259,7 @@ State 6: <BG0 line 1250, col 14 to line 1262, col 81 of module Mvcc>
 /\ i = <<3, 1, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = << >>
@@ -294,7 +300,7 @@ State 6: <BG0 line 1250, col 14 to line 1262, col 81 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 7: <BG1 line 1264, col 14 to line 1282, col 69 of module Mvcc>
+State 7: <BG1 line 1313, col 14 to line 1331, col 69 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 0>>
 /\ inflight = {}
@@ -303,6 +309,7 @@ State 7: <BG1 line 1264, col 14 to line 1282, col 69 of module Mvcc>
 /\ i = <<3, 1, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = << >>
@@ -343,7 +350,7 @@ State 7: <BG1 line 1264, col 14 to line 1282, col 69 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 8: <OP line 1311, col 13 to line 1350, col 38 of module Mvcc>
+State 8: <OP line 1360, col 13 to line 1399, col 42 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 0>>
 /\ inflight = {}
@@ -352,6 +359,7 @@ State 8: <OP line 1311, col 13 to line 1350, col 38 of module Mvcc>
 /\ i = <<3, 3, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = << >>

@@ -35,11 +35,14 @@ the lookups and the garbage collection of `InMemoryStorage`'s version chains.
    transaction committed the key after its `start_ts` and at or before its `commit_ts`. The key's
    greatest Put or Delete of all tells, unless it is above `commit_ts`: that one is no conflict,
    and a second look finds the greatest at or below `commit_ts`. A second look that finds none
-   refuses the key too, since a collection may have taken what was there. So the validation misses
-   no commit between the two timestamps, whatever is committed and collected before its looks and
-   between them, and it refuses one kind of key without such a commit: one that has commits, all of
-   them above `commit_ts`. Either a collection past `commit_ts` took those under it, or the key was
-   committed for the first time after `commit_ts`. In 0.1.22 it looked at the greatest record of
+   asks the key's floor (point 6): zero says that no collection took a record of the key, which
+   then had no commit there, and the key is good. Under another floor a collection may have taken
+   what was there, and the key is refused. So the validation misses no commit between the two
+   timestamps, whatever is committed and collected before its looks and between them, and it
+   refuses one kind of key without such a commit: one that has commits, all of them above
+   `commit_ts`, of which a collection past `commit_ts` took records. A key committed for the first
+   time after `commit_ts` is good; over a storage that names no floor it is refused, as it was
+   before the floor was asked. In 0.1.22 it looked at the greatest record of
    any kind, and a Rollback record above a commit hid the commit. The TLA+ model found that; it
    has no Rollback record now, since no commit writes one, and
    `kovan-mvcc/tests/model_findings.rs` holds the code to the rule for a record a storage holds.
@@ -48,7 +51,8 @@ the lookups and the garbage collection of `InMemoryStorage`'s version chains.
    version it found before, and prewrite's check on the greatest record is unchanged. In 0.1.22
    it kept the greatest record of any kind, and a Rollback record took the commit under it: found
    by the TLA+ model and held by the same test file, and by `CutAtCommit` of
-   `proofs/tla/mvcc/Versions.tla`.
+   `proofs/tla/mvcc/Versions.tla`. A collection that takes a record raises the key's floor to the
+   commit it keeps: the floor never falls, and it is above zero once a commit was taken.
 7. `gc_data` keeps the data version (`CF_DATA`, from `start_ts`) that the greatest commit at or
    below the watermark names, and those above it: a read at or above the watermark still finds
    its data. Before the fix it kept the greatest data version, and a prewrite not yet committed
@@ -876,5 +880,199 @@ theorem ssi_none_under :
       ∧ latestCommit (gcWrites overwrittenKey 8) 6 = none
       ∧ ssiFails (gcWrites overwrittenKey 8) 10 3 6 = true :=
   ⟨⟨5, by decide, by decide, by decide⟩, by decide, by decide⟩
+
+/-! ## The floor of a key -/
+
+/-- `Chain::gc_writes`'s floor: a collection that keeps the commit at `k` and takes a record under
+it raises the floor to `k` (KF, before the cut). One that finds nothing to take leaves the floor
+as it is. -/
+def gcFloor (m : Writes) (f w : Nat) : Nat :=
+  match latestCommit m w with
+  | none => f
+  | some 0 => f
+  | some (k + 1) => if (latestWrite m k).isSome then max f (k + 1) else f
+
+/-- The floor never falls. -/
+theorem gcFloor_ge (m : Writes) (f w : Nat) : f ≤ gcFloor m f w := by
+  unfold gcFloor
+  split
+  · exact Nat.le_refl _
+  · exact Nat.le_refl _
+  · split
+    · exact Nat.le_max_left _ _
+    · exact Nat.le_refl _
+
+/-- A collection that takes a commit leaves a floor above zero. -/
+theorem gcFloor_pos {m : Writes} {f w t : Nat} (ht : isCommit (m t) = true)
+    (hgone : isCommit (gcWrites m w t) = false) : 0 < gcFloor m f w := by
+  cases hk : latestCommit m w with
+  | none => simp [gcWrites, hk, ht] at hgone
+  | some k =>
+    by_cases htk : t < k
+    · cases k with
+      | zero => omega
+      | succ j =>
+        obtain ⟨u, hu, _⟩ := latest_ge (p := fun t => (m t).isSome) (n := j) (k := t)
+          (by omega) (isCommit_isSome ht)
+        have hsome : (latestWrite m j).isSome = true := by simp [latestWrite, hu]
+        simp only [gcFloor, hk, hsome, ↓reduceIte]
+        exact Nat.lt_of_lt_of_le (Nat.succ_pos j) (Nat.le_max_right f (j + 1))
+    · simp [gcWrites, hk, htk, ht] at hgone
+
+/-- What a key's chain and its floor can become: `Later`, with the floor each collection
+leaves. -/
+inductive LaterFloor (w low : Nat) (m : Writes) (f : Nat) : Writes → Nat → Prop where
+  | same : LaterFloor w low m f m f
+  | gc {m' : Writes} {f' v : Nat} : LaterFloor w low m f m' f' → v ≤ w →
+      LaterFloor w low m f (gcWrites m' v) (gcFloor m' f' v)
+  | put {m' : Writes} {f' c : Nat} {r : Rec} : LaterFloor w low m f m' f' → low < c →
+      (∀ t, (m' t).isSome = true → t < c) → LaterFloor w low m f (putWrite m' c r) f'
+
+/-- The chain of a `LaterFloor` is a `Later`. -/
+theorem LaterFloor.later {w low f f' : Nat} {m m' : Writes} (h : LaterFloor w low m f m' f') :
+    Later w low m m' := by
+  induction h with
+  | same => exact .same
+  | gc _ hv ih => exact .gc ih hv
+  | put _ hlow hnew ih => exact .put ih hlow hnew
+
+/-- The floor of a `LaterFloor` is at or above the one it began with. -/
+theorem LaterFloor.floor_le {w low f f' : Nat} {m m' : Writes} (h : LaterFloor w low m f m' f') :
+    f ≤ f' := by
+  induction h with
+  | same => exact Nat.le_refl _
+  | @gc a fa v _ _ ih => exact Nat.le_trans ih (gcFloor_ge a fa v)
+  | put _ _ _ ih => exact ih
+
+/-- A commit at or below `ts` stays, or a collection took it and left a floor above zero. -/
+theorem LaterFloor.keeps {w low ts f f' : Nat} {m m' : Writes} (h : LaterFloor w low m f m' f')
+    (hc : ∃ t, t ≤ ts ∧ isCommit (m t) = true) :
+    (∃ t, t ≤ ts ∧ isCommit (m' t) = true) ∨ 0 < f' := by
+  induction h with
+  | same => exact Or.inl hc
+  | @gc a fa v _ _ ih =>
+    rcases ih with ⟨t, ht, hct⟩ | hpos
+    · by_cases hkept : isCommit (gcWrites a v t) = true
+      · exact Or.inl ⟨t, ht, hkept⟩
+      · exact Or.inr (gcFloor_pos hct (by simpa using hkept))
+    · exact Or.inr (Nat.lt_of_lt_of_le hpos (gcFloor_ge a fa v))
+  | @put a fa c r _ _ hnew ih =>
+    rcases ih with ⟨t, ht, hct⟩ | hpos
+    · have := hnew t (isCommit_isSome hct)
+      exact Or.inl ⟨t, ht, by simp [putWrite, show t ≠ c by omega, hct]⟩
+    · exact Or.inr hpos
+
+/-- `validate_key` over a storage that names its floors (`Storage::gc_floor`): `floor` is the
+key's, read after the second look, `none` for a storage that names none. Where the second look
+finds no commit at or below `commit_ts`, a floor of zero says that no collection took a record of
+the key: it had no commit there, and the key is good. -/
+def ssiConflictFloor (m m' : Writes) (floor : Option Nat) (top start commit : Nat) :
+    Option Nat :=
+  match latestCommit m top with
+  | none => none
+  | some newest =>
+    if commit < newest then
+      match latestCommit m' commit with
+      | some t => if t ≤ start then none else some t
+      | none => if floor = some 0 then none else some newest
+    else if start < newest then some newest
+    else none
+
+/-- Over a storage that names no floor the validation is `ssiConflict`, as before. -/
+theorem ssiConflictFloor_none (m m' : Writes) (top start commit : Nat) :
+    ssiConflictFloor m m' none top start commit = ssiConflict m m' top start commit := by
+  unfold ssiConflictFloor ssiConflict
+  cases latestCommit m top with
+  | none => rfl
+  | some newest =>
+    by_cases hab : commit < newest
+    · cases latestCommit m' commit with
+      | none => simp [hab]
+      | some t => simp [hab]
+    · simp [hab]
+
+/-- With a floor of zero the validation is exact, whatever the chain: it refuses the key exactly
+when some transaction committed it after `start_ts` and at or before `commit_ts`. A key committed
+for the first time above `commit_ts` is good (`ssi_floor_passes_new_key`). -/
+theorem ssiConflictFloor_exact {m : Writes} {top start commit : Nat} (hc : commit ≤ top) :
+    (ssiConflictFloor m m (some 0) top start commit).isSome = true ↔
+      committedBetween m start commit := by
+  rw [committedBetween_iff]
+  unfold ssiConflictFloor
+  cases hn : latestCommit m top with
+  | none =>
+    constructor
+    · intro h
+      simp at h
+    · rintro ⟨t, hu, _⟩
+      obtain ⟨h1, h2, _⟩ := latest_some hu
+      exact absurd (latest_none hn t (by omega)) (by simp [h2])
+  | some newest =>
+    obtain ⟨h1, h2, h3⟩ := latest_some hn
+    by_cases hab : commit < newest
+    · cases hu : latestCommit m commit with
+      | none => simp [hab]
+      | some t =>
+        by_cases ht : t ≤ start
+        · simp [hab, ht]
+        · simp [hab, ht]
+          omega
+    · obtain ⟨t, hu, hnt⟩ := latest_ge (p := fun t => isCommit (m t)) (n := commit)
+        (k := newest) (by omega) h2
+      obtain ⟨ht1, ht2, _⟩ := latest_some hu
+      have htn : t = newest := by
+        by_cases h : newest < t
+        · exact absurd (h3 t h (by omega)) (by simp [ht2])
+        · omega
+      subst htn
+      have hu' : latestCommit m commit = some t := hu
+      by_cases hs : start < t
+      · simp [hab, hs, hu']
+      · simp [hab, hs, hu']
+
+/-- The validation over floors misses no conflict, whatever is committed, and collected at any
+watermark, before its first look and between its two. `m` is the chain at a moment when it holds
+a commit after `start_ts` and at or before `commit_ts`, `m1` what the first look meets, `m2` what
+the second does, and `f3` the floor read after it, at or above the floor `f2` of that moment. -/
+theorem ssi_floor_sound {m m1 m2 : Writes} {top low start commit f f1 f2 f3 : Nat}
+    (hc : commit ≤ top) (h : committedBetween m start commit)
+    (h1 : LaterFloor top low m f m1 f1) (h2 : LaterFloor top low m1 f1 m2 f2) (h3 : f2 ≤ f3) :
+    (ssiConflictFloor m1 m2 (some f3) top start commit).isSome = true := by
+  have old := ssi_looks_sound hc h h1.later h2.later
+  have hpos : latestCommit m2 commit = none → 0 < f3 := by
+    intro hnone
+    obtain ⟨t, _, ht2, ht3⟩ := h
+    rcases h1.keeps (ts := commit) ⟨t, ht2, ht3⟩ with hk | hf1
+    · rcases h2.keeps (ts := commit) hk with ⟨u, hu, hcu⟩ | hf2
+      · exact absurd (latest_none hnone u hu) (by simp [hcu])
+      · omega
+    · have := h2.floor_le
+      omega
+  unfold ssiConflict at old
+  unfold ssiConflictFloor
+  cases hn : latestCommit m1 top with
+  | none => simp [hn] at old
+  | some newest =>
+    simp only [hn] at old
+    by_cases hab : commit < newest
+    · cases hu : latestCommit m2 commit with
+      | none =>
+        have := hpos hu
+        simp [hab, show f3 ≠ 0 by omega]
+      | some t => simpa [hab, hu] using old
+    · simpa [hab] using old
+
+/-- The key of `ssi_refuses_new_key` over a storage that names its floors: no collection took a
+record of it, its floor is zero, and the validation passes it. -/
+theorem ssi_floor_passes_new_key : ssiConflictFloor newKey newKey (some 0) 10 4 6 = none := by
+  decide
+
+/-- The key of `ssi_none_under` over floors: the collection at 8 keeps the commit at 8, takes
+the two under it and raises the floor to 8, and the validation refuses the key. -/
+theorem ssi_floor_none_under :
+    gcFloor overwrittenKey 0 8 = 8
+      ∧ ssiConflictFloor (gcWrites overwrittenKey 8) (gcWrites overwrittenKey 8) (some 8) 10 3 6
+          = some 8 := by
+  decide
 
 end Kovan.Mvcc

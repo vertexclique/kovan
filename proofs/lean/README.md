@@ -484,13 +484,17 @@ every interleaving are `proofs/tla/mvcc/Versions.tla`).
 | `latest_some`, `latest_none`, `latest_ge`, `latest_congr`, `latest_ext` | the search from the top of a version chain |
 | `prewriteRejects_iff` | prewrite's check on the latest record rejects exactly when some record lies at or after `start_ts` |
 | `isCommit_isSome`, `committedBetween_iff`, `ssiConflict_iff`, `ssiFails_iff`, `ssiFails_exact` | the validation refuses a key that was read exactly when it was committed after `start_ts` and at or before `commit_ts`, or when it has commits and every one is above `commit_ts`; and which commit it names |
-| `ssi_refuses_new_key` | the second case with nothing collected: a key committed for the first time after `commit_ts` is refused, though that is no conflict |
+| `ssi_refuses_new_key` | the second case with nothing collected, over a storage that names no floor: a key committed for the first time after `commit_ts` is refused, though that is no conflict |
 | `ssiFailsRecord_exact`, `ssi_masked` | the rule before the fix, on the latest record, was exact only without a Rollback record above, and a concrete key it passed |
 | `gcWrites_keeps_reads`, `gcWrites_keeps_prewrite`, `gcWrites_loses_under_rollback` | `gc_writes` changes no read and no prewrite check at or above the watermark; the old rule lost a commit under a Rollback record |
 | `gcData_keeps_reads`, `gcData_loses_under_prewrite` | `gc_data` keeps every read's data at or above the watermark; the old rule lost it under a prewrite |
 | `gcWrites_look`, `ssiFails_gcWrites` | after a collection at any watermark the validation refuses every key it refused before, and besides them exactly those with a commit above `commit_ts` and at or below the watermark |
 | `ssiFails_putWrite`, `ssi_looks_sound`, `ssi_none_under` | the validation's two looks miss no conflict, whatever is committed and collected before them and between them, and a concrete key whose conflict a collection took |
 | `later_look`, `ssi_looks_exact` | beside collections at or below `commit_ts` and commits above it, the two looks refuse a key with a commit at or below `commit_ts` exactly when there is a conflict |
+| `gcFloor_ge`, `gcFloor_pos` | a key's floor (`Chain::gc_writes` raises it to the commit it keeps where it takes a record under it) never falls, and a collection that takes a commit leaves it above zero |
+| `LaterFloor.later`, `LaterFloor.floor_le`, `LaterFloor.keeps` | whatever is committed and collected: a commit at or below a timestamp is still there, or the floor is above zero |
+| `ssiConflictFloor_none`, `ssiConflictFloor_exact`, `ssi_floor_passes_new_key` | the validation over a storage that names its floors (`Storage::gc_floor`): with none named it is the validation above; with a floor of zero it is exact on every chain, and the key committed for the first time after `commit_ts` is good |
+| `ssi_floor_sound`, `ssi_floor_none_under` | over floors too the two looks and the floor read after them miss no conflict, whatever is committed and collected before them and between them, and the concrete key whose conflict a collection took is refused under its floor |
 
 `Kovan/Stm.lean`, a model of `kovan-stm/src/var.rs` (the lock word), `transaction.rs` (locking,
 unlocking, the version checks) and `lib.rs` (the clock).

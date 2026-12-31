@@ -29,7 +29,8 @@ enum Call {
     ReadAt,
 }
 
-/// Every required call of the trait, and `read_committed`, handed on to the storage inside;
+/// Every required call of the trait, `read_committed` and `gc_floor`, handed on to the storage
+/// inside;
 /// the three a read can make are written down.
 macro_rules! handed_on {
     () => {
@@ -56,6 +57,10 @@ macro_rules! handed_on {
 
         fn put_write(&self, key: &[u8], commit_ts: u64, info: WriteInfo) {
             self.inner.put_write(key, commit_ts, info)
+        }
+
+        fn gc_floor(&self, key: &[u8]) -> Option<u64> {
+            self.inner.gc_floor(key)
         }
 
         fn read_committed(&self, key: &[u8], ts: u64) -> Result<Option<Vec<u8>>, MvccError> {

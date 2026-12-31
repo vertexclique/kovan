@@ -131,6 +131,8 @@ pub struct Stage {
     seen: Mutex<Seen>,
     /// Every call panics from now on.
     broken: AtomicBool,
+    /// It names no floor, as a storage written before `Storage::gc_floor`.
+    floorless: AtomicBool,
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -147,7 +149,13 @@ impl Stage {
             hooks: Mutex::new(Vec::new()),
             seen: Mutex::new(Seen::default()),
             broken: AtomicBool::new(false),
+            floorless: AtomicBool::new(false),
         })
+    }
+
+    /// From now on the storage names no floor.
+    pub fn name_no_floor(&self) {
+        self.floorless.store(true, Ordering::SeqCst);
     }
 
     /// A database over this storage and this oracle.
@@ -378,6 +386,13 @@ impl Storage for Stage {
 
     fn scan_write_keys(&self) -> Vec<Vec<u8>> {
         self.inner.scan_write_keys()
+    }
+
+    fn gc_floor(&self, key: &[u8]) -> Option<u64> {
+        if self.floorless.load(Ordering::SeqCst) {
+            return None;
+        }
+        self.inner.gc_floor(key)
     }
 }
 

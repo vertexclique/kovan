@@ -30,10 +30,10 @@ pub enum MvccError {
     /// is refused in its turn it never commits.
     ///
     /// A commit is also refused for a key whose every commit is above its own `commit_ts`,
-    /// with the latest of them as `conflicting_ts`: a collection may have taken a commit
-    /// that was under it. A key that had no commit and got its first one while this
-    /// transaction was committing looks the same, and is refused the same; trying again
-    /// succeeds.
+    /// with the latest of them as `conflicting_ts`, where a collection took records of the
+    /// key or the storage names no floor ([`Storage::gc_floor`](crate::Storage::gc_floor)):
+    /// the collection may have taken a commit that was under them. A key that had no commit
+    /// and got its first one while this transaction was committing is good.
     SerializationFailure { key: Vec<u8>, conflicting_ts: u64 },
     /// Storage layer error
     StorageError(String),

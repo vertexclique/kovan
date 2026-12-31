@@ -57,6 +57,7 @@ MV_ext_ser                           MC_Mvcc            pass
 MV_gc_validation                     MC_Mvcc            pass
 MV_gc_any                            MC_Mvcc            pass
 MV_gc_any_validation                 MC_Mvcc            pass
+MV_first_commit                      MC_Mvcc            pass
 MV_foreign                           MC_Mvcc            pass
 MV_two_dbs                           MC_Mvcc            pass
 MV_panic                             MC_Mvcc            pass
@@ -77,6 +78,9 @@ MV_mut_lost_race_passed_over         MC_Mvcc            violated:SerialReads
 MV_mut_undecided_passed_over         MC_Mvcc            violated:SerialReads
 MV_mut_foreign_passed_over           MC_Mvcc            violated:SerialReads
 MV_mut_one_look_at_records           MC_Mvcc            violated:SerialReads
+MV_mut_floor_ignored                 MC_Mvcc            violated:SerialReads
+MV_mut_floor_before_look             MC_Mvcc            violated:SerialReads
+MV_mut_none_refused                  MC_Mvcc            violated:RefusedExactly
 MV_mut_read_ignores_floor            MC_Mvcc            violated:SnapshotRead
 MV_mut_failed_word_kept              MC_Mvcc            violated:RefusedForCause
 MV_mut_undecided_waited_for          MC_Mvcc            violated:CommitEnds
@@ -103,6 +107,8 @@ MV_wit_vain_fail                     MC_Mvcc            violated:NoVainFailW
 MV_wit_read_pass                     MC_Mvcc            violated:NoReadPassW
 MV_wit_read_above                    MC_Mvcc            violated:NoReadAboveW
 MV_wit_told                          MC_Mvcc            violated:NoToldW
+MV_wit_first_commit                  MC_Mvcc            violated:NoFirstCommitW
+MV_wit_floor_refusal                 MC_Mvcc            violated:NoFloorRefusalW
 VS_protocol                          MC_Versions        pass
 VS_below                             MC_Versions        pass
 VS_below_data                        MC_Versions        pass

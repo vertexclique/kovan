@@ -37,6 +37,9 @@ SerialReads ==
 \* A Serializable commit answers SerializationFailure only when another transaction has a
 \* commit_ts after its start_ts, was not refused before, and wrote a key it read.
 RefusedForCause == "cause" \notin errs
+\* Where no collection passes a transaction that validates, a refusal by a key's records is of a
+\* key that another transaction committed after the start_ts and at or below the commit_ts.
+RefusedExactly == "exact" \notin errs
 \* A garbage collector's watermark from gc_watermark is at or below every timestamp a live
 \* transaction reads at.
 WatermarkSound == "watermark" \notin errs
@@ -106,7 +109,7 @@ CommitSpec == Spec /\ WF_vars(Tx(1))
 
 \* A panic unwinds out of t's commit, once, before any of its steps from the first lock to the last:
 \* an oracle's or a storage's own code. Drop runs then (PX).
-CommitSteps == {"PL", "PC", "PD", "PF", "ST", "CT", "SW", "SK", "SH", "SG", "GT", "GW", "SR",
+CommitSteps == {"PL", "PC", "PD", "PF", "ST", "CT", "SW", "SK", "SH", "SG", "GT", "GW", "SR", "SF",
                 "CP1", "CP2", "CP3", "CS1", "CS2", "CS3", "RB1", "RB2", "RB4"}
 Unwind(t) ==
     /\ t \in MayPanic \ unwound /\ pc[t] \in CommitSteps
@@ -114,7 +117,7 @@ Unwind(t) ==
     /\ unwound' = unwound \cup {t}
     /\ UNCHANGED <<clock, hiTs, lock, wr, data, startTs, commitTs, readTs, cdone, issued, regTs,
                    active, gThru, gEver, inflight, epoch, hThru, hEver, stamp, taken, failed, flo, errs, i,
-                   todo, acq, left, rc, ck, ld, ho, now, att, scans, cons, bef, mn, h, rd, wm, gk, gr, bnd>>
+                   todo, acq, left, rc, ck, ld, ho, fz, now, att, scans, cons, bef, mn, h, rd, wm, gk, gr, bnd>>
 PanicSpec == Init /\ [][Next \/ \E t \in Txns : Unwind(t)]_vars
 
 \* A read that has to wait for a lock whose holder's word it looked at gives up: the backoff's bound,
@@ -169,6 +172,11 @@ NoSsiFailW ==
     \A t \in Txns : ~(pc[t] = "SR" /\ ld[t] = 0
                       /\ LET r == LatestCommit(wr[ck[t]], INF)
                          IN r.ts > startTs[t] /\ r.ts < commitTs[t])
+\* It finds every commit of a key above its commit_ts and the key's floor at 0: a key committed
+\* for the first time while it validated.
+NoFirstCommitW == \A t \in Txns : ~(pc[t] = "SF" /\ flo[ck[t]] = 0)
+\* It finds none under a floor: a collection past its commit_ts.
+NoFloorRefusalW == \A t \in Txns : ~(pc[t] = "SF" /\ flo[ck[t]] # 0)
 \* It finds a lock whose holder has not asked for its commit_ts yet, and passes over it.
 NoPassW == \A t \in Txns : ~(pc[t] = "SH" /\ commitTs[ho[t]] = 0 /\ stamp[ho[t]] = 0)
 \* It finds a lock whose holder is taking its commit_ts, and gives it one. (A read, which does the
@@ -278,6 +286,10 @@ P_own3 == [t \in 1 .. 3 |-> CASE t = 1 -> T("SER", <<R(1), W(1)>>, "commit")
 P_behind == [t \in 1 .. 3 |-> CASE t = 1 -> T("SER", <<R(1), W(2)>>, "commit")
                                 [] t = 2 -> T("RR", <<W(1)>>, "commit")
                                 [] t = 3 -> T("RR", <<W(1)>>, "commit")]
+
+\* A Serializable transaction that reads key 1 and writes key 2, and one writer of key 1.
+P_first == [t \in 1 .. 2 |-> CASE t = 1 -> T("SER", <<R(1), W(2)>>, "commit")
+                               [] t = 2 -> T("RR", <<W(1)>>, "commit")]
 
 \* A chain of failures: the first reads what the second writes, the second what the third writes.
 P_chain == [t \in 1 .. 3 |-> CASE t = 1 -> T("SER", <<R(1), W(3)>>, "commit")

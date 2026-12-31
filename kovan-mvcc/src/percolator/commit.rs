@@ -131,11 +131,13 @@ impl Txn {
     /// The Serializable validation: no key this transaction read and did not write was
     /// committed by another between `start_ts` and `commit_ts`.
     ///
-    /// It misses no such commit, whatever is committed and collected beside it. It refuses
-    /// one key that has none: a key whose every commit is above `commit_ts`, which is one a
-    /// collection above `commit_ts` cut, or one committed for the first time after
-    /// `commit_ts` was taken and before the key was looked at
-    /// (`ssiFails_iff` in `proofs/lean/Kovan/Mvcc.lean`).
+    /// It misses no such commit, whatever is committed and collected beside it
+    /// (`ssi_floor_sound` in `proofs/lean/Kovan/Mvcc.lean`). It refuses one key that has
+    /// none: a key whose every commit is above `commit_ts` and that a collection took
+    /// records of, which is a collection above `commit_ts`, one `gc_watermark` never asks
+    /// for. A key committed for the first time after `commit_ts` was taken is good
+    /// (`ssiConflictFloor_exact`). Over a storage that names no floor
+    /// ([`Storage::gc_floor`]) that key is refused too (`ssiFails_iff`).
     fn validate(&self, commit_ts: u64) -> Result<(), MvccError> {
         match &self.read_set {
             Some(read_set) => read_set.try_for_each(|key, ()| self.validate_key(key, commit_ts)),
@@ -183,19 +185,35 @@ impl Txn {
         // SR: the latest commit of all, which no collection takes. One above commit_ts is
         // no conflict, and hides what is under it: a second look, under the bound.
         match self.storage.get_latest_commit(key, u64::MAX) {
-            Some((newest, _)) if newest > commit_ts => {
-                match self.storage.get_latest_commit(key, commit_ts) {
-                    Some((at, _)) if at <= self.start_ts => Ok(()),
-                    Some((at, _)) => refused(at),
-                    // Every commit of the key is above commit_ts: a collection took what
-                    // was under the newest, or the key had none. The records do not say
-                    // which, so nothing says that no commit was there.
-                    None => refused(newest),
-                }
-            }
+            Some((newest, _)) if newest > commit_ts => self.validate_under(key, commit_ts, newest),
             Some((newest, _)) if newest > self.start_ts => refused(newest),
             _ => Ok(()),
         }
+    }
+
+    /// SR, SF: the key's latest commit, `newest`, is above `commit_ts`. It is no conflict,
+    /// and hides what is under it: a second look, under the bound.
+    ///
+    /// Out of line: a commit that validates no such key, the common one, runs none of it.
+    #[cold]
+    #[inline(never)]
+    fn validate_under(&self, key: &[u8], commit_ts: u64, newest: u64) -> Result<(), MvccError> {
+        let conflicting_ts = match self.storage.get_latest_commit(key, commit_ts) {
+            Some((at, _)) if at <= self.start_ts => return Ok(()),
+            Some((at, _)) => at,
+            // Every commit of the key is above commit_ts: a collection took what was under
+            // the newest, or the key had none. The floor, read after the look, says which:
+            // 0 while no collection took a record of the key. Under another floor, and
+            // with a storage that names none, nothing says that no commit was there.
+            None => match self.storage.gc_floor(key) {
+                Some(0) => return Ok(()),
+                _ => newest,
+            },
+        };
+        Err(MvccError::SerializationFailure {
+            key: key.to_vec(),
+            conflicting_ts,
+        })
     }
 
     /// The commit point: the primary's record.

@@ -238,6 +238,12 @@ impl Storage for Interposed {
         point();
         self.inner.scan_write_keys()
     }
+
+    // A validation asks it after its looks: a point as well.
+    fn gc_floor(&self, key: &[u8]) -> Option<u64> {
+        point();
+        self.inner.gc_floor(key)
+    }
 }
 
 /// `kovan_mvcc::TimestampOracle` over a `LocalTimestampOracle`.

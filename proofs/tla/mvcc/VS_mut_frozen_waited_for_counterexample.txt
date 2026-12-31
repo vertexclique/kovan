@@ -928,5 +928,5 @@ State 21: <DH line 961, col 13 to line 972, col 56 of module Versions>
 
 Back to state 20: <DN line 974, col 13 to line 1027, col 48 of module Versions>
 
-Finished checking temporal properties in 00s at 2026-12-31 01:43:30
-45129 states generated, 18611 distinct states found, 3073 states left on queue.
+Finished checking temporal properties in 00s at 2026-12-31 02:30:34
+46380 states generated, 19045 distinct states found, 3078 states left on queue.

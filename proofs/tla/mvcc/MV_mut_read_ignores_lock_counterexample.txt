@@ -9,6 +9,7 @@ State 1: <Initial predicate>
 /\ i = <<1, 1, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = << >>
@@ -49,7 +50,7 @@ State 1: <Initial predicate>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 2: <BG0 line 1250, col 14 to line 1262, col 81 of module Mvcc>
+State 2: <BG0 line 1299, col 14 to line 1311, col 81 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -58,6 +59,7 @@ State 2: <BG0 line 1250, col 14 to line 1262, col 81 of module Mvcc>
 /\ i = <<1, 1, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = << >>
@@ -98,7 +100,7 @@ State 2: <BG0 line 1250, col 14 to line 1262, col 81 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 3: <BG1 line 1264, col 14 to line 1282, col 69 of module Mvcc>
+State 3: <BG1 line 1313, col 14 to line 1331, col 69 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -107,6 +109,7 @@ State 3: <BG1 line 1264, col 14 to line 1282, col 69 of module Mvcc>
 /\ i = <<1, 1, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = << >>
@@ -147,7 +150,7 @@ State 3: <BG1 line 1264, col 14 to line 1282, col 69 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 4: <OP line 1311, col 13 to line 1350, col 38 of module Mvcc>
+State 4: <OP line 1360, col 13 to line 1399, col 42 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -156,6 +159,7 @@ State 4: <OP line 1311, col 13 to line 1350, col 38 of module Mvcc>
 /\ i = <<3, 1, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = << >>
@@ -196,7 +200,7 @@ State 4: <OP line 1311, col 13 to line 1350, col 38 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 5: <PL line 1557, col 13 to line 1593, col 38 of module Mvcc>
+State 5: <PL line 1609, col 13 to line 1645, col 42 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 0>>
 /\ inflight = {}
@@ -205,6 +209,7 @@ State 5: <PL line 1557, col 13 to line 1593, col 38 of module Mvcc>
 /\ i = <<3, 1, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = << >>
@@ -245,7 +250,7 @@ State 5: <PL line 1557, col 13 to line 1593, col 38 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 6: <PL line 1557, col 13 to line 1593, col 38 of module Mvcc>
+State 6: <PL line 1609, col 13 to line 1645, col 42 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 1>>
 /\ inflight = {}
@@ -254,6 +259,7 @@ State 6: <PL line 1557, col 13 to line 1593, col 38 of module Mvcc>
 /\ i = <<3, 1, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = << >>
@@ -294,7 +300,7 @@ State 6: <PL line 1557, col 13 to line 1593, col 38 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 7: <PC line 1638, col 13 to line 1677, col 80 of module Mvcc>
+State 7: <PC line 1690, col 13 to line 1730, col 34 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 1>>
 /\ inflight = {}
@@ -303,6 +309,7 @@ State 7: <PC line 1638, col 13 to line 1677, col 80 of module Mvcc>
 /\ i = <<3, 1, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = << >>
@@ -343,7 +350,7 @@ State 7: <PC line 1638, col 13 to line 1677, col 80 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 8: <PC line 1638, col 13 to line 1677, col 80 of module Mvcc>
+State 8: <PC line 1690, col 13 to line 1730, col 34 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 1>>
 /\ inflight = {}
@@ -352,6 +359,7 @@ State 8: <PC line 1638, col 13 to line 1677, col 80 of module Mvcc>
 /\ i = <<3, 1, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = << >>
@@ -392,7 +400,7 @@ State 8: <PC line 1638, col 13 to line 1677, col 80 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 9: <PD line 1679, col 13 to line 1698, col 80 of module Mvcc>
+State 9: <PD line 1732, col 13 to line 1752, col 34 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 1>>
 /\ inflight = {}
@@ -401,6 +409,7 @@ State 9: <PD line 1679, col 13 to line 1698, col 80 of module Mvcc>
 /\ i = <<3, 1, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = << >>
@@ -441,7 +450,7 @@ State 9: <PD line 1679, col 13 to line 1698, col 80 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 10: <PD line 1679, col 13 to line 1698, col 80 of module Mvcc>
+State 10: <PD line 1732, col 13 to line 1752, col 34 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 1>>
 /\ inflight = {}
@@ -450,6 +459,7 @@ State 10: <PD line 1679, col 13 to line 1698, col 80 of module Mvcc>
 /\ i = <<3, 1, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = << >>
@@ -490,7 +500,7 @@ State 10: <PD line 1679, col 13 to line 1698, col 80 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 11: <ST line 1700, col 13 to line 1711, col 38 of module Mvcc>
+State 11: <ST line 1754, col 13 to line 1765, col 42 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 1>>
 /\ inflight = {}
@@ -499,6 +509,7 @@ State 11: <ST line 1700, col 13 to line 1711, col 38 of module Mvcc>
 /\ i = <<3, 1, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = << >>
@@ -539,7 +550,7 @@ State 11: <ST line 1700, col 13 to line 1711, col 38 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 12: <CT line 1713, col 13 to line 1724, col 62 of module Mvcc>
+State 12: <CT line 1767, col 13 to line 1778, col 68 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 1>>
 /\ inflight = {}
@@ -548,6 +559,7 @@ State 12: <CT line 1713, col 13 to line 1724, col 62 of module Mvcc>
 /\ i = <<3, 1, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = << >>
@@ -588,7 +600,7 @@ State 12: <CT line 1713, col 13 to line 1724, col 62 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 13: <BG0 line 1250, col 14 to line 1262, col 81 of module Mvcc>
+State 13: <BG0 line 1299, col 14 to line 1311, col 81 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 1>>
 /\ inflight = {}
@@ -597,6 +609,7 @@ State 13: <BG0 line 1250, col 14 to line 1262, col 81 of module Mvcc>
 /\ i = <<3, 1, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = << >>
@@ -637,7 +650,7 @@ State 13: <BG0 line 1250, col 14 to line 1262, col 81 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 14: <BG1 line 1264, col 14 to line 1282, col 69 of module Mvcc>
+State 14: <BG1 line 1313, col 14 to line 1331, col 69 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 1>>
 /\ inflight = {}
@@ -646,6 +659,7 @@ State 14: <BG1 line 1264, col 14 to line 1282, col 69 of module Mvcc>
 /\ i = <<3, 1, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = << >>
@@ -686,7 +700,7 @@ State 14: <BG1 line 1264, col 14 to line 1282, col 69 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 15: <OP line 1311, col 13 to line 1350, col 38 of module Mvcc>
+State 15: <OP line 1360, col 13 to line 1399, col 42 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 1>>
 /\ inflight = {}
@@ -695,6 +709,7 @@ State 15: <OP line 1311, col 13 to line 1350, col 38 of module Mvcc>
 /\ i = <<3, 1, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 5>>
 /\ hEver = {}
 /\ gk = << >>
@@ -735,7 +750,7 @@ State 15: <OP line 1311, col 13 to line 1350, col 38 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 16: <RL line 1393, col 13 to line 1406, col 42 of module Mvcc>
+State 16: <RL line 1442, col 13 to line 1455, col 46 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 1>>
 /\ inflight = {}
@@ -744,6 +759,7 @@ State 16: <RL line 1393, col 13 to line 1406, col 42 of module Mvcc>
 /\ i = <<3, 1, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 5>>
 /\ hEver = {}
 /\ gk = << >>
@@ -784,7 +800,7 @@ State 16: <RL line 1393, col 13 to line 1406, col 42 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 17: <RW line 1433, col 13 to line 1467, col 80 of module Mvcc>
+State 17: <RW line 1482, col 13 to line 1517, col 34 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 1>>
 /\ inflight = {}
@@ -793,6 +809,7 @@ State 17: <RW line 1433, col 13 to line 1467, col 80 of module Mvcc>
 /\ i = <<3, 1, 1>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 5>>
 /\ hEver = {}
 /\ gk = << >>
@@ -833,7 +850,7 @@ State 17: <RW line 1433, col 13 to line 1467, col 80 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}, {}>>
 /\ unwound = {}
 
-State 18: <RD line 1492, col 13 to line 1508, col 80 of module Mvcc>
+State 18: <RD line 1543, col 13 to line 1560, col 34 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<1, 1>>
 /\ inflight = {}
@@ -842,6 +859,7 @@ State 18: <RD line 1492, col 13 to line 1508, col 80 of module Mvcc>
 /\ i = <<3, 1, 2>>
 /\ ck = <<0, 0, 0>>
 /\ gEver = {}
+/\ fz = <<0, 0, 0>>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = << >>

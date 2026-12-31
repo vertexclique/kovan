@@ -843,6 +843,35 @@ call; a guard taken before the committed read's lookup, the count of the tree be
 guard for a key without a chain too; an exit for each of the walk's two errors, 2 more a
 read than now.
 
+### The Serializable validation of `kovan-mvcc` over a key's floor
+
+A change in pull request #54: a Serializable commit that finds every commit of a key it read
+above its `commit_ts` asks the key's floor, and passes the key where no collection took a
+record of it. With the question inside the commit's function, a commit that validates
+nothing ran 2 instructions more (3 with the question alone in a function of its own): the
+compiler placed the function's values in other registers and moved them more. The second
+look and the question are now one function out of line, which a commit calls only for a key
+with a commit above its `commit_ts`. The tree before against the tree with the change, the
+two in turn, the fewest of five runs (`results/mvcc-validate-count.csv`; its third column,
+named `floor`, is the tree after):
+
+| workload | instructions before | after | difference |
+|---|---:|---:|---:|
+| `none` | 627,366 | 627,370 | +4 |
+| `mvcc` | 158,074,491 | 158,064,540 | -9,951 |
+| `mvcc-read` | 680,076,010 | 680,066,139 | -9,871 |
+| `mvcc-committed` | 382,638,051 | 382,637,932 | -119 |
+| `mvcc-serializable` | 236,479,047 | 236,348,875 | -130,172 |
+| `mvcc-keys` | 356,772,658 | 356,772,657 | -1 |
+| `mvcc-fill` | 108,701,386 | 108,701,386 | 0 |
+| `mvcc-collect` | 162,405,159 | 162,405,150 | -9 |
+
+A run is 10,000 transactions or a million reads. A commit runs 1 instruction fewer, and a
+Serializable transaction, which validates one key, 13 fewer. The other rows differ by less
+than one instruction in a thousand transactions. The two forms that were not kept were
+counted once each, and their files were not kept. The cycles in the file were counted while
+the machine ran other work, and are not compared.
+
 ### The disruptor's waits and its claim without a consumer
 
 Four fixes of the disruptor in pull request #54: a consumer of the blocking strategy behind

@@ -60,8 +60,9 @@ OPEN until it commits, STAMPING from before it asks the oracle for its `commit_t
   it in the holder's word with the same compare-exchange, then judges what the word holds. A holder
   without a word is of another database instance, or ended: the same lock still there is a
   `LockConflict`. Of the records it looks at the latest commit: between `start_ts` and `commit_ts`
-  it fails; above `commit_ts` it looks once more, at the latest at or below `commit_ts`, and takes
-  none there for a failure. No step of a validation waits.
+  it fails; above `commit_ts` it looks once more, at the latest at or below `commit_ts`. None
+  there, it asks the key's floor: 0, no collection took a record of the key, which had no commit
+  there, and the key is good; under another floor it fails. No step of a validation waits.
 - `commit_primary` loads the primary's lock, writes its record, deletes its lock;
   `commit_secondaries` writes each other key's record and deletes its lock if it is still the
   transaction's, in the buffer's order (any order here). Then the transaction leaves
@@ -217,10 +218,14 @@ kind of check never failed.
   That is weaker than "only for a commit between its two timestamps", and the code is: a
   validation refuses for a holder with a smaller `commit_ts` that is refused in its turn
   (`MV_wit_vain_fail`), and for a key whose every commit is above its `commit_ts` at the second
-  look. A collection above `commit_ts` leaves such a key, and so does a first commit of the key
-  made after `commit_ts` was taken, which is no conflict; the records do not tell the two apart.
-  The Lean proof states which keys are refused (`ssiFails_iff`, `ssi_refuses_new_key` in
-  `proofs/lean/Kovan/Mvcc.lean`); no configuration here has the second as a witness.
+  look, under a floor: a collection above `commit_ts` took records of it
+  (`MV_wit_floor_refusal`). The Lean proof states which keys are refused (`ssiFails_iff`,
+  `ssiConflictFloor_exact`, `ssi_floor_sound` in `proofs/lean/Kovan/Mvcc.lean`).
+- `RefusedExactly`: where no collection passes a transaction that validates (no collector, or
+  the watermark of `gc_watermark`), a refusal by a key's records is of a key that another
+  transaction committed after the `start_ts` and at or below the `commit_ts`. A key committed
+  for the first time above the `commit_ts` is no such key, and the validation passes it
+  (`MV_wit_first_commit`).
 - `OneCommits`: when every transaction that tries to commit something is done, one of them
   committed: no set of transactions fails for one another's sake.
 - `WatermarkSound`: a GC watermark from `gc_watermark` is at or below every timestamp a live
@@ -314,7 +319,11 @@ kept as a mutation:
   so the first breaks `SnapshotRead` too, and so does a read that passes over a STAMPING holder
   (`read_passes_stamping`).
 - One look at the records at or below `commit_ts` (`one_look_at_records`, `SerialReads`): a
-  collection past that timestamp took the commit it would have found.
+  collection past that timestamp took the commit it would have found. The same with two looks
+  and the floor not asked (`floor_ignored`), or asked before the second look
+  (`floor_before_look`): the collection came between. Refusing whenever the second look finds
+  none (`none_refused`, `RefusedExactly`) is what 0.2.7 did first: it refuses a key committed
+  for the first time above `commit_ts`, which is no conflict.
 - In the store, a Rollback record that is passed over by its jump (`rollback_jumped_over`), a read
   that passes over one and answers after one walk (`rollback_passed_once`), or that compares only
   where two walks ended (`rollback_end_alone`): each answers a commit that was the latest at no
@@ -376,6 +385,9 @@ alone.
 | `MV_mut_undecided_passed_over` | it passes over a holder with a smaller `commit_ts` and no record yet | `SerialReads` broken |
 | `MV_mut_foreign_passed_over` | it passes over a lock whose holder has no word | `SerialReads` broken |
 | `MV_mut_one_look_at_records` | it looks only at the latest commit at or below its `commit_ts` | `SerialReads` broken |
+| `MV_mut_floor_ignored` | its second look finds no commit and it passes the key, whatever the key's floor | `SerialReads` broken |
+| `MV_mut_floor_before_look` | it reads the key's floor at its first look | `SerialReads` broken |
+| `MV_mut_none_refused` | it refuses a key whose second look finds no commit, whatever the key's floor | `RefusedExactly` broken |
 | `MV_mut_failed_word_kept` | a refused transaction leaves its `commit_ts` in its word until its locks are gone | `RefusedForCause` broken |
 | `MV_mut_undecided_waited_for` | the validation waits for a holder with a smaller `commit_ts` to be decided | `CommitEnds` broken |
 | `MV_mut_wait_any_lock` | it waits for the lock of any transaction that started before its `commit_ts` | `Termination` broken |
@@ -419,7 +431,9 @@ transaction began (`MV_wit_fresh_rc`, `NoFreshRcW`); a prewrite finds another lo
 fails for a holder that fails after it (`MV_wit_vain_fail`, `NoVainFailW`), gives a holder its
 `commit_ts` (`MV_wit_give`, `NoGiveW`), comes too late with one (`MV_wit_late_give`,
 `NoLateGiveW`), finds a holder that ended (`MV_wit_gone`, `NoGoneW`) and looks at the records a
-second time (`MV_wit_second_look`, `NoSecondLookW`); a primary commits while a secondary is still
+second time (`MV_wit_second_look`, `NoSecondLookW`), finds none there and a floor of 0
+(`MV_wit_first_commit`, `NoFirstCommitW`) and none under a floor (`MV_wit_floor_refusal`,
+`NoFloorRefusalW`); a primary commits while a secondary is still
 locked (`MV_wit_half_commit`, `NoHalfCommitW`); two transactions of two database instances over
 one storage refuse each other's lock, so neither commits (`MV_wit_two_dbs`, `OneCommits`);
 `safe_read_ts` pins below `oracle_now` (`MV_wit_pin`, `NoPinW`), answers `oracle_now` after
@@ -433,7 +447,8 @@ Serializable), its operations (`r1` reads key 1, `w1` writes it, `d1` deletes it
 commit unless marked drop. The configurations with a `safe_read_ts` caller run in external-apply
 mode with `SPIN_CAP` 1 and `SCAN_RETRIES` 2.
 
-"All" is every safety property but `GiveUpSound`, `WatermarkSound` and `SafeReadTs`; "the read
+"All" is every safety property but `GiveUpSound`, `WatermarkSound` and `SafeReadTs`
+(`RefusedExactly` among them where there is no collector); "the read
 properties" are `SnapshotRead`, `NoDirtyRead`, `VersionData`, `GiveUpSound`, `SerialReads` and
 `WatermarkSound`.
 
@@ -456,6 +471,7 @@ properties" are `SnapshotRead`, `NoDirtyRead`, `VersionData`, `GiveUpSound`, `Se
 | `MV_gc_validation` | SER `r1 w2`; RR `w1`; RR `w1` | GC, a sound watermark, one pass | 1 | all but `PrimaryDecides`, `AllOrNothing` (the collection takes records they look for) |
 | `MV_gc_any` | RR `w1`; RR `r1` | GC, any watermark, two passes | 1 | the read properties but `WatermarkSound` |
 | `MV_gc_any_validation` | SER `r1 w2`; RR `w1`; RR `w1` | GC, any watermark, one pass | 1 | as `MV_gc_validation` |
+| `MV_first_commit` | SER `r1 w2`; RR `w1` | | 2 | all |
 | `MV_ext` | RR `w1`; RR `w2 w1`; RR `w2`, drop | `safe_read_ts`, one call | 1 | all, `SafeReadTs` |
 | `MV_ext_ser` | SER `r1 w2`; SER `r2 w1` | `safe_read_ts`, one call | 1, 2 | the same |
 | `MV_live` | RR `w1 w2`; SER `r1 w2`; RC `r2` | | 1, 2 | all; `Termination`, `LocksReleased` under `FairSpec` |
@@ -484,7 +500,9 @@ the read's, the two `_read` ones among them; `MV_ser`'s for the rollback's and `
 `MV_wit_write_conflict`; `MV_live_ext`'s for `ext_commit_unregisters`, `cap_returns_now` and the
 external witnesses; `MV_live_readers`' for `read_waits` and `spin_unbounded`; `MV_panic`'s for
 `validate_after_primary` and `panic_rolls_back`; RR `w1 w2` and RR `r2` for `secondary_keeps_lock`;
-`MV_gc_validation`'s for `one_look_at_records`. The mutations of the fixes run the programs of the
+`MV_gc_validation`'s for `one_look_at_records`, `floor_ignored`, `floor_before_look` and
+`MV_wit_floor_refusal`; `MV_first_commit`'s for `none_refused` and `MV_wit_first_commit`. The
+mutations of the fixes run the programs of the
 configurations they guard. `MV_inert_secondaries_first` reaches exactly as many states as `MV_si`;
 the same rule breaks `PrimaryDecides` in `MV_mut_secondaries_first`, so it is in effect.
 
@@ -538,6 +556,9 @@ the code, one at a time, and the tests named here failed:
 | `undecided_passed_over` | `commit_order::an_undecided_holder_below_refuses` |
 | `foreign_passed_over` | `commit_order::a_lock_of_another_database_refuses` |
 | `one_look_at_records` | `commit_order::a_collection_hides_no_commit` |
+| `floor_ignored` | `commit_order::a_collection_hides_no_commit` |
+| `floor_before_look` | `commit_order::a_collection_between_the_two_looks_hides_no_commit` |
+| `none_refused` | `commit_order::a_key_first_committed_above_commit_ts_is_good` |
 | `ssi_latest_record` | `model_findings::a_rollback_record_does_not_hide_a_commit_from_ssi` |
 | `failed_word_kept`, `unregister_first` | `commit_order::a_refused_transaction_refuses_nobody` |
 | `own_lock_refused`, `commit_keeps_entry` | `commit_order::a_key_read_and_written_commits` |
@@ -993,7 +1014,8 @@ there before 0.2.7.
 | `GT` | `ActiveTxnRegistry::stamp_of`, `TxnWord::settle`, `take_timestamp` | `percolator/registry.rs`, `percolator.rs` | `CT` for the holder, by a validation or a read |
 | `GW` | `TxnWord::settle` | `percolator/registry.rs` | `SW` for the holder |
 | `SG` | `validate_key`, `holds` | `percolator/commit.rs` | the lock again, its holder without a word |
-| `SR` | `validate_key`, `get_latest_commit` | `percolator/commit.rs`, `storage.rs` | the key's latest commit, and the latest at or below `commit_ts` |
+| `SR` | `validate_key`, `validate_under`, `get_latest_commit` | `percolator/commit.rs`, `storage.rs` | the key's latest commit, and the latest at or below `commit_ts` |
+| `SF` | `validate_under`, `gc_floor` | `percolator/commit.rs`, `storage.rs` | the key's floor, after a second look that found no commit |
 | `CP1` | `commit_primary`, `get_lock` | `percolator/commit.rs`, `storage.rs` | the primary's lock, its own |
 | `CP2` | `commit_primary`, `put_write` | `percolator/commit.rs`, `storage.rs` | the primary's record: the commit |
 | `CP3` | `commit_primary`, `delete_lock` | `percolator/commit.rs`, `storage.rs` | the primary's lock deleted |
@@ -1056,32 +1078,33 @@ them.
 
 The run recorded in `tlc-run.txt` (as many workers as the machine has threads for a passing
 configuration, one for a violation, at low priority on a 16-core machine, with another model run
-beside it for part of the time): 182 of 182 configurations match `EXPECTED.txt`, in 1,564 s of
-TLC time, 1,181 s for the 104 of `Mvcc.tla`, 364 s for the 64 of `Versions.tla`, 4 s for the 4
-of `Locks.tla` and 15 s for the 10 of `Ended.tla`. The run before it, of 168 configurations,
-took 2,001 s on another machine, so the two times say nothing of each other. Of those 168, 162
-reach the number of states they reached then. `VS_below`, `VS_claim` and `VS_collections` reach
-more (33,640, 977,571 and 57,371 distinct states where they reached 32,692, 953,603 and 49,343):
-a read that finds no commit has the floor's step now. `VS_mut_cut_past_watermark` breaks
-`ReadsRight` after 169 distinct states where it took 55; why its search is longer was not looked
-for. `MV_mut_spin_unbounded` and `VS_mut_frozen_waited_for`, which break a liveness property,
-stop at another count, with another trace (below).
+beside it for part of the time): 188 of 188 configurations match `EXPECTED.txt`, in 2,329 s of
+TLC time, 1,962 s for the 110 of `Mvcc.tla`, 348 s for the 64 of `Versions.tla`, 4 s for the 4
+of `Locks.tla` and 15 s for the 10 of `Ended.tla`. The run before it, of 182 configurations,
+took 1,564 s on the same machine: two of the six new configurations take 708 s of the
+difference, on one worker each. Of those 182, 171 reach the number of states they reached then.
+Nine of `Mvcc.tla` reach another number, the validation's steps being others now: `MV_gc_validation` and `MV_gc_any_validation` more (9,510,190 and 11,297,712
+distinct states where they reached 9,474,266 and 11,252,572), `MV_gc_rollback`, `MV_ring`,
+`MV_chain`, `MV_mut_validate_after_primary`, `MV_mut_failed_word_kept`, `MV_wit_failed_holder`
+and `MV_wit_vain_fail` fewer. `MV_mut_spin_unbounded` and `VS_mut_frozen_waited_for`, which
+break a liveness property, stop at another count, with another trace (below).
 
-Of `Mvcc.tla` the largest passing ones are `MV_rw` (15,825,532 distinct states, 108 s),
-`MV_gc_any_validation` (11,252,572, 70 s), `MV_si` and `MV_inert_secondaries_first` (9,667,304
-each, 69 s and 66 s), `MV_gc_validation` (9,474,266, 55 s), `MV_ext` (8,060,154, 48 s) and
-`MV_gc_rollback` (6,763,216, 38 s). The longest run that breaks a property is
-`MV_mut_one_look_at_records` (7,216,204 distinct states, 307 s, on one worker): its trace needs
-two commits of one key, and a collection between the validation's look at the key's lock and its
-look at the records.
+Of `Mvcc.tla` the largest passing ones are `MV_rw` (15,825,532 distinct states, 110 s),
+`MV_gc_any_validation` (11,297,712, 66 s), `MV_si` and `MV_inert_secondaries_first` (9,667,304
+each, 69 s and 67 s), `MV_gc_validation` (9,510,190, 57 s) and `MV_ext` (8,060,154, 50 s). The
+longest runs that break a property are `MV_mut_floor_before_look` (8,278,747 distinct states,
+358 s), `MV_mut_floor_ignored` (8,099,143, 350 s) and `MV_mut_one_look_at_records` (7,216,204,
+311 s), on one worker each: their traces need two commits of one key and a collection between
+two steps of the validation. `MV_wit_floor_refusal` reaches its refusal after 1,686,179 distinct
+states (65 s).
 
 Of `Versions.tla` the largest passing ones are `VS_replace_cut` (5,402,078 distinct states,
-48 s), `VS_jumps` (3,262,300, 37 s), `VS_data` (3,181,996, 28 s), `VS_order` (2,129,473, 23 s)
-and `VS_far` (1,665,054, 18 s). The longest run that breaks a property is
-`VS_mut_rollback_end_alone` (173,490 distinct states, 13 s); every other mutation and witness
+46 s), `VS_jumps` (3,262,300, 35 s), `VS_data` (3,181,996, 27 s), `VS_order` (2,129,473, 22 s)
+and `VS_far` (1,665,054, 16 s). The longest run that breaks a property is
+`VS_mut_rollback_end_alone` (173,490 distinct states, 12 s); every other mutation and witness
 of the store ends within 4 s.
 
-Of `Locks.tla` the larger passing one is `LK_three` (26,068 distinct states, 1 s);
+Of `Locks.tla` the larger passing one is `LK_three` (26,068 distinct states, 2 s);
 `LK_mut_relock_overwrites` breaks `HolderHolds` after 233 distinct states, with a trace of 9.
 
 Of `Ended.tla` the largest is `EN_two_sweeps` (694,190 distinct states, 4 s); `EN_ended` and
@@ -1090,8 +1113,9 @@ more than 1 s.
 
 The traces of the six configurations that break a liveness property are not the same behaviour in
 every run (`MV_mut_read_waits`, `MV_mut_secondary_keeps_lock`, `MV_mut_spin_unbounded`,
-`MV_mut_undecided_waited_for`, `MV_mut_wait_any_lock`, `VS_mut_frozen_waited_for`). Of the 110
-trace files the run before had, the 101 of `Mvcc.tla` and `Versions.tla` differ from it as text:
-every state of the two models prints the floor's variables now. Whether each is the behaviour it
-was has not been compared; each breaks the property `EXPECTED.txt` names, which the run checks.
-The 9 of `Locks.tla` and `Ended.tla` are unchanged, and 7 traces are new.
+`MV_mut_undecided_waited_for`, `MV_mut_wait_any_lock`, `VS_mut_frozen_waited_for`). Of the 117
+trace files the run before had, the 70 of `Mvcc.tla` differ from it as text: every state of
+that model prints the validation's new variable now. Whether each is the behaviour it was has
+not been compared; each breaks the property `EXPECTED.txt` names, which the run checks. Of the
+47 of `Versions.tla`, `Locks.tla` and `Ended.tla`, 46 are unchanged (`VS_mut_frozen_waited_for`
+is the other), and 5 traces are new.

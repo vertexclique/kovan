@@ -156,6 +156,9 @@ impl Storage for Device {
     fn scan_write_keys(&self) -> Vec<Vec<u8>> {
         self.0.scan_write_keys()
     }
+    fn gc_floor(&self, key: &[u8]) -> Option<u64> {
+        self.0.gc_floor(key)
+    }
 }
 
 /// The message of the panic `f` has to end with.
