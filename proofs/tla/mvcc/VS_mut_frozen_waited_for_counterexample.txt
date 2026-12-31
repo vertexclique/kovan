@@ -20,6 +20,7 @@ State 1: <Initial predicate>
 /\ jb = <<0, 0, 0, 0>>
 /\ sig = <<<<>>, <<>>, <<>>>>
 /\ kp = <<0, 0, 0>>
+/\ everR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
 /\ lo = <<0, 0, 0>>
 /\ errs = {}
 /\ nD = <<0, 1, 0, 0>>
@@ -35,6 +36,7 @@ State 1: <Initial predicate>
 /\ adm = <<{}, {}, {}>>
 /\ sk = <<0, 0, 0>>
 /\ st = <<"live", "live", "free", "free">>
+/\ tk = 0
 /\ cts = <<2, 6, 0, 0>>
 /\ lnk = <<0, 0, 0>>
 /\ val = <<1, 5, -1, -1>>
@@ -44,7 +46,7 @@ State 1: <Initial predicate>
 /\ low = <<1000, 1000, 1000>>
 /\ ling = <<{}, {}, {}>>
 
-State 2: <OP line 840, col 13 to line 908, col 41 of module Versions>
+State 2: <OP line 889, col 13 to line 959, col 52 of module Versions>
 /\ inD = <<TRUE, TRUE, FALSE, FALSE>>
 /\ absD = {[st |-> 1, val |-> 1], [st |-> 5, val |-> 5]}
 /\ inR = <<TRUE, TRUE, FALSE, FALSE>>
@@ -62,6 +64,7 @@ State 2: <OP line 840, col 13 to line 908, col 41 of module Versions>
 /\ jb = <<0, 0, 0, 0>>
 /\ sig = <<<<>>, <<>>, <<>>>>
 /\ kp = <<0, 0, 0>>
+/\ everR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
 /\ lo = <<0, 0, 0>>
 /\ errs = {}
 /\ nD = <<0, 1, 0, 0>>
@@ -77,6 +80,7 @@ State 2: <OP line 840, col 13 to line 908, col 41 of module Versions>
 /\ adm = <<{}, {}, {}>>
 /\ sk = <<0, 5, 0>>
 /\ st = <<"live", "live", "free", "free">>
+/\ tk = 0
 /\ cts = <<2, 6, 0, 0>>
 /\ lnk = <<0, 0, 0>>
 /\ val = <<1, 5, -1, -1>>
@@ -86,7 +90,7 @@ State 2: <OP line 840, col 13 to line 908, col 41 of module Versions>
 /\ low = <<1000, 1000, 1000>>
 /\ ling = <<{}, {}, {}>>
 
-State 3: <OP line 840, col 13 to line 908, col 41 of module Versions>
+State 3: <OP line 889, col 13 to line 959, col 52 of module Versions>
 /\ inD = <<TRUE, TRUE, TRUE, FALSE>>
 /\ absD = {[st |-> 1, val |-> 1], [st |-> 5, val |-> 5]}
 /\ inR = <<TRUE, TRUE, FALSE, FALSE>>
@@ -104,6 +108,7 @@ State 3: <OP line 840, col 13 to line 908, col 41 of module Versions>
 /\ jb = <<0, 0, 0, 0>>
 /\ sig = <<<<>>, <<>>, <<>>>>
 /\ kp = <<0, 0, 0>>
+/\ everR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
 /\ lo = <<0, 0, 0>>
 /\ errs = {}
 /\ nD = <<0, 1, 0, 0>>
@@ -119,6 +124,7 @@ State 3: <OP line 840, col 13 to line 908, col 41 of module Versions>
 /\ adm = <<{}, {}, {}>>
 /\ sk = <<0, 5, 5>>
 /\ st = <<"live", "live", "live", "free">>
+/\ tk = 0
 /\ cts = <<2, 6, 0, 0>>
 /\ lnk = <<0, 0, 0>>
 /\ val = <<1, 5, 51, -1>>
@@ -128,7 +134,7 @@ State 3: <OP line 840, col 13 to line 908, col 41 of module Versions>
 /\ low = <<1000, 1000, 1000>>
 /\ ling = <<{}, {}, {}>>
 
-State 4: <DH line 910, col 13 to line 921, col 44 of module Versions>
+State 4: <DH line 961, col 13 to line 972, col 56 of module Versions>
 /\ inD = <<TRUE, TRUE, TRUE, FALSE>>
 /\ absD = {[st |-> 1, val |-> 1], [st |-> 5, val |-> 5]}
 /\ inR = <<TRUE, TRUE, FALSE, FALSE>>
@@ -146,6 +152,7 @@ State 4: <DH line 910, col 13 to line 921, col 44 of module Versions>
 /\ jb = <<0, 0, 0, 0>>
 /\ sig = <<<<>>, <<>>, <<>>>>
 /\ kp = <<0, 0, 0>>
+/\ everR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
 /\ lo = <<0, 0, 0>>
 /\ errs = {}
 /\ nD = <<0, 1, 0, 0>>
@@ -155,64 +162,23 @@ State 4: <DH line 910, col 13 to line 921, col 44 of module Versions>
 /\ nx = <<0, 0, 0>>
 /\ oi = <<1, 1, 1>>
 /\ knd = <<"put", "put", "none", "none">>
-/\ pc = <<"OP", "DN", "DH">>
-/\ prot = <<{}, {1, 2, 3}, {}>>
+/\ pc = <<"OP", "DH", "DN">>
+/\ prot = <<{}, {}, {1, 2, 3}>>
 /\ wmax = 0
 /\ adm = <<{}, {}, {}>>
 /\ sk = <<0, 5, 5>>
 /\ st = <<"live", "live", "live", "free">>
+/\ tk = 0
 /\ cts = <<2, 6, 0, 0>>
 /\ lnk = <<0, 0, 0>>
 /\ val = <<1, 5, 51, -1>>
-/\ cur = <<0, 2, 0>>
+/\ cur = <<0, 0, 2>>
 /\ cut = <<0, 0, 0>>
 /\ sts = <<1, 5, 5, 0>>
 /\ low = <<1000, 1000, 1000>>
 /\ ling = <<{}, {}, {}>>
 
-State 5: <DH line 910, col 13 to line 921, col 44 of module Versions>
-/\ inD = <<TRUE, TRUE, TRUE, FALSE>>
-/\ absD = {[st |-> 1, val |-> 1], [st |-> 5, val |-> 5]}
-/\ inR = <<TRUE, TRUE, FALSE, FALSE>>
-/\ absR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
-/\ fin = <<0, 0, 0>>
-/\ fD = <<FALSE, FALSE, FALSE, FALSE>>
-/\ fR = <<FALSE, FALSE, FALSE, FALSE>>
-/\ fl = <<-1, -1, -1>>
-/\ hD = 2
-/\ hR = 2
-/\ ask = <<[q |-> "none", at |-> 0], [q |-> "none", at |-> 0], [q |-> "putd", at |-> 5]>>
-/\ jmp = <<0, 1, 0, 0>>
-/\ pas = <<0, 0, 0>>
-/\ ja = <<0, 1, 0, 0>>
-/\ jb = <<0, 0, 0, 0>>
-/\ sig = <<<<>>, <<>>, <<>>>>
-/\ kp = <<0, 0, 0>>
-/\ lo = <<0, 0, 0>>
-/\ errs = {}
-/\ nD = <<0, 1, 0, 0>>
-/\ me = <<0, 0, 3>>
-/\ nR = <<0, 1, 0, 0>>
-/\ floor = 0
-/\ nx = <<0, 0, 0>>
-/\ oi = <<1, 1, 1>>
-/\ knd = <<"put", "put", "none", "none">>
-/\ pc = <<"OP", "DN", "DN">>
-/\ prot = <<{}, {1, 2, 3}, {1, 2, 3}>>
-/\ wmax = 0
-/\ adm = <<{}, {}, {}>>
-/\ sk = <<0, 5, 5>>
-/\ st = <<"live", "live", "live", "free">>
-/\ cts = <<2, 6, 0, 0>>
-/\ lnk = <<0, 0, 0>>
-/\ val = <<1, 5, 51, -1>>
-/\ cur = <<0, 2, 2>>
-/\ cut = <<0, 0, 0>>
-/\ sts = <<1, 5, 5, 0>>
-/\ low = <<1000, 1000, 1000>>
-/\ ling = <<{}, {}, {}>>
-
-State 6: <OP line 840, col 13 to line 908, col 41 of module Versions>
+State 5: <OP line 889, col 13 to line 959, col 52 of module Versions>
 /\ inD = <<TRUE, TRUE, TRUE, FALSE>>
 /\ absD = {[st |-> 1, val |-> 1], [st |-> 5, val |-> 5]}
 /\ inR = <<TRUE, TRUE, FALSE, FALSE>>
@@ -230,6 +196,51 @@ State 6: <OP line 840, col 13 to line 908, col 41 of module Versions>
 /\ jb = <<0, 0, 0, 0>>
 /\ sig = <<<<>>, <<>>, <<>>>>
 /\ kp = <<0, 0, 0>>
+/\ everR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
+/\ lo = <<0, 0, 0>>
+/\ errs = {}
+/\ nD = <<0, 1, 0, 0>>
+/\ me = <<0, 0, 3>>
+/\ nR = <<0, 1, 0, 0>>
+/\ floor = 0
+/\ nx = <<0, 0, 0>>
+/\ oi = <<1, 1, 1>>
+/\ knd = <<"put", "put", "none", "none">>
+/\ pc = <<"DH", "DH", "DN">>
+/\ prot = <<{}, {}, {1, 2, 3}>>
+/\ wmax = 0
+/\ adm = <<{1}, {}, {}>>
+/\ sk = <<1, 5, 5>>
+/\ st = <<"live", "live", "live", "free">>
+/\ tk = 0
+/\ cts = <<2, 6, 0, 0>>
+/\ lnk = <<0, 0, 0>>
+/\ val = <<1, 5, 51, -1>>
+/\ cur = <<0, 0, 2>>
+/\ cut = <<0, 0, 0>>
+/\ sts = <<1, 5, 5, 0>>
+/\ low = <<1000, 1000, 1000>>
+/\ ling = <<{}, {}, {}>>
+
+State 6: <DH line 961, col 13 to line 972, col 56 of module Versions>
+/\ inD = <<TRUE, TRUE, TRUE, FALSE>>
+/\ absD = {[st |-> 1, val |-> 1], [st |-> 5, val |-> 5]}
+/\ inR = <<TRUE, TRUE, FALSE, FALSE>>
+/\ absR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
+/\ fin = <<0, 0, 0>>
+/\ fD = <<FALSE, FALSE, FALSE, FALSE>>
+/\ fR = <<FALSE, FALSE, FALSE, FALSE>>
+/\ fl = <<-1, -1, -1>>
+/\ hD = 2
+/\ hR = 2
+/\ ask = <<[q |-> "d", at |-> 1], [q |-> "none", at |-> 0], [q |-> "putd", at |-> 5]>>
+/\ jmp = <<0, 1, 0, 0>>
+/\ pas = <<0, 0, 0>>
+/\ ja = <<0, 1, 0, 0>>
+/\ jb = <<0, 0, 0, 0>>
+/\ sig = <<<<>>, <<>>, <<>>>>
+/\ kp = <<0, 0, 0>>
+/\ everR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
 /\ lo = <<0, 0, 0>>
 /\ errs = {}
 /\ nD = <<0, 1, 0, 0>>
@@ -245,6 +256,7 @@ State 6: <OP line 840, col 13 to line 908, col 41 of module Versions>
 /\ adm = <<{1}, {}, {}>>
 /\ sk = <<1, 5, 5>>
 /\ st = <<"live", "live", "live", "free">>
+/\ tk = 0
 /\ cts = <<2, 6, 0, 0>>
 /\ lnk = <<0, 0, 0>>
 /\ val = <<1, 5, 51, -1>>
@@ -254,7 +266,7 @@ State 6: <OP line 840, col 13 to line 908, col 41 of module Versions>
 /\ low = <<1000, 1000, 1000>>
 /\ ling = <<{}, {}, {}>>
 
-State 7: <DH line 910, col 13 to line 921, col 44 of module Versions>
+State 7: <DH line 961, col 13 to line 972, col 56 of module Versions>
 /\ inD = <<TRUE, TRUE, TRUE, FALSE>>
 /\ absD = {[st |-> 1, val |-> 1], [st |-> 5, val |-> 5]}
 /\ inR = <<TRUE, TRUE, FALSE, FALSE>>
@@ -272,6 +284,7 @@ State 7: <DH line 910, col 13 to line 921, col 44 of module Versions>
 /\ jb = <<0, 0, 0, 0>>
 /\ sig = <<<<>>, <<>>, <<>>>>
 /\ kp = <<0, 0, 0>>
+/\ everR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
 /\ lo = <<0, 0, 0>>
 /\ errs = {}
 /\ nD = <<0, 1, 0, 0>>
@@ -287,6 +300,7 @@ State 7: <DH line 910, col 13 to line 921, col 44 of module Versions>
 /\ adm = <<{1}, {}, {}>>
 /\ sk = <<1, 5, 5>>
 /\ st = <<"live", "live", "live", "free">>
+/\ tk = 0
 /\ cts = <<2, 6, 0, 0>>
 /\ lnk = <<0, 0, 0>>
 /\ val = <<1, 5, 51, -1>>
@@ -296,7 +310,7 @@ State 7: <DH line 910, col 13 to line 921, col 44 of module Versions>
 /\ low = <<1000, 1000, 1000>>
 /\ ling = <<{}, {}, {}>>
 
-State 8: <DN line 923, col 13 to line 976, col 34 of module Versions>
+State 8: <DN line 974, col 13 to line 1027, col 48 of module Versions>
 /\ inD = <<TRUE, TRUE, TRUE, FALSE>>
 /\ absD = {[st |-> 1, val |-> 1], [st |-> 5, val |-> 5]}
 /\ inR = <<TRUE, TRUE, FALSE, FALSE>>
@@ -314,6 +328,7 @@ State 8: <DN line 923, col 13 to line 976, col 34 of module Versions>
 /\ jb = <<0, 0, 0, 0>>
 /\ sig = <<<<>>, <<>>, <<>>>>
 /\ kp = <<0, 0, 0>>
+/\ everR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
 /\ lo = <<0, 0, 0>>
 /\ errs = {}
 /\ nD = <<0, 1, 0, 0>>
@@ -329,6 +344,7 @@ State 8: <DN line 923, col 13 to line 976, col 34 of module Versions>
 /\ adm = <<{1}, {}, {}>>
 /\ sk = <<1, 5, 5>>
 /\ st = <<"live", "live", "live", "free">>
+/\ tk = 0
 /\ cts = <<2, 6, 0, 0>>
 /\ lnk = <<0, 0, 0>>
 /\ val = <<1, 5, 51, -1>>
@@ -338,7 +354,7 @@ State 8: <DN line 923, col 13 to line 976, col 34 of module Versions>
 /\ low = <<1000, 1000, 1000>>
 /\ ling = <<{}, {}, {}>>
 
-State 9: <RH line 1122, col 13 to line 1136, col 34 of module Versions>
+State 9: <RH line 1175, col 13 to line 1189, col 43 of module Versions>
 /\ inD = <<TRUE, TRUE, TRUE, FALSE>>
 /\ absD = {[st |-> 1, val |-> 1], [st |-> 5, val |-> 5]}
 /\ inR = <<TRUE, TRUE, FALSE, FALSE>>
@@ -356,6 +372,7 @@ State 9: <RH line 1122, col 13 to line 1136, col 34 of module Versions>
 /\ jb = <<0, 0, 0, 0>>
 /\ sig = <<<<>>, <<>>, <<>>>>
 /\ kp = <<0, 0, 0>>
+/\ everR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
 /\ lo = <<1, 0, 0>>
 /\ errs = {}
 /\ nD = <<0, 1, 0, 0>>
@@ -371,6 +388,7 @@ State 9: <RH line 1122, col 13 to line 1136, col 34 of module Versions>
 /\ adm = <<{1}, {}, {}>>
 /\ sk = <<1, 5, 5>>
 /\ st = <<"live", "live", "live", "free">>
+/\ tk = 0
 /\ cts = <<2, 6, 0, 0>>
 /\ lnk = <<0, 0, 0>>
 /\ val = <<1, 5, 51, -1>>
@@ -380,7 +398,7 @@ State 9: <RH line 1122, col 13 to line 1136, col 34 of module Versions>
 /\ low = <<1000, 1000, 1000>>
 /\ ling = <<{}, {}, {}>>
 
-State 10: <RN line 1138, col 13 to line 1230, col 52 of module Versions>
+State 10: <RN line 1191, col 13 to line 1290, col 63 of module Versions>
 /\ inD = <<TRUE, TRUE, TRUE, FALSE>>
 /\ absD = {[st |-> 1, val |-> 1], [st |-> 5, val |-> 5]}
 /\ inR = <<TRUE, TRUE, FALSE, FALSE>>
@@ -398,6 +416,7 @@ State 10: <RN line 1138, col 13 to line 1230, col 52 of module Versions>
 /\ jb = <<0, 0, 0, 0>>
 /\ sig = <<<<>>, <<>>, <<>>>>
 /\ kp = <<0, 0, 0>>
+/\ everR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
 /\ lo = <<1, 0, 0>>
 /\ errs = {}
 /\ nD = <<0, 1, 0, 0>>
@@ -413,6 +432,7 @@ State 10: <RN line 1138, col 13 to line 1230, col 52 of module Versions>
 /\ adm = <<{1}, {}, {}>>
 /\ sk = <<1, 5, 5>>
 /\ st = <<"live", "live", "live", "free">>
+/\ tk = 0
 /\ cts = <<2, 6, 0, 0>>
 /\ lnk = <<0, 0, 0>>
 /\ val = <<1, 5, 51, -1>>
@@ -422,7 +442,7 @@ State 10: <RN line 1138, col 13 to line 1230, col 52 of module Versions>
 /\ low = <<1000, 1000, 1000>>
 /\ ling = <<{}, {}, {}>>
 
-State 11: <DX line 1098, col 13 to line 1120, col 39 of module Versions>
+State 11: <DX line 1151, col 13 to line 1173, col 51 of module Versions>
 /\ inD = <<TRUE, TRUE, TRUE, FALSE>>
 /\ absD = {[st |-> 1, val |-> 1]}
 /\ inR = <<TRUE, TRUE, FALSE, FALSE>>
@@ -440,6 +460,7 @@ State 11: <DX line 1098, col 13 to line 1120, col 39 of module Versions>
 /\ jb = <<0, 0, 0, 0>>
 /\ sig = <<<<>>, <<>>, <<>>>>
 /\ kp = <<0, 0, 0>>
+/\ everR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
 /\ lo = <<1, 0, 0>>
 /\ errs = {}
 /\ nD = <<0, 1, 0, 0>>
@@ -455,6 +476,7 @@ State 11: <DX line 1098, col 13 to line 1120, col 39 of module Versions>
 /\ adm = <<{1}, {}, {}>>
 /\ sk = <<1, 5, 5>>
 /\ st = <<"live", "live", "live", "free">>
+/\ tk = 0
 /\ cts = <<2, 6, 0, 0>>
 /\ lnk = <<0, 0, 0>>
 /\ val = <<1, 5, 51, -1>>
@@ -464,49 +486,7 @@ State 11: <DX line 1098, col 13 to line 1120, col 39 of module Versions>
 /\ low = <<1000, 1000, 1000>>
 /\ ling = <<{}, {}, {}>>
 
-State 12: <DN line 923, col 13 to line 976, col 34 of module Versions>
-/\ inD = <<TRUE, TRUE, TRUE, FALSE>>
-/\ absD = {[st |-> 1, val |-> 1]}
-/\ inR = <<TRUE, TRUE, FALSE, FALSE>>
-/\ absR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
-/\ fin = <<0, 1, 0>>
-/\ fD = <<FALSE, TRUE, FALSE, FALSE>>
-/\ fR = <<FALSE, FALSE, FALSE, FALSE>>
-/\ fl = <<-1, -1, -1>>
-/\ hD = 2
-/\ hR = 2
-/\ ask = <<[q |-> "d", at |-> 1], [q |-> "none", at |-> 0], [q |-> "putd", at |-> 5]>>
-/\ jmp = <<0, 1, 0, 0>>
-/\ pas = <<0, 0, 0>>
-/\ ja = <<0, 1, 0, 0>>
-/\ jb = <<0, 0, 0, 0>>
-/\ sig = <<<<>>, <<>>, <<>>>>
-/\ kp = <<0, 0, 0>>
-/\ lo = <<1, 0, 0>>
-/\ errs = {}
-/\ nD = <<0, 1, 0, 0>>
-/\ me = <<0, 0, 3>>
-/\ nR = <<0, 1, 0, 0>>
-/\ floor = 0
-/\ nx = <<0, 1, 1>>
-/\ oi = <<1, 1, 1>>
-/\ knd = <<"put", "put", "none", "none">>
-/\ pc = <<"RF", "DU", "DH">>
-/\ prot = <<{1, 2, 3}, {1, 2, 3}, {1, 2, 3}>>
-/\ wmax = 0
-/\ adm = <<{1}, {}, {}>>
-/\ sk = <<1, 5, 5>>
-/\ st = <<"live", "live", "live", "free">>
-/\ cts = <<2, 6, 0, 0>>
-/\ lnk = <<0, 0, 0>>
-/\ val = <<1, 5, 51, -1>>
-/\ cur = <<2, 2, 2>>
-/\ cut = <<0, 0, 0>>
-/\ sts = <<1, 5, 5, 0>>
-/\ low = <<1000, 1000, 1000>>
-/\ ling = <<{}, {}, {}>>
-
-State 13: <RF line 1232, col 13 to line 1238, col 60 of module Versions>
+State 12: <RF line 1292, col 13 to line 1298, col 74 of module Versions>
 /\ inD = <<TRUE, TRUE, TRUE, FALSE>>
 /\ absD = {[st |-> 1, val |-> 1]}
 /\ inR = <<TRUE, TRUE, FALSE, FALSE>>
@@ -524,21 +504,23 @@ State 13: <RF line 1232, col 13 to line 1238, col 60 of module Versions>
 /\ jb = <<0, 0, 0, 0>>
 /\ sig = <<<<>>, <<>>, <<>>>>
 /\ kp = <<0, 0, 0>>
+/\ everR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
 /\ lo = <<1, 0, 0>>
 /\ errs = {}
 /\ nD = <<0, 1, 0, 0>>
 /\ me = <<0, 0, 3>>
 /\ nR = <<0, 1, 0, 0>>
 /\ floor = 0
-/\ nx = <<0, 1, 1>>
+/\ nx = <<0, 1, 0>>
 /\ oi = <<1, 1, 1>>
 /\ knd = <<"put", "put", "none", "none">>
-/\ pc = <<"RN", "DU", "DH">>
+/\ pc = <<"RN", "DU", "DN">>
 /\ prot = <<{1, 2, 3}, {1, 2, 3}, {1, 2, 3}>>
 /\ wmax = 0
 /\ adm = <<{1}, {}, {}>>
 /\ sk = <<1, 5, 5>>
 /\ st = <<"live", "live", "live", "free">>
+/\ tk = 0
 /\ cts = <<2, 6, 0, 0>>
 /\ lnk = <<0, 0, 0>>
 /\ val = <<1, 5, 51, -1>>
@@ -548,7 +530,7 @@ State 13: <RF line 1232, col 13 to line 1238, col 60 of module Versions>
 /\ low = <<1000, 1000, 1000>>
 /\ ling = <<{}, {}, {}>>
 
-State 14: <RN line 1138, col 13 to line 1230, col 52 of module Versions>
+State 13: <RN line 1191, col 13 to line 1290, col 63 of module Versions>
 /\ inD = <<TRUE, TRUE, TRUE, FALSE>>
 /\ absD = {[st |-> 1, val |-> 1]}
 /\ inR = <<TRUE, TRUE, FALSE, FALSE>>
@@ -566,21 +548,23 @@ State 14: <RN line 1138, col 13 to line 1230, col 52 of module Versions>
 /\ jb = <<0, 0, 0, 0>>
 /\ sig = <<<<>>, <<>>, <<>>>>
 /\ kp = <<0, 0, 0>>
+/\ everR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
 /\ lo = <<1, 0, 0>>
 /\ errs = {}
 /\ nD = <<0, 1, 0, 0>>
 /\ me = <<0, 0, 3>>
 /\ nR = <<0, 1, 0, 0>>
 /\ floor = 0
-/\ nx = <<0, 1, 1>>
+/\ nx = <<0, 1, 0>>
 /\ oi = <<1, 1, 1>>
 /\ knd = <<"put", "put", "none", "none">>
-/\ pc = <<"RN", "DU", "DH">>
+/\ pc = <<"RN", "DU", "DN">>
 /\ prot = <<{1, 2, 3}, {1, 2, 3}, {1, 2, 3}>>
 /\ wmax = 0
 /\ adm = <<{1}, {}, {}>>
 /\ sk = <<1, 5, 5>>
 /\ st = <<"live", "live", "live", "free">>
+/\ tk = 0
 /\ cts = <<2, 6, 0, 0>>
 /\ lnk = <<0, 0, 0>>
 /\ val = <<1, 5, 51, -1>>
@@ -590,7 +574,7 @@ State 14: <RN line 1138, col 13 to line 1230, col 52 of module Versions>
 /\ low = <<1000, 1000, 1000>>
 /\ ling = <<{}, {}, {}>>
 
-State 15: <RN line 1138, col 13 to line 1230, col 52 of module Versions>
+State 14: <RN line 1191, col 13 to line 1290, col 63 of module Versions>
 /\ inD = <<TRUE, TRUE, TRUE, FALSE>>
 /\ absD = {[st |-> 1, val |-> 1]}
 /\ inR = <<TRUE, TRUE, FALSE, FALSE>>
@@ -608,21 +592,23 @@ State 15: <RN line 1138, col 13 to line 1230, col 52 of module Versions>
 /\ jb = <<0, 0, 0, 0>>
 /\ sig = <<<<>>, <<>>, <<>>>>
 /\ kp = <<0, 0, 0>>
+/\ everR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
 /\ lo = <<1, 0, 0>>
 /\ errs = {}
 /\ nD = <<0, 1, 0, 0>>
 /\ me = <<0, 0, 3>>
 /\ nR = <<0, 1, 0, 0>>
 /\ floor = 0
-/\ nx = <<0, 1, 1>>
+/\ nx = <<0, 1, 0>>
 /\ oi = <<1, 1, 1>>
 /\ knd = <<"put", "put", "none", "none">>
-/\ pc = <<"RN", "DU", "DH">>
+/\ pc = <<"RN", "DU", "DN">>
 /\ prot = <<{1, 2, 3}, {1, 2, 3}, {1, 2, 3}>>
 /\ wmax = 0
 /\ adm = <<{1}, {}, {}>>
 /\ sk = <<1, 5, 5>>
 /\ st = <<"live", "live", "live", "free">>
+/\ tk = 0
 /\ cts = <<2, 6, 0, 0>>
 /\ lnk = <<1, 0, 0>>
 /\ val = <<1, 5, 51, -1>>
@@ -632,7 +618,7 @@ State 15: <RN line 1138, col 13 to line 1230, col 52 of module Versions>
 /\ low = <<1000, 1000, 1000>>
 /\ ling = <<{}, {}, {}>>
 
-State 16: <RN line 1138, col 13 to line 1230, col 52 of module Versions>
+State 15: <RN line 1191, col 13 to line 1290, col 63 of module Versions>
 /\ inD = <<TRUE, TRUE, TRUE, FALSE>>
 /\ absD = {[st |-> 1, val |-> 1]}
 /\ inR = <<TRUE, TRUE, FALSE, FALSE>>
@@ -650,21 +636,23 @@ State 16: <RN line 1138, col 13 to line 1230, col 52 of module Versions>
 /\ jb = <<0, 0, 0, 0>>
 /\ sig = <<<<>>, <<>>, <<>>>>
 /\ kp = <<0, 0, 0>>
+/\ everR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
 /\ lo = <<1, 0, 0>>
 /\ errs = {}
 /\ nD = <<0, 1, 0, 0>>
 /\ me = <<0, 0, 3>>
 /\ nR = <<0, 1, 0, 0>>
 /\ floor = 0
-/\ nx = <<0, 1, 1>>
+/\ nx = <<0, 1, 0>>
 /\ oi = <<1, 1, 1>>
 /\ knd = <<"put", "put", "none", "none">>
-/\ pc = <<"RV", "DU", "DH">>
+/\ pc = <<"RV", "DU", "DN">>
 /\ prot = <<{1, 2, 3}, {1, 2, 3}, {1, 2, 3}>>
 /\ wmax = 0
 /\ adm = <<{1}, {}, {}>>
 /\ sk = <<1, 5, 5>>
 /\ st = <<"live", "live", "live", "free">>
+/\ tk = 0
 /\ cts = <<2, 6, 0, 0>>
 /\ lnk = <<1, 0, 0>>
 /\ val = <<1, 5, 51, -1>>
@@ -674,7 +662,7 @@ State 16: <RN line 1138, col 13 to line 1230, col 52 of module Versions>
 /\ low = <<1000, 1000, 1000>>
 /\ ling = <<{}, {}, {}>>
 
-State 17: <RV line 1240, col 13 to line 1254, col 51 of module Versions>
+State 16: <RV line 1313, col 13 to line 1327, col 59 of module Versions>
 /\ inD = <<TRUE, TRUE, TRUE, FALSE>>
 /\ absD = {[st |-> 1, val |-> 1]}
 /\ inR = <<TRUE, TRUE, FALSE, FALSE>>
@@ -692,21 +680,23 @@ State 17: <RV line 1240, col 13 to line 1254, col 51 of module Versions>
 /\ jb = <<0, 0, 0, 0>>
 /\ sig = <<<<>>, <<>>, <<>>>>
 /\ kp = <<0, 0, 0>>
+/\ everR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
 /\ lo = <<1, 0, 0>>
 /\ errs = {}
 /\ nD = <<0, 1, 0, 0>>
 /\ me = <<0, 0, 3>>
 /\ nR = <<0, 1, 0, 0>>
 /\ floor = 0
-/\ nx = <<0, 1, 1>>
+/\ nx = <<0, 1, 0>>
 /\ oi = <<2, 1, 1>>
 /\ knd = <<"put", "put", "none", "none">>
-/\ pc = <<"OP", "DU", "DH">>
+/\ pc = <<"OP", "DU", "DN">>
 /\ prot = <<{1, 2, 3}, {1, 2, 3}, {1, 2, 3}>>
 /\ wmax = 0
 /\ adm = <<{1}, {}, {}>>
 /\ sk = <<1, 5, 5>>
 /\ st = <<"live", "live", "live", "free">>
+/\ tk = 0
 /\ cts = <<2, 6, 0, 0>>
 /\ lnk = <<1, 0, 0>>
 /\ val = <<1, 5, 51, -1>>
@@ -716,7 +706,7 @@ State 17: <RV line 1240, col 13 to line 1254, col 51 of module Versions>
 /\ low = <<1000, 1000, 1000>>
 /\ ling = <<{}, {}, {}>>
 
-State 18: <OP line 840, col 13 to line 908, col 41 of module Versions>
+State 17: <OP line 889, col 13 to line 959, col 52 of module Versions>
 /\ inD = <<TRUE, TRUE, TRUE, TRUE>>
 /\ absD = {[st |-> 1, val |-> 1]}
 /\ inR = <<TRUE, TRUE, FALSE, FALSE>>
@@ -734,21 +724,23 @@ State 18: <OP line 840, col 13 to line 908, col 41 of module Versions>
 /\ jb = <<0, 0, 0, 0>>
 /\ sig = <<<<>>, <<>>, <<>>>>
 /\ kp = <<0, 0, 0>>
+/\ everR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
 /\ lo = <<0, 0, 0>>
 /\ errs = {}
 /\ nD = <<0, 1, 0, 0>>
 /\ me = <<4, 0, 3>>
 /\ nR = <<0, 1, 0, 0>>
 /\ floor = 0
-/\ nx = <<0, 1, 1>>
+/\ nx = <<0, 1, 0>>
 /\ oi = <<2, 1, 1>>
 /\ knd = <<"put", "put", "none", "none">>
-/\ pc = <<"DH", "DU", "DH">>
+/\ pc = <<"DH", "DU", "DN">>
 /\ prot = <<{}, {1, 2, 3}, {1, 2, 3}>>
 /\ wmax = 0
 /\ adm = <<{}, {}, {}>>
 /\ sk = <<4, 5, 5>>
 /\ st = <<"live", "live", "live", "live">>
+/\ tk = 0
 /\ cts = <<2, 6, 0, 0>>
 /\ lnk = <<0, 0, 0>>
 /\ val = <<1, 5, 51, 4>>
@@ -758,7 +750,7 @@ State 18: <OP line 840, col 13 to line 908, col 41 of module Versions>
 /\ low = <<1000, 1000, 1000>>
 /\ ling = <<{}, {}, {}>>
 
-State 19: <DH line 910, col 13 to line 921, col 44 of module Versions>
+State 18: <DH line 961, col 13 to line 972, col 56 of module Versions>
 /\ inD = <<TRUE, TRUE, TRUE, TRUE>>
 /\ absD = {[st |-> 1, val |-> 1]}
 /\ inR = <<TRUE, TRUE, FALSE, FALSE>>
@@ -776,63 +768,23 @@ State 19: <DH line 910, col 13 to line 921, col 44 of module Versions>
 /\ jb = <<0, 0, 0, 0>>
 /\ sig = <<<<>>, <<>>, <<>>>>
 /\ kp = <<0, 0, 0>>
+/\ everR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
 /\ lo = <<0, 0, 0>>
 /\ errs = {}
 /\ nD = <<0, 1, 0, 0>>
 /\ me = <<4, 0, 3>>
 /\ nR = <<0, 1, 0, 0>>
 /\ floor = 0
-/\ nx = <<0, 1, 1>>
-/\ oi = <<2, 1, 1>>
-/\ knd = <<"put", "put", "none", "none">>
-/\ pc = <<"DH", "DU", "DN">>
-/\ prot = <<{}, {1, 2, 3}, {1, 2, 3, 4}>>
-/\ wmax = 0
-/\ adm = <<{}, {}, {}>>
-/\ sk = <<4, 5, 5>>
-/\ st = <<"live", "live", "live", "live">>
-/\ cts = <<2, 6, 0, 0>>
-/\ lnk = <<0, 0, 0>>
-/\ val = <<1, 5, 51, 4>>
-/\ cur = <<0, 2, 2>>
-/\ cut = <<0, 0, 0>>
-/\ sts = <<1, 5, 5, 4>>
-/\ low = <<1000, 1000, 1000>>
-/\ ling = <<{}, {}, {}>>
-
-State 20: <DH line 910, col 13 to line 921, col 44 of module Versions>
-/\ inD = <<TRUE, TRUE, TRUE, TRUE>>
-/\ absD = {[st |-> 1, val |-> 1]}
-/\ inR = <<TRUE, TRUE, FALSE, FALSE>>
-/\ absR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
-/\ fin = <<0, 1, 0>>
-/\ fD = <<FALSE, TRUE, FALSE, FALSE>>
-/\ fR = <<FALSE, FALSE, FALSE, FALSE>>
-/\ fl = <<-1, -1, -1>>
-/\ hD = 2
-/\ hR = 2
-/\ ask = <<[q |-> "putd", at |-> 4], [q |-> "none", at |-> 0], [q |-> "putd", at |-> 5]>>
-/\ jmp = <<0, 1, 0, 0>>
-/\ pas = <<0, 0, 0>>
-/\ ja = <<0, 1, 0, 0>>
-/\ jb = <<0, 0, 0, 0>>
-/\ sig = <<<<>>, <<>>, <<>>>>
-/\ kp = <<0, 0, 0>>
-/\ lo = <<0, 0, 0>>
-/\ errs = {}
-/\ nD = <<0, 1, 0, 0>>
-/\ me = <<4, 0, 3>>
-/\ nR = <<0, 1, 0, 0>>
-/\ floor = 0
-/\ nx = <<0, 1, 1>>
+/\ nx = <<0, 1, 0>>
 /\ oi = <<2, 1, 1>>
 /\ knd = <<"put", "put", "none", "none">>
 /\ pc = <<"DN", "DU", "DN">>
-/\ prot = <<{1, 2, 3, 4}, {1, 2, 3}, {1, 2, 3, 4}>>
+/\ prot = <<{1, 2, 3, 4}, {1, 2, 3}, {1, 2, 3}>>
 /\ wmax = 0
 /\ adm = <<{}, {}, {}>>
 /\ sk = <<4, 5, 5>>
 /\ st = <<"live", "live", "live", "live">>
+/\ tk = 0
 /\ cts = <<2, 6, 0, 0>>
 /\ lnk = <<0, 0, 0>>
 /\ val = <<1, 5, 51, 4>>
@@ -842,7 +794,7 @@ State 20: <DH line 910, col 13 to line 921, col 44 of module Versions>
 /\ low = <<1000, 1000, 1000>>
 /\ ling = <<{}, {}, {}>>
 
-State 21: <DN line 923, col 13 to line 976, col 34 of module Versions>
+State 19: <DN line 974, col 13 to line 1027, col 48 of module Versions>
 /\ inD = <<TRUE, TRUE, TRUE, TRUE>>
 /\ absD = {[st |-> 1, val |-> 1]}
 /\ inR = <<TRUE, TRUE, FALSE, FALSE>>
@@ -860,6 +812,51 @@ State 21: <DN line 923, col 13 to line 976, col 34 of module Versions>
 /\ jb = <<0, 0, 0, 0>>
 /\ sig = <<<<>>, <<>>, <<>>>>
 /\ kp = <<0, 0, 0>>
+/\ everR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
+/\ lo = <<0, 0, 0>>
+/\ errs = {}
+/\ nD = <<0, 1, 0, 0>>
+/\ me = <<4, 0, 3>>
+/\ nR = <<0, 1, 0, 0>>
+/\ floor = 0
+/\ nx = <<1, 1, 0>>
+/\ oi = <<2, 1, 1>>
+/\ knd = <<"put", "put", "none", "none">>
+/\ pc = <<"DH", "DU", "DN">>
+/\ prot = <<{1, 2, 3, 4}, {1, 2, 3}, {1, 2, 3}>>
+/\ wmax = 0
+/\ adm = <<{}, {}, {}>>
+/\ sk = <<4, 5, 5>>
+/\ st = <<"live", "live", "live", "live">>
+/\ tk = 0
+/\ cts = <<2, 6, 0, 0>>
+/\ lnk = <<0, 0, 0>>
+/\ val = <<1, 5, 51, 4>>
+/\ cur = <<2, 2, 2>>
+/\ cut = <<0, 0, 0>>
+/\ sts = <<1, 5, 5, 4>>
+/\ low = <<1000, 1000, 1000>>
+/\ ling = <<{}, {}, {}>>
+
+State 20: <DN line 974, col 13 to line 1027, col 48 of module Versions>
+/\ inD = <<TRUE, TRUE, TRUE, TRUE>>
+/\ absD = {[st |-> 1, val |-> 1]}
+/\ inR = <<TRUE, TRUE, FALSE, FALSE>>
+/\ absR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
+/\ fin = <<0, 1, 0>>
+/\ fD = <<FALSE, TRUE, FALSE, FALSE>>
+/\ fR = <<FALSE, FALSE, FALSE, FALSE>>
+/\ fl = <<-1, -1, -1>>
+/\ hD = 2
+/\ hR = 2
+/\ ask = <<[q |-> "putd", at |-> 4], [q |-> "none", at |-> 0], [q |-> "putd", at |-> 5]>>
+/\ jmp = <<0, 1, 0, 0>>
+/\ pas = <<0, 0, 0>>
+/\ ja = <<0, 1, 0, 0>>
+/\ jb = <<0, 0, 0, 0>>
+/\ sig = <<<<>>, <<>>, <<>>>>
+/\ kp = <<0, 0, 0>>
+/\ everR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
 /\ lo = <<0, 0, 0>>
 /\ errs = {}
 /\ nD = <<0, 1, 0, 0>>
@@ -869,12 +866,13 @@ State 21: <DN line 923, col 13 to line 976, col 34 of module Versions>
 /\ nx = <<1, 1, 1>>
 /\ oi = <<2, 1, 1>>
 /\ knd = <<"put", "put", "none", "none">>
-/\ pc = <<"DH", "DU", "DN">>
+/\ pc = <<"DH", "DU", "DH">>
 /\ prot = <<{1, 2, 3, 4}, {1, 2, 3}, {1, 2, 3, 4}>>
 /\ wmax = 0
 /\ adm = <<{}, {}, {}>>
 /\ sk = <<4, 5, 5>>
 /\ st = <<"live", "live", "live", "live">>
+/\ tk = 0
 /\ cts = <<2, 6, 0, 0>>
 /\ lnk = <<0, 0, 0>>
 /\ val = <<1, 5, 51, 4>>
@@ -884,7 +882,7 @@ State 21: <DN line 923, col 13 to line 976, col 34 of module Versions>
 /\ low = <<1000, 1000, 1000>>
 /\ ling = <<{}, {}, {}>>
 
-State 22: <DH line 910, col 13 to line 921, col 44 of module Versions>
+State 21: <DH line 961, col 13 to line 972, col 56 of module Versions>
 /\ inD = <<TRUE, TRUE, TRUE, TRUE>>
 /\ absD = {[st |-> 1, val |-> 1]}
 /\ inR = <<TRUE, TRUE, FALSE, FALSE>>
@@ -902,6 +900,7 @@ State 22: <DH line 910, col 13 to line 921, col 44 of module Versions>
 /\ jb = <<0, 0, 0, 0>>
 /\ sig = <<<<>>, <<>>, <<>>>>
 /\ kp = <<0, 0, 0>>
+/\ everR = {[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 5, ts |-> 6, kind |-> "put"]}
 /\ lo = <<0, 0, 0>>
 /\ errs = {}
 /\ nD = <<0, 1, 0, 0>>
@@ -911,12 +910,13 @@ State 22: <DH line 910, col 13 to line 921, col 44 of module Versions>
 /\ nx = <<1, 1, 1>>
 /\ oi = <<2, 1, 1>>
 /\ knd = <<"put", "put", "none", "none">>
-/\ pc = <<"DN", "DU", "DN">>
+/\ pc = <<"DN", "DU", "DH">>
 /\ prot = <<{1, 2, 3, 4}, {1, 2, 3}, {1, 2, 3, 4}>>
 /\ wmax = 0
 /\ adm = <<{}, {}, {}>>
 /\ sk = <<4, 5, 5>>
 /\ st = <<"live", "live", "live", "live">>
+/\ tk = 0
 /\ cts = <<2, 6, 0, 0>>
 /\ lnk = <<0, 0, 0>>
 /\ val = <<1, 5, 51, 4>>
@@ -926,7 +926,7 @@ State 22: <DH line 910, col 13 to line 921, col 44 of module Versions>
 /\ low = <<1000, 1000, 1000>>
 /\ ling = <<{}, {}, {}>>
 
-Back to state 21: <DN line 923, col 13 to line 976, col 34 of module Versions>
+Back to state 20: <DN line 974, col 13 to line 1027, col 48 of module Versions>
 
-Finished checking temporal properties in 00s at 2026-12-31 00:06:23
-39390 states generated, 16397 distinct states found, 2871 states left on queue.
+Finished checking temporal properties in 00s at 2026-12-31 01:43:30
+45129 states generated, 18611 distinct states found, 3073 states left on queue.

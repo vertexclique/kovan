@@ -355,6 +355,15 @@ impl Txn {
     /// read's timestamp, does not hold the read up: that holder commits above it.
     /// A holder that is asking for its `commit_ts` at that moment is given one by
     /// the read, above the read's timestamp, and commits with it.
+    ///
+    /// A collection at a watermark above this transaction's timestamp
+    /// ([`ActiveTxnRegistry::min_active_ts_bounded`], or a watermark of the
+    /// program's own) can take the versions of its snapshot. A read that then
+    /// finds none of the key answers [`MvccError::StorageError`], which says
+    /// that its versions were collected, and never `None` for a key that had a
+    /// value there: begin the transaction again. A collection at
+    /// [`KovanMVCC::gc_watermark`] waits for every open transaction, and no
+    /// read meets that error under it.
     pub fn read(&self, key: impl AsRef<[u8]>) -> Result<Option<Vec<u8>>, MvccError> {
         let key = key.as_ref();
         // The write buffer first (read-your-own-writes). A transaction that buffered no

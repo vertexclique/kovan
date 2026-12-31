@@ -409,6 +409,21 @@ Every crate goes to 0.2.7.
   needs no thread ID (above). Present in 0.2.6; found by the same check (D-11). Tests:
   `kovan-mvcc/tests/no_id.rs` and the unit tests of `percolator/registry.rs`; model:
   `proofs/tla/mvcc/Ended.tla`.
+- kovan-mvcc: a transaction that a collection did not wait for (one
+  `min_active_ts_bounded` left out, or one below a watermark of the program's own) read
+  `Ok(None)` for a key that had a value in its snapshot, once the collection had taken that
+  version. Such a read now answers `MvccError::StorageError`, "the versions of key ... were
+  collected; begin the transaction again". A key's chain keeps the greatest `commit_ts` a
+  collection kept with records under it (its floor, raised before the cut), and a read that
+  finds no commit looks at it after its walk. A read that finds its version, and every read
+  under a collection at `gc_watermark()`, answers as before. The storage's reads walk the
+  key's chain after the map's lookup, not inside it: a transaction's read runs 13
+  instructions fewer and `read_committed` 8 fewer (`tools/perf-ab/README.md`).
+  New: `Storage::gc_floor`, a provided method (`None` for a storage that does not say), which
+  the provided `read_committed` asks too. Present in 0.2.6; found by the same check (D-8).
+  Tests: `kovan-mvcc/tests/collected_snapshot.rs`, `tests/version_store.rs`,
+  `tests/shuttle_read_at.rs`; model: `NoSilentMiss` and `NoFalseAlarm` of `Versions.tla`,
+  the watermark `"any"` of `Mvcc.tla`.
 - kovan-mvcc: the Rollback record a refused Serializable commit left under each key it wrote
   was never collected while it was above the key's latest commit, and every read of the key
   walked those records. A refused commit writes no record now and leaves nothing behind.

@@ -364,6 +364,10 @@ enum Call {
 struct Sorted {
     writes: BTreeMap<u64, (u64, WriteKind)>,
     data: BTreeMap<u64, u8>,
+    /// The `commit_ts` that hold an older record behind the one a read finds.
+    hidden: BTreeSet<u64>,
+    /// The greatest `commit_ts` a collection kept with a record behind it.
+    floor: u64,
 }
 
 impl Sorted {
@@ -380,13 +384,17 @@ impl Sorted {
             .map(|(commit_ts, (start_ts, kind))| (*commit_ts, *start_ts, *kind))
     }
 
-    /// The value, none, or `Err` for a commit whose data is gone.
+    /// The value, none, or `Err`: for a commit whose data is gone, and for no commit at `ts`
+    /// under a collection's floor.
     fn read(&self, ts: u64) -> Result<Option<u8>, ()> {
         match self.commit(ts) {
             Some((_, start_ts, WriteKind::Put)) => {
                 self.data.get(&start_ts).copied().map(Some).ok_or(())
             }
-            _ => Ok(None),
+            Some(_) => Ok(None),
+            // A collection took a record of the key: the commit of `ts` may be gone.
+            None if self.floor != 0 => Err(()),
+            None => Ok(None),
         }
     }
 }
@@ -422,15 +430,26 @@ fn a_storage_answers_what_two_sorted_maps_would(
                     kind: kind.of(),
                 };
                 store.put_write(&key_bytes(key), commit_ts, info);
-                sorted[key].writes.insert(commit_ts, (start_ts, kind.of()));
+                // It goes in front of a record at the same `commit_ts`, which stays behind.
+                let record = (start_ts, kind.of());
+                if sorted[key].writes.insert(commit_ts, record).is_some() {
+                    sorted[key].hidden.insert(commit_ts);
+                }
                 key
             }
             Call::CollectWrites(Key(key), Ts(watermark)) => {
                 // The records under the latest commit at or below the watermark go.
-                let removed = match sorted[key].commit(watermark) {
+                // The floor rises to the kept commit where it has a record behind it.
+                let this = &mut sorted[key];
+                let removed = match this.commit(watermark) {
                     Some((keep, _, _)) => {
-                        let kept = sorted[key].writes.split_off(&keep);
-                        std::mem::replace(&mut sorted[key].writes, kept).len()
+                        let kept = this.writes.split_off(&keep);
+                        let removed = std::mem::replace(&mut this.writes, kept).len();
+                        if removed != 0 || this.hidden.contains(&keep) {
+                            this.floor = this.floor.max(keep);
+                        }
+                        this.hidden = this.hidden.split_off(&(keep + 1));
+                        removed
                     }
                     None => 0,
                 };
@@ -477,6 +496,11 @@ fn a_storage_answers_what_two_sorted_maps_would(
             }
         };
         let (bytes, expected) = (key_bytes(key), &sorted[key]);
+        assert_eq!(
+            store.gc_floor(&bytes),
+            Some(expected.floor),
+            "call {at}: the floor of key {key}"
+        );
         for ts in 0..=10 {
             assert_eq!(
                 named(store.get_latest_write(&bytes, ts)),

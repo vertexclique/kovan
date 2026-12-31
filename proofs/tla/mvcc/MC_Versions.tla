@@ -39,6 +39,12 @@ DataKept == "gone" \notin errs
 AheadOfCuts == "behind" \notin errs
 \* A collection keeps a commit at or below its watermark.
 CutAtCommit == "cut" \notin errs
+\* A read that answers "no value" for want of a commit had a moment, since it began, at which the
+\* records held no commit at or below its timestamp, the collected ones counted.
+NoSilentMiss == "silent" \notin errs
+\* A read answers that its versions were collected only after a collection kept a commit with
+\* records behind it to take.
+NoFalseAlarm == "alarm" \notin errs
 \* When every thread is done, each node is in the lists its state says, a deleted one in none, and a
 \* node in neither was retired.
 NoLeak ==
@@ -83,6 +89,9 @@ NoCutUnderCutW == \A p \in Threads : ~(pc[p] = "KC" /\ ~OnR(kp[p]))
 NoAsideW == \A p \in Threads : ~(pc[p] = "RV" /\ val[cur[p]] # NONE /\ fD[cur[p]])
 \* A new head's jump goes past its predecessor's.
 NoLongJumpW == \A n \in Nodes : ja[n] < 3
+\* A read finds no commit at or below its timestamp under a floor above 0, and answers that its
+\* versions were collected. No read the contract covers does: there it is an invariant.
+NoToldW == \A p \in Threads : ~(pc[p] = "RC" /\ floor # 0)
 
 \* ---------------------------------------------------------------- seeds and programs
 \* A committed Put, a Delete and a Rollback record, and a prewrite's data without its record.
@@ -200,6 +209,19 @@ P_replaced == << <<PutV(5, 51)>>, <<GetD(5), Rd(6)>> >>
 P_deleted == << <<DelD(5)>>, <<GetD(5), Rd(6)>> >>
 \* A Rollback put over a commit, and a read of the latest commit.
 P_rolled == << <<RbW(6, 6)>>, <<LC(7)>> >>
+\* A collection of all but the newest of four beside reads it did not wait for: of a commit it takes,
+\* below every commit, and of the commit it keeps.
+P_left_out == << <<GcW(9)>>, <<Rd(3), Rd(1)>>, <<Rd(8)>> >>
+\* The same beside a Delete committed under the watermark.
+P_left_out_put == << <<GcW(7)>>, <<DelW(3, 2)>>, <<Rd(3)>>, <<Rd(1)>> >>
+\* A key first committed above a reader: the collection keeps that commit and has nothing to take.
+S_late == <<V(6, 5)>>
+P_first == << <<GcW(7)>>, <<Rd(3)>>, <<PutD(7), PutW(8, 7)>> >>
+\* A Rollback record put over the commit a collection kept, which it hides, and reads at and above
+\* it: they look under that record, where the floor is.
+P_rolled_kept == << <<GcW(7), RbW(6, 6)>>, <<Rd(7)>>, <<Rd(5)>> >>
+\* Collections and the readers they wait for.
+P_waited == << <<GcW(5), GcW(7)>>, <<Rd(5), Rd(1)>>, <<Rd(3), Rd(7)>> >>
 \* Two neighbours deleted, and a version put between them.
 P_neighbours == << <<DelD(5)>>, <<DelD(3)>>, <<PutD(4)>> >>
 =============================================================================

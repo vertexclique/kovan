@@ -230,6 +230,12 @@ impl ActiveTxnRegistry {
 
     /// Returns the minimum start_ts, ignoring transactions older than max_age.
     /// This prevents long-running OLAP queries from blocking GC (anti-vicious-cycle).
+    ///
+    /// A collection at the answer does not wait for the transactions it left out, and can
+    /// take the versions of their snapshots. Such a transaction is told: its read of a key
+    /// whose versions went answers an error ([`Txn::read`]), and it has to begin again.
+    ///
+    /// [`Txn::read`]: super::Txn::read
     pub fn min_active_ts_bounded(&self, current_ts: u64, max_age: u64) -> Option<u64> {
         let cutoff = current_ts.saturating_sub(max_age);
         self.least(|ts| ts >= cutoff)

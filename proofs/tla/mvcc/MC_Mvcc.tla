@@ -22,6 +22,9 @@ SnapshotRead == "stale" \notin errs
 NoDirtyRead == "dirty" \notin errs
 \* The version a read finds still has its data.
 VersionData == "lost" \notin errs
+\* No read is answered that its versions were collected under a watermark that waits for it
+\* ("registry" and "sound"; under "any" a read below a watermark is, in place of a wrong None).
+SoundReadsAnswered == "told" \notin errs
 \* A read that gives up after backing off answers no value: Err(LockConflict), never a None the
 \* snapshot may contradict.
 GiveUpSound == "giveup" \notin errs
@@ -110,8 +113,8 @@ Unwind(t) ==
     /\ pc' = [pc EXCEPT ![t] = "PX"]
     /\ unwound' = unwound \cup {t}
     /\ UNCHANGED <<clock, hiTs, lock, wr, data, startTs, commitTs, readTs, cdone, issued, regTs,
-                   active, gThru, gEver, inflight, epoch, hThru, hEver, stamp, taken, failed, errs, i, todo,
-                   acq, left, rc, ck, ld, ho, now, att, scans, cons, bef, mn, h, rd, wm, gk, gr, bnd>>
+                   active, gThru, gEver, inflight, epoch, hThru, hEver, stamp, taken, failed, flo, errs, i,
+                   todo, acq, left, rc, ck, ld, ho, now, att, scans, cons, bef, mn, h, rd, wm, gk, gr, bnd>>
 PanicSpec == Init /\ [][Next \/ \E t \in Txns : Unwind(t)]_vars
 
 \* A read that has to wait for a lock whose holder's word it looked at gives up: the backoff's bound,
@@ -143,6 +146,10 @@ NoReadPassW ==
 NoReadAboveW ==
     \A t \in Txns : ~(pc[t] = "RH" /\ Registered(ho[t]) /\ commitTs[ho[t]] > readTs[t]
                       /\ stamp[ho[t]] = commitTs[ho[t]])
+\* A read finds no commit under a floor above 0: records of the key were collected.
+NoToldW ==
+    \A t \in Txns : ~(pc[t] = "RW" /\ LatestCommit(wr[OpK(t, i[t])], readTs[t]) = NoRec
+                      /\ flo[OpK(t, i[t])] # 0)
 \* A read meets an older version than the key's latest commit.
 NoOldVersionW ==
     \A t \in Txns : ~(pc[t] = "RW" /\ LatestCommit(wr[OpK(t, i[t])], readTs[t])

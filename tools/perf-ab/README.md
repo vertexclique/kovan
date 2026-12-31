@@ -31,7 +31,9 @@ A map's workload is 100,000 inserts, 1,000,000 gets and 100,000 removes; `-fill`
 inserts alone, `-small` a map of 1,000 keys made, filled and dropped 1,000 times, and
 `-small-get` 1,000,000 gets on one such map. `mvcc` is 10,000 transactions that each write
 one key and commit; `mvcc-read` is those and then 1,000,000 reads of the key's newest version
-by one transaction, so its count less that of `mvcc` is the reads'. `mvcc-serializable` is
+by one transaction, so its count less that of `mvcc` is the reads'. `mvcc-committed` is
+1,000,000 calls of the storage's own `read_committed` on a key with one version.
+`mvcc-serializable` is
 10,000 Serializable transactions that each read one key and write another, so every commit
 validates a key: its count less that of `mvcc` is the read's and the validation's.
 `mvcc-fill` puts 1,000 committed versions under each of 100 keys by the storage's own calls,
@@ -803,6 +805,43 @@ registry's flag. With it a commit ran one instruction more (9,975 more in the 10
 transactions of `mvcc`; the file of that count was not kept): the word's address was loaded
 before the removal so that the unwind had it. The value holds the transaction now, which
 the end has in a register already.
+
+### The read of `kovan-mvcc` under a collection's floor
+
+A fix in pull request #54 (D-8 of `autospec/kovan-mvcc`): a read that finds no commit at or
+below its timestamp loads the key's floor, and answers an error where a collection took
+records of the key. A read that finds its version loads nothing more. With one more exit in
+the function the compiler built the answer of every read aside and copied it out, 8
+instructions more a read. The storage's two reads now take the key's chain out of the map's
+lookup and walk it after the lookup, and the walk has one exit for its two errors. The tree
+before against the tree with the fix, the two in turn, the fewest of five runs
+(`results/mvcc-floor-count.csv`):
+
+| workload | instructions before | after | difference |
+|---|---:|---:|---:|
+| `none` | 627,459 | 627,473 | +14 |
+| `mvcc` | 158,074,571 | 158,074,597 | +26 |
+| `mvcc-read` | 693,076,077 | 680,076,098 | -12,999,979 |
+| `mvcc-committed` | 390,638,016 | 382,638,027 | -7,999,989 |
+| `mvcc-serializable` | 236,608,951 | 236,478,974 | -129,977 |
+| `mvcc-keys` | 356,772,740 | 356,772,753 | +13 |
+| `mvcc-fill` | 108,701,462 | 108,701,479 | +17 |
+| `mvcc-collect` | 162,405,236 | 162,405,242 | +6 |
+
+A run is 10,000 transactions or a million reads. A transaction's read runs 13 instructions
+fewer (522 where it ran 535, `mvcc-read` less `mvcc`), the storage's `read_committed` 8
+fewer, and a Serializable transaction, which reads one key, 13 fewer. `mvcc-committed` is
+new with this change; the tree before was counted with the tool of the tree after. The other
+rows differ by less than one instruction in three hundred transactions. The cycles in the
+file were counted while the machine ran other work, and are not compared.
+
+Forms that were counted and not kept (the files of those counts were not kept either): the
+new exit alone, or in a function of its own that the read calls, 8 more a read; one function
+for the lookup and the walk of both reads, 16 more a read and 19 more a committed read; the
+committed read's answer written by the lookup's closure into the value it returns, 16 more a
+call; a guard taken before the committed read's lookup, the count of the tree before, and a
+guard for a key without a chain too; an exit for each of the walk's two errors, 2 more a
+read than now.
 
 ### The disruptor's waits and its claim without a consumer
 

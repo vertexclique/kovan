@@ -65,6 +65,8 @@ INF == 1000
 Nodes == 1 .. NN
 NSeed == Len(Seed)
 NoRec == [ts |-> 0, st |-> 0, kind |-> "none"]
+\* Beside the answers a read may give: the records no collection cut hold no commit it could answer.
+Gap == [ts |-> -1, st |-> 0, kind |-> "gap"]
 NoAsk == [q |-> "none", at |-> 0]
 Max2(a, b) == IF a > b THEN a ELSE b
 Range(s) == {s[i] : i \in DOMAIN s}
@@ -167,6 +169,15 @@ MutRbJump == Mutation = "rollback_jumped_over"
 MutWaitFrozen == Mutation = "frozen_waited_for"
 \* unlink_not_finished: delete_data leaves a node whose unlink failed on the list (NoLeak).
 MutNoFinish == Mutation = "unlink_not_finished"
+\* none_without_floor: a read that finds no commit at or below its timestamp answers "no value"
+\* whatever the floor (NoSilentMiss).
+MutNoneAnyFloor == Mutation = "none_without_floor"
+\* floor_from_walk: that read asks the floor its walk loaded after the head, where it loaded one, and
+\* not the floor after the look (NoSilentMiss).
+MutFloorOfWalk == Mutation = "floor_from_walk"
+\* floor_without_cut: a collection raises the floor before it looked whether there is anything behind
+\* the record it keeps (NoFalseAlarm).
+MutFloorNoCut == Mutation = "floor_without_cut"
 
 (* --algorithm Versions
 variables
@@ -210,6 +221,11 @@ variables
     ling = [p \in Threads |-> {}],
     low = [p \in Threads |-> INF],
     wmax = 0,
+    \* the records as they would be had no collection cut any; the greatest commit_ts a collection
+    \* kept with records behind it to take
+    everR = {[ts |-> Seed[n].ts, st |-> Seed[n].st, kind |-> Seed[n].kind] :
+                 n \in {n \in 1 .. NSeed : Seed[n].ts # 0}},
+    tk = 0,
     \* the checks that failed
     errs = {};
 
@@ -237,6 +253,11 @@ define
                                       THEN adm[p] \cup {r} ELSE adm[p]]
     HeardVal(s, v) == [p \in Threads |-> IF ask[p].q = "d" /\ ask[p].at = s
                                          THEN adm[p] \cup {v} ELSE adm[p]]
+    \* Whether the records E, which no collection cut, hold a commit at or below timestamp b.
+    NoCommit(E, b) == Latest(E, b, TRUE) = NoRec
+    \* The answers A, and the gap for each call that asks a commit E does not hold.
+    Gaps(A, E) == [p \in Threads |-> IF ask[p].q = "c" /\ NoCommit(E, ask[p].at)
+                                     THEN A[p] \cup {Gap} ELSE A[p]]
     Lost(p, ts) == IF cut[p] > ts THEN {} ELSE {"lost"}
     Lingering(s) == {d.val : d \in {d \in UNION {ling[p] : p \in Threads} : d.st = s}}
     \* Whether a walk to bound b that loaded the floor f jumps at node n.
@@ -300,6 +321,8 @@ OP: \* the last call's guard is dropped, and the next call begins: pin(); put_da
                 || adm[self] := IF ~out /\ AskOf(o).q \in Reading
                                 THEN {Answer(AskOf(o), absR, absD)}
                                          \cup (IF o.op = "getd" THEN Lingering(o.st) ELSE {})
+                                         \cup (IF AskOf(o).q = "c" /\ NoCommit(everR, o.ts)
+                                               THEN {Gap} ELSE {})
                                 ELSE {}
                 || low[self] := IF ~out /\ o.op \in {"read", "lw", "lc"} THEN o.ts ELSE INF
                 || wmax := IF ~out /\ o.op \in {"gcw", "gcd"} THEN Max2(wmax, o.ts) ELSE wmax;
@@ -520,6 +543,9 @@ RN: \* the first record at or below the bound (past the Rollback records, where 
                 \* behind the same Rollback record at the same version (or none)
                 sig := Ending(pas, cur);
                 goto RH;
+            elsif o.op = "read" /\ cur = 0 then
+                \* no commit at or below the timestamp: value_at asks the floor before it answers
+                goto RC;
             else
                 errs := errs \cup (IF (IF cur = 0 THEN NoRec ELSE RecOf(cur)) \in adm[self]
                                    THEN {} ELSE {"wrong"});
@@ -554,6 +580,17 @@ RN: \* the first record at or below the bound (past the Rollback records, where 
 RF: \* floor.load(), once in a walk, after its head
     fl := floor;
     goto RN;
+RC: \* value_at, for a read that found no commit: floor.load(), after the walk. A floor above 0: a
+    \* collection took records of the key, the commit of the read's timestamp may be among them,
+    \* and the read answers that its versions were collected. Else the key held no commit there.
+    with f = IF MutFloorOfWalk /\ fl # NONE THEN fl ELSE floor do
+        errs := errs \cup Bad(prot[self], pas)
+            \cup (IF f # 0 /\ ~MutNoneAnyFloor
+                  THEN (IF tk # 0 THEN {} ELSE {"alarm"})
+                  ELSE (IF Gap \in adm[self] THEN {} ELSE {"silent"}));
+    end with;
+    oi[self] := oi[self] + 1;
+    goto OP;
 RV: \* read_committed: the record's version, and its data link: not frozen, its value is the key's at
     \* that start_ts; else (deleted, replaced or collected, or a record without its data) get_data
     if val[cur] # NONE /\ (~fD[cur] \/ MutValue) then
@@ -604,7 +641,8 @@ WP: \* records.compare_exchange(cur, the new version)
             errs := errs \cup UNION {Bad(prot[self], n) : n \in JumpReads(cur, fl)};
             hR := me || nR[me] := cur || fR[me] := FALSE
                 || jmp[me] := J.j || ja[me] := J.a || jb[me] := J.b;
-            absR := PutRec(absR, r) || adm := Heard(PutRec(absR, r), absD);
+            absR := PutRec(absR, r) || everR := PutRec(everR, r)
+                || adm := Gaps(Heard(PutRec(absR, r), absD), PutRec(everR, r));
             oi[self] := oi[self] + 1;
             goto OP;
         else
@@ -617,10 +655,11 @@ WI: \* a record older than the newest: the link that leads to cur, compare-excha
         if nR[lnk] = cur /\ (~fR[lnk] \/ MutIgnoreFlag) then
             nR[me] := cur || nR[lnk] := me || fR[me] := FALSE;
             if OnR(lnk) then
-                absR := PutRec(absR, r) || adm := Heard(PutRec(absR, r), absD);
+                absR := PutRec(absR, r) || everR := PutRec(everR, r)
+                    || adm := Gaps(Heard(PutRec(absR, r), absD), PutRec(everR, r));
                 errs := errs \cup Bad(prot[self], lnk);
             else
-                adm := HeardRec(r);
+                everR := PutRec(everR, r) || adm := Gaps(HeardRec(r), PutRec(everR, r));
                 errs := errs \cup Bad(prot[self], lnk) \cup Lost(self, r.ts);
             end if;
             oi[self] := oi[self] + 1;
@@ -638,10 +677,11 @@ KL: \* the kept record's link: frozen, a collection that kept a newer record has
         \cup (IF cts[kp] > Prog[self][oi[self]].ts /\ ~MutCutPast THEN {"cut"} ELSE {});
     prot[self] := prot[self] \cup Live;
     if fR[kp] \/ nR[kp] = 0 then
+        if MutFloorNoCut then floor := Max2(floor, cts[kp]); end if;
         oi[self] := oi[self] + 1;
         goto OP;
     else
-        cur := nR[kp];
+        cur := nR[kp] || tk := Max2(tk, cts[kp]);
         if MutFloorLate then goto KC; end if;
     end if;
 KF: \* floor.fetch_max(the kept record's commit_ts)
@@ -728,7 +768,7 @@ end algorithm; *)
 \* BEGIN TRANSLATION
 VARIABLES st, cts, knd, sts, val, inR, inD, nR, fR, nD, fD, jmp, ja, jb, hR, 
           hD, floor, prot, oi, absR, absD, ask, adm, cut, ling, low, wmax, 
-          errs, pc
+          everR, tk, errs, pc
 
 (* define statement *)
 Live == {n \in Nodes : st[n] = "live"}
@@ -754,6 +794,11 @@ HeardRec(r) == [p \in Threads |-> IF ask[p].q \in {"w", "c"} /\ r.ts <= ask[p].a
                                   THEN adm[p] \cup {r} ELSE adm[p]]
 HeardVal(s, v) == [p \in Threads |-> IF ask[p].q = "d" /\ ask[p].at = s
                                      THEN adm[p] \cup {v} ELSE adm[p]]
+
+NoCommit(E, b) == Latest(E, b, TRUE) = NoRec
+
+Gaps(A, E) == [p \in Threads |-> IF ask[p].q = "c" /\ NoCommit(E, ask[p].at)
+                                 THEN A[p] \cup {Gap} ELSE A[p]]
 Lost(p, ts) == IF cut[p] > ts THEN {} ELSE {"lost"}
 Lingering(s) == {d.val : d \in {d \in UNION {ling[p] : p \in Threads} : d.st = s}}
 
@@ -789,7 +834,8 @@ VARIABLES me, cur, lnk, nx, kp, fl, lo, sk, fin, pas, sig
 
 vars == << st, cts, knd, sts, val, inR, inD, nR, fR, nD, fD, jmp, ja, jb, hR, 
            hD, floor, prot, oi, absR, absD, ask, adm, cut, ling, low, wmax, 
-           errs, pc, me, cur, lnk, nx, kp, fl, lo, sk, fin, pas, sig >>
+           everR, tk, errs, pc, me, cur, lnk, nx, kp, fl, lo, sk, fin, pas, 
+           sig >>
 
 ProcSet == (Threads)
 
@@ -822,6 +868,9 @@ Init == (* Global variables *)
         /\ ling = [p \in Threads |-> {}]
         /\ low = [p \in Threads |-> INF]
         /\ wmax = 0
+        /\ everR = {[ts |-> Seed[n].ts, st |-> Seed[n].st, kind |-> Seed[n].kind] :
+                        n \in {n \in 1 .. NSeed : Seed[n].ts # 0}}
+        /\ tk = 0
         /\ errs = {}
         (* Process T *)
         /\ me = [self \in Threads |-> 0]
@@ -877,6 +926,8 @@ OP(self) == /\ pc[self] = "OP"
                                 /\ /\ adm' = [adm EXCEPT ![self] = IF ~out /\ AskOf(o).q \in Reading
                                                                    THEN {Answer(AskOf(o), absR, absD)}
                                                                             \cup (IF o.op = "getd" THEN Lingering(o.st) ELSE {})
+                                                                            \cup (IF AskOf(o).q = "c" /\ NoCommit(everR, o.ts)
+                                                                                  THEN {Gap} ELSE {})
                                                                    ELSE {}]
                                    /\ ask' = [ask EXCEPT ![self] = IF out THEN NoAsk ELSE AskOf(o)]
                                    /\ cut' = [cut EXCEPT ![self] = 0]
@@ -905,7 +956,7 @@ OP(self) == /\ pc[self] = "OP"
                                                             ELSE /\ pc' = [pc EXCEPT ![self] = "RH"]
                                            /\ oi' = oi
             /\ UNCHANGED << nR, fR, nD, fD, jmp, ja, jb, hR, hD, floor, absR, 
-                            absD, errs >>
+                            absD, everR, tk, errs >>
 
 DH(self) == /\ pc[self] = "DH"
             /\ /\ cur' = [cur EXCEPT ![self] = hD]
@@ -917,8 +968,8 @@ DH(self) == /\ pc[self] = "DH"
                   ELSE /\ pc' = [pc EXCEPT ![self] = "DN"]
             /\ UNCHANGED << st, cts, knd, sts, val, inR, inD, nR, fR, nD, fD, 
                             jmp, ja, jb, hR, hD, floor, oi, absR, absD, ask, 
-                            adm, cut, ling, low, wmax, me, nx, kp, fl, lo, sk, 
-                            fin, pas, sig >>
+                            adm, cut, ling, low, wmax, everR, tk, me, nx, kp, 
+                            fl, lo, sk, fin, pas, sig >>
 
 DN(self) == /\ pc[self] = "DN"
             /\ LET o == Prog[self][oi[self]] IN
@@ -972,8 +1023,8 @@ DN(self) == /\ pc[self] = "DN"
                                              /\ UNCHANGED << cur, lnk >>
             /\ UNCHANGED << st, cts, knd, sts, val, inR, inD, nR, fR, nD, fD, 
                             jmp, ja, jb, hR, hD, floor, absR, absD, ask, adm, 
-                            cut, ling, low, wmax, me, kp, fl, lo, sk, fin, pas, 
-                            sig >>
+                            cut, ling, low, wmax, everR, tk, me, kp, fl, lo, 
+                            sk, fin, pas, sig >>
 
 DU(self) == /\ pc[self] = "DU"
             /\ LET ok == IF lnk[self] = 0 THEN hD = cur[self] ELSE nD[lnk[self]] = cur[self] /\ (~fD[lnk[self]] \/ MutIgnoreFlag) IN
@@ -1000,8 +1051,8 @@ DU(self) == /\ pc[self] = "DU"
                             /\ UNCHANGED << nD, hD >>
             /\ UNCHANGED << st, cts, knd, sts, val, inR, inD, nR, fR, fD, jmp, 
                             ja, jb, hR, floor, prot, absR, absD, ask, adm, cut, 
-                            ling, low, wmax, me, cur, lnk, nx, kp, fl, lo, sk, 
-                            pas, sig >>
+                            ling, low, wmax, everR, tk, me, cur, lnk, nx, kp, 
+                            fl, lo, sk, pas, sig >>
 
 DO(self) == /\ pc[self] = "DO"
             /\ inD' = [inD EXCEPT ![cur[self]] = FALSE]
@@ -1022,8 +1073,8 @@ DO(self) == /\ pc[self] = "DO"
                                   /\ oi' = oi
             /\ UNCHANGED << cts, knd, sts, val, inR, nR, fR, nD, fD, jmp, ja, 
                             jb, hR, hD, floor, prot, absR, absD, ask, adm, cut, 
-                            ling, low, wmax, me, lnk, nx, kp, fl, lo, sk, fin, 
-                            pas, sig >>
+                            ling, low, wmax, everR, tk, me, lnk, nx, kp, fl, 
+                            lo, sk, fin, pas, sig >>
 
 DI(self) == /\ pc[self] = "DI"
             /\ LET s == Prog[self][oi[self]].st IN
@@ -1055,7 +1106,8 @@ DI(self) == /\ pc[self] = "DI"
                              /\ UNCHANGED << nD, hD, oi, absD, adm, lnk >>
             /\ UNCHANGED << st, cts, knd, sts, val, inR, inD, nR, fR, fD, jmp, 
                             ja, jb, hR, floor, prot, absR, ask, cut, ling, low, 
-                            wmax, me, cur, nx, kp, fl, lo, sk, fin, pas, sig >>
+                            wmax, everR, tk, me, cur, nx, kp, fl, lo, sk, fin, 
+                            pas, sig >>
 
 DT(self) == /\ pc[self] = "DT"
             /\ IF ~fD[cur[self]]
@@ -1069,8 +1121,8 @@ DT(self) == /\ pc[self] = "DT"
                        /\ UNCHANGED << fD, nx, fin >>
             /\ UNCHANGED << st, cts, knd, sts, val, inR, inD, nR, fR, nD, jmp, 
                             ja, jb, hR, hD, floor, prot, absR, absD, ask, adm, 
-                            cut, ling, low, wmax, errs, me, cur, lnk, kp, fl, 
-                            lo, sk, pas, sig >>
+                            cut, ling, low, wmax, everR, tk, errs, me, cur, 
+                            lnk, kp, fl, lo, sk, pas, sig >>
 
 DR(self) == /\ pc[self] = "DR"
             /\ LET s == Prog[self][oi[self]].st IN
@@ -1093,7 +1145,8 @@ DR(self) == /\ pc[self] = "DR"
                               /\ UNCHANGED << nD, fD, absD, adm, nx, fin >>
             /\ UNCHANGED << st, cts, knd, sts, val, inR, inD, nR, fR, jmp, ja, 
                             jb, hR, hD, floor, prot, oi, absR, ask, cut, ling, 
-                            low, wmax, me, cur, lnk, kp, fl, lo, sk, pas, sig >>
+                            low, wmax, everR, tk, me, cur, lnk, kp, fl, lo, sk, 
+                            pas, sig >>
 
 DX(self) == /\ pc[self] = "DX"
             /\ LET s == Prog[self][oi[self]].st IN
@@ -1116,8 +1169,8 @@ DX(self) == /\ pc[self] = "DX"
                             /\ UNCHANGED << fD, absD, adm, fin >>
             /\ UNCHANGED << st, cts, knd, sts, val, inR, inD, nR, fR, nD, jmp, 
                             ja, jb, hR, hD, floor, prot, oi, absR, ask, cut, 
-                            ling, low, wmax, me, cur, lnk, nx, kp, fl, lo, sk, 
-                            pas, sig >>
+                            ling, low, wmax, everR, tk, me, cur, lnk, nx, kp, 
+                            fl, lo, sk, pas, sig >>
 
 RH(self) == /\ pc[self] = "RH"
             /\ /\ cur' = [cur EXCEPT ![self] = hR]
@@ -1132,8 +1185,8 @@ RH(self) == /\ pc[self] = "RH"
             /\ pc' = [pc EXCEPT ![self] = "RN"]
             /\ UNCHANGED << st, cts, knd, sts, val, inR, inD, nR, fR, nD, fD, 
                             jmp, ja, jb, hR, hD, floor, oi, absR, absD, ask, 
-                            adm, cut, ling, low, wmax, me, nx, kp, sk, fin, 
-                            sig >>
+                            adm, cut, ling, low, wmax, everR, tk, me, nx, kp, 
+                            sk, fin, sig >>
 
 RN(self) == /\ pc[self] = "RN"
             /\ LET o == Prog[self][oi[self]] IN
@@ -1187,19 +1240,26 @@ RN(self) == /\ pc[self] = "RN"
                                                                                          adm, 
                                                                                          errs, 
                                                                                          sk >>
-                                                                    ELSE /\ errs' = (errs \cup (IF (IF cur[self] = 0 THEN NoRec ELSE RecOf(cur[self])) \in adm[self]
-                                                                                                THEN {} ELSE {"wrong"}))
-                                                                         /\ IF o.op = "read" /\ cur[self] # 0 /\ knd[cur[self]] = "put"
-                                                                               THEN /\ /\ adm' = [adm EXCEPT ![self] = {DataAt(absD, sts[cur[self]])} \cup Lingering(sts[cur[self]])]
-                                                                                       /\ ask' = [ask EXCEPT ![self] = [q |-> "d", at |-> sts[cur[self]]]]
-                                                                                    /\ sk' = [sk EXCEPT ![self] = sts[cur[self]]]
-                                                                                    /\ pc' = [pc EXCEPT ![self] = "RV"]
-                                                                                    /\ oi' = oi
-                                                                               ELSE /\ oi' = [oi EXCEPT ![self] = oi[self] + 1]
-                                                                                    /\ pc' = [pc EXCEPT ![self] = "OP"]
-                                                                                    /\ UNCHANGED << ask, 
+                                                                    ELSE /\ IF o.op = "read" /\ cur[self] = 0
+                                                                               THEN /\ pc' = [pc EXCEPT ![self] = "RC"]
+                                                                                    /\ UNCHANGED << oi, 
+                                                                                                    ask, 
                                                                                                     adm, 
+                                                                                                    errs, 
                                                                                                     sk >>
+                                                                               ELSE /\ errs' = (errs \cup (IF (IF cur[self] = 0 THEN NoRec ELSE RecOf(cur[self])) \in adm[self]
+                                                                                                           THEN {} ELSE {"wrong"}))
+                                                                                    /\ IF o.op = "read" /\ cur[self] # 0 /\ knd[cur[self]] = "put"
+                                                                                          THEN /\ /\ adm' = [adm EXCEPT ![self] = {DataAt(absD, sts[cur[self]])} \cup Lingering(sts[cur[self]])]
+                                                                                                  /\ ask' = [ask EXCEPT ![self] = [q |-> "d", at |-> sts[cur[self]]]]
+                                                                                               /\ sk' = [sk EXCEPT ![self] = sts[cur[self]]]
+                                                                                               /\ pc' = [pc EXCEPT ![self] = "RV"]
+                                                                                               /\ oi' = oi
+                                                                                          ELSE /\ oi' = [oi EXCEPT ![self] = oi[self] + 1]
+                                                                                               /\ pc' = [pc EXCEPT ![self] = "OP"]
+                                                                                               /\ UNCHANGED << ask, 
+                                                                                                               adm, 
+                                                                                                               sk >>
                                                                          /\ sig' = sig
                                                               /\ UNCHANGED << cur, 
                                                                               fin >>
@@ -1227,15 +1287,28 @@ RN(self) == /\ pc[self] = "RN"
                              /\ UNCHANGED << oi, ask, adm, kp, sk, fin, sig >>
             /\ UNCHANGED << st, cts, knd, sts, val, inR, inD, nR, fR, nD, fD, 
                             jmp, ja, jb, hR, hD, floor, absR, absD, cut, ling, 
-                            low, wmax, me, nx, fl >>
+                            low, wmax, everR, tk, me, nx, fl >>
 
 RF(self) == /\ pc[self] = "RF"
             /\ fl' = [fl EXCEPT ![self] = floor]
             /\ pc' = [pc EXCEPT ![self] = "RN"]
             /\ UNCHANGED << st, cts, knd, sts, val, inR, inD, nR, fR, nD, fD, 
                             jmp, ja, jb, hR, hD, floor, prot, oi, absR, absD, 
-                            ask, adm, cut, ling, low, wmax, errs, me, cur, lnk, 
-                            nx, kp, lo, sk, fin, pas, sig >>
+                            ask, adm, cut, ling, low, wmax, everR, tk, errs, 
+                            me, cur, lnk, nx, kp, lo, sk, fin, pas, sig >>
+
+RC(self) == /\ pc[self] = "RC"
+            /\ LET f == IF MutFloorOfWalk /\ fl[self] # NONE THEN fl[self] ELSE floor IN
+                 errs' = (    errs \cup Bad(prot[self], pas[self])
+                          \cup (IF f # 0 /\ ~MutNoneAnyFloor
+                                THEN (IF tk # 0 THEN {} ELSE {"alarm"})
+                                ELSE (IF Gap \in adm[self] THEN {} ELSE {"silent"})))
+            /\ oi' = [oi EXCEPT ![self] = oi[self] + 1]
+            /\ pc' = [pc EXCEPT ![self] = "OP"]
+            /\ UNCHANGED << st, cts, knd, sts, val, inR, inD, nR, fR, nD, fD, 
+                            jmp, ja, jb, hR, hD, floor, prot, absR, absD, ask, 
+                            adm, cut, ling, low, wmax, everR, tk, me, cur, lnk, 
+                            nx, kp, fl, lo, sk, fin, pas, sig >>
 
 RV(self) == /\ pc[self] = "RV"
             /\ IF val[cur[self]] # NONE /\ (~fD[cur[self]] \/ MutValue)
@@ -1250,8 +1323,8 @@ RV(self) == /\ pc[self] = "RV"
                        /\ oi' = oi
             /\ UNCHANGED << st, cts, knd, sts, val, inR, inD, nR, fR, nD, fD, 
                             jmp, ja, jb, hR, hD, floor, prot, absR, absD, ask, 
-                            adm, cut, ling, low, wmax, me, cur, lnk, nx, kp, 
-                            fl, lo, sk, pas, sig >>
+                            adm, cut, ling, low, wmax, everR, tk, me, cur, lnk, 
+                            nx, kp, fl, lo, sk, pas, sig >>
 
 WC(self) == /\ pc[self] = "WC"
             /\ errs' = (errs \cup Bad(prot[self], hD))
@@ -1272,7 +1345,8 @@ WC(self) == /\ pc[self] = "WC"
                        /\ cur' = cur
             /\ UNCHANGED << val, inD, nR, fR, nD, fD, jmp, ja, jb, hR, hD, 
                             floor, oi, absR, absD, ask, adm, cut, ling, low, 
-                            wmax, lnk, nx, kp, fl, lo, sk, fin, pas, sig >>
+                            wmax, everR, tk, lnk, nx, kp, fl, lo, sk, fin, pas, 
+                            sig >>
 
 WS(self) == /\ pc[self] = "WS"
             /\ errs' = (errs \cup Bad(prot[self], cur[self]))
@@ -1293,16 +1367,16 @@ WS(self) == /\ pc[self] = "WS"
             /\ pc' = [pc EXCEPT ![self] = "RH"]
             /\ UNCHANGED << val, inD, nR, fR, nD, fD, jmp, ja, jb, hR, hD, 
                             floor, prot, oi, absR, absD, ask, adm, cut, ling, 
-                            low, wmax, cur, lnk, nx, kp, fl, lo, sk, fin, pas, 
-                            sig >>
+                            low, wmax, everR, tk, cur, lnk, nx, kp, fl, lo, sk, 
+                            fin, pas, sig >>
 
 WF(self) == /\ pc[self] = "WF"
             /\ fl' = [fl EXCEPT ![self] = floor]
             /\ pc' = [pc EXCEPT ![self] = "WP"]
             /\ UNCHANGED << st, cts, knd, sts, val, inR, inD, nR, fR, nD, fD, 
                             jmp, ja, jb, hR, hD, floor, prot, oi, absR, absD, 
-                            ask, adm, cut, ling, low, wmax, errs, me, cur, lnk, 
-                            nx, kp, lo, sk, fin, pas, sig >>
+                            ask, adm, cut, ling, low, wmax, everR, tk, errs, 
+                            me, cur, lnk, nx, kp, lo, sk, fin, pas, sig >>
 
 WP(self) == /\ pc[self] = "WP"
             /\ LET r == RecOf(me[self]) IN
@@ -1316,15 +1390,16 @@ WP(self) == /\ pc[self] = "WP"
                               /\ jmp' = [jmp EXCEPT ![me[self]] = J.j]
                               /\ nR' = [nR EXCEPT ![me[self]] = cur[self]]
                            /\ /\ absR' = PutRec(absR, r)
-                              /\ adm' = Heard(PutRec(absR, r), absD)
+                              /\ adm' = Gaps(Heard(PutRec(absR, r), absD), PutRec(everR, r))
+                              /\ everR' = PutRec(everR, r)
                            /\ oi' = [oi EXCEPT ![self] = oi[self] + 1]
                            /\ pc' = [pc EXCEPT ![self] = "OP"]
                       ELSE /\ pc' = [pc EXCEPT ![self] = "RH"]
                            /\ UNCHANGED << nR, fR, jmp, ja, jb, hR, oi, absR, 
-                                           adm, errs >>
+                                           adm, everR, errs >>
             /\ UNCHANGED << st, cts, knd, sts, val, inR, inD, nD, fD, hD, 
-                            floor, prot, absD, ask, cut, ling, low, wmax, me, 
-                            cur, lnk, nx, kp, fl, lo, sk, fin, pas, sig >>
+                            floor, prot, absD, ask, cut, ling, low, wmax, tk, 
+                            me, cur, lnk, nx, kp, fl, lo, sk, fin, pas, sig >>
 
 WI(self) == /\ pc[self] = "WI"
             /\ LET r == RecOf(me[self]) IN
@@ -1334,20 +1409,22 @@ WI(self) == /\ pc[self] = "WI"
                                                 ![lnk[self]] = me[self]]
                          /\ IF OnR(lnk[self])
                                THEN /\ /\ absR' = PutRec(absR, r)
-                                       /\ adm' = Heard(PutRec(absR, r), absD)
+                                       /\ adm' = Gaps(Heard(PutRec(absR, r), absD), PutRec(everR, r))
+                                       /\ everR' = PutRec(everR, r)
                                     /\ errs' = (errs \cup Bad(prot[self], lnk[self]))
-                               ELSE /\ adm' = HeardRec(r)
+                               ELSE /\ /\ adm' = Gaps(HeardRec(r), PutRec(everR, r))
+                                       /\ everR' = PutRec(everR, r)
                                     /\ errs' = (errs \cup Bad(prot[self], lnk[self]) \cup Lost(self, r.ts))
                                     /\ absR' = absR
                          /\ oi' = [oi EXCEPT ![self] = oi[self] + 1]
                          /\ pc' = [pc EXCEPT ![self] = "OP"]
                     ELSE /\ errs' = (errs \cup Bad(prot[self], lnk[self]))
                          /\ pc' = [pc EXCEPT ![self] = "RH"]
-                         /\ UNCHANGED << nR, fR, oi, absR, adm >>
+                         /\ UNCHANGED << nR, fR, oi, absR, adm, everR >>
             /\ UNCHANGED << st, cts, knd, sts, val, inR, inD, nD, fD, jmp, ja, 
                             jb, hR, hD, floor, prot, absD, ask, cut, ling, low, 
-                            wmax, me, cur, lnk, nx, kp, fl, lo, sk, fin, pas, 
-                            sig >>
+                            wmax, tk, me, cur, lnk, nx, kp, fl, lo, sk, fin, 
+                            pas, sig >>
 
 KL(self) == /\ pc[self] = "KL"
             /\ errs' = (    errs \cup Bad(prot[self], kp[self])
@@ -1355,18 +1432,23 @@ KL(self) == /\ pc[self] = "KL"
                         \cup (IF cts[kp[self]] > Prog[self][oi[self]].ts /\ ~MutCutPast THEN {"cut"} ELSE {}))
             /\ prot' = [prot EXCEPT ![self] = prot[self] \cup Live]
             /\ IF fR[kp[self]] \/ nR[kp[self]] = 0
-                  THEN /\ oi' = [oi EXCEPT ![self] = oi[self] + 1]
+                  THEN /\ IF MutFloorNoCut
+                             THEN /\ floor' = Max2(floor, cts[kp[self]])
+                             ELSE /\ TRUE
+                                  /\ floor' = floor
+                       /\ oi' = [oi EXCEPT ![self] = oi[self] + 1]
                        /\ pc' = [pc EXCEPT ![self] = "OP"]
-                       /\ cur' = cur
-                  ELSE /\ cur' = [cur EXCEPT ![self] = nR[kp[self]]]
+                       /\ UNCHANGED << tk, cur >>
+                  ELSE /\ /\ cur' = [cur EXCEPT ![self] = nR[kp[self]]]
+                          /\ tk' = Max2(tk, cts[kp[self]])
                        /\ IF MutFloorLate
                              THEN /\ pc' = [pc EXCEPT ![self] = "KC"]
                              ELSE /\ pc' = [pc EXCEPT ![self] = "KF"]
-                       /\ oi' = oi
+                       /\ UNCHANGED << floor, oi >>
             /\ UNCHANGED << st, cts, knd, sts, val, inR, inD, nR, fR, nD, fD, 
-                            jmp, ja, jb, hR, hD, floor, absR, absD, ask, adm, 
-                            cut, ling, low, wmax, me, lnk, nx, kp, fl, lo, sk, 
-                            fin, pas, sig >>
+                            jmp, ja, jb, hR, hD, absR, absD, ask, adm, cut, 
+                            ling, low, wmax, everR, me, lnk, nx, kp, fl, lo, 
+                            sk, fin, pas, sig >>
 
 KF(self) == /\ pc[self] = "KF"
             /\ floor' = Max2(floor, cts[kp[self]])
@@ -1377,8 +1459,8 @@ KF(self) == /\ pc[self] = "KF"
                        /\ oi' = oi
             /\ UNCHANGED << st, cts, knd, sts, val, inR, inD, nR, fR, nD, fD, 
                             jmp, ja, jb, hR, hD, prot, absR, absD, ask, adm, 
-                            cut, ling, low, wmax, errs, me, cur, lnk, nx, kp, 
-                            fl, lo, sk, fin, pas, sig >>
+                            cut, ling, low, wmax, everR, tk, errs, me, cur, 
+                            lnk, nx, kp, fl, lo, sk, fin, pas, sig >>
 
 KC(self) == /\ pc[self] = "KC"
             /\ LET g == Latest(absR, Prog[self][oi[self]].ts, TRUE).ts IN
@@ -1394,8 +1476,8 @@ KC(self) == /\ pc[self] = "KC"
                              /\ UNCHANGED << nR, absR, adm, cut >>
             /\ UNCHANGED << st, cts, knd, sts, val, inR, inD, fR, nD, fD, jmp, 
                             ja, jb, hR, hD, floor, prot, oi, absD, ask, ling, 
-                            low, wmax, errs, me, cur, lnk, nx, kp, fl, lo, sk, 
-                            fin, pas, sig >>
+                            low, wmax, everR, tk, errs, me, cur, lnk, nx, kp, 
+                            fl, lo, sk, fin, pas, sig >>
 
 KZ(self) == /\ pc[self] = "KZ"
             /\ nx' = [nx EXCEPT ![self] = nR[cur[self]]]
@@ -1407,8 +1489,8 @@ KZ(self) == /\ pc[self] = "KZ"
             /\ pc' = [pc EXCEPT ![self] = "KO"]
             /\ UNCHANGED << st, cts, knd, sts, val, inR, inD, nD, fD, jmp, ja, 
                             jb, hR, hD, floor, prot, oi, absR, absD, ask, adm, 
-                            cut, ling, low, wmax, errs, me, cur, lnk, kp, fl, 
-                            lo, sk, fin, pas, sig >>
+                            cut, ling, low, wmax, everR, tk, errs, me, cur, 
+                            lnk, kp, fl, lo, sk, fin, pas, sig >>
 
 KO(self) == /\ pc[self] = "KO"
             /\ inR' = [inR EXCEPT ![cur[self]] = FALSE]
@@ -1429,8 +1511,8 @@ KO(self) == /\ pc[self] = "KO"
                        /\ cur' = cur
             /\ UNCHANGED << cts, knd, sts, val, inD, nR, fR, nD, fD, jmp, ja, 
                             jb, hR, hD, floor, prot, absR, absD, ask, adm, cut, 
-                            ling, low, wmax, me, lnk, nx, kp, fl, lo, sk, fin, 
-                            pas, sig >>
+                            ling, low, wmax, everR, tk, me, lnk, nx, kp, fl, 
+                            lo, sk, fin, pas, sig >>
 
 GL(self) == /\ pc[self] = "GL"
             /\ errs' = (errs \cup Bad(prot[self], kp[self]) \cup (IF fD[kp[self]] THEN {} ELSE Bad(prot[self], nD[kp[self]])))
@@ -1448,8 +1530,8 @@ GL(self) == /\ pc[self] = "GL"
                                   /\ oi' = oi
             /\ UNCHANGED << st, cts, knd, sts, val, inR, inD, nR, fR, nD, fD, 
                             jmp, ja, jb, hR, hD, floor, absR, absD, ask, adm, 
-                            cut, ling, low, wmax, me, nx, kp, fl, lo, sk, fin, 
-                            pas, sig >>
+                            cut, ling, low, wmax, everR, tk, me, nx, kp, fl, 
+                            lo, sk, fin, pas, sig >>
 
 GC(self) == /\ pc[self] = "GC"
             /\ LET g == IF MutCutPast THEN Latest(absR, Prog[self][oi[self]].ts, TRUE).st ELSE sts[kp[self]] IN
@@ -1471,7 +1553,8 @@ GC(self) == /\ pc[self] = "GC"
                                 /\ UNCHANGED << nD, hD, absD, adm, cut, ling >>
             /\ UNCHANGED << st, cts, knd, sts, val, inR, inD, nR, fR, fD, jmp, 
                             ja, jb, hR, floor, prot, oi, absR, ask, low, wmax, 
-                            me, cur, lnk, nx, kp, fl, lo, sk, fin, pas, sig >>
+                            everR, tk, me, cur, lnk, nx, kp, fl, lo, sk, fin, 
+                            pas, sig >>
 
 GF(self) == /\ pc[self] = "GF"
             /\ nx' = [nx EXCEPT ![self] = nD[cur[self]]]
@@ -1483,8 +1566,8 @@ GF(self) == /\ pc[self] = "GF"
             /\ pc' = [pc EXCEPT ![self] = "GO"]
             /\ UNCHANGED << st, cts, knd, sts, val, inR, inD, nR, fR, jmp, ja, 
                             jb, hR, hD, floor, prot, oi, absR, absD, ask, adm, 
-                            cut, ling, low, wmax, errs, me, cur, lnk, kp, fl, 
-                            lo, sk, fin, pas, sig >>
+                            cut, ling, low, wmax, everR, tk, errs, me, cur, 
+                            lnk, kp, fl, lo, sk, fin, pas, sig >>
 
 GO(self) == /\ pc[self] = "GO"
             /\ inD' = [inD EXCEPT ![cur[self]] = FALSE]
@@ -1502,15 +1585,15 @@ GO(self) == /\ pc[self] = "GO"
                        /\ cur' = cur
             /\ UNCHANGED << cts, knd, sts, val, inR, nR, fR, nD, fD, jmp, ja, 
                             jb, hR, hD, floor, prot, absR, absD, ask, adm, cut, 
-                            ling, low, wmax, me, lnk, nx, kp, fl, lo, sk, fin, 
-                            pas, sig >>
+                            ling, low, wmax, everR, tk, me, lnk, nx, kp, fl, 
+                            lo, sk, fin, pas, sig >>
 
 T(self) == OP(self) \/ DH(self) \/ DN(self) \/ DU(self) \/ DO(self)
               \/ DI(self) \/ DT(self) \/ DR(self) \/ DX(self) \/ RH(self)
-              \/ RN(self) \/ RF(self) \/ RV(self) \/ WC(self) \/ WS(self)
-              \/ WF(self) \/ WP(self) \/ WI(self) \/ KL(self) \/ KF(self)
-              \/ KC(self) \/ KZ(self) \/ KO(self) \/ GL(self) \/ GC(self)
-              \/ GF(self) \/ GO(self)
+              \/ RN(self) \/ RF(self) \/ RC(self) \/ RV(self) \/ WC(self)
+              \/ WS(self) \/ WF(self) \/ WP(self) \/ WI(self) \/ KL(self)
+              \/ KF(self) \/ KC(self) \/ KZ(self) \/ KO(self) \/ GL(self)
+              \/ GC(self) \/ GF(self) \/ GO(self)
 
 (* Allow infinite stuttering to prevent deadlock on termination. *)
 Terminating == /\ \A self \in ProcSet: pc[self] = "Done"

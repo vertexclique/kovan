@@ -12,6 +12,7 @@ State 1: <Initial predicate>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = (9 :> <<>>)
+/\ flo = <<0>>
 /\ gr = (9 :> 0)
 /\ scans = << >>
 /\ active = {}
@@ -48,7 +49,7 @@ State 1: <Initial predicate>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}>>
 /\ unwound = {}
 
-State 2: <BG0 line 1228, col 14 to line 1240, col 76 of module Mvcc>
+State 2: <BG0 line 1250, col 14 to line 1262, col 81 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0>>
 /\ inflight = {}
@@ -60,6 +61,7 @@ State 2: <BG0 line 1228, col 14 to line 1240, col 76 of module Mvcc>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = (9 :> <<>>)
+/\ flo = <<0>>
 /\ gr = (9 :> 0)
 /\ scans = << >>
 /\ active = {1}
@@ -96,7 +98,7 @@ State 2: <BG0 line 1228, col 14 to line 1240, col 76 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}>>
 /\ unwound = {}
 
-State 3: <GC0 line 2294, col 14 to line 2314, col 69 of module Mvcc>
+State 3: <GC0 line 2329, col 14 to line 2349, col 77 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0>>
 /\ inflight = {}
@@ -108,6 +110,7 @@ State 3: <GC0 line 2294, col 14 to line 2314, col 69 of module Mvcc>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = (9 :> <<>>)
+/\ flo = <<0>>
 /\ gr = (9 :> 0)
 /\ scans = << >>
 /\ active = {1}
@@ -144,7 +147,7 @@ State 3: <GC0 line 2294, col 14 to line 2314, col 69 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}>>
 /\ unwound = {}
 
-State 4: <BG0 line 1228, col 14 to line 1240, col 76 of module Mvcc>
+State 4: <BG0 line 1250, col 14 to line 1262, col 81 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0>>
 /\ inflight = {}
@@ -156,6 +159,7 @@ State 4: <BG0 line 1228, col 14 to line 1240, col 76 of module Mvcc>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = (9 :> <<>>)
+/\ flo = <<0>>
 /\ gr = (9 :> 0)
 /\ scans = << >>
 /\ active = {1, 2}
@@ -192,7 +196,7 @@ State 4: <BG0 line 1228, col 14 to line 1240, col 76 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}>>
 /\ unwound = {}
 
-State 5: <BG1 line 1242, col 14 to line 1260, col 58 of module Mvcc>
+State 5: <BG1 line 1264, col 14 to line 1282, col 69 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0>>
 /\ inflight = {}
@@ -204,6 +208,7 @@ State 5: <BG1 line 1242, col 14 to line 1260, col 58 of module Mvcc>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = (9 :> <<>>)
+/\ flo = <<0>>
 /\ gr = (9 :> 0)
 /\ scans = << >>
 /\ active = {1, 2}
@@ -240,7 +245,7 @@ State 5: <BG1 line 1242, col 14 to line 1260, col 58 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}>>
 /\ unwound = {}
 
-State 6: <BG1 line 1242, col 14 to line 1260, col 58 of module Mvcc>
+State 6: <BG1 line 1264, col 14 to line 1282, col 69 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0>>
 /\ inflight = {}
@@ -252,6 +257,7 @@ State 6: <BG1 line 1242, col 14 to line 1260, col 58 of module Mvcc>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = (9 :> <<>>)
+/\ flo = <<0>>
 /\ gr = (9 :> 0)
 /\ scans = << >>
 /\ active = {1, 2}
@@ -288,7 +294,7 @@ State 6: <BG1 line 1242, col 14 to line 1260, col 58 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}>>
 /\ unwound = {}
 
-State 7: <BG2 line 1278, col 14 to line 1287, col 76 of module Mvcc>
+State 7: <BG2 line 1300, col 14 to line 1309, col 81 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0>>
 /\ inflight = {}
@@ -300,6 +306,7 @@ State 7: <BG2 line 1278, col 14 to line 1287, col 76 of module Mvcc>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = (9 :> <<>>)
+/\ flo = <<0>>
 /\ gr = (9 :> 0)
 /\ scans = << >>
 /\ active = {1, 2}
@@ -336,7 +343,7 @@ State 7: <BG2 line 1278, col 14 to line 1287, col 76 of module Mvcc>
 /\ wr = <<{[st |-> 1, ts |-> 2, kind |-> "put"]}>>
 /\ unwound = {}
 
-State 8: <GC1 line 2316, col 14 to line 2334, col 64 of module Mvcc>
+State 8: <GC1 line 2351, col 14 to line 2369, col 69 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0>>
 /\ inflight = {}
@@ -348,6 +355,7 @@ State 8: <GC1 line 2316, col 14 to line 2334, col 64 of module Mvcc>
 /\ readTs = <<0, 0, 0>>
 /\ hEver = {}
 /\ gk = (9 :> <<1>>)
+/\ flo = <<0>>
 /\ gr = (9 :> 1)
 /\ scans = << >>
 /\ active = {1, 2}

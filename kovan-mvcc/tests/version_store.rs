@@ -9,7 +9,7 @@ mod local;
 use kovan_mvcc::{InMemoryStorage, LockInfo, MvccError, Storage, Value, WriteInfo, WriteKind};
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
@@ -21,9 +21,21 @@ const KEY: &[u8] = b"key";
 struct Reference {
     writes: BTreeMap<u64, WriteInfo>,
     data: BTreeMap<u64, Value>,
+    /// The `commit_ts` that hold an older record behind the one a read finds.
+    hidden: BTreeSet<u64>,
+    /// The greatest `commit_ts` a collection kept with a record behind it.
+    floor: u64,
 }
 
 impl Reference {
+    /// A record at a `commit_ts` that has one goes in front of it, and the older one stays
+    /// behind until a collection takes it.
+    fn put_write(&mut self, commit_ts: u64, info: WriteInfo) {
+        if self.writes.insert(commit_ts, info).is_some() {
+            self.hidden.insert(commit_ts);
+        }
+    }
+
     fn write(&self, ts: u64) -> Option<(u64, WriteInfo)> {
         self.writes
             .range(..=ts)
@@ -45,7 +57,13 @@ impl Reference {
             return 0;
         };
         let kept = self.writes.split_off(&keep);
-        std::mem::replace(&mut self.writes, kept).len()
+        let removed = std::mem::replace(&mut self.writes, kept).len();
+        // The floor rises where the kept record has anything behind it.
+        if removed != 0 || self.hidden.contains(&keep) {
+            self.floor = self.floor.max(keep);
+        }
+        self.hidden = self.hidden.split_off(&(keep + 1));
+        removed
     }
 
     /// The data under that of the latest commit at or below the watermark goes.
@@ -57,15 +75,17 @@ impl Reference {
         std::mem::replace(&mut self.data, kept).len()
     }
 
-    /// What `read_committed` answers: a value, none, or the error of a commit whose data is
-    /// gone (`None` here).
+    /// What `read_committed` answers: a value, none, or an error (`None` here): that of a
+    /// commit whose data is gone, or that of no commit at `ts` under a collection's floor.
     fn read(&self, ts: u64) -> Option<Option<Vec<u8>>> {
         match self.commit(ts) {
             Some((_, info)) if info.kind == WriteKind::Put => self
                 .data
                 .get(&info.start_ts)
                 .map(|value| Some(value.as_ref().clone())),
-            _ => Some(None),
+            Some(_) => Some(None),
+            // A collection took a record of the key: the commit of `ts` may be gone.
+            None => (self.floor == 0).then_some(None),
         }
     }
 }
@@ -90,6 +110,11 @@ fn check(store: &InMemoryStorage, reference: &Reference, ts: u64, what: &str) {
         store.get_data(KEY, ts),
         reference.data.get(&ts).cloned(),
         "{what}: get_data({ts})"
+    );
+    assert_eq!(
+        store.gc_floor(KEY),
+        Some(reference.floor),
+        "{what}: gc_floor"
     );
     match (store.read_committed(KEY, ts), reference.read(ts)) {
         (Ok(read), Some(expected)) => assert_eq!(read, expected, "{what}: read_committed({ts})"),
@@ -142,7 +167,7 @@ fn any_order() {
                     };
                     let info = WriteInfo { start_ts: ts, kind };
                     store.put_write(KEY, commit_ts, info.clone());
-                    reference.writes.insert(commit_ts, info);
+                    reference.put_write(commit_ts, info);
                 }
                 9 => {
                     let removed = reference.gc_writes(ts);
@@ -197,7 +222,7 @@ fn as_the_crate_calls_it() {
             };
             let info = WriteInfo { start_ts, kind };
             store.put_write(KEY, clock, info.clone());
-            reference.writes.insert(clock, info);
+            reference.put_write(clock, info);
             if rng.random_range(0..700) == 0 {
                 let watermark = rng.random_range(0..=clock);
                 assert_eq!(
@@ -391,6 +416,13 @@ struct Plain {
     data: std::sync::Mutex<BTreeMap<u64, Value>>,
     /// Answers its latest record, a Rollback too, as the latest commit: a wrong storage.
     answers_rollbacks: bool,
+    /// What it answers as its floor.
+    floor: Option<u64>,
+    /// A collection beside a look that finds no commit: the floor it leaves, raised before
+    /// the look answers.
+    collected_beside: Option<u64>,
+    /// Whether that collection came.
+    collected: std::sync::atomic::AtomicBool,
 }
 
 impl Storage for Plain {
@@ -417,11 +449,16 @@ impl Storage for Plain {
             return self.get_latest_write(key, ts);
         }
         let writes = self.writes.lock().unwrap();
-        writes
+        let found = writes
             .range(..=ts)
             .rev()
             .find(|(_, info)| info.kind != WriteKind::Rollback)
-            .map(|(ts, info)| (*ts, info.clone()))
+            .map(|(ts, info)| (*ts, info.clone()));
+        if found.is_none() && self.collected_beside.is_some() {
+            self.collected
+                .store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+        found
     }
 
     fn put_write(&self, _key: &[u8], commit_ts: u64, info: WriteInfo) {
@@ -438,6 +475,13 @@ impl Storage for Plain {
 
     fn delete_data(&self, _key: &[u8], start_ts: u64) {
         self.data.lock().unwrap().remove(&start_ts);
+    }
+
+    fn gc_floor(&self, _key: &[u8]) -> Option<u64> {
+        if self.collected.load(std::sync::atomic::Ordering::SeqCst) {
+            return self.collected_beside;
+        }
+        self.floor
     }
 }
 
@@ -467,6 +511,132 @@ fn a_storage_without_read_committed_of_its_own_reads_through_the_two_calls() {
         store.read_committed(KEY, 3),
         Err(MvccError::StorageError(_))
     ));
+}
+
+/// No commit at the timestamp, and a floor that says a collection took records of the key:
+/// what the key held there is not known, and the read says so, whatever the floor is (one at
+/// or below the timestamp is of a commit that a Rollback record hides). With a floor of 0,
+/// and with a storage that names no floor, the read answers as before.
+#[test]
+fn a_storage_that_names_its_floor_answers_an_error_under_it() {
+    let committed = WriteInfo {
+        start_ts: 5,
+        kind: WriteKind::Put,
+    };
+    for floor in [None, Some(0), Some(5), Some(6), Some(9)] {
+        let store = Plain {
+            floor,
+            ..Plain::default()
+        };
+        store.put_data(KEY, 5, value(5));
+        store.put_write(KEY, 6, committed.clone());
+        match (store.read_committed(KEY, 5), floor) {
+            (Err(MvccError::StorageError(said)), Some(5 | 6 | 9)) => {
+                assert!(said.contains("collected") && said.contains("key"), "{said}")
+            }
+            (Ok(None), None | Some(0)) => {}
+            (read, _) => panic!("floor {floor:?}: {read:?}"),
+        }
+        assert!(store.read_committed(KEY, 6).unwrap().is_some());
+    }
+}
+
+/// The provided read asks the floor after its look: a collection that takes the commit
+/// while the look runs has raised the floor by then.
+#[test]
+fn a_collection_beside_the_provided_reads_look_is_told() {
+    let store = Plain {
+        floor: Some(0),
+        collected_beside: Some(8),
+        ..Plain::default()
+    };
+    assert_eq!(store.gc_floor(KEY), Some(0));
+    match store.read_committed(KEY, 5) {
+        Err(MvccError::StorageError(said)) => assert!(said.contains("collected"), "{said}"),
+        other => panic!("the floor was asked before the look: {other:?}"),
+    }
+}
+
+/// A Rollback record put over the commit a collection kept hides it. A read at or above it
+/// finds no commit, with the floor at its own timestamp or below: it looked under the
+/// Rollback record, where the floor is, and answers the error.
+#[test]
+fn a_read_under_a_rollback_record_put_over_the_kept_commit_is_an_error() {
+    let store = InMemoryStorage::new();
+    for (start_ts, commit_ts) in [(1, 2), (3, 4)] {
+        put(&store, KEY, start_ts, commit_ts);
+    }
+    assert_eq!(store.gc_writes(KEY, 5), 1);
+    let rollback = WriteInfo {
+        start_ts: 4,
+        kind: WriteKind::Rollback,
+    };
+    store.put_write(KEY, 4, rollback);
+    assert_eq!(store.gc_floor(KEY), Some(4));
+    for ts in [4, 5, 9, u64::MAX] {
+        assert_eq!(record(store.get_latest_commit(KEY, ts)), None);
+        match store.read_committed(KEY, ts) {
+            Err(MvccError::StorageError(said)) => assert!(said.contains("collected"), "{said}"),
+            other => panic!("a read at {ts}, over the hidden commit: {other:?}"),
+        }
+    }
+    // A Rollback record over nothing a collection kept hides nothing: no value is the answer.
+    let plain = InMemoryStorage::new();
+    put(&plain, KEY, 5, 6);
+    let rollback = WriteInfo {
+        start_ts: 2,
+        kind: WriteKind::Rollback,
+    };
+    plain.put_write(KEY, 2, rollback.clone());
+    plain.put_write(KEY, 0, rollback);
+    for ts in [0, 2, 3, 5] {
+        assert_eq!(plain.read_committed(KEY, ts).unwrap(), None, "at {ts}");
+    }
+}
+
+/// The store raises its floor where a collection cuts, and to the `commit_ts` it keeps.
+#[test]
+fn a_read_under_a_collections_cut_is_an_error_and_one_at_the_kept_commit_is_not() {
+    let store = InMemoryStorage::new();
+    assert_eq!(store.gc_floor(KEY), Some(0), "a key that was never written");
+    for (start_ts, commit_ts) in [(1, 2), (3, 4), (5, 6)] {
+        put(&store, KEY, start_ts, commit_ts);
+    }
+    // The commit kept at this watermark has nothing behind it: no cut, and no floor.
+    assert_eq!(store.gc_writes(KEY, 3), 0);
+    assert_eq!(store.gc_floor(KEY), Some(0));
+    assert_eq!(store.read_committed(KEY, 1).unwrap(), None);
+
+    assert_eq!(store.gc_writes(KEY, 5), 1);
+    assert_eq!(store.gc_floor(KEY), Some(4));
+    let handed = |lock: LockInfo| -> Result<(), MvccError> { panic!("handed out {lock:?}") };
+    for ts in 0..4 {
+        for read in [
+            store.read_committed(KEY, ts),
+            store.read_at(KEY, ts, &handed),
+        ] {
+            match read {
+                Err(MvccError::StorageError(said)) => {
+                    assert!(said.contains("collected") && said.contains("key"), "{said}")
+                }
+                other => panic!("a read at {ts}, under the cut: {other:?}"),
+            }
+        }
+        // The two lookups have no error to give.
+        assert_eq!(record(store.get_latest_commit(KEY, ts)), None);
+    }
+    for ts in [4, 5, 6, 7] {
+        assert!(store.read_committed(KEY, ts).unwrap().is_some(), "at {ts}");
+        assert!(
+            store.read_at(KEY, ts, &handed).unwrap().is_some(),
+            "at {ts}"
+        );
+    }
+    // A second collection at the same place cuts nothing, and the floor stays.
+    assert_eq!(store.gc_writes(KEY, 5), 0);
+    assert_eq!(store.gc_floor(KEY), Some(4));
+    assert_eq!(store.gc_writes(KEY, 9), 1);
+    assert_eq!(store.gc_floor(KEY), Some(6));
 }
 
 #[test]

@@ -85,9 +85,19 @@ OPEN until it commits, STAMPING from before it asks the oracle for its `commit_t
   runs them as an embedder would, for each key or passing one over, with the watermark from
   `KovanMVCC::gc_watermark` (`Watermark = "registry"`: `issued` loaded as a bound, then the walk
   of `ActiveTxnRegistry`, the least of the two) or with any watermark at or below every timestamp
-  a live transaction reads at (`"sound"`, an embedder that computes it right). `gc_writes` keeps
-  the latest Put or Delete at or below the watermark and every record above it; `gc_data` keeps
-  the data that commit names and every version above it.
+  a live transaction reads at (`"sound"`, an embedder that computes it right), or with any
+  watermark at all (`"any"`: `min_active_ts_bounded`, which leaves old transactions out on
+  purpose, or a watermark of the embedder's own). `gc_writes` keeps the latest Put or Delete at
+  or below the watermark and every record above it; `gc_data` keeps the data that commit names
+  and every version above it.
+- The floor of a key: the greatest `commit_ts` a collection kept with records under it, raised
+  in the step that takes them. A read that finds no commit at or below its timestamp looks at
+  it: above 0, the read answers `Err(StorageError)`, records of the key were collected and its
+  version may be among them; else None. Under `"registry"` and `"sound"` no read that finds no
+  commit meets a floor above 0 (`SoundReadsAnswered`). Under `"any"` the read below a watermark is told so, and what it
+  does answer is still its snapshot (`SnapshotRead`). There a read can also find its record
+  and not its data: `gc_data` keeps the data of the commit it finds, which can be a newer one
+  than `gc_writes` kept, put between the two; that read answers `Err(StorageError)` too.
 
 Every call into a `kovan_map` map is one step: the `HopscotchMap`s of the locks, of the keys'
 chains and of the two registries. The [hopscotch](../hopscotch/README.md) family proves each of
@@ -191,7 +201,10 @@ kind of check never failed.
   counts from the moment it takes its `commit_ts`, unless its validation refuses it afterwards.
 - `NoDirtyRead`: no read answers a value whose transaction had not taken a `commit_ts` at or before
   the read's timestamp, or was refused after it.
-- `VersionData`: the version a read finds still has its data.
+- `VersionData`: the version a read finds still has its data (not under `"any"`, where a
+  collection may take the data of a read it does not wait for).
+- `SoundReadsAnswered`: under a watermark that waits for it, no read is answered that its
+  versions were collected.
 - `GiveUpSound`: a read that gives up answers no value: `Err(LockConflict)`, never a None the
   snapshot may contradict.
 - `SerialReads`: a Serializable transaction that commits read no key that another transaction, of
@@ -348,6 +361,7 @@ alone.
 | `MV_mut_spin_unbounded` | `safe_read_ts` spins with no cap while a writer is at or below `oracle_now` | `ReadersEnd` broken |
 | `MV_mut_giveup_answers_none` | a read whose backoff gives up answers None | `GiveUpSound` broken |
 | `MV_mut_gc_keeps_latest_data` | `gc_data` keeps the latest data of any kind | `VersionData` broken |
+| `MV_mut_read_ignores_floor` | a read that finds no commit answers None, whatever a collection took, as in 0.2.6 | `SnapshotRead` broken |
 | `MV_mut_register_after_ts` | `begin` takes `start_ts`, then registers it | `WatermarkSound` broken |
 | `MV_mut_walk_only` | the watermark is `min_active_ts`'s walk alone, with no bound | `WatermarkSound` broken |
 | `MV_mut_lock_not_looked_at` | the validation looks at each key's records and not at its lock | `SerialReads` broken |
@@ -393,7 +407,8 @@ configurations reach it: a read finds a lock of a transaction that started befor
 (`MV_wit_sight`, `NoSightW`) and one whose primary already committed (`MV_wit_half_read`,
 `NoHalfReadW`), and answers from under the lock of one that has not asked for its `commit_ts`
 (`MV_wit_read_pass`, `NoReadPassW`) and of one whose `commit_ts` is above its timestamp
-(`MV_wit_read_above`, `NoReadAboveW`); a read meets a version older than the key's latest commit
+(`MV_wit_read_above`, `NoReadAboveW`), and finds no commit under a floor above 0
+(`MV_wit_told`, `NoToldW`); a read meets a version older than the key's latest commit
 (`MV_wit_old_version`, `NoOldVersionW`), and a ReadCommitted read one committed after its
 transaction began (`MV_wit_fresh_rc`, `NoFreshRcW`); a prewrite finds another lock
 (`MV_wit_lock_conflict`, `NoLockConflictW`) and a commit at or after its start
@@ -439,6 +454,8 @@ properties" are `SnapshotRead`, `NoDirtyRead`, `VersionData`, `GiveUpSound`, `Se
 | `MV_panic` | SER `r1 w2 w3`; RR `w1` | a panic in either commit | 1 | all but `OneCommits` |
 | `MV_panic_skew` | SER `r1 w2`; SER `r2 w1` | the same | 1, 2 | the same |
 | `MV_gc_validation` | SER `r1 w2`; RR `w1`; RR `w1` | GC, a sound watermark, one pass | 1 | all but `PrimaryDecides`, `AllOrNothing` (the collection takes records they look for) |
+| `MV_gc_any` | RR `w1`; RR `r1` | GC, any watermark, two passes | 1 | the read properties but `WatermarkSound` |
+| `MV_gc_any_validation` | SER `r1 w2`; RR `w1`; RR `w1` | GC, any watermark, one pass | 1 | as `MV_gc_validation` |
 | `MV_ext` | RR `w1`; RR `w2 w1`; RR `w2`, drop | `safe_read_ts`, one call | 1 | all, `SafeReadTs` |
 | `MV_ext_ser` | SER `r1 w2`; SER `r2 w1` | `safe_read_ts`, one call | 1, 2 | the same |
 | `MV_live` | RR `w1 w2`; SER `r1 w2`; RC `r2` | | 1, 2 | all; `Termination`, `LocksReleased` under `FairSpec` |
@@ -616,10 +633,18 @@ is in and what its record is, and a jump to an older record.
 - A node is retired by whoever took it out of the last list it was in (`release`).
 - A read that asks for a commit passes over Rollback records, and is made again until two walks in a
   row end alike.
+- `read_committed` and `read_at` that find no commit look at the floor once more, after the walk
+  (`value_at`, `Chain::floor`). A floor above 0: a collection took records of the key, the commit
+  of the read's timestamp may be among them, and the read answers that its versions were
+  collected. `get_latest_commit` and `get_latest_write` answer what the lists hold, and the
+  caller has `gc_floor` to ask.
 
 Beside the lists the model keeps the store as its callers see it: the records by `commit_ts` and the
 data by `start_ts`, two sets that change in one step, where a call takes effect. Each read collects
-the answers they give from its first step to its last.
+the answers they give from its first step to its last. It keeps a third set too, the records as
+they would be had no collection cut any, and the greatest `commit_ts` under which a collection
+found records to take: a read's "no value" is checked against the first, its "collected" against
+the second, neither against the floor the code compares.
 
 Reclamation is kovan's contract: a load through the guard protects every node allocated and not
 retired by then, until the guard is dropped (the era the guard published covers their births).
@@ -654,6 +679,16 @@ What is left out or folded:
   seen, what was removed before is not. The data a collection takes off the list is removed once
   that collection has returned: a second one that keeps a newer version can return before it.
 - `CutAtCommit`: a collection keeps a commit at or below its watermark.
+- `NoSilentMiss`: a `read_committed` that answers "no value" for want of a commit had a moment,
+  since it began, at which the key held no commit at or below its timestamp, the collected ones
+  counted. A read that finds none looks at the floor after its walk: above 0, a collection took
+  records of the key, and the read answers that its versions were collected. That holds under a
+  Rollback record put over the commit a collection kept too, which hides that commit
+  (`VS_rolled_kept`).
+- `NoFalseAlarm`: it answers so only after a collection kept a commit with records behind it to
+  take: a collection that finds nothing to take leaves the floor. A read the contract covers
+  never does (`NoToldW` is an invariant of
+  `VS_protocol` and `VS_waited`).
 - `DataKept`, `AheadOfCuts` (with `Contract`): a read at or above every watermark that finds a Put
   finds its value, and is never behind a cut.
 - `NoLeak`: when every thread is done, each node is in the lists its state says, a deleted one in
@@ -686,6 +721,10 @@ What is left out or folded:
 | `VS_mut_rollback_passed_once` | a read that passed over a Rollback record answers after one walk | `ReadsRight` broken |
 | `VS_mut_rollback_end_alone` | it answers when two walks end at the same version, whatever they passed over | `ReadsRight` broken |
 | `VS_mut_rollback_jumped_over` | a walk leaves a Rollback record it passes over by the record's jump | `ReadsRight` broken |
+| `VS_mut_none_without_floor` | a read that finds no commit answers "no value" whatever the floor, as in 0.2.6 | `NoSilentMiss` broken |
+| `VS_mut_floor_from_walk` | it asks the floor its walk loaded after the head, not the floor after the walk | `NoSilentMiss` broken |
+| `VS_mut_floor_after_release_read` | a collection raises the floor when it is done (`floor_after_release`, without jumps) | `NoSilentMiss` broken |
+| `VS_mut_floor_without_cut` | a collection raises the floor before it looked for records to take | `NoFalseAlarm` broken |
 | `VS_mut_cut_without_freeze` | a collection releases the nodes behind the cut and leaves their links as they are | `NoLeak` broken |
 | `VS_mut_unlink_not_finished` | `delete_data` leaves a node whose unlink failed on the list | `NoLeak` broken |
 | `VS_mut_frozen_waited_for` | a walk that meets a frozen link starts over until the node is off the list | `CallsEnd` broken |
@@ -700,7 +739,8 @@ the list (`VS_wit_end_at_cut`, `NoEndAtCutW`); a walk leaves a jump that leads b
 (`VS_wit_walk_for_cut`, `NoWalkForCutW`), or the record it keeps behind another's cut
 (`VS_wit_cut_under_cut`, `NoCutUnderCutW`); a read finds the version beside its record deleted or
 replaced (`VS_wit_aside`, `NoAsideW`); a new head's jump goes past two jumps (`VS_wit_long_jump`,
-`NoLongJumpW`).
+`NoLongJumpW`); a read finds no commit under a floor above 0
+(`VS_wit_told`, `NoToldW`).
 
 ## The version store: configurations
 
@@ -709,7 +749,8 @@ Each thread's calls: `D3` puts data at `start_ts` 3, `d3` deletes it, `P5:3` put
 latest record at or below 5, `C5` the latest commit, `V5` its value (`read_committed`), `G3` the
 data at 3; `gw5` and `gd5` collect records and data at watermark 5. The seed's versions are named by
 their `commit_ts`, Puts unless marked. "All" is every safety property but `DataKept` and
-`AheadOfCuts`, which need the contract.
+`AheadOfCuts`, which need the contract; the configurations without a read leave `NoSilentMiss`
+and `NoFalseAlarm` out, which only a read can break.
 
 | configuration | calls, a thread each | seed | checks |
 |---|---|---|---|
@@ -732,6 +773,11 @@ their `commit_ts`, Puts unless marked. "All" is every safety property but `DataK
 | `VS_equal` | `R6 X6`; `gw7 gw7`; `C7`; `W6` | 2, 6 | all |
 | `VS_rollback` | `X7 X5`; `C8 V7`; `gw8` | 2, Rollback 6 | all |
 | `VS_twice` | `X5 R6 X7`; `gw5 gw7`; `C9` | 2, Rollback 3 | all |
+| `VS_left_out` | `gw9`; `V3 V1`; `V8` | 2, 4, 6, 8 | all |
+| `VS_left_out_put` | `gw7`; `X3`; `V3`; `V1` | 2, 4, 6 | all |
+| `VS_first` | `gw7`; `V3`; `D7 P8:7` | 6 | all |
+| `VS_rolled_kept` | `gw7 R6`; `V7`; `V5` | 2, 4, 6 | all |
+| `VS_waited` | `gw5 gw7`; `V5 V1`; `V3 V7`, under `Contract` | 2, 4, 6 | all, `DataKept`, `AheadOfCuts`, `NoToldW` |
 | `VS_live` | `G1 D4 d1`; `d5`; `D5 gd6` | 2, 6 | `ReadsRight`; `Termination` under `FairSpec` |
 | `VS_alone` | the same | 2, 6 | `ReadsRight`; `CallsEnd` under `AloneSpec` |
 
@@ -927,7 +973,7 @@ there before 0.2.7.
 | `RO` | `read`, `take_timestamp` | `percolator.rs` | ReadCommitted's `read_ts` |
 | `RL` | `read`, `Storage::read_at`; `wait_for`, `lock_below`, `get_lock` | `percolator.rs`, `storage.rs` | the key's lock loaded: by `read_at` at the read's start, by `wait_for` after each wait |
 | `RH` | `wait_for`, `stamp_of`, `DefaultBackoff::backoff` | `percolator.rs`, `backoff.rs` | the word of the lock's holder: read on, settle it, look again, or give up: `Err(LockConflict)` |
-| `RW` | `read_at`, `read_committed` (after a wait), `value_at`, `Chain::latest_commit` | `storage.rs`, `versions.rs` | the latest Put or Delete at or before `read_ts` |
+| `RW` | `read_at`, `read_committed` (after a wait), `value_at`, `Chain::latest_commit`, `Chain::floor` | `storage.rs`, `versions.rs` | the latest Put or Delete at or before `read_ts`; with none, the key's floor |
 | `RD` | the same, `Chain::value_of` | `storage.rs`, `versions.rs` | the value beside the record, or the data at the record's `start_ts`, or None |
 | `RK` | none: `MV_mut_read_records_first` alone | | the lock, looked at after the records |
 | `DR2` | `Drop for Txn` | `percolator.rs` | a transaction whose commit never ran: the in-flight registry's removal |
@@ -996,6 +1042,7 @@ them.
 | `RH` | `Chain::seek` | the records list's head loaded |
 | `RN` | `Chain::seek`, `Chain::latest_commit` | a record's jump taken, or its link loaded; the walk's end |
 | `RF` | `Chain::seek` | the floor loaded, once in a walk |
+| `RC` | `value_at`, `Chain::floor` | a read that found no commit: the floor loaded after the walk |
 | `RV` | `Version::live_value`, `Chain::value_of`, `Chain::data_at` | the data link beside the record: not frozen, the value is the key's |
 | `WC`, `WS` | `Chain::claim` | the data list's head loaded; the version's state compare-exchanged |
 | `WF` | `Chain::jump_over` | the floor loaded, before the predecessor's jump target is read |
@@ -1008,37 +1055,43 @@ them.
 ## TLC results
 
 The run recorded in `tlc-run.txt` (as many workers as the machine has threads for a passing
-configuration, one for a violation, at low priority on a 16-thread machine that ran other builds
-throughout): 168 of 168 configurations match `EXPECTED.txt`, in 2,001 s of TLC time, 1,513 s for
-the 100 of `Mvcc.tla`, 458 s for the 54 of `Versions.tla`, 6 s for the 4 of `Locks.tla` and 24 s
-for the 10 of `Ended.tla`. The run before it, of the 158 configurations of the first three
-models, took 1,646 s on the same machine with less beside it. Of those 158, 156 reach the
-number of states they reached then; `MV_mut_spin_unbounded` and `VS_mut_frozen_waited_for`,
-which break a liveness property, stop at another, with another trace (below).
+configuration, one for a violation, at low priority on a 16-core machine, with another model run
+beside it for part of the time): 182 of 182 configurations match `EXPECTED.txt`, in 1,564 s of
+TLC time, 1,181 s for the 104 of `Mvcc.tla`, 364 s for the 64 of `Versions.tla`, 4 s for the 4
+of `Locks.tla` and 15 s for the 10 of `Ended.tla`. The run before it, of 168 configurations,
+took 2,001 s on another machine, so the two times say nothing of each other. Of those 168, 162
+reach the number of states they reached then. `VS_below`, `VS_claim` and `VS_collections` reach
+more (33,640, 977,571 and 57,371 distinct states where they reached 32,692, 953,603 and 49,343):
+a read that finds no commit has the floor's step now. `VS_mut_cut_past_watermark` breaks
+`ReadsRight` after 169 distinct states where it took 55; why its search is longer was not looked
+for. `MV_mut_spin_unbounded` and `VS_mut_frozen_waited_for`, which break a liveness property,
+stop at another count, with another trace (below).
 
-Of `Mvcc.tla` the largest passing ones are `MV_rw` (15,825,532 distinct states, 152 s), `MV_si`
-and `MV_inert_secondaries_first` (9,667,304 each, 97 s and 138 s), `MV_gc_validation` (9,474,266,
-96 s), `MV_ext` (8,060,154, 63 s) and `MV_gc_rollback` (6,763,216, 80 s). The longest run that
-breaks a property is `MV_mut_one_look_at_records` (7,216,204 distinct states, 305 s, on one
-worker): its trace needs two commits of one key, and a collection between the validation's look at
-the key's lock and its look at the records.
+Of `Mvcc.tla` the largest passing ones are `MV_rw` (15,825,532 distinct states, 108 s),
+`MV_gc_any_validation` (11,252,572, 70 s), `MV_si` and `MV_inert_secondaries_first` (9,667,304
+each, 69 s and 66 s), `MV_gc_validation` (9,474,266, 55 s), `MV_ext` (8,060,154, 48 s) and
+`MV_gc_rollback` (6,763,216, 38 s). The longest run that breaks a property is
+`MV_mut_one_look_at_records` (7,216,204 distinct states, 307 s, on one worker): its trace needs
+two commits of one key, and a collection between the validation's look at the key's lock and its
+look at the records.
 
 Of `Versions.tla` the largest passing ones are `VS_replace_cut` (5,402,078 distinct states,
-69 s), `VS_jumps` (3,262,300, 50 s), `VS_data` (3,181,996, 41 s), `VS_order` (2,129,473, 31 s)
-and `VS_far` (1,665,054, 23 s). The longest run that breaks a property is
+48 s), `VS_jumps` (3,262,300, 37 s), `VS_data` (3,181,996, 28 s), `VS_order` (2,129,473, 23 s)
+and `VS_far` (1,665,054, 18 s). The longest run that breaks a property is
 `VS_mut_rollback_end_alone` (173,490 distinct states, 13 s); every other mutation and witness
 of the store ends within 4 s.
 
-Of `Locks.tla` the larger passing one is `LK_three` (26,068 distinct states, 2 s);
+Of `Locks.tla` the larger passing one is `LK_three` (26,068 distinct states, 1 s);
 `LK_mut_relock_overwrites` breaks `HolderHolds` after 233 distinct states, with a trace of 9.
 
-Of `Ended.tla` the largest is `EN_two_sweeps` (694,190 distinct states, 6 s); `EN_ended` and
-`EN_hand`, which check the liveness property too, take 4 s and 2 s, and no mutation or witness
-more than 2 s.
+Of `Ended.tla` the largest is `EN_two_sweeps` (694,190 distinct states, 4 s); `EN_ended` and
+`EN_hand`, which check the liveness property too, take 2 s each, and no mutation or witness
+more than 1 s.
 
 The traces of the six configurations that break a liveness property are not the same behaviour in
-every run. All six of this run's (`MV_mut_read_waits`, `MV_mut_secondary_keeps_lock`,
-`MV_mut_spin_unbounded`, `MV_mut_undecided_waited_for`, `MV_mut_wait_any_lock`,
-`VS_mut_frozen_waited_for`) differ from those of the run before it, and each breaks the property
-`EXPECTED.txt` names. The other 97 traces that both runs have are the same in both, and the 7 of
-`Ended.tla` are the ones its configurations wrote when they were first run alone.
+every run (`MV_mut_read_waits`, `MV_mut_secondary_keeps_lock`, `MV_mut_spin_unbounded`,
+`MV_mut_undecided_waited_for`, `MV_mut_wait_any_lock`, `VS_mut_frozen_waited_for`). Of the 110
+trace files the run before had, the 101 of `Mvcc.tla` and `Versions.tla` differ from it as text:
+every state of the two models prints the floor's variables now. Whether each is the behaviour it
+was has not been compared; each breaks the property `EXPECTED.txt` names, which the run checks.
+The 9 of `Locks.tla` and `Ended.tla` are unchanged, and 7 traces are new.

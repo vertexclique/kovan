@@ -119,7 +119,7 @@ Lean: install elan once (`proofs/lean/README.md` says how). The recipes run
   the GC and its watermark), and the version store of `InMemoryStorage` (a key's chain of
   versions, its walks and jumps, the puts, the collections' cuts and the retire), a
   key's lock taken a second time by its holder, and the end of a transaction that cannot take
-  its entry out of the registry, 168 configurations: 58 that must pass and 110 that must
+  its entry out of the registry, 182 configurations: 65 that must pass and 117 that must
   fail.
 - `tla/channel/`: `kovan_channel` (both flavors' list and counts, the wait lists and their
   cancel, the signals and the `AtomicWaker`, every wait, the bounded sends and the receiver count,

@@ -55,6 +55,8 @@ MV_own                               MC_Mvcc            pass
 MV_chain                             MC_Mvcc            pass
 MV_ext_ser                           MC_Mvcc            pass
 MV_gc_validation                     MC_Mvcc            pass
+MV_gc_any                            MC_Mvcc            pass
+MV_gc_any_validation                 MC_Mvcc            pass
 MV_foreign                           MC_Mvcc            pass
 MV_two_dbs                           MC_Mvcc            pass
 MV_panic                             MC_Mvcc            pass
@@ -75,6 +77,7 @@ MV_mut_lost_race_passed_over         MC_Mvcc            violated:SerialReads
 MV_mut_undecided_passed_over         MC_Mvcc            violated:SerialReads
 MV_mut_foreign_passed_over           MC_Mvcc            violated:SerialReads
 MV_mut_one_look_at_records           MC_Mvcc            violated:SerialReads
+MV_mut_read_ignores_floor            MC_Mvcc            violated:SnapshotRead
 MV_mut_failed_word_kept              MC_Mvcc            violated:RefusedForCause
 MV_mut_undecided_waited_for          MC_Mvcc            violated:CommitEnds
 MV_mut_wait_any_lock                 MC_Mvcc            violated:Termination
@@ -99,6 +102,7 @@ MV_wit_two_dbs                       MC_Mvcc            violated:OneCommits
 MV_wit_vain_fail                     MC_Mvcc            violated:NoVainFailW
 MV_wit_read_pass                     MC_Mvcc            violated:NoReadPassW
 MV_wit_read_above                    MC_Mvcc            violated:NoReadAboveW
+MV_wit_told                          MC_Mvcc            violated:NoToldW
 VS_protocol                          MC_Versions        pass
 VS_below                             MC_Versions        pass
 VS_below_data                        MC_Versions        pass
@@ -120,6 +124,11 @@ VS_rollback                          MC_Versions        pass
 VS_twice                             MC_Versions        pass
 VS_live                              MC_Versions        pass
 VS_alone                             MC_Versions        pass
+VS_left_out                          MC_Versions        pass
+VS_left_out_put                      MC_Versions        pass
+VS_first                             MC_Versions        pass
+VS_waited                            MC_Versions        pass
+VS_rolled_kept                       MC_Versions        pass
 VS_mut_unlink_without_mark           MC_Versions        violated:ListIsStore
 VS_mut_insert_ignores_mark           MC_Versions        violated:ListIsStore
 VS_mut_retire_before_unlink          MC_Versions        violated:NoFreedRead
@@ -142,6 +151,10 @@ VS_mut_rollback_end_alone            MC_Versions        violated:ReadsRight
 VS_mut_rollback_jumped_over          MC_Versions        violated:ReadsRight
 VS_mut_frozen_waited_for             MC_Versions        violated:CallsEnd
 VS_mut_unlink_not_finished           MC_Versions        violated:NoLeak
+VS_mut_none_without_floor            MC_Versions        violated:NoSilentMiss
+VS_mut_floor_from_walk               MC_Versions        violated:NoSilentMiss
+VS_mut_floor_after_release_read      MC_Versions        violated:NoSilentMiss
+VS_mut_floor_without_cut             MC_Versions        violated:NoFalseAlarm
 VS_wit_help                          MC_Versions        violated:NoHelpW
 VS_wit_lost_claim                    MC_Versions        violated:NoLostClaimW
 VS_wit_late_record                   MC_Versions        violated:NoLateRecordW
@@ -153,6 +166,7 @@ VS_wit_walk_for_cut                  MC_Versions        violated:NoWalkForCutW
 VS_wit_cut_under_cut                 MC_Versions        violated:NoCutUnderCutW
 VS_wit_aside                         MC_Versions        violated:NoAsideW
 VS_wit_long_jump                     MC_Versions        violated:NoLongJumpW
+VS_wit_told                          MC_Versions        violated:NoToldW
 LK_relock                            Locks              pass
 LK_three                             Locks              pass
 LK_mut_relock_overwrites             Locks              violated:HolderHolds

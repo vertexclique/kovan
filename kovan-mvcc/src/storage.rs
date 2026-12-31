@@ -49,14 +49,20 @@ pub trait Storage: Send + Sync {
     fn put_write(&self, key: &[u8], commit_ts: u64, info: WriteInfo);
 
     /// The value the latest commit at or below `ts` left at the key: `None` where there is
-    /// no such commit, or where it deleted the key.
+    /// no such commit, or where it deleted the key. An error where there is none and a
+    /// collection took records of the key ([`gc_floor`](Self::gc_floor)): what the key held
+    /// at `ts` is not known any more.
     ///
     /// The provided body asks [`get_latest_commit`](Self::get_latest_commit) and then
     /// [`get_data`](Self::get_data); a storage that finds the value beside the record
     /// answers both in one call.
     fn read_committed(&self, key: &[u8], ts: u64) -> Result<Option<Vec<u8>>, MvccError> {
         let Some((commit_ts, info)) = self.get_latest_commit(key, ts) else {
-            return Ok(None);
+            // The floor after the look, as `gc_floor` asks.
+            return match taken(self.gc_floor(key)) {
+                true => Err(collected(key, ts)),
+                false => Ok(None),
+            };
         };
         match info.kind {
             WriteKind::Put => match self.get_data(key, info.start_ts) {
@@ -111,6 +117,9 @@ pub trait Storage: Send + Sync {
 
     /// GC: Remove write records with commit_ts < watermark, keeping the latest visible version.
     /// Returns the number of records removed.
+    ///
+    /// A storage that names its floor ([`gc_floor`](Self::gc_floor)) raises it to the
+    /// `commit_ts` it keeps before it removes a record.
     fn gc_writes(&self, _key: &[u8], _watermark: u64) -> usize {
         0
     }
@@ -125,6 +134,43 @@ pub trait Storage: Send + Sync {
     fn scan_write_keys(&self) -> Vec<Vec<u8>> {
         vec![]
     }
+
+    /// The greatest `commit_ts` a collection of the key's records kept, under which it took
+    /// every record: 0 for a key no collection cut.
+    ///
+    /// A collection raises it before it removes a record. So whoever finds no commit at or
+    /// below a timestamp, and after that look a floor of 0, knows that the key had none.
+    /// Under any other floor the commit it looked for may have been collected: the commit
+    /// the floor names would have been found, unless the look was under it, or a Rollback
+    /// record put over it hides it. [`get_latest_commit`](Self::get_latest_commit) and
+    /// [`get_latest_write`](Self::get_latest_write) answer `None` in both cases.
+    ///
+    /// `None`, the provided answer, is of a storage that does not say: a read of it that
+    /// finds no commit answers "no value".
+    fn gc_floor(&self, _key: &[u8]) -> Option<u64> {
+        None
+    }
+}
+
+/// Whether a collection took records of a key, by the key's floor loaded after a look that
+/// found no commit: then the commit looked for may be gone, and the read answers an error.
+/// Not under a floor of 0, and not where the storage names no floor.
+#[inline]
+fn taken(floor: Option<u64>) -> bool {
+    !matches!(floor, None | Some(0))
+}
+
+/// The error of a read whose records a collection took.
+// vertexia: a `StorageError` until 0.3 gives it a variant of its own; programs built on 0.2
+// match `MvccError` exhaustively.
+#[cold]
+#[inline(never)]
+fn collected(key: &[u8], ts: u64) -> MvccError {
+    MvccError::StorageError(format!(
+        "the versions of key '{}' at timestamp {} were collected; begin the transaction again",
+        crate::error::render_key(key),
+        ts
+    ))
 }
 
 /// The error of a commit whose data the storage no longer has.
@@ -148,16 +194,30 @@ fn value_at(
     ts: u64,
     guard: &Guard,
 ) -> Result<Option<Vec<u8>>, MvccError> {
-    let Some(at) = chain.latest_commit(ts, guard) else {
-        return Ok(None);
+    // One exit for the two errors: with an exit each, every read's answer is built aside and
+    // copied out.
+    let data_of = match chain.latest_commit(ts, guard) {
+        Some(at) if at.kind() == WriteKind::Delete => return Ok(None),
+        Some(at) => match chain.value_of(at, guard) {
+            Some(value) => return Ok(Some(value.as_ref().clone())),
+            None => Some(at.commit_ts()),
+        },
+        // The floor after the walk.
+        None if !taken(Some(chain.floor())) => return Ok(None),
+        None => None,
     };
-    if at.kind() == WriteKind::Delete {
-        return Ok(None);
-    }
-    match chain.value_of(at, guard) {
-        Some(value) => Ok(Some(value.as_ref().clone())),
-        None => Err(missing_data(key, at.commit_ts())),
-    }
+    Err(unanswered(key, ts, data_of))
+}
+
+/// The error of a read without an answer: the data of the commit at `data_of` is missing,
+/// or, with none, a collection took the versions of `ts`.
+#[cold]
+#[inline(never)]
+fn unanswered(key: &[u8], ts: u64, data_of: Option<u64>) -> MvccError {
+    data_of.map_or_else(
+        || collected(key, ts),
+        |commit_ts| missing_data(key, commit_ts),
+    )
 }
 
 /// A key's chain in the map: made with the key's first version, freed with the storage, and
@@ -296,8 +356,14 @@ impl Storage for InMemoryStorage {
 
     /// One lookup of the key: the record, and the value beside it, copied under the guard.
     fn read_committed(&self, key: &[u8], ts: u64) -> Result<Option<Vec<u8>>, MvccError> {
-        self.on_chain(key, |chain, guard| value_at(chain, key, ts, guard))
-            .unwrap_or(Ok(None))
+        // The chain and a guard for it out of the lookup, and the walk after it: an answer
+        // made inside the lookup is copied on its way out. The guard is nested in the
+        // lookup's, and a key without a chain takes none.
+        match self.chains.get_with(key, |chain| (chain.0, pin())) {
+            // SAFETY: a chain in the map lives as long as the storage.
+            Some((chain, guard)) => value_at(unsafe { &*chain }, key, ts, &guard),
+            None => Ok(None),
+        }
     }
 
     /// One guard for the two lookups: each map's own is nested in it, and the chain is
@@ -314,10 +380,19 @@ impl Storage for InMemoryStorage {
             drop(guard);
             return self.read_behind(key, ts, lock, held);
         }
+        // The chain out of the lookup and the walk after it: an answer made inside the lookup
+        // is copied on its way out.
+        match self.chains.get_with(key, |chain| chain.0) {
+            // SAFETY: a chain in the map lives as long as the storage.
+            Some(chain) => value_at(unsafe { &*chain }, key, ts, &guard),
+            None => Ok(None),
+        }
+    }
+
+    fn gc_floor(&self, key: &[u8]) -> Option<u64> {
         // SAFETY: a chain in the map lives as long as the storage.
-        self.chains
-            .get_with(key, |chain| value_at(unsafe { &*chain.0 }, key, ts, &guard))
-            .unwrap_or(Ok(None))
+        let floor = |chain: &ChainPtr| unsafe { &*chain.0 }.floor();
+        Some(self.chains.get_with(key, floor).unwrap_or(0))
     }
 
     fn put_data(&self, key: &[u8], start_ts: u64, value: Value) {

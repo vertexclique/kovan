@@ -290,6 +290,27 @@ fn mvcc_read() {
     }
 }
 
+/// One committed version under one key, put by the storage's own calls, and `OPS` calls of
+/// the storage's `read_committed` above it.
+fn mvcc_committed() {
+    let storage = InMemoryStorage::new();
+    let key = key().as_bytes();
+    storage.put_data(key, 1, Arc::new(1u64.to_le_bytes().to_vec()));
+    let committed = WriteInfo {
+        start_ts: 1,
+        kind: WriteKind::Put,
+    };
+    storage.put_write(key, 2, committed);
+    for _ in 0..OPS {
+        black_box(
+            storage
+                .read_committed(black_box(key), 3)
+                .expect("the data is there"),
+        );
+    }
+    std::mem::forget(storage);
+}
+
 /// `versions` committed versions under each of `keys` keys, put by the storage's own calls;
 /// with `collect`, every key's versions but its newest are then collected. The count of
 /// `mvcc-collect` less that of `mvcc-fill` is the collection's. No workload pays for the drop
@@ -359,6 +380,7 @@ fn main() {
         "stm" => stm(),
         "mvcc" => mvcc(&KovanMVCC::new()),
         "mvcc-read" => mvcc_read(),
+        "mvcc-committed" => mvcc_committed(),
         "mvcc-serializable" => mvcc_serializable(),
         "mvcc-fill" => mvcc_store(MVCC_KEYS, MVCC_VERSIONS, false),
         "mvcc-collect" => mvcc_store(MVCC_KEYS, MVCC_VERSIONS, true),

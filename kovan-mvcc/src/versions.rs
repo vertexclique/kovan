@@ -562,6 +562,15 @@ impl Chain {
 
     // ------------------------------------------------------------ the collections
 
+    /// RC: the greatest `commit_ts` a collection of the records kept with a record behind it:
+    /// every record under it is cut, or about to be (KF comes before the cut). 0 while no
+    /// collection took any. A walk that found no commit asks after it: under a floor above 0
+    /// the commit it looked for may be gone. The commit a floor names is still there, so a
+    /// walk at or above it that found none looked under a Rollback record put over it.
+    pub(crate) fn floor(&self) -> u64 {
+        self.floor.load(SeqCst)
+    }
+
     /// Removes the records older than the newest commit at or below `watermark`, and answers
     /// how many `commit_ts` they were.
     ///
