@@ -440,6 +440,26 @@ Every crate goes to 0.2.7.
   `kovan-mvcc/tests/commit_order.rs`; model: `RefusedExactly`, `MV_mut_none_refused`,
   `MV_mut_floor_ignored`, `MV_mut_floor_before_look`; Lean: `ssi_floor_sound`,
   `ssiConflictFloor_exact`.
+- kovan-mvcc: with writers registered in flight (external apply), a collection at
+  `gc_watermark()` took the version a reader needed at the horizon `safe_read_ts` had given
+  it: the reader read `Ok(None)` for a key that had a value there. The watermark waited for
+  the reader's own registration, at its `start_ts`, which is above the horizon, and for no
+  writer in flight. A transaction now asks through `Txn::safe_read_ts`, which holds every
+  answer until the transaction ends: its word carries the least of them, and a 0 while it
+  asks. Once a writer was registered in flight, `gc_watermark()` is also at or below the
+  `start_ts` of every writer in flight and every answer held, by a walk of the writers and a
+  second walk of the active registry. The model showed that no two of the three walks are
+  enough, with external apply or without it. `KovanMVCC::safe_read_ts` stays and answers as
+  before; its answer is held only while the writer above it is in flight. Present in 0.2.6;
+  found by the same check (D-4). Counted (`tools/perf-ab/README.md`, "The watermark and the
+  read horizon of `kovan-mvcc`"): `gc_watermark()` of a program that never registers a
+  writer in flight runs 3,482 instructions beside four open transactions where it ran 3,740,
+  and with a writer in flight 10,193; `KovanMVCC::safe_read_ts` runs what it ran, and
+  `Txn::safe_read_ts` 7 more. Tests: `kovan-mvcc/tests/held_horizon.rs`,
+  `tests/shuttle_horizon.rs`, the unit tests of `percolator/horizon_tests.rs` and the
+  property `a_transaction_reads_at_every_horizon_it_was_answered`; model: `PinnedRead` with
+  the `MV_pin*`, `MV_mut_pin_*` and `MV_mut_gc_*` configurations of `Mvcc.tla`; Lean:
+  `holds_le_answer`, `under_keeps_held_read`, `under_keeps_read_below_writer`.
 - kovan-mvcc: the Rollback record a refused Serializable commit left under each key it wrote
   was never collected while it was above the key's latest commit, and every read of the key
   walked those records. A refused commit writes no record now and leaves nothing behind.
@@ -495,6 +515,10 @@ Every crate goes to 0.2.7.
   storage written for 0.2.6 builds as it did; `InMemoryStorage` answers it with one lookup of
   the key, and `Txn::read` calls it. A storage that answers a Rollback record as the latest
   commit gets `MvccError::StorageError` from it, where `Txn::read` panicked.
+- kovan-mvcc: `Txn::safe_read_ts(&mut self)`, the timestamp the transaction's snapshot reads
+  may use while writers are in flight: `KovanMVCC::safe_read_ts` of its `start_ts`, held
+  against every collection at `gc_watermark()` until the transaction is committed or dropped
+  ("Fixed").
 - kovan-mvcc: `Storage::read_at(key, ts, held)`, a read's two looks in one call: the key's
   lock, which is handed to `held` when its transaction began at or below `ts`, and then what
   `read_committed` answers. `held` waits for the lock's holder, and its error is the read's
@@ -587,6 +611,13 @@ Every crate goes to 0.2.7.
     thread took can go unused. `TimestampOracle::get_timestamp` documents what the crate
     relied on already: no timestamp twice, and a thread that is answered one sees what other
     threads did before they were answered a smaller one. The two oracles of the crate do.
+- kovan-mvcc: once a writer was registered in flight (`InflightWriteRegistry::register`),
+  `gc_watermark()` is at or below the `start_ts` of every writer still registered, where it
+  looked at the active registry alone. With external apply a writer the embedder never
+  takes out (`mark_txn_applied`) holds collections back from then on, as an open
+  transaction does. The call then walks the writers and the active registry a
+  second time: 10,193 instructions beside four open transactions where it ran 3,740. A
+  program that never registers a writer in flight is answered as before.
 - kovan-mvcc: a version that `gc_writes`, `gc_data` or `delete_data` of `InMemoryStorage`
   removes is freed by kovan's reclamation, where it was freed before the call returned (but
   for a value a reader still held). It stays allocated, its value with it, until the thread

@@ -39,6 +39,10 @@ validates a key: its count less that of `mvcc` is the read's and the validation'
 `mvcc-fill` puts 1,000 committed versions under each of 100 keys by the storage's own calls,
 and `mvcc-collect` then collects every key's versions but its newest: its count less that of
 `mvcc-fill` is the collection's. `mvcc-keys` puts the same 100,000 versions one under a key.
+`mvcc-watermark` is a million calls of `gc_watermark` beside four open transactions, and
+`mvcc-watermark-flight` the same with a writer registered in flight; `mvcc-horizon` is a
+million calls of the database's `safe_read_ts` with no writer in flight, and
+`mvcc-horizon-held` of the transaction's own, which holds its answer.
 The keys of `mvcc`, `mvcc-read` and `mvcc-serializable` lie at the start of a page (`KEYS` in
 `src/main.rs`): libc compares two short keys by one path when either lies in the last 32 bytes
 of a page and by another when neither does, 9 instructions and about 6 cycles apart, and where
@@ -871,6 +875,69 @@ Serializable transaction, which validates one key, 13 fewer. The other rows diff
 than one instruction in a thousand transactions. The two forms that were not kept were
 counted once each, and their files were not kept. The cycles in the file were counted while
 the machine ran other work, and are not compared.
+
+### The watermark and the read horizon of `kovan-mvcc`
+
+A fix in pull request #54: a transaction that asks for its read horizon holds the answer
+(`Txn::safe_read_ts`), and `gc_watermark`, once a writer was registered in flight, also walks
+the writers in flight and the active registry a second time. Four workloads were added for it
+(`mvcc-watermark`, `mvcc-watermark-flight`, `mvcc-horizon`, `mvcc-horizon-held`). The tree
+before against the tree with the change, the two in turn, the fewest of nine runs
+(`results/mvcc-horizon-count.csv`); a call is the count by the workload's million calls:
+
+| workload | instructions before | after | difference | a call before | after |
+|---|---:|---:|---:|---:|---:|
+| `mvcc-watermark` | 3,739,661,504 | 3,481,659,200 | -258,002,304 | 3,740 | 3,482 |
+| `mvcc-watermark-flight` | 3,739,662,095 | 10,192,660,418 | +6,452,998,323 | 3,740 | 10,193 |
+| `mvcc-horizon` | 3,202,656,253 | 3,202,653,775 | -2,478 | 3,203 | 3,203 |
+| `mvcc` | 158,065,680 | 158,063,357 | -2,323 | | |
+| `mvcc-read` | 680,067,193 | 680,064,868 | -2,325 | | |
+| `mvcc-committed` | 382,639,112 | 382,636,795 | -2,317 | | |
+| `mvcc-serializable` | 236,350,061 | 236,347,750 | -2,311 | | |
+| `mvcc-fill` | 108,702,563 | 108,700,245 | -2,318 | | |
+| `mvcc-collect` | 162,406,327 | 162,404,009 | -2,318 | | |
+| `mvcc-keys` | 356,773,843 | 356,771,523 | -2,320 | | |
+
+- `mvcc-watermark`, no writer ever registered in flight: one load, one compare and one branch
+  were added after the walk, and the call runs 258 instructions fewer. The walk of the active
+  registry is a function of its own now, with two callers, where it was compiled into
+  `gc_watermark`; why that form runs fewer was not looked into.
+- `mvcc-watermark-flight`, a writer in flight: three walks where there was one, 6,453
+  instructions a call more. A walk runs about 3,400 beside four entries and about 3,200
+  beside none (`mvcc-horizon` walks the writers of an empty registry): most of it is the
+  map's table, whatever it holds.
+- `mvcc-horizon`, the database's `safe_read_ts`: what it ran. Its loop moved into the registry
+  of writers, and as first moved it ran 1 instruction a call more: the walk of the writers,
+  which the watermark calls too now, was a call where it had been part of the loop. The loop
+  has the walk in its place again.
+- The seven older workloads run 2,311 to 2,325 instructions fewer in a whole process, a
+  quarter of an instruction a transaction or less.
+- `Txn::safe_read_ts` is in the tree after alone (`results/mvcc-horizon-held-count.csv`, the
+  tool as it is, where `mvcc-horizon` has a branch of the tool's own in its loop):
+  3,209,654,042 instructions for 3,202,654,124 of the database's call, 7 a call more for the
+  word's load, its two stores and the fence.
+
+Cycles of the whole process, in millions, by `layouts.sh`: twelve builds of each tree at
+twelve placements, the fewest of five rounds of each build
+(`results/mvcc-horizon-layouts.csv`):
+
+| workload | before: least | median | greatest | after: least | median | greatest |
+|---|---:|---:|---:|---:|---:|---:|
+| `mvcc-watermark` | 777.8 | 794.7 | 822.2 | 759.2 | 766.0 | 852.3 |
+| `mvcc-watermark-flight` | 779.0 | 796.2 | 822.0 | 2,277.7 | 2,328.0 | 2,460.7 |
+| `mvcc-horizon` | 760.5 | 763.8 | 850.7 | 759.9 | 763.3 | 850.5 |
+| `mvcc-read` | 181.4 | 182.5 | 183.5 | 180.1 | 181.9 | 233.2 |
+| `mvcc` | 45.1 | 45.7 | 46.7 | 44.6 | 45.4 | 46.6 |
+
+A call of `gc_watermark` with a writer in flight takes about 2,330 cycles where it took 800.
+Of the read's twelve builds of the tree after, ten take 180.1 to 182.6 million cycles, one
+194.6 and one 233.2, with the same instructions. Fourteen more builds of each tree at other
+placements (`results/mvcc-horizon-layouts-read.csv`): the tree before 181.1, 181.7 and 271.6
+(least, median, greatest; one build at 271.6, the next 184.6), the tree after 181.8, 182.4
+and 188.4 (two builds at 188). Both trees have placements where the read takes a third more,
+and the two medians change sides between the two sets: the read is not told apart. The
+cycles of `results/mvcc-horizon-count.csv`, of one build a tree while the machine ran other
+work, are about twice those of the placements and are not compared.
 
 ### The disruptor's waits and its claim without a consumer
 

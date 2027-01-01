@@ -18,7 +18,8 @@ and 24.
 | D-10 | fixed: the sentences of `mark_txn_applied` and `safe_read_ts` say what the code does; the third went with the crate's text on its locks | `repro/tests/test_bug10_documents.rs` |
 | D-11 | fixed: an end that cannot take its entry out marks the transaction as ended; no watermark waits for it, and the registry's next walk takes the entry out. The process no longer ends there since the map's drop needs no thread ID | `kovan-mvcc/tests/no_id.rs`, `proofs/tla/mvcc` (`Ended.tla`, `EN_mut_ended_stays`) |
 | D-8 | fixed: a read that finds no commit under a collection's cut answers an error, which says that its versions were collected. Each key's chain keeps the greatest `commit_ts` a collection kept with records under it; the read looks at it after its walk | `kovan-mvcc/tests/collected_snapshot.rs`, `tests/version_store.rs`, `tests/shuttle_read_at.rs`, `proofs/tla/mvcc` (`VS_mut_none_without_floor`, `MV_mut_read_ignores_floor`) |
-| D-4, D-9 | open | - |
+| D-4 | fixed: a transaction asks `Txn::safe_read_ts` and holds its answer until it ends. Once a writer was registered in flight, `gc_watermark` is also at or below the `start_ts` of every writer in flight and every answer held: a walk of the writers and a second walk of the active registry | `kovan-mvcc/tests/held_horizon.rs`, `tests/shuttle_horizon.rs`, `src/percolator/horizon_tests.rs`, `proofs/tla/mvcc` (`PinnedRead`, `MV_pin*`, `MV_mut_pin_*`, `MV_mut_gc_*`), `repro/tests/test_bug4_horizon_collected.rs` |
+| D-9 | open | - |
 
 The crate's two kinds of mutex are gone: the version store and the commit take no lock.
 `without-the-mutexes.md` was the input of that change. The model in `spec/` is of the revision

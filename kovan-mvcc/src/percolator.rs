@@ -6,15 +6,17 @@ use crate::sync::AtomicU64;
 use crate::timestamp_oracle::{LocalTimestampOracle, TimestampOracle};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
-use core::sync::atomic::Ordering;
+use core::sync::atomic::{Ordering, fence};
 use kovan_map::HopscotchMap;
 
 mod commit;
+#[cfg(all(test, not(feature = "shuttle")))]
+mod horizon_tests;
 mod ids;
 mod registry;
 
+use registry::{ASKING, OPEN, STAMPING, TxnWord};
 pub use registry::{ActiveTxnRegistry, InflightWriteRegistry};
-use registry::{OPEN, STAMPING, TxnWord};
 
 /// A timestamp from the oracle, recorded in `issued`, the instance's greatest
 /// one taken: every timestamp the oracle hands out later is above it.
@@ -34,6 +36,15 @@ pub enum IsolationLevel {
     RepeatableRead,
     /// SI + detection of serialization anomalies (write skew prevention).
     Serializable,
+}
+
+/// A place where a unit test runs another thread's part (`horizon_tests`); nothing in any
+/// other build.
+macro_rules! step {
+    ($step:ident) => {
+        #[cfg(all(test, not(feature = "shuttle")))]
+        horizon_tests::at(horizon_tests::Step::$step);
+    };
 }
 
 /// KovanMVCC (Percolator-style)
@@ -170,41 +181,18 @@ impl KovanMVCC {
     ///   makes progress, no syscall on the hot path. This makes context
     ///   switches and priority inversion harmless: the worst case is a
     ///   slightly older (still consistent) snapshot, never a stall.
+    ///
+    /// The answer alone holds no collection back: one at [`gc_watermark`]
+    /// waits for the caller's registration, at its `start_ts`, and can take
+    /// a version the snapshot at a lower answer needs once the writer above
+    /// it was applied. A transaction of this database asks
+    /// [`Txn::safe_read_ts`], which holds its answer until the transaction
+    /// ends.
+    ///
+    /// [`gc_watermark`]: Self::gc_watermark
+    #[inline]
     pub fn safe_read_ts(&self, oracle_now: u64) -> u64 {
-        // NO is_empty fast path: the map's emptiness check races hopscotch
-        // relocations exactly like an unvalidated iteration did (a live
-        // writer mid-relocation reads as absent - the silent-unpin torn
-        // read). `min_ts` below IS the validated check; an empty registry
-        // returns None on its first epoch-stable pass, which for the OLAP
-        // case costs one empty iteration + two epoch loads - no lock, no
-        // syscall, and correct under churn.
-        // TTAS spin: test with a cheap load, back off with PAUSE, re-test.
-        // Cap chosen so total spin is bounded to a few microseconds (short
-        // OLTP apply latency); past it, pin-below-and-proceed.
-        const SPIN_CAP: u32 = 40;
-        let mut attempt: u32 = 0;
-        loop {
-            match self.inflight_writes.min_ts() {
-                // All in-flight writers started AFTER this snapshot: their
-                // commit_ts will exceed oracle_now, invisible - safe as-is.
-                None => return oracle_now,
-                Some(m) if m > oracle_now => return oracle_now,
-                Some(m) => {
-                    if attempt >= SPIN_CAP {
-                        // Bounded: stop spinning, pin strictly below the
-                        // oldest in-flight writer, proceed. No block.
-                        return oracle_now.min(m.saturating_sub(1));
-                    }
-                    attempt += 1;
-                    // Exponential PAUSE backoff (capped), TTAS style: no
-                    // atomic write, no syscall, no lock held.
-                    let spins = 1u32 << attempt.min(6);
-                    for _ in 0..spins {
-                        core::hint::spin_loop();
-                    }
-                }
-            }
-        }
+        self.inflight_writes.horizon(oracle_now)
     }
 
     /// The watermark a GC may collect versions below (`Storage::gc_writes`,
@@ -216,11 +204,57 @@ impl KovanMVCC {
     /// registers before it takes its `start_ts` (under a bound of its own, at
     /// most that `start_ts`), so one the walk misses registered after the
     /// walk began, and the oracle hands it a `start_ts` above the bound.
+    ///
+    /// Once a writer was registered in flight, a transaction can read below
+    /// its `start_ts`, at an answer of [`Txn::safe_read_ts`]. The watermark
+    /// waits for those reads too: it is then also at or below the `start_ts`
+    /// of every writer in flight, and what a second walk of the active
+    /// registry finds, where such a transaction holds its answer.
     pub fn gc_watermark(&self) -> u64 {
+        step!(Called);
+        // GC0, GC1
         let bound = self.issued.load(Ordering::SeqCst);
-        self.active_txns
+        let least = self
+            .active_txns
             .min_active_ts()
-            .map_or(bound, |least| least.min(bound))
+            .map_or(bound, |least| least.min(bound));
+        step!(Walked);
+        // GE
+        if self.inflight_writes.used() {
+            self.watermark_under_horizons(least)
+        } else {
+            least
+        }
+    }
+
+    /// GF0 to GA1: the watermark where a transaction may read at an answer of
+    /// [`Txn::safe_read_ts`], below the writer `w` it found in flight. `least` is the first
+    /// walk's answer, bounded.
+    ///
+    /// `w` began at or below the bound, or the bound is below the answer. The first walk
+    /// met `w`, or `w` had left the active registry and was in flight before this one's walk
+    /// of the writers began. That walk meets `w` then, or `w` was applied before its end:
+    /// after the transaction asked, and so after it put [`ASKING`] in its word, which the
+    /// second walk of the active registry reads, or the answer in its place. Two walks miss
+    /// one of these whichever two they are.
+    #[cold]
+    #[inline(never)]
+    fn watermark_under_horizons(&self, least: u64) -> u64 {
+        // GF0, GF1
+        let in_flight = self.inflight_writes.min_ts();
+        // Between the walk that found a writer applied and the load of the word of the
+        // transaction that had found it in flight; `Txn::safe_read_ts` has the other one,
+        // between its store and its walk. Of the two fences one comes first: the second walk
+        // reads that store, or the transaction's walk comes after this one's and finds the
+        // writer applied too.
+        fence(Ordering::SeqCst);
+        step!(Scanned);
+        // GA0, GA1
+        let held = self.active_txns.min_active_ts();
+        [in_flight, held]
+            .into_iter()
+            .flatten()
+            .fold(least, u64::min)
     }
 
     /// Get a reference to the timestamp oracle.
@@ -337,6 +371,40 @@ impl Txn {
     /// Get the isolation level.
     pub fn isolation_level(&self) -> IsolationLevel {
         self.isolation_level
+    }
+
+    /// The timestamp this transaction's snapshot reads may use while writers are
+    /// in flight: [`KovanMVCC::safe_read_ts`] of its `start_ts`, held until the
+    /// transaction ends.
+    ///
+    /// No collection at [`KovanMVCC::gc_watermark`] takes a version that a read
+    /// at an answer of this method needs (`Storage::read_committed`), from the
+    /// call until the transaction is committed or dropped. A later call can
+    /// answer another timestamp; every answer stays held. A collection at
+    /// another watermark ([`ActiveTxnRegistry::min_active_ts_bounded`], or one
+    /// of the program's own) is not held back, and a read under it answers an
+    /// error ([`read`](Self::read)).
+    ///
+    /// Each writer in flight has to be a transaction of this database, registered
+    /// with its own id and `start_ts` before it commits (the registry's contract).
+    /// `&mut self`: two calls at once on one transaction could leave a
+    /// collection free to pass the answer of one.
+    pub fn safe_read_ts(&mut self) -> u64 {
+        let begun = &self.word.begun;
+        // HP0. Relaxed: this thread wrote what it loads, and the fence orders the store.
+        let held = begun.load(Ordering::Relaxed);
+        begun.store(ASKING, Ordering::Relaxed);
+        // Between the store and the walk of the writers (`watermark_under_horizons` has the
+        // other one): a watermark that finds the writer above the answer applied reads the
+        // store.
+        fence(Ordering::SeqCst);
+        // HZ1 to HZ4
+        let horizon = self.inflight_writes.horizon(self.start_ts);
+        step!(Asked);
+        // HP2. The least: an earlier answer stays held. Relaxed: a walk that still loads
+        // `ASKING` answers a lower watermark.
+        begun.store(held.min(horizon), Ordering::Relaxed);
+        horizon
     }
 
     /// Get operation (Snapshot Read): the key's value in the snapshot, or

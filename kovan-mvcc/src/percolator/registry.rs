@@ -1,8 +1,8 @@
 //! The two registries of a database, and the word each of its transactions shares with the
 //! others through the first: the transactions that are open, which a GC watermark reads
-//! ([`ActiveTxnRegistry`]), and the writers in flight, which `safe_read_ts` reads
-//! ([`InflightWriteRegistry`]). An entry of the first is in the map from before its
-//! transaction takes its `start_ts` until its keys are settled.
+//! ([`ActiveTxnRegistry`]), and the writers in flight, which `safe_read_ts` reads, and a
+//! watermark once one was registered ([`InflightWriteRegistry`]). An entry of the first is
+//! in the map from before its transaction takes its `start_ts` until its keys are settled.
 
 use crate::sync::{AtomicBool, AtomicU64};
 use alloc::sync::Arc;
@@ -19,13 +19,20 @@ pub(super) const STAMPING: u64 = u64::MAX;
 /// registry: above every timestamp, so the entry holds no watermark back. No oracle answers
 /// it.
 const ENDED: u64 = u64::MAX;
+/// Where a transaction began, while it asks for its read horizon ([`Txn::safe_read_ts`]): at
+/// or below every answer, so a watermark whose walk reads it collects nothing.
+///
+/// [`Txn::safe_read_ts`]: super::Txn::safe_read_ts
+pub(super) const ASKING: u64 = 0;
 
 /// What other transactions read of one: where it began, and its `commit_ts`.
 ///
 /// The registry's entry holds one clone of the `Arc` and the `Txn` the other, so the word
 /// lives as long as every copy of the entry, those in a table a resize replaced included.
 pub(super) struct TxnWord {
-    /// The bound taken before `start_ts`, then `start_ts`: what the watermark's walk reads.
+    /// The bound taken before `start_ts`, then `start_ts`, and from its first
+    /// `safe_read_ts` on the least answer of those calls ([`ASKING`] during one): what the
+    /// watermark's walk reads.
     pub(super) begun: AtomicU64,
     /// [`OPEN`], [`STAMPING`], or the `commit_ts`.
     pub(super) stamp: AtomicU64,
@@ -273,8 +280,10 @@ impl Default for ActiveTxnRegistry {
 /// external apply). `commit`/`rollback` still unregister defensively
 /// (idempotent no-ops for never-registered txns). While registered, a reader
 /// must exclude the writer from its snapshot: `safe_read_ts` pins reads
-/// strictly below the minimum in-flight write start_ts. Wait-free
-/// (kovan_map), no lock on the read path.
+/// strictly below the minimum in-flight write start_ts. A collection waits
+/// for it too: `KovanMVCC::gc_watermark` is at or below the start_ts of
+/// every writer registered, so the version a reader pinned below one needs
+/// stays. Wait-free (kovan_map), no lock on the read path.
 pub struct InflightWriteRegistry {
     writers: HopscotchMap<u128, u64>,
     /// Bumped on EVERY `register` (Release). `min_ts` iterates the map and a
@@ -321,6 +330,59 @@ impl InflightWriteRegistry {
         self.writers.remove(&txn_id);
     }
 
+    /// GE: a writer was registered at some time.
+    ///
+    /// While none was, no transaction that left the active registry was registered here, so
+    /// a watermark's walk of that registry met every transaction a caller of
+    /// [`horizon`](Self::horizon) can be told to read below.
+    pub(super) fn used(&self) -> bool {
+        // Acquire, after the walk: a walk that found a writer gone from the active registry
+        // read what that writer stored after its registration here, epoch and all.
+        self.insert_epoch.load(Ordering::Acquire) != 0
+    }
+
+    /// HZ1 to HZ4: `oracle_now`, bounded strictly below the writers in flight, after a
+    /// bounded spin ([`KovanMVCC::safe_read_ts`], [`Txn::safe_read_ts`]).
+    ///
+    /// [`KovanMVCC::safe_read_ts`]: super::KovanMVCC::safe_read_ts
+    /// [`Txn::safe_read_ts`]: super::Txn::safe_read_ts
+    pub(super) fn horizon(&self, oracle_now: u64) -> u64 {
+        // NO is_empty fast path: the map's emptiness check races hopscotch
+        // relocations exactly like an unvalidated iteration did (a live
+        // writer mid-relocation reads as absent - the silent-unpin torn
+        // read). `min_ts` below IS the validated check; an empty registry
+        // returns None on its first epoch-stable pass, which for the OLAP
+        // case costs one empty iteration + two epoch loads - no lock, no
+        // syscall, and correct under churn.
+        // TTAS spin: test with a cheap load, back off with PAUSE, re-test.
+        // Cap chosen so total spin is bounded to a few microseconds (short
+        // OLTP apply latency); past it, pin-below-and-proceed.
+        const SPIN_CAP: u32 = 40;
+        let mut attempt: u32 = 0;
+        loop {
+            match self.least() {
+                // All in-flight writers started AFTER this snapshot: their
+                // commit_ts will exceed oracle_now, invisible - safe as-is.
+                None => return oracle_now,
+                Some(m) if m > oracle_now => return oracle_now,
+                Some(m) => {
+                    if attempt >= SPIN_CAP {
+                        // Bounded: stop spinning, pin strictly below the
+                        // oldest in-flight writer, proceed. No block.
+                        return oracle_now.min(m.saturating_sub(1));
+                    }
+                    attempt += 1;
+                    // Exponential PAUSE backoff (capped), TTAS style: no
+                    // atomic write, no syscall, no lock held.
+                    let spins = 1u32 << attempt.min(6);
+                    for _ in 0..spins {
+                        core::hint::spin_loop();
+                    }
+                }
+            }
+        }
+    }
+
     /// Minimum start_ts across in-flight writers, or None if none.
     ///
     /// Epoch-validated: retries until one pass overlaps NO concurrent
@@ -330,6 +392,13 @@ impl InflightWriteRegistry {
     /// value seen across every attempt (conservative - may over-pin a
     /// reader by one storm-window, never under-pin it).
     pub fn min_ts(&self) -> Option<u64> {
+        self.least()
+    }
+
+    /// [`min_ts`](Self::min_ts) in the place of its call: `horizon` runs the walk inside its
+    /// loop, as `safe_read_ts` did while it was the walk's one caller.
+    #[inline(always)]
+    fn least(&self) -> Option<u64> {
         const SCAN_RETRIES: u32 = 64;
         let mut conservative: Option<u64> = None;
         for _ in 0..SCAN_RETRIES {

@@ -116,10 +116,10 @@ Lean: install elan once (`proofs/lean/README.md` says how). The recipes run
 - `tla/mvcc/`: `kovan_mvcc`'s Percolator transactions (registration, each transaction's word,
   reads that meet locks, the three prewrite passes, the validation's looks at lock, word and
   records, commit, rollback, a panic inside a commit, the in-flight registry and `safe_read_ts`,
-  the GC and its watermark), and the version store of `InMemoryStorage` (a key's chain of
+  the horizon a transaction asks for and holds, the GC and its watermark), and the version store of `InMemoryStorage` (a key's chain of
   versions, its walks and jumps, the puts, the collections' cuts and the retire), a
   key's lock taken a second time by its holder, and the end of a transaction that cannot take
-  its entry out of the registry, 188 configurations: 66 that must pass and 122 that must
+  its entry out of the registry, 207 configurations: 72 that must pass and 135 that must
   fail.
 - `tla/channel/`: `kovan_channel` (both flavors' list and counts, the wait lists and their
   cancel, the signals and the `AtomicWaker`, every wait, the bounded sends and the receiver count,
@@ -183,7 +183,8 @@ Lean: install elan once (`proofs/lean/README.md` says how). The recipes run
   word (of a notifier's `try_notify` and the owner's `cancel`, the first wins, every later loses).
 - `lean/Kovan/Mvcc.lean`: the MVCC store's oracle (unique and increasing for `2^64 - 1` calls),
   the transaction ID of a build without `std` (equal to another only when its timestamp and its
-  count are), `DefaultBackoff`'s schedule, `safe_read_ts`'s pin, and the version chains: prewrite's check
+  count are), `DefaultBackoff`'s schedule, `safe_read_ts`'s pin, the answer a transaction holds
+  and the watermark under it, and the version chains: prewrite's check
   exact, the SSI validation's two looks and the floor it asks missing no commit whatever is
   committed and collected beside them and refusing no other key but one whose every commit is
   above `commit_ts` and that a collection took records of, and both GC passes keeping every read

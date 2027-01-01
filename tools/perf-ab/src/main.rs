@@ -311,6 +311,37 @@ fn mvcc_committed() {
     std::mem::forget(storage);
 }
 
+/// Four open transactions, and `OPS` calls of `gc_watermark` beside them. With `in_flight` a
+/// writer is registered in flight for all of them, as an embedder with external apply has it;
+/// without, no writer was ever registered.
+fn mvcc_watermark(in_flight: bool) {
+    let db = KovanMVCC::new();
+    let open: Vec<_> = (0..4).map(|_| db.begin()).collect();
+    if in_flight {
+        db.inflight_writes()
+            .register(open[0].txn_id(), open[0].start_ts());
+    }
+    for _ in 0..OPS {
+        black_box(db.gc_watermark());
+    }
+    drop(open);
+}
+
+/// One transaction, no writer in flight, and `OPS` calls for its read horizon: the database's
+/// `safe_read_ts` of its `start_ts`, or with `held` the transaction's own, which holds the
+/// answer.
+fn mvcc_horizon(held: bool) {
+    let db = KovanMVCC::new();
+    let mut txn = db.begin();
+    for _ in 0..OPS {
+        black_box(if held {
+            txn.safe_read_ts()
+        } else {
+            db.safe_read_ts(black_box(txn.start_ts()))
+        });
+    }
+}
+
 /// `versions` committed versions under each of `keys` keys, put by the storage's own calls;
 /// with `collect`, every key's versions but its newest are then collected. The count of
 /// `mvcc-collect` less that of `mvcc-fill` is the collection's. No workload pays for the drop
@@ -385,6 +416,10 @@ fn main() {
         "mvcc-fill" => mvcc_store(MVCC_KEYS, MVCC_VERSIONS, false),
         "mvcc-collect" => mvcc_store(MVCC_KEYS, MVCC_VERSIONS, true),
         "mvcc-keys" => mvcc_store(MVCC_KEYS * MVCC_VERSIONS, 1, false),
+        "mvcc-watermark" => mvcc_watermark(false),
+        "mvcc-watermark-flight" => mvcc_watermark(true),
+        "mvcc-horizon" => mvcc_horizon(false),
+        "mvcc-horizon-held" => mvcc_horizon(true),
         other => {
             eprintln!("perf-ab: unknown workload {other:?}; the list is in run.sh");
             std::process::exit(2);

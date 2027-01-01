@@ -37,7 +37,8 @@ workloads=${WORKLOADS:-"none idle-threads pin-first pin-loop atom-load atom-stor
   disruptor-publish-multi disruptor-pass disruptor-pass-yield disruptor-pass-block
   disruptor-pass-own disruptor-pass-multi disruptor-pass-multi-block channel-unbounded
   channel-bounded stm mvcc mvcc-read mvcc-committed
-  mvcc-serializable mvcc-fill mvcc-collect mvcc-keys"}
+  mvcc-serializable mvcc-fill mvcc-collect mvcc-keys mvcc-watermark mvcc-watermark-flight
+  mvcc-horizon mvcc-horizon-held"}
 [ -n "$wall" ] || command -v "$perf" >/dev/null ||
   { echo "perf is required: set PERF or put it on PATH, or set WALL=1" >&2; exit 1; }
 command -v setarch >/dev/null || { echo "setarch is required on PATH" >&2; exit 1; }

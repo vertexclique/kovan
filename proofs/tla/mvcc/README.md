@@ -82,10 +82,21 @@ OPEN until it commits, STAMPING from before it asks the oracle for its `commit_t
   into the least value seen, answering that after `SCAN_RETRIES` passes. `safe_read_ts` answers
   `oracle_now` when no writer is at or below it, spins and calls `min_ts` again below the cap, and
   past it answers `min(oracle_now, m.saturating_sub(1))`.
+- A transaction that asks for its horizon (`HzTxn`, in the place of that process): it begins as
+  every transaction does and calls `Txn::safe_read_ts` `HzRounds` times. A call keeps what the
+  transaction's word holds and stores 0 (`ASKING`) in its place, runs `min_ts`'s passes with its
+  `start_ts` as `oracle_now`, and stores the least of the answer and what the word held. After a
+  call the transaction reads any key at any answer it was given, any number of times
+  (`Storage::read_committed`, one step), and then asks again or ends. A configuration can have
+  the embedder register its writers in flight without external apply too (`InflAlways`): commit
+  takes them out at its end.
 - Garbage collection: the crate never calls `gc_writes` or `gc_data` itself. A process of its own
   runs them as an embedder would, for each key or passing one over, with the watermark from
   `KovanMVCC::gc_watermark` (`Watermark = "registry"`: `issued` loaded as a bound, then the walk
-  of `ActiveTxnRegistry`, the least of the two) or with any watermark at or below every timestamp
+  of `ActiveTxnRegistry`, the least of the two; then `insert_epoch` loaded, and where it is above
+  0 a walk of the writers in flight and a second walk of the active registry, the least of the
+  three answers. A walk of the active registry reads, of the word of the transaction that asks,
+  one of the values the word held during the walk) or with any watermark at or below every timestamp
   a live transaction reads at (`"sound"`, an embedder that computes it right), or with any
   watermark at all (`"any"`: `min_active_ts_bounded`, which leaves old transactions out on
   purpose, or a watermark of the embedder's own). `gc_writes` keeps the latest Put or Delete at
@@ -232,6 +243,14 @@ kind of check never failed.
   transaction (begun, not yet committing or dropped) reads at.
 - `SafeReadTs`: `safe_read_ts` never answers a horizon at or above the `commit_ts` of a writer
   whose external apply has not finished (`mark_txn_applied` has not returned).
+- `PinnedRead`: a read of a key at an answer of `Txn::safe_read_ts`, by the transaction that
+  asked and at any time before it ends, answers the value the key has in the snapshot at that
+  answer, whatever was committed, applied and collected at `gc_watermark` since: no error that
+  the key's versions were collected, and no record without its data. The transaction's word and
+  the three walks of `gc_watermark` hold it: no two of the walks do (`MV_mut_gc_first_walk_only`,
+  `MV_mut_gc_no_inflight_walk`, `MV_mut_gc_no_second_walk`, `MV_mut_gc_inflight_first`), with
+  external apply or without it (`MV_mut_gc_first_walk_only_native`), and the registry of writers
+  is asked whether it was ever used after the first walk, not before (`MV_mut_gc_epoch_first`).
 - `FirstCommitterWins`: two transactions that overlap in time (each `start_ts` below the other's
   `commit_ts`) and write a common key do not both commit (write their primary's record).
 - `PrimaryDecides`: a secondary's commit record exists only once its primary's does.
@@ -388,6 +407,15 @@ alone.
 | `MV_mut_floor_ignored` | its second look finds no commit and it passes the key, whatever the key's floor | `SerialReads` broken |
 | `MV_mut_floor_before_look` | it reads the key's floor at its first look | `SerialReads` broken |
 | `MV_mut_none_refused` | it refuses a key whose second look finds no commit, whatever the key's floor | `RefusedExactly` broken |
+| `MV_mut_pin_without_word` | `Txn::safe_read_ts` stores nothing in the transaction's word: the answer of `KovanMVCC::safe_read_ts`, which nothing holds | `PinnedRead` broken |
+| `MV_mut_pin_without_zero` | it stores its answer, and no 0 before it asks | `PinnedRead` broken |
+| `MV_mut_pin_stores_answer` | it stores its answer, not the least of the answer and what the word held | `PinnedRead` broken |
+| `MV_mut_gc_first_walk_only` | 0.2.6's `gc_watermark`: the bound and one walk of the active registry, whatever was registered in flight | `PinnedRead` broken |
+| `MV_mut_gc_first_walk_only_native` | the same without external apply, the writers registered in flight | `PinnedRead` broken |
+| `MV_mut_gc_no_inflight_walk` | `gc_watermark` leaves out the walk of the writers in flight | `PinnedRead` broken |
+| `MV_mut_gc_no_second_walk` | it leaves out the second walk of the active registry | `PinnedRead` broken |
+| `MV_mut_gc_inflight_first` | it walks the writers in flight first and the active registry once | `PinnedRead` broken |
+| `MV_mut_gc_epoch_first` | it loads `insert_epoch` before the bound and the first walk | `PinnedRead` broken |
 | `MV_mut_failed_word_kept` | a refused transaction leaves its `commit_ts` in its word until its locks are gone | `RefusedForCause` broken |
 | `MV_mut_undecided_waited_for` | the validation waits for a holder with a smaller `commit_ts` to be decided | `CommitEnds` broken |
 | `MV_mut_wait_any_lock` | it waits for the lock of any transaction that started before its `commit_ts` | `Termination` broken |
@@ -438,16 +466,22 @@ locked (`MV_wit_half_commit`, `NoHalfCommitW`); two transactions of two database
 one storage refuse each other's lock, so neither commits (`MV_wit_two_dbs`, `OneCommits`);
 `safe_read_ts` pins below `oracle_now` (`MV_wit_pin`, `NoPinW`), answers `oracle_now` after
 spinning (`MV_wit_drain`, `NoDrainW`), and a `min_ts` pass sees the epoch move (`MV_wit_unstable`,
-`NoUnstableW`).
+`NoUnstableW`). A collection runs at the answer a transaction holds below its `start_ts`
+(`MV_wit_held`, `NoHeldW`); a walk reads the 0 of a transaction that asks, and the watermark is
+0 (`MV_wit_zero_seen`, `NoZeroSeenW`); `gc_watermark` finds `insert_epoch` at 0 and answers its
+first walk (`MV_wit_epoch_zero`, `NoEpochZeroW`); and a transaction reads below its `start_ts`
+at an answer, after a collection (`MV_wit_pinned_read`, `NoPinnedReadW`).
 
 ## The protocol: configurations
 
 Each transaction's program is its isolation level (RR Repeatable Read, RC ReadCommitted, SER
 Serializable), its operations (`r1` reads key 1, `w1` writes it, `d1` deletes it) and its end, a
 commit unless marked drop. The configurations with a `safe_read_ts` caller run in external-apply
-mode with `SPIN_CAP` 1 and `SCAN_RETRIES` 2.
+mode with `SPIN_CAP` 1 and `SCAN_RETRIES` 2; those with a transaction that asks
+(`Txn::safe_read_ts`) with `SPIN_CAP` 0 and `SCAN_RETRIES` 1, and in external-apply mode but
+`MV_pin_native`.
 
-"All" is every safety property but `GiveUpSound`, `WatermarkSound` and `SafeReadTs`
+"All" is every safety property but `GiveUpSound`, `WatermarkSound`, `SafeReadTs` and `PinnedRead`
 (`RefusedExactly` among them where there is no collector); "the read
 properties" are `SnapshotRead`, `NoDirtyRead`, `VersionData`, `GiveUpSound`, `SerialReads` and
 `WatermarkSound`.
@@ -489,6 +523,12 @@ properties" are `SnapshotRead`, `NoDirtyRead`, `VersionData`, `GiveUpSound`, `Se
 | `MV_watermark` | RR `r1`; RR `r1` | GC, `gc_watermark`, one pass | 1 | the same |
 | `MV_watermark_read` | RR `r1`; RR `r1`; RR `w1` | GC, `gc_watermark`, one pass | 1 | the same |
 | `MV_inert_unregister_first` | `MV_gc_data`'s, with `unregister_first` | GC, a sound watermark, one pass | 1 | the same |
+| `MV_pin` | RR `w1` | a transaction that asks once; GC, `gc_watermark`, one pass | 1 | all, `WatermarkSound`, `SafeReadTs`, `PinnedRead` |
+| `MV_pin_native` | the same | the same, without external apply, the writer registered in flight | 1 | the same |
+| `MV_pin_again` | the same | a transaction that asks twice; GC, `gc_watermark`, one pass | 1 | the same |
+| `MV_pin_passes` | the same | a transaction that asks once; GC, `gc_watermark`, two passes | 1 | the same |
+| `MV_pin_two` | RR `w1`, drop; RR `w1` | a transaction that asks once; GC, `gc_watermark`, one pass | 1 | the same |
+| `MV_live_pin` | RR `w1` | `MV_pin`'s | 1 | `ReadersEnd` under `ReadersSpec` |
 
 The mutations and witnesses run on smaller programs, so their traces stay short: the two
 transactions of `MV_live_skew` for most of the validation's and for `panic_leaves_locks`; RR
@@ -501,7 +541,9 @@ the read's, the two `_read` ones among them; `MV_ser`'s for the rollback's and `
 external witnesses; `MV_live_readers`' for `read_waits` and `spin_unbounded`; `MV_panic`'s for
 `validate_after_primary` and `panic_rolls_back`; RR `w1 w2` and RR `r2` for `secondary_keeps_lock`;
 `MV_gc_validation`'s for `one_look_at_records`, `floor_ignored`, `floor_before_look` and
-`MV_wit_floor_refusal`; `MV_first_commit`'s for `none_refused` and `MV_wit_first_commit`. The
+`MV_wit_floor_refusal`; `MV_first_commit`'s for `none_refused` and `MV_wit_first_commit`;
+`MV_pin`'s for the mutations and witnesses of the held horizon, but `gc_inflight_first`, whose
+trace needs the two writers of `MV_pin_two`. The
 mutations of the fixes run the programs of the
 configurations they guard. `MV_inert_secondaries_first` reaches exactly as many states as `MV_si`;
 the same rule breaks `PrimaryDecides` in `MV_mut_secondaries_first`, so it is in effect.
@@ -599,6 +641,13 @@ the code, one at a time, and the tests named here failed:
 | `gc_keeps_latest_data` | `model_findings::gc_data_keeps_the_committed_data_under_a_prewrite` |
 | `register_after_ts`, `begun_unbounded` | `model_findings::a_gc_watermark_taken_while_a_transaction_begins_stays_below_it`, `shuttle_commit::a_watermark_stays_below_a_transaction_that_begins_beside_it` |
 | `walk_only` | `shuttle_commit::a_watermark_stays_below_a_transaction_that_begins_beside_it` |
+| `pin_without_word` | `held_horizon::an_answer_is_held_after_its_writer_is_applied`, `held_horizon::an_answer_is_held_after_its_writer_committed_without_external_apply` |
+| `pin_without_zero` | `percolator::horizon_tests::a_watermark_taken_while_a_transaction_asks_collects_nothing` |
+| `pin_stores_answer` | `held_horizon::every_answer_of_a_transaction_stays_held` |
+| `gc_first_walk_only`, `gc_no_inflight_walk` | `held_horizon::a_watermark_waits_for_a_writer_in_flight` |
+| `gc_no_second_walk` | `percolator::horizon_tests::a_writer_applied_between_the_walks_leaves_the_answer_held` |
+| `gc_inflight_first` | `percolator::horizon_tests::a_writer_that_registers_after_the_walk_of_the_writers_was_met_before` |
+| `gc_epoch_first` | `percolator::horizon_tests::a_first_writer_registered_after_the_call_began_is_waited_for` |
 | `issued_not_raised` | `commit_panics::a_begin_whose_oracle_panics_leaves_no_entry`, `shuttle_commit::a_watermark_stays_below_a_transaction_that_begins_beside_it` |
 | `begin_keeps_entry` | `commit_panics::a_begin_whose_oracle_panics_leaves_no_entry` |
 | `unregister_never` | `percolator::a_writer_nobody_registered_is_not_looked_for`, `safe_read_watermark::external_apply_pins_below_inflight_writer` |
@@ -1035,13 +1084,24 @@ there before 0.2.7.
 | `FW1` | `abandon`, `holds` | `percolator/commit.rs` | a buffered key's lock loaded |
 | `FW2` | `abandon`, `recorded`, `put_write` | `percolator/commit.rs`, `storage.rs` | its record written unless it is there |
 | `FW3` | `abandon`, `delete_lock` | `percolator/commit.rs`, `storage.rs` | its lock deleted |
-| `HZ0` | `safe_read_ts` (the embedder's `oracle_now`) | `percolator.rs` | `oracle_now` from the oracle |
+| `HZ0` | `KovanMVCC::safe_read_ts` (the embedder's `oracle_now`); `begin_with_isolation`, `ActiveTxnRegistry::enter` of a transaction that asks | `percolator.rs`, `percolator/registry.rs` | `oracle_now` from the oracle; or the transaction's entry, begun at `issued` |
 | `HZ1` | `min_ts` | `percolator/registry.rs` | the epoch loaded |
 | `HZ2` | `min_ts` | `percolator/registry.rs` | the walk's start |
 | `HZ3` | `min_ts` | `percolator/registry.rs` | the walk's end |
-| `HZ4` | `min_ts`, `safe_read_ts` | `percolator/registry.rs`, `percolator.rs` | the epoch again, the merge; the answer, or a spin |
+| `HZ4` | `min_ts`, `horizon` | `percolator/registry.rs` | the epoch again, the merge; the answer, or a spin |
+| `HB1` | `begin_with_isolation`, `take_timestamp` | `percolator.rs` | the `start_ts` of a transaction that asks, `issued`'s fetch-max |
+| `HB2` | `begin_with_isolation` | `percolator.rs` | `start_ts` in its word's `begun`, in place of the bound |
+| `HP0` | `Txn::safe_read_ts` | `percolator.rs` | the word loaded, 0 stored in its place, the fence |
+| `HP2` | `Txn::safe_read_ts` | `percolator.rs` | the least of the answer and what the word held, stored |
+| `HR` | `read_committed` (the embedder's read at an answer) | `storage.rs` | a key read at an answer, a step here; its own steps are `Versions.tla`'s |
+| `HE` | `Drop for Txn`, `ActiveTxnRegistry::unregister` | `percolator.rs`, `percolator/registry.rs` | the entry's removal |
 | `GC0` | `gc_watermark`, `min_active_ts` | `percolator.rs`, `percolator/registry.rs` | `issued` loaded, the walk's start |
 | `GC1` | `min_active_ts`, `gc_watermark` | `percolator.rs`, `percolator/registry.rs` | the walk's end, the least of the two |
+| `GE` | `gc_watermark`, `used` | `percolator.rs`, `percolator/registry.rs` | `insert_epoch` loaded after the first walk: at 0 the first walk's answer is the watermark |
+| `GF0` | `watermark_under_horizons`, `min_ts` | `percolator.rs`, `percolator/registry.rs` | the walk of the writers in flight, its start; `min_ts`'s passes are one walk here |
+| `GF1` | `watermark_under_horizons`, `min_ts` | `percolator.rs`, `percolator/registry.rs` | its end, and the fence |
+| `GA0` | `watermark_under_horizons`, `min_active_ts` | `percolator.rs`, `percolator/registry.rs` | the second walk of the active registry, its start |
+| `GA1` | `watermark_under_horizons`, `min_active_ts` | `percolator.rs`, `percolator/registry.rs` | its end, the least of the three answers |
 | `GC2` | `gc_writes` of the storage and of the chain | `storage.rs`, `versions.rs` | one key's records, a step here; its own steps are `Versions.tla`'s |
 | `GC3` | `gc_data` of the storage and of the chain | `storage.rs`, `versions.rs` | one key's data, a step here; its own steps are `Versions.tla`'s |
 
@@ -1077,45 +1137,53 @@ them.
 ## TLC results
 
 The run recorded in `tlc-run.txt` (as many workers as the machine has threads for a passing
-configuration, one for a violation, at low priority on a 16-core machine, with another model run
-beside it for part of the time): 188 of 188 configurations match `EXPECTED.txt`, in 2,329 s of
-TLC time, 1,962 s for the 110 of `Mvcc.tla`, 348 s for the 64 of `Versions.tla`, 4 s for the 4
-of `Locks.tla` and 15 s for the 10 of `Ended.tla`. The run before it, of 182 configurations,
-took 1,564 s on the same machine: two of the six new configurations take 708 s of the
-difference, on one worker each. Of those 182, 171 reach the number of states they reached then.
-Nine of `Mvcc.tla` reach another number, the validation's steps being others now: `MV_gc_validation` and `MV_gc_any_validation` more (9,510,190 and 11,297,712
-distinct states where they reached 9,474,266 and 11,252,572), `MV_gc_rollback`, `MV_ring`,
-`MV_chain`, `MV_mut_validate_after_primary`, `MV_mut_failed_word_kept`, `MV_wit_failed_holder`
-and `MV_wit_vain_fail` fewer. `MV_mut_spin_unbounded` and `VS_mut_frozen_waited_for`, which
-break a liveness property, stop at another count, with another trace (below).
+configuration, one for a violation, at low priority on a 16-core machine): 207 of 207
+configurations match `EXPECTED.txt`, in 2,833 s of TLC time, 2,466 s for the 129 of `Mvcc.tla`,
+348 s for the 64 of `Versions.tla`, 4 s for the 4 of `Locks.tla` and 15 s for the 10 of
+`Ended.tla`. The run before it, of 188 configurations, took 2,329 s on the same machine; those
+188 take 2,469 s in this run and the 19 new ones 364 s, 298 s of it `MV_mut_gc_inflight_first`
+on one worker. Of the 188, 186 reach the number of states they reached then: the held horizon
+adds no state to a configuration that does not turn it on. `MV_mut_spin_unbounded` and
+`VS_mut_frozen_waited_for`, which break a liveness property, stop at another count, with
+another trace (below).
 
-Of `Mvcc.tla` the largest passing ones are `MV_rw` (15,825,532 distinct states, 110 s),
-`MV_gc_any_validation` (11,297,712, 66 s), `MV_si` and `MV_inert_secondaries_first` (9,667,304
-each, 69 s and 67 s), `MV_gc_validation` (9,510,190, 57 s) and `MV_ext` (8,060,154, 50 s). The
+Of `Mvcc.tla` the largest passing ones are `MV_rw` (15,825,532 distinct states, 119 s),
+`MV_gc_any_validation` (11,297,712, 73 s), `MV_si` and `MV_inert_secondaries_first` (9,667,304
+each, 76 s and 71 s), `MV_gc_validation` (9,510,190, 61 s) and `MV_ext` (8,060,154, 54 s). The
 longest runs that break a property are `MV_mut_floor_before_look` (8,278,747 distinct states,
-358 s), `MV_mut_floor_ignored` (8,099,143, 350 s) and `MV_mut_one_look_at_records` (7,216,204,
-311 s), on one worker each: their traces need two commits of one key and a collection between
+383 s), `MV_mut_floor_ignored` (8,099,143, 383 s) and `MV_mut_one_look_at_records` (7,216,204,
+333 s), on one worker each: their traces need two commits of one key and a collection between
 two steps of the validation. `MV_wit_floor_refusal` reaches its refusal after 1,686,179 distinct
-states (65 s).
+states (71 s).
+
+Of the held horizon's configurations the largest passing one is `MV_pin_two` (two
+transactions that ask, 2,780,752 distinct states, 24 s); `MV_pin`, `MV_pin_native`,
+`MV_pin_again`, `MV_pin_passes` and `MV_live_pin` have 32,507 to 63,985 and take 2 s or 3 s
+each. Eight of the nine mutations break `PinnedRead` within 63,805 distinct states and 4 s.
+`MV_mut_gc_inflight_first` (the walk of the writers before the first walk of the active
+registry) breaks it after 4,035,311 distinct states (298 s), with a trace of 45 states: a
+writer that began before the transaction registers in flight during the collector's walk of
+the writers, the transaction asks after the collector's walk of the active registry read its
+word, and the writer is dropped before that walk ends.
 
 Of `Versions.tla` the largest passing ones are `VS_replace_cut` (5,402,078 distinct states,
-46 s), `VS_jumps` (3,262,300, 35 s), `VS_data` (3,181,996, 27 s), `VS_order` (2,129,473, 22 s)
+45 s), `VS_jumps` (3,262,300, 36 s), `VS_data` (3,181,996, 27 s), `VS_order` (2,129,473, 22 s)
 and `VS_far` (1,665,054, 16 s). The longest run that breaks a property is
-`VS_mut_rollback_end_alone` (173,490 distinct states, 12 s); every other mutation and witness
+`VS_mut_rollback_end_alone` (173,490 distinct states, 13 s); every other mutation and witness
 of the store ends within 4 s.
 
 Of `Locks.tla` the larger passing one is `LK_three` (26,068 distinct states, 2 s);
 `LK_mut_relock_overwrites` breaks `HolderHolds` after 233 distinct states, with a trace of 9.
 
 Of `Ended.tla` the largest is `EN_two_sweeps` (694,190 distinct states, 4 s); `EN_ended` and
-`EN_hand`, which check the liveness property too, take 2 s each, and no mutation or witness
+`EN_hand`, which check the liveness property too, take 3 s and 1 s, and no mutation or witness
 more than 1 s.
 
 The traces of the six configurations that break a liveness property are not the same behaviour in
 every run (`MV_mut_read_waits`, `MV_mut_secondary_keeps_lock`, `MV_mut_spin_unbounded`,
-`MV_mut_undecided_waited_for`, `MV_mut_wait_any_lock`, `VS_mut_frozen_waited_for`). Of the 117
-trace files the run before had, the 70 of `Mvcc.tla` differ from it as text: every state of
-that model prints the validation's new variable now. Whether each is the behaviour it was has
+`MV_mut_undecided_waited_for`, `MV_mut_wait_any_lock`, `VS_mut_frozen_waited_for`). Of the 122
+trace files the run before had, the 75 of `Mvcc.tla` differ from it as text: every state of
+that model prints the held horizon's variables now. Whether each is the behaviour it was has
 not been compared; each breaks the property `EXPECTED.txt` names, which the run checks. Of the
 47 of `Versions.tla`, `Locks.tla` and `Ended.tla`, 46 are unchanged (`VS_mut_frozen_waited_for`
-is the other), and 5 traces are new.
+is the other), and 13 traces are new.

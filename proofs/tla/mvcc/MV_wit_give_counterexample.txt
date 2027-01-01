@@ -8,7 +8,10 @@ State 1: <Initial predicate>
 /\ h = << >>
 /\ i = <<1, 1>>
 /\ ck = <<0, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 0>>
 /\ hEver = {}
@@ -18,6 +21,7 @@ State 1: <Initial predicate>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<0, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -25,6 +29,7 @@ State 1: <Initial predicate>
 /\ data = <<{[st |-> 1, val |-> 0]}, {[st |-> 1, val |-> 0]}>>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 2
@@ -33,23 +38,27 @@ State 1: <Initial predicate>
 /\ left = <<{}, {}>>
 /\ pc = <<"BG0", "BG0">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 0 @@ 2 :> 0)
+/\ fThru = {}
 /\ todo = <<<<>>, <<>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 0 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 2
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 2: <BG0 line 1299, col 14 to line 1311, col 81 of module Mvcc>
+State 2: <BG0 line 1510, col 14 to line 1524, col 34 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -57,7 +66,10 @@ State 2: <BG0 line 1299, col 14 to line 1311, col 81 of module Mvcc>
 /\ h = << >>
 /\ i = <<1, 1>>
 /\ ck = <<0, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 0>>
 /\ hEver = {}
@@ -67,6 +79,7 @@ State 2: <BG0 line 1299, col 14 to line 1311, col 81 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<0, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -74,6 +87,7 @@ State 2: <BG0 line 1299, col 14 to line 1311, col 81 of module Mvcc>
 /\ data = <<{[st |-> 1, val |-> 0]}, {[st |-> 1, val |-> 0]}>>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 2
@@ -82,23 +96,27 @@ State 2: <BG0 line 1299, col 14 to line 1311, col 81 of module Mvcc>
 /\ left = <<{}, {}>>
 /\ pc = <<"BG1", "BG0">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 0 @@ 2 :> 0)
+/\ fThru = {}
 /\ todo = <<<<>>, <<>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 0 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 2
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 3: <BG1 line 1313, col 14 to line 1331, col 69 of module Mvcc>
+State 3: <BG1 line 1526, col 14 to line 1545, col 69 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -106,7 +124,10 @@ State 3: <BG1 line 1313, col 14 to line 1331, col 69 of module Mvcc>
 /\ h = << >>
 /\ i = <<1, 1>>
 /\ ck = <<0, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 0>>
 /\ hEver = {}
@@ -116,6 +137,7 @@ State 3: <BG1 line 1313, col 14 to line 1331, col 69 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<0, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -123,6 +145,7 @@ State 3: <BG1 line 1313, col 14 to line 1331, col 69 of module Mvcc>
 /\ data = <<{[st |-> 1, val |-> 0]}, {[st |-> 1, val |-> 0]}>>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 3
@@ -131,23 +154,27 @@ State 3: <BG1 line 1313, col 14 to line 1331, col 69 of module Mvcc>
 /\ left = <<{}, {}>>
 /\ pc = <<"OP", "BG0">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 0)
+/\ fThru = {}
 /\ todo = <<<<>>, <<>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 0 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 3
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 4: <OP line 1360, col 13 to line 1399, col 42 of module Mvcc>
+State 4: <OP line 1577, col 13 to line 1617, col 46 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -155,7 +182,10 @@ State 4: <OP line 1360, col 13 to line 1399, col 42 of module Mvcc>
 /\ h = << >>
 /\ i = <<1, 1>>
 /\ ck = <<0, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<3, 0>>
 /\ hEver = {}
@@ -165,6 +195,7 @@ State 4: <OP line 1360, col 13 to line 1399, col 42 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<0, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -172,6 +203,7 @@ State 4: <OP line 1360, col 13 to line 1399, col 42 of module Mvcc>
 /\ data = <<{[st |-> 1, val |-> 0]}, {[st |-> 1, val |-> 0]}>>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 3
@@ -180,23 +212,27 @@ State 4: <OP line 1360, col 13 to line 1399, col 42 of module Mvcc>
 /\ left = <<{}, {}>>
 /\ pc = <<"RL", "BG0">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 0)
+/\ fThru = {}
 /\ todo = <<<<>>, <<>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 0 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 3
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 5: <RL line 1442, col 13 to line 1455, col 46 of module Mvcc>
+State 5: <RL line 1665, col 13 to line 1679, col 46 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -204,7 +240,10 @@ State 5: <RL line 1442, col 13 to line 1455, col 46 of module Mvcc>
 /\ h = << >>
 /\ i = <<1, 1>>
 /\ ck = <<0, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<3, 0>>
 /\ hEver = {}
@@ -214,6 +253,7 @@ State 5: <RL line 1442, col 13 to line 1455, col 46 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<0, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -221,6 +261,7 @@ State 5: <RL line 1442, col 13 to line 1455, col 46 of module Mvcc>
 /\ data = <<{[st |-> 1, val |-> 0]}, {[st |-> 1, val |-> 0]}>>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 3
@@ -229,23 +270,27 @@ State 5: <RL line 1442, col 13 to line 1455, col 46 of module Mvcc>
 /\ left = <<{}, {}>>
 /\ pc = <<"RW", "BG0">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 0)
+/\ fThru = {}
 /\ todo = <<<<>>, <<>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 0 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 3
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 6: <RW line 1482, col 13 to line 1517, col 34 of module Mvcc>
+State 6: <RW line 1707, col 13 to line 1743, col 33 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -253,7 +298,10 @@ State 6: <RW line 1482, col 13 to line 1517, col 34 of module Mvcc>
 /\ h = << >>
 /\ i = <<1, 1>>
 /\ ck = <<0, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<3, 0>>
 /\ hEver = {}
@@ -263,6 +311,7 @@ State 6: <RW line 1482, col 13 to line 1517, col 34 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<0, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -270,6 +319,7 @@ State 6: <RW line 1482, col 13 to line 1517, col 34 of module Mvcc>
 /\ data = <<{[st |-> 1, val |-> 0]}, {[st |-> 1, val |-> 0]}>>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 3
@@ -278,23 +328,27 @@ State 6: <RW line 1482, col 13 to line 1517, col 34 of module Mvcc>
 /\ left = <<{}, {}>>
 /\ pc = <<"RD", "BG0">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 1, ts |-> 2, kind |-> "put"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 0)
+/\ fThru = {}
 /\ todo = <<<<>>, <<>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 0 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 3
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 7: <RD line 1543, col 13 to line 1560, col 34 of module Mvcc>
+State 7: <RD line 1770, col 13 to line 1788, col 33 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -302,7 +356,10 @@ State 7: <RD line 1543, col 13 to line 1560, col 34 of module Mvcc>
 /\ h = << >>
 /\ i = <<2, 1>>
 /\ ck = <<0, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 0>>
 /\ hEver = {}
@@ -312,6 +369,7 @@ State 7: <RD line 1543, col 13 to line 1560, col 34 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<0, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -319,6 +377,7 @@ State 7: <RD line 1543, col 13 to line 1560, col 34 of module Mvcc>
 /\ data = <<{[st |-> 1, val |-> 0]}, {[st |-> 1, val |-> 0]}>>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 3
@@ -327,23 +386,27 @@ State 7: <RD line 1543, col 13 to line 1560, col 34 of module Mvcc>
 /\ left = <<{}, {}>>
 /\ pc = <<"OP", "BG0">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 0)
+/\ fThru = {}
 /\ todo = <<<<>>, <<>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 0 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 3
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 8: <OP line 1360, col 13 to line 1399, col 42 of module Mvcc>
+State 8: <OP line 1577, col 13 to line 1617, col 46 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -351,7 +414,10 @@ State 8: <OP line 1360, col 13 to line 1399, col 42 of module Mvcc>
 /\ h = << >>
 /\ i = <<3, 1>>
 /\ ck = <<0, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 0>>
 /\ hEver = {}
@@ -361,6 +427,7 @@ State 8: <OP line 1360, col 13 to line 1399, col 42 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<0, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -368,6 +435,7 @@ State 8: <OP line 1360, col 13 to line 1399, col 42 of module Mvcc>
 /\ data = <<{[st |-> 1, val |-> 0]}, {[st |-> 1, val |-> 0]}>>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 3
@@ -376,23 +444,27 @@ State 8: <OP line 1360, col 13 to line 1399, col 42 of module Mvcc>
 /\ left = <<{}, {}>>
 /\ pc = <<"PL", "BG0">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 0)
+/\ fThru = {}
 /\ todo = <<<<2>>, <<>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 0 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 3
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 9: <BG0 line 1299, col 14 to line 1311, col 81 of module Mvcc>
+State 9: <BG0 line 1510, col 14 to line 1524, col 34 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -400,7 +472,10 @@ State 9: <BG0 line 1299, col 14 to line 1311, col 81 of module Mvcc>
 /\ h = << >>
 /\ i = <<3, 1>>
 /\ ck = <<0, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 0>>
 /\ hEver = {}
@@ -410,6 +485,7 @@ State 9: <BG0 line 1299, col 14 to line 1311, col 81 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<0, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -417,6 +493,7 @@ State 9: <BG0 line 1299, col 14 to line 1311, col 81 of module Mvcc>
 /\ data = <<{[st |-> 1, val |-> 0]}, {[st |-> 1, val |-> 0]}>>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 3
@@ -425,23 +502,27 @@ State 9: <BG0 line 1299, col 14 to line 1311, col 81 of module Mvcc>
 /\ left = <<{}, {}>>
 /\ pc = <<"PL", "BG1">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 0)
+/\ fThru = {}
 /\ todo = <<<<2>>, <<>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 0 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 3
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 10: <BG1 line 1313, col 14 to line 1331, col 69 of module Mvcc>
+State 10: <BG1 line 1526, col 14 to line 1545, col 69 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -449,7 +530,10 @@ State 10: <BG1 line 1313, col 14 to line 1331, col 69 of module Mvcc>
 /\ h = << >>
 /\ i = <<3, 1>>
 /\ ck = <<0, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 0>>
 /\ hEver = {}
@@ -459,6 +543,7 @@ State 10: <BG1 line 1313, col 14 to line 1331, col 69 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<0, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -466,6 +551,7 @@ State 10: <BG1 line 1313, col 14 to line 1331, col 69 of module Mvcc>
 /\ data = <<{[st |-> 1, val |-> 0]}, {[st |-> 1, val |-> 0]}>>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 4
@@ -474,23 +560,27 @@ State 10: <BG1 line 1313, col 14 to line 1331, col 69 of module Mvcc>
 /\ left = <<{}, {}>>
 /\ pc = <<"PL", "OP">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 4)
+/\ fThru = {}
 /\ todo = <<<<2>>, <<>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 0 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 4
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 11: <OP line 1360, col 13 to line 1399, col 42 of module Mvcc>
+State 11: <OP line 1577, col 13 to line 1617, col 46 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -498,7 +588,10 @@ State 11: <OP line 1360, col 13 to line 1399, col 42 of module Mvcc>
 /\ h = << >>
 /\ i = <<3, 1>>
 /\ ck = <<0, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 4>>
 /\ hEver = {}
@@ -508,6 +601,7 @@ State 11: <OP line 1360, col 13 to line 1399, col 42 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<0, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -515,6 +609,7 @@ State 11: <OP line 1360, col 13 to line 1399, col 42 of module Mvcc>
 /\ data = <<{[st |-> 1, val |-> 0]}, {[st |-> 1, val |-> 0]}>>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 4
@@ -523,23 +618,27 @@ State 11: <OP line 1360, col 13 to line 1399, col 42 of module Mvcc>
 /\ left = <<{}, {}>>
 /\ pc = <<"PL", "RL">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 4)
+/\ fThru = {}
 /\ todo = <<<<2>>, <<>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 0 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 4
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 12: <RL line 1442, col 13 to line 1455, col 46 of module Mvcc>
+State 12: <RL line 1665, col 13 to line 1679, col 46 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 0>>
 /\ inflight = {}
@@ -547,7 +646,10 @@ State 12: <RL line 1442, col 13 to line 1455, col 46 of module Mvcc>
 /\ h = << >>
 /\ i = <<3, 1>>
 /\ ck = <<0, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 4>>
 /\ hEver = {}
@@ -557,6 +659,7 @@ State 12: <RL line 1442, col 13 to line 1455, col 46 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<0, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -564,6 +667,7 @@ State 12: <RL line 1442, col 13 to line 1455, col 46 of module Mvcc>
 /\ data = <<{[st |-> 1, val |-> 0]}, {[st |-> 1, val |-> 0]}>>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 4
@@ -572,23 +676,27 @@ State 12: <RL line 1442, col 13 to line 1455, col 46 of module Mvcc>
 /\ left = <<{}, {}>>
 /\ pc = <<"PL", "RW">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 4)
+/\ fThru = {}
 /\ todo = <<<<2>>, <<>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 0 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 4
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 13: <PL line 1609, col 13 to line 1645, col 42 of module Mvcc>
+State 13: <PL line 1841, col 13 to line 1878, col 41 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 1>>
 /\ inflight = {}
@@ -596,7 +704,10 @@ State 13: <PL line 1609, col 13 to line 1645, col 42 of module Mvcc>
 /\ h = << >>
 /\ i = <<3, 1>>
 /\ ck = <<0, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 4>>
 /\ hEver = {}
@@ -606,6 +717,7 @@ State 13: <PL line 1609, col 13 to line 1645, col 42 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<0, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -613,6 +725,7 @@ State 13: <PL line 1609, col 13 to line 1645, col 42 of module Mvcc>
 /\ data = <<{[st |-> 1, val |-> 0]}, {[st |-> 1, val |-> 0]}>>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 4
@@ -621,23 +734,27 @@ State 13: <PL line 1609, col 13 to line 1645, col 42 of module Mvcc>
 /\ left = <<{}, {}>>
 /\ pc = <<"PC", "RW">>
 /\ acq = <<<<2>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 4)
+/\ fThru = {}
 /\ todo = <<<<2>>, <<>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 0 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 4
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 14: <PC line 1690, col 13 to line 1730, col 34 of module Mvcc>
+State 14: <PC line 1927, col 13 to line 1968, col 33 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 1>>
 /\ inflight = {}
@@ -645,7 +762,10 @@ State 14: <PC line 1690, col 13 to line 1730, col 34 of module Mvcc>
 /\ h = << >>
 /\ i = <<3, 1>>
 /\ ck = <<0, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 4>>
 /\ hEver = {}
@@ -655,6 +775,7 @@ State 14: <PC line 1690, col 13 to line 1730, col 34 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<0, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -662,6 +783,7 @@ State 14: <PC line 1690, col 13 to line 1730, col 34 of module Mvcc>
 /\ data = <<{[st |-> 1, val |-> 0]}, {[st |-> 1, val |-> 0]}>>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 4
@@ -670,23 +792,27 @@ State 14: <PC line 1690, col 13 to line 1730, col 34 of module Mvcc>
 /\ left = <<{}, {}>>
 /\ pc = <<"PD", "RW">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 4)
+/\ fThru = {}
 /\ todo = <<<<2>>, <<>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 0 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 4
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 15: <PD line 1732, col 13 to line 1752, col 34 of module Mvcc>
+State 15: <PD line 1970, col 13 to line 1991, col 33 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 1>>
 /\ inflight = {}
@@ -694,7 +820,10 @@ State 15: <PD line 1732, col 13 to line 1752, col 34 of module Mvcc>
 /\ h = << >>
 /\ i = <<3, 1>>
 /\ ck = <<0, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 4>>
 /\ hEver = {}
@@ -704,6 +833,7 @@ State 15: <PD line 1732, col 13 to line 1752, col 34 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<0, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -711,6 +841,7 @@ State 15: <PD line 1732, col 13 to line 1752, col 34 of module Mvcc>
 /\ data = <<{[st |-> 1, val |-> 0]}, {[st |-> 1, val |-> 0], [st |-> 3, val |-> 1]}>>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 4
@@ -719,23 +850,27 @@ State 15: <PD line 1732, col 13 to line 1752, col 34 of module Mvcc>
 /\ left = <<{}, {}>>
 /\ pc = <<"ST", "RW">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 4)
+/\ fThru = {}
 /\ todo = <<<<>>, <<>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 0 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 4
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 16: <ST line 1754, col 13 to line 1765, col 42 of module Mvcc>
+State 16: <ST line 1993, col 13 to line 2005, col 46 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 1>>
 /\ inflight = {}
@@ -743,7 +878,10 @@ State 16: <ST line 1754, col 13 to line 1765, col 42 of module Mvcc>
 /\ h = << >>
 /\ i = <<3, 1>>
 /\ ck = <<0, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 4>>
 /\ hEver = {}
@@ -753,6 +891,7 @@ State 16: <ST line 1754, col 13 to line 1765, col 42 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<0, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -760,6 +899,7 @@ State 16: <ST line 1754, col 13 to line 1765, col 42 of module Mvcc>
 /\ data = <<{[st |-> 1, val |-> 0]}, {[st |-> 1, val |-> 0], [st |-> 3, val |-> 1]}>>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 4
@@ -768,23 +908,27 @@ State 16: <ST line 1754, col 13 to line 1765, col 42 of module Mvcc>
 /\ left = <<{}, {}>>
 /\ pc = <<"CT", "RW">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 4)
+/\ fThru = {}
 /\ todo = <<<<>>, <<>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 0 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 4
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 17: <CT line 1767, col 13 to line 1778, col 68 of module Mvcc>
+State 17: <CT line 2007, col 13 to line 2019, col 68 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 1>>
 /\ inflight = {}
@@ -792,7 +936,10 @@ State 17: <CT line 1767, col 13 to line 1778, col 68 of module Mvcc>
 /\ h = << >>
 /\ i = <<3, 1>>
 /\ ck = <<0, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 4>>
 /\ hEver = {}
@@ -802,6 +949,7 @@ State 17: <CT line 1767, col 13 to line 1778, col 68 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<0, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -809,6 +957,7 @@ State 17: <CT line 1767, col 13 to line 1778, col 68 of module Mvcc>
 /\ data = <<{[st |-> 1, val |-> 0]}, {[st |-> 1, val |-> 0], [st |-> 3, val |-> 1]}>>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 5
@@ -817,23 +966,27 @@ State 17: <CT line 1767, col 13 to line 1778, col 68 of module Mvcc>
 /\ left = <<{}, {}>>
 /\ pc = <<"SW", "RW">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 4)
+/\ fThru = {}
 /\ todo = <<<<>>, <<>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 0 @@ 2 :> 0)
 /\ taken = <<5, 0>>
 /\ clock = 5
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 18: <SW line 1780, col 13 to line 1799, col 80 of module Mvcc>
+State 18: <SW line 2021, col 13 to line 2042, col 33 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 1>>
 /\ inflight = {}
@@ -841,7 +994,10 @@ State 18: <SW line 1780, col 13 to line 1799, col 80 of module Mvcc>
 /\ h = << >>
 /\ i = <<3, 1>>
 /\ ck = <<0, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 4>>
 /\ hEver = {}
@@ -851,6 +1007,7 @@ State 18: <SW line 1780, col 13 to line 1799, col 80 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<0, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -858,6 +1015,7 @@ State 18: <SW line 1780, col 13 to line 1799, col 80 of module Mvcc>
 /\ data = <<{[st |-> 1, val |-> 0]}, {[st |-> 1, val |-> 0], [st |-> 3, val |-> 1]}>>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 5
@@ -866,23 +1024,27 @@ State 18: <SW line 1780, col 13 to line 1799, col 80 of module Mvcc>
 /\ left = <<{1}, {}>>
 /\ pc = <<"SK", "RW">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 4)
+/\ fThru = {}
 /\ todo = <<<<>>, <<>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 5 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 5
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 19: <RW line 1482, col 13 to line 1517, col 34 of module Mvcc>
+State 19: <RW line 1707, col 13 to line 1743, col 33 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 1>>
 /\ inflight = {}
@@ -890,7 +1052,10 @@ State 19: <RW line 1482, col 13 to line 1517, col 34 of module Mvcc>
 /\ h = << >>
 /\ i = <<3, 1>>
 /\ ck = <<0, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 4>>
 /\ hEver = {}
@@ -900,6 +1065,7 @@ State 19: <RW line 1482, col 13 to line 1517, col 34 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<0, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -907,6 +1073,7 @@ State 19: <RW line 1482, col 13 to line 1517, col 34 of module Mvcc>
 /\ data = <<{[st |-> 1, val |-> 0]}, {[st |-> 1, val |-> 0], [st |-> 3, val |-> 1]}>>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 5
@@ -915,23 +1082,27 @@ State 19: <RW line 1482, col 13 to line 1517, col 34 of module Mvcc>
 /\ left = <<{1}, {}>>
 /\ pc = <<"SK", "RD">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 1, ts |-> 2, kind |-> "put"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 4)
+/\ fThru = {}
 /\ todo = <<<<>>, <<>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 5 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 5
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 20: <RD line 1543, col 13 to line 1560, col 34 of module Mvcc>
+State 20: <RD line 1770, col 13 to line 1788, col 33 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 1>>
 /\ inflight = {}
@@ -939,7 +1110,10 @@ State 20: <RD line 1543, col 13 to line 1560, col 34 of module Mvcc>
 /\ h = << >>
 /\ i = <<3, 2>>
 /\ ck = <<0, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 0>>
 /\ hEver = {}
@@ -949,6 +1123,7 @@ State 20: <RD line 1543, col 13 to line 1560, col 34 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<0, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -956,6 +1131,7 @@ State 20: <RD line 1543, col 13 to line 1560, col 34 of module Mvcc>
 /\ data = <<{[st |-> 1, val |-> 0]}, {[st |-> 1, val |-> 0], [st |-> 3, val |-> 1]}>>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 5
@@ -964,23 +1140,27 @@ State 20: <RD line 1543, col 13 to line 1560, col 34 of module Mvcc>
 /\ left = <<{1}, {}>>
 /\ pc = <<"SK", "OP">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 4)
+/\ fThru = {}
 /\ todo = <<<<>>, <<>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 5 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 5
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 21: <OP line 1360, col 13 to line 1399, col 42 of module Mvcc>
+State 21: <OP line 1577, col 13 to line 1617, col 46 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<0, 1>>
 /\ inflight = {}
@@ -988,7 +1168,10 @@ State 21: <OP line 1360, col 13 to line 1399, col 42 of module Mvcc>
 /\ h = << >>
 /\ i = <<3, 3>>
 /\ ck = <<0, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 0>>
 /\ hEver = {}
@@ -998,6 +1181,7 @@ State 21: <OP line 1360, col 13 to line 1399, col 42 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<0, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -1005,6 +1189,7 @@ State 21: <OP line 1360, col 13 to line 1399, col 42 of module Mvcc>
 /\ data = <<{[st |-> 1, val |-> 0]}, {[st |-> 1, val |-> 0], [st |-> 3, val |-> 1]}>>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 5
@@ -1013,23 +1198,27 @@ State 21: <OP line 1360, col 13 to line 1399, col 42 of module Mvcc>
 /\ left = <<{1}, {}>>
 /\ pc = <<"SK", "PL">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 4)
+/\ fThru = {}
 /\ todo = <<<<>>, <<1>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 5 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 5
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 22: <PL line 1609, col 13 to line 1645, col 42 of module Mvcc>
+State 22: <PL line 1841, col 13 to line 1878, col 41 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<2, 1>>
 /\ inflight = {}
@@ -1037,7 +1226,10 @@ State 22: <PL line 1609, col 13 to line 1645, col 42 of module Mvcc>
 /\ h = << >>
 /\ i = <<3, 3>>
 /\ ck = <<0, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 0>>
 /\ hEver = {}
@@ -1047,6 +1239,7 @@ State 22: <PL line 1609, col 13 to line 1645, col 42 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<0, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -1054,6 +1247,7 @@ State 22: <PL line 1609, col 13 to line 1645, col 42 of module Mvcc>
 /\ data = <<{[st |-> 1, val |-> 0]}, {[st |-> 1, val |-> 0], [st |-> 3, val |-> 1]}>>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 5
@@ -1062,23 +1256,27 @@ State 22: <PL line 1609, col 13 to line 1645, col 42 of module Mvcc>
 /\ left = <<{1}, {}>>
 /\ pc = <<"SK", "PC">>
 /\ acq = <<<<>>, <<1>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 4)
+/\ fThru = {}
 /\ todo = <<<<>>, <<1>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 5 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 5
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 23: <SK line 1801, col 13 to line 1830, col 38 of module Mvcc>
+State 23: <SK line 2044, col 13 to line 2074, col 41 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<2, 1>>
 /\ inflight = {}
@@ -1086,7 +1284,10 @@ State 23: <SK line 1801, col 13 to line 1830, col 38 of module Mvcc>
 /\ h = << >>
 /\ i = <<3, 3>>
 /\ ck = <<1, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 0>>
 /\ hEver = {}
@@ -1096,6 +1297,7 @@ State 23: <SK line 1801, col 13 to line 1830, col 38 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<2, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -1103,6 +1305,7 @@ State 23: <SK line 1801, col 13 to line 1830, col 38 of module Mvcc>
 /\ data = <<{[st |-> 1, val |-> 0]}, {[st |-> 1, val |-> 0], [st |-> 3, val |-> 1]}>>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 5
@@ -1111,23 +1314,27 @@ State 23: <SK line 1801, col 13 to line 1830, col 38 of module Mvcc>
 /\ left = <<{1}, {}>>
 /\ pc = <<"SH", "PC">>
 /\ acq = <<<<>>, <<1>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 4)
+/\ fThru = {}
 /\ todo = <<<<>>, <<1>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 5 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 5
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 24: <PC line 1690, col 13 to line 1730, col 34 of module Mvcc>
+State 24: <PC line 1927, col 13 to line 1968, col 33 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<2, 1>>
 /\ inflight = {}
@@ -1135,7 +1342,10 @@ State 24: <PC line 1690, col 13 to line 1730, col 34 of module Mvcc>
 /\ h = << >>
 /\ i = <<3, 3>>
 /\ ck = <<1, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 0>>
 /\ hEver = {}
@@ -1145,6 +1355,7 @@ State 24: <PC line 1690, col 13 to line 1730, col 34 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<2, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -1152,6 +1363,7 @@ State 24: <PC line 1690, col 13 to line 1730, col 34 of module Mvcc>
 /\ data = <<{[st |-> 1, val |-> 0]}, {[st |-> 1, val |-> 0], [st |-> 3, val |-> 1]}>>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 5
@@ -1160,23 +1372,27 @@ State 24: <PC line 1690, col 13 to line 1730, col 34 of module Mvcc>
 /\ left = <<{1}, {}>>
 /\ pc = <<"SH", "PD">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 4)
+/\ fThru = {}
 /\ todo = <<<<>>, <<1>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 5 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 5
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 25: <PD line 1732, col 13 to line 1752, col 34 of module Mvcc>
+State 25: <PD line 1970, col 13 to line 1991, col 33 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<2, 1>>
 /\ inflight = {}
@@ -1184,7 +1400,10 @@ State 25: <PD line 1732, col 13 to line 1752, col 34 of module Mvcc>
 /\ h = << >>
 /\ i = <<3, 3>>
 /\ ck = <<1, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 0>>
 /\ hEver = {}
@@ -1194,6 +1413,7 @@ State 25: <PD line 1732, col 13 to line 1752, col 34 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<2, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -1202,6 +1422,7 @@ State 25: <PD line 1732, col 13 to line 1752, col 34 of module Mvcc>
    {[st |-> 1, val |-> 0], [st |-> 3, val |-> 1]} >>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 5
@@ -1210,23 +1431,27 @@ State 25: <PD line 1732, col 13 to line 1752, col 34 of module Mvcc>
 /\ left = <<{1}, {}>>
 /\ pc = <<"SH", "ST">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 4)
+/\ fThru = {}
 /\ todo = <<<<>>, <<>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 5 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 5
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 26: <ST line 1754, col 13 to line 1765, col 42 of module Mvcc>
+State 26: <ST line 1993, col 13 to line 2005, col 46 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<2, 1>>
 /\ inflight = {}
@@ -1234,7 +1459,10 @@ State 26: <ST line 1754, col 13 to line 1765, col 42 of module Mvcc>
 /\ h = << >>
 /\ i = <<3, 3>>
 /\ ck = <<1, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 0>>
 /\ hEver = {}
@@ -1244,6 +1472,7 @@ State 26: <ST line 1754, col 13 to line 1765, col 42 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<2, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -1252,6 +1481,7 @@ State 26: <ST line 1754, col 13 to line 1765, col 42 of module Mvcc>
    {[st |-> 1, val |-> 0], [st |-> 3, val |-> 1]} >>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 5
@@ -1260,23 +1490,27 @@ State 26: <ST line 1754, col 13 to line 1765, col 42 of module Mvcc>
 /\ left = <<{1}, {}>>
 /\ pc = <<"SH", "CT">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 4)
+/\ fThru = {}
 /\ todo = <<<<>>, <<>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 5 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 5
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 27: <SH line 1832, col 13 to line 1873, col 75 of module Mvcc>
+State 27: <SH line 2076, col 13 to line 2118, col 72 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<2, 1>>
 /\ inflight = {}
@@ -1284,7 +1518,10 @@ State 27: <SH line 1832, col 13 to line 1873, col 75 of module Mvcc>
 /\ h = << >>
 /\ i = <<3, 3>>
 /\ ck = <<1, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 0>>
 /\ hEver = {}
@@ -1294,6 +1531,7 @@ State 27: <SH line 1832, col 13 to line 1873, col 75 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<2, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -1302,6 +1540,7 @@ State 27: <SH line 1832, col 13 to line 1873, col 75 of module Mvcc>
    {[st |-> 1, val |-> 0], [st |-> 3, val |-> 1]} >>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 5
@@ -1310,23 +1549,27 @@ State 27: <SH line 1832, col 13 to line 1873, col 75 of module Mvcc>
 /\ left = <<{1}, {}>>
 /\ pc = <<"GT", "CT">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 4)
+/\ fThru = {}
 /\ todo = <<<<>>, <<>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 5 @@ 2 :> 0)
 /\ taken = <<0, 0>>
 /\ clock = 5
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>
 /\ unwound = {}
 
-State 28: <GT line 1898, col 13 to line 1909, col 68 of module Mvcc>
+State 28: <GT line 2144, col 13 to line 2156, col 68 of module Mvcc>
 /\ bef = << >>
 /\ lock = <<2, 1>>
 /\ inflight = {}
@@ -1334,7 +1577,10 @@ State 28: <GT line 1898, col 13 to line 1909, col 68 of module Mvcc>
 /\ h = << >>
 /\ i = <<3, 3>>
 /\ ck = <<1, 0>>
+/\ fEver = {}
 /\ gEver = {}
+/\ ep = << >>
+/\ fm = << >>
 /\ fz = <<0, 0>>
 /\ readTs = <<0, 0>>
 /\ hEver = {}
@@ -1344,6 +1590,7 @@ State 28: <GT line 1898, col 13 to line 1909, col 68 of module Mvcc>
 /\ scans = << >>
 /\ active = {}
 /\ ho = <<2, 0>>
+/\ hs = << >>
 /\ bnd = << >>
 /\ att = << >>
 /\ epoch = 0
@@ -1352,6 +1599,7 @@ State 28: <GT line 1898, col 13 to line 1909, col 68 of module Mvcc>
    {[st |-> 1, val |-> 0], [st |-> 3, val |-> 1]} >>
 /\ now = << >>
 /\ ld = <<0, 0>>
+/\ held = << >>
 /\ errs = {}
 /\ mn = << >>
 /\ hiTs = 6
@@ -1360,17 +1608,21 @@ State 28: <GT line 1898, col 13 to line 1909, col 68 of module Mvcc>
 /\ left = <<{1}, {}>>
 /\ pc = <<"GW", "CT">>
 /\ acq = <<<<>>, <<>>>>
+/\ gSaw = {}
 /\ failed = {}
 /\ rc = <<[st |-> 0, ts |-> 0, kind |-> "none"], [st |-> 0, ts |-> 0, kind |-> "none"]>>
 /\ rd = << >>
 /\ startTs = (0 :> 1 @@ 1 :> 3 @@ 2 :> 4)
+/\ fThru = {}
 /\ todo = <<<<>>, <<>>>>
 /\ gThru = {}
 /\ commitTs = (0 :> 2 @@ 1 :> 5 @@ 2 :> 0)
 /\ taken = <<6, 0>>
 /\ clock = 6
+/\ hzWord = -1
 /\ hThru = {}
 /\ cons = << >>
+/\ wa = << >>
 /\ wm = << >>
 /\ wr = << {[st |-> 1, ts |-> 2, kind |-> "put"]},
    {[st |-> 1, ts |-> 2, kind |-> "put"]} >>

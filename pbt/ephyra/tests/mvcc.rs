@@ -17,6 +17,12 @@
 //! - Commit timestamps grow, and a transaction's is above its start.
 //! - A collection below `KovanMVCC::gc_watermark` changes no read: "no active transaction
 //!   reads below it, nor any that begins after".
+//! - A transaction that asked `Txn::safe_read_ts` is answered the timestamp below the oldest
+//!   writer in flight that began at or below it, and reads the snapshot of every answer it
+//!   was given until it ends, whatever was committed, applied and collected at
+//!   `gc_watermark` meanwhile: "No collection at `KovanMVCC::gc_watermark` takes a version
+//!   that a read at an answer of this method needs". The watermark is the least of what is
+//!   waited for: the open transactions, the answers held and the writers in flight.
 //! - `InMemoryStorage` by itself, called as the `Storage` trait allows and no transaction
 //!   does (any timestamps, equal ones too, in any order, collections at any watermark),
 //!   answers every read as two sorted maps of each key do: its records by `commit_ts`, its
@@ -555,4 +561,204 @@ fn a_storage_answers_what_two_sorted_maps_would(
     let with_records = (0..KEYS).filter(|key| !sorted[*key].writes.is_empty());
     let expected: Vec<Vec<u8>> = with_records.map(|key| key_bytes(key).to_vec()).collect();
     assert_eq!(listed, expected, "the keys that have a record");
+}
+
+/// A step of the embedder's side: its writers in flight, the transactions that ask for their
+/// horizon, and its collections.
+#[derive(Debug, Clone, Arbitrary)]
+enum Turn {
+    /// A writer begins, and the embedder registers it in flight.
+    Register,
+    /// A registered writer writes a key and commits. With external apply it stays in flight.
+    Commit(Slot, Key, u8),
+    /// A registered writer drops its transaction.
+    Abandon(Slot),
+    /// The embedder has applied a committed writer.
+    Apply(Slot),
+    /// A transaction begins and asks for its horizon.
+    Ask,
+    /// One that asked asks again.
+    AskAgain(Slot),
+    /// One that asked ends.
+    End(Slot),
+    /// Collects every key's versions below the watermark, and reads at every answer held.
+    Collect,
+}
+
+/// A transaction that asked, and the answers it was given.
+struct Asked {
+    txn: Txn,
+    answers: Vec<u64>,
+}
+
+/// What the model knows of the embedder's side.
+#[derive(Default)]
+struct Flight {
+    /// Each key's commits, oldest first: `commit_ts` and value.
+    commits: [Vec<(u64, u8)>; KEYS],
+    /// The writers registered and not taken out: id and `start_ts`.
+    in_flight: Vec<(u128, u64)>,
+    /// The greatest timestamp a transaction was given.
+    last_ts: u64,
+}
+
+impl Flight {
+    /// `safe_read_ts` of a transaction that began at `start_ts`.
+    fn horizon(&self, start_ts: u64) -> u64 {
+        let oldest = self.in_flight.iter().map(|(_, start_ts)| *start_ts).min();
+        oldest
+            .filter(|oldest| *oldest <= start_ts)
+            .map_or(start_ts, |oldest| oldest - 1)
+    }
+
+    /// What a read of `key` at `ts` answers.
+    fn at(&self, key: usize, ts: u64) -> Option<u8> {
+        let commits = self.commits[key].iter().rev();
+        commits
+            .clone()
+            .find(|(commit_ts, _)| *commit_ts <= ts)
+            .map(|(_, value)| *value)
+    }
+
+    fn takes_out(&mut self, id: u128) {
+        self.in_flight.retain(|(writer, _)| *writer != id);
+    }
+}
+
+#[ephyra::test(config = kovan_pbt_ephyra::config(), tests = 10_000)]
+fn a_transaction_reads_at_every_horizon_it_was_answered(
+    external: bool,
+    #[ephyra(gen = gens::vec(any::<Turn>()).len(0..=60))] turns: Vec<Turn>,
+) {
+    let _serial = serial();
+    let mut db = KovanMVCC::new();
+    db.set_external_apply(external);
+    let mut flight = Flight::default();
+    let mut writing: Vec<Txn> = Vec::new();
+    let mut unapplied: Vec<u128> = Vec::new();
+    let mut asked: Vec<Asked> = Vec::new();
+
+    for (at, turn) in turns.iter().enumerate() {
+        match *turn {
+            Turn::Register => {
+                if writing.len() < 3 {
+                    let txn = db.begin();
+                    db.inflight_writes().register(txn.txn_id(), txn.start_ts());
+                    flight.in_flight.push((txn.txn_id(), txn.start_ts()));
+                    flight.last_ts = txn.start_ts();
+                    writing.push(txn);
+                }
+            }
+            Turn::Commit(Slot(slot), Key(key), value) => {
+                if !writing.is_empty() {
+                    let mut txn = writing.remove(slot % writing.len());
+                    let (id, start_ts) = (txn.txn_id(), txn.start_ts());
+                    txn.write(key_bytes(key), vec![value]).expect("buffered");
+                    let rival =
+                        matches!(flight.commits[key].last(), Some((ts, _)) if *ts > start_ts);
+                    match txn.commit() {
+                        Ok(commit_ts) => {
+                            assert!(
+                                !rival,
+                                "step {at}: a commit over a later commit of key {key}"
+                            );
+                            assert!(
+                                commit_ts > flight.last_ts,
+                                "step {at}: commit at {commit_ts}"
+                            );
+                            flight.commits[key].push((commit_ts, value));
+                            flight.last_ts = commit_ts;
+                            if external {
+                                unapplied.push(id);
+                            } else {
+                                flight.takes_out(id);
+                            }
+                        }
+                        Err(MvccError::WriteConflict { .. }) if rival => flight.takes_out(id),
+                        Err(other) => panic!("step {at}: a commit failed with {other}"),
+                    }
+                }
+            }
+            Turn::Abandon(Slot(slot)) => {
+                if !writing.is_empty() {
+                    let txn = writing.remove(slot % writing.len());
+                    flight.takes_out(txn.txn_id());
+                }
+            }
+            Turn::Apply(Slot(slot)) => {
+                if !unapplied.is_empty() {
+                    let id = unapplied.remove(slot % unapplied.len());
+                    db.mark_txn_applied(id);
+                    flight.takes_out(id);
+                }
+            }
+            Turn::Ask => {
+                if asked.len() < 3 {
+                    let mut txn = db.begin_with_isolation(IsolationLevel::RepeatableRead);
+                    flight.last_ts = txn.start_ts();
+                    let answer = txn.safe_read_ts();
+                    assert_eq!(answer, flight.horizon(txn.start_ts()), "step {at}");
+                    asked.push(Asked {
+                        txn,
+                        answers: vec![answer],
+                    });
+                }
+            }
+            Turn::AskAgain(Slot(slot)) => {
+                if !asked.is_empty() {
+                    let slot = slot % asked.len();
+                    let again = &mut asked[slot];
+                    let answer = again.txn.safe_read_ts();
+                    assert_eq!(answer, flight.horizon(again.txn.start_ts()), "step {at}");
+                    again.answers.push(answer);
+                }
+            }
+            Turn::End(Slot(slot)) => {
+                if !asked.is_empty() {
+                    drop(asked.remove(slot % asked.len()));
+                }
+            }
+            Turn::Collect => {
+                let watermark = db.gc_watermark();
+                let waited_for = (writing.iter().map(Txn::start_ts))
+                    .chain(asked.iter().flat_map(|asked| asked.answers.iter().copied()))
+                    .chain(flight.in_flight.iter().map(|(_, start_ts)| *start_ts))
+                    .min();
+                match waited_for {
+                    Some(least) => assert_eq!(watermark, least, "step {at}: the watermark"),
+                    None => assert!(watermark >= flight.last_ts, "step {at}: the watermark"),
+                }
+                for key in 0..KEYS {
+                    db.storage().gc_writes(&key_bytes(key), watermark);
+                    db.storage().gc_data(&key_bytes(key), watermark);
+                }
+                for (slot, reader) in asked.iter().enumerate() {
+                    for (&answer, key) in reader
+                        .answers
+                        .iter()
+                        .flat_map(|a| (0..KEYS).map(move |k| (a, k)))
+                    {
+                        let read = db.storage().read_committed(&key_bytes(key), answer);
+                        let read = read.unwrap_or_else(|error| {
+                            panic!(
+                                "step {at}: transaction {slot} reads key {key} at its answer \
+                                 {answer}, after a collection below {watermark}: {error}"
+                            )
+                        });
+                        assert_eq!(
+                            read,
+                            flight.at(key, answer).map(|value| vec![value]),
+                            "step {at}: transaction {slot} reads key {key} at its answer \
+                             {answer} otherwise after a collection below {watermark}"
+                        );
+                    }
+                }
+            }
+        }
+        assert_eq!(
+            db.inflight_writes().len(),
+            flight.in_flight.len(),
+            "step {at}: the writers in flight"
+        );
+    }
 }

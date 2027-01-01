@@ -469,7 +469,8 @@ sender count of both flavors.
 | `wins_from_set`, `one_winner`, `cancel_lost` | the signal's word: once it left waiting no `try_notify` or `cancel` wins; from a fresh signal the first wins and every later loses; a cancel that lost found it woken |
 
 `Kovan/Mvcc.lean`, a model of `kovan-mvcc/src/timestamp_oracle.rs` (`get_timestamp`),
-`backoff.rs` (`DefaultBackoff`), `percolator.rs` (`safe_read_ts`), `percolator/ids.rs` (the
+`backoff.rs` (`DefaultBackoff`), `percolator/registry.rs` (`horizon`, the loop of `safe_read_ts`),
+`percolator.rs` (the word of `Txn::safe_read_ts`, `watermark_under_horizons`), `percolator/ids.rs` (the
 transaction ID of a build without `std`), `percolator/commit.rs`
 (prewrite's pass 2, the validation's looks at the records of a key that was read) and `storage.rs`
 with `versions.rs` (what a version chain answers, `gc_writes`, `gc_data`; the chain's steps under
@@ -481,6 +482,8 @@ every interleaving are `proofs/tla/mvcc/Versions.tla`).
 | `txnId_inj`, `txnId_fits` | without `std` a transaction's ID, a timestamp of the oracle and a count, equals another only when both halves do, and fits 128 bits |
 | `gives_up_at_ninth_look`, `sleep_before_giving_up`, `shifts_fit` | `DefaultBackoff` gives up at the ninth look, after 3.1 ms of sleep, and its shifts fit |
 | `turn_le_now`, `turn_below_writers`, `turn_at_cap`, `pauses_le`, `merge_le` | `safe_read_ts` answers at most `oracle_now` and below every registered writer's `commit_ts`, answers by its cap, and `min_ts`'s merge keeps the least value |
+| `holds_le_start`, `holds_le_answer`, `under_le_least`, `under_le_in_flight`, `under_le_held` | the word of a transaction that asks (`Txn::safe_read_ts`) is at or below its `start_ts` and every answer it was given; `gc_watermark`'s answer under horizons is at or below its first walk's, the oldest writer in flight it found and the least word its second walk found |
+| `latestCommit_below`, `gcWrites_at_writer`, `gcData_at_writer`, `gcWrites_keeps_read_below_writer`, `under_keeps_held_read`, `under_keeps_read_below_writer` | a collection at a writer's `start_ts`, where no commit is, is the collection one below it; a collection at the watermark under horizons changes no read at an answer a transaction holds, nor at the answer below a writer still in flight |
 | `latest_some`, `latest_none`, `latest_ge`, `latest_congr`, `latest_ext` | the search from the top of a version chain |
 | `prewriteRejects_iff` | prewrite's check on the latest record rejects exactly when some record lies at or after `start_ts` |
 | `isCommit_isSome`, `committedBetween_iff`, `ssiConflict_iff`, `ssiFails_iff`, `ssiFails_exact` | the validation refuses a key that was read exactly when it was committed after `start_ts` and at or before `commit_ts`, or when it has commits and every one is above `commit_ts`; and which commit it names |

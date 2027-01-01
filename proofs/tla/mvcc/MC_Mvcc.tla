@@ -46,6 +46,9 @@ WatermarkSound == "watermark" \notin errs
 \* safe_read_ts never answers a horizon at or above the commit_ts of a writer whose external
 \* apply has not finished.
 SafeReadTs == "horizon" \notin errs
+\* A transaction that asked Txn::safe_read_ts reads, at every answer it was given and until it
+\* ends, the snapshot's value: no collection at gc_watermark takes a version such a read needs.
+PinnedRead == "pin" \notin errs
 
 \* commit_primary always finds the primary's lock its own: PrimaryLockMissing and
 \* PrimaryLockMismatch are never answered.
@@ -73,7 +76,7 @@ NoLeak ==
     AllDone =>
         /\ \A k \in Keys : lock[k] = 0
         /\ \A k \in Keys : \A d \in data[k] : d.val = 0 \/ HasCommitRec(k, d.val)
-        /\ active = {} /\ inflight = {}
+        /\ active = {} /\ inflight = {} /\ hzWord = NONE
 \* Of transactions that try to commit something, one commits: no set of them fails for one
 \* another's sake alone.
 OneCommits ==
@@ -116,8 +119,9 @@ Unwind(t) ==
     /\ pc' = [pc EXCEPT ![t] = "PX"]
     /\ unwound' = unwound \cup {t}
     /\ UNCHANGED <<clock, hiTs, lock, wr, data, startTs, commitTs, readTs, cdone, issued, regTs,
-                   active, gThru, gEver, inflight, epoch, hThru, hEver, stamp, taken, failed, flo, errs, i,
-                   todo, acq, left, rc, ck, ld, ho, fz, now, att, scans, cons, bef, mn, h, rd, wm, gk, gr, bnd>>
+                   active, gThru, gEver, inflight, epoch, hThru, hEver, fThru, fEver, hzWord, gSaw,
+                   stamp, taken, failed, flo, errs, i, todo, acq, left, rc, ck, ld, ho, fz, now, att,
+                   scans, cons, bef, mn, h, rd, held, hs, wm, gk, gr, bnd, ep, wa, fm>>
 PanicSpec == Init /\ [][Next \/ \E t \in Txns : Unwind(t)]_vars
 
 \* A read that has to wait for a lock whose holder's word it looked at gives up: the backoff's bound,
@@ -207,12 +211,34 @@ NoPinW == \A x \in Hz : ~(h[x] # 0 /\ h[x] < now[x])
 NoDrainW == \A x \in Hz : ~(pc[x] = "HZ0" /\ att[x] > 0 /\ h[x] # 0 /\ h[x] = now[x])
 \* A min_ts pass is unstable (a register bumped the epoch during it).
 NoUnstableW == \A x \in Hz : ~(pc[x] = "HZ4" /\ epoch # bef[x])
+\* A collection takes its watermark from the word of a transaction that holds it below its
+\* start_ts.
+NoHeldW ==
+    \A g \in Gc : ~(pc[g] = "GC2" /\ wm[g] # 0 /\ hzWord # NONE /\ wm[g] = hzWord
+                     /\ \E x \in Hz : hzWord < now[x])
+\* A walk of the active registry reads the 0 a transaction put in its word before it asked.
+NoZeroSeenW == \A g \in Gc : ~(pc[g] = "GC2" /\ wm[g] = 0 /\ gr[g] > 0)
+\* gc_watermark finds insert_epoch at 0 where writers are registered in flight later, and
+\* answers its first walk.
+NoEpochZeroW == \A g \in Gc : ~(pc[g] = "GE" /\ epoch = 0)
+\* A transaction reads below its start_ts at an answer of its safe_read_ts, after a collection.
+NoPinnedReadW ==
+    \A x \in Hz : ~(pc[x] = "HR" /\ (\E a \in hs[x] : a < now[x]) /\ \E g \in Gc : gr[g] > 0)
+
+\* TRUE, for a configuration to put in the place of HzTxn or InflAlways.
+Yes == TRUE
 
 \* ---------------------------------------------------------------- programs
 R(k) == [op |-> "r", key |-> k]
 W(k) == [op |-> "w", key |-> k]
 D(k) == [op |-> "d", key |-> k]
 T(iso, ops, fin) == [iso |-> iso, ops |-> ops, fin |-> fin]
+
+\* A writer of key 1.
+P_pin == [t \in 1 .. 1 |-> T("RR", <<W(1)>>, "commit")]
+\* A writer of key 1 that drops its transaction, and one that commits.
+P_pin2 == [t \in 1 .. 2 |-> CASE t = 1 -> T("RR", <<W(1)>>, "drop")
+                              [] t = 2 -> T("RR", <<W(1)>>, "commit")]
 
 \* Two writers of keys 1 and 2 with different primaries, and a reader of both.
 P_si == [t \in 1 .. 3 |-> CASE t = 1 -> T("RR", <<W(1), W(2)>>, "commit")

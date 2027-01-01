@@ -36,7 +36,9 @@
 (* The embedder's parts of the crate are processes of their own: a caller   *)
 (* of safe_read_ts (the in-flight writer registry, external-apply mode),    *)
 (* and a garbage collector calling gc_writes and gc_data with a watermark   *)
-(* from gc_watermark or one it computes soundly.                            *)
+(* from gc_watermark or one it computes soundly. The caller can be a        *)
+(* transaction of the database (HzTxn): it asks through its own             *)
+(* safe_read_ts, which holds its word at the answer, and reads there.       *)
 (*                                                                          *)
 (* Every call into a kovan_map map is one step, as the hopscotch family     *)
 (* proves it linearizable (proofs/tla/hopscotch); a walk of a map is two    *)
@@ -274,6 +276,36 @@ MutSpinForever == Mutation = "spin_unbounded"
 \* to pass): register bumps the epoch before its insert, and min_ts trusts every pass without its
 \* second epoch load.
 MutNoEpoch == Mutation = "epoch_ignored"
+\* pin_without_word: the code before this fix: the caller asks KovanMVCC::safe_read_ts, and its
+\* word stays at its start_ts (PinnedRead).
+MutPinNoWord == Mutation = "pin_without_word"
+\* pin_without_zero: Txn::safe_read_ts stores its answer, and no 0 before it asks (PinnedRead).
+MutPinNoZero == Mutation = "pin_without_zero"
+\* pin_stores_answer: it stores its answer, not the least of the answer and what its word held
+\* (PinnedRead).
+MutPinAnswer == Mutation = "pin_stores_answer"
+\* gc_first_walk_only: the code before this fix: gc_watermark is the bound and one walk of the
+\* active registry, whatever was registered in flight (PinnedRead).
+MutGcFirstOnly == Mutation = "gc_first_walk_only"
+\* gc_no_inflight_walk: it leaves out the walk of the in-flight registry (PinnedRead).
+MutGcNoInflight == Mutation = "gc_no_inflight_walk"
+\* gc_no_second_walk: it leaves out the second walk of the active registry (PinnedRead).
+MutGcNoSecond == Mutation = "gc_no_second_walk"
+\* gc_inflight_first: it walks the in-flight registry first and the active one once
+\* (PinnedRead).
+MutGcInflightFirst == Mutation = "gc_inflight_first"
+\* gc_epoch_first: it loads insert_epoch before the bound and the first walk (PinnedRead).
+MutGcEpochFirst == Mutation = "gc_epoch_first"
+
+\* The caller of safe_read_ts is a transaction of the database that asks through its own method
+\* (Txn::safe_read_ts): it begins, asks HzRounds times, reads at its answers, and ends. A
+\* configuration that has one puts TRUE in this definition's place.
+HzTxn == FALSE
+\* The embedder registers its writers in flight without external apply too; commit takes them
+\* out at its end. A configuration puts TRUE in its place the same way.
+InflAlways == FALSE
+\* A writer may be registered in flight: insert_epoch can be other than 0.
+InflUsed == ExtApply \/ InflAlways
 
 (* --algorithm Mvcc
 variables
@@ -300,6 +332,11 @@ variables
     active = {}, gThru = {}, gEver = {},
     \* InflightWriteRegistry and its insert_epoch, and the safe_read_ts caller's walk of it
     inflight = {}, epoch = 0, hThru = {}, hEver = {},
+    \* the garbage collector's walk of the in-flight registry
+    fThru = {}, fEver = {},
+    \* the word of the safe_read_ts caller in the active registry, when it is a transaction (NONE:
+    \* it has no entry), and the values the word held during the collector's walk of that registry
+    hzWord = NONE, gSaw = {},
     \* each transaction's word: 0 (OPEN), STAMPING, or its commit_ts (commitTs: the same once it is
     \* there, and kept when the word is OPEN again)
     stamp = [t \in Txns |-> 0],
@@ -316,7 +353,11 @@ variables
 
 define
     GcOn == Gc # {}
-    GcWalking == \E g \in Gc : pc[g] = "GC1"
+    GcWalking == \E g \in Gc : pc[g] \in {"GC1", "GA1"}
+    GcFWalking == \E g \in Gc : pc[g] = "GF1"
+    \* What the collector's walk of the active registry may read of the caller's word, with v
+    \* stored in it.
+    Saw(v) == IF GcWalking THEN gSaw \cup {v} ELSE gSaw
     HzWalking == \E x \in Hz : pc[x] = "HZ3"
     TsErr(v) == IF v <= hiTs THEN {"ts"} ELSE {}
     \* w's commit_ts: the one its word was given, or the one it has taken and not stored yet.
@@ -395,10 +436,19 @@ define
     MinStart(Y) == IF Y = {} THEN NONE ELSE MinOf({startTs[t] : t \in Y})
     MinReg(Y) == IF Y = {} THEN NONE ELSE MinOf({regTs[t] : t \in Y})
     \* SafeReadTs at safe_read_ts's answer: no writer with a commit_ts at or below it is still
-    \* being applied (it has not returned from mark_txn_applied).
+    \* being applied (it has not returned from mark_txn_applied; without external apply, its
+    \* commit has not taken it out of the in-flight registry).
+    Applied(w) == pc[w] = "Done" \/ (~ExtApply /\ pc[w] = "UR")
     HzErr(hv) ==
-        IF \E w \in Txns : Commits(w) /\ CTs(w) <= hv /\ pc[w] # "Done"
+        IF \E w \in Txns : Commits(w) /\ CTs(w) <= hv /\ ~Applied(w)
         THEN {"horizon"} ELSE {}
+    \* PinnedRead at a read of key k at an answer a of Txn::safe_read_ts, by
+    \* storage.read_committed: the snapshot's value, and no error for a version a collection took.
+    PinErr(k, a) ==
+        LET r == LatestCommit(wr[k], a)
+            v == IF r.kind = "put" THEN DataAt(data[k], r.st) ELSE NONE
+        IN IF (r = NoRec /\ flo[k] # 0) \/ (r.kind = "put" /\ v = NONE) \/ v # SnapVal(k, a)
+           THEN {"pin"} ELSE {}
 end define;
 
 \* ---------------------------------------------------------------- a transaction
@@ -432,7 +482,7 @@ OP: \* the thread's own work up to its next shared step: the buffered writes and
     \* reads of keys in the buffer (writes.get); then the next read, or the end
     with j = NextT[self][i] do
         i := j;
-        if ExtApply /\ FirstW[self] # 0 /\ FirstW[self] < j /\ self \notin inflight then
+        if InflUsed /\ FirstW[self] # 0 /\ FirstW[self] < j /\ self \notin inflight then
             goto XR1;
         elsif j <= NOps(self) then
             if Iso(self) = "RC" then
@@ -463,11 +513,13 @@ XR1: \* the embedder registers the writer at its first write: inflight_writes.re
     if MutNoEpoch then
         epoch := epoch + 1;
     else
-        inflight := inflight \cup {self} || hEver := IF HzWalking THEN hEver \cup {self} ELSE hEver;
+        inflight := inflight \cup {self} || hEver := IF HzWalking THEN hEver \cup {self} ELSE hEver
+            || fEver := IF GcFWalking THEN fEver \cup {self} ELSE fEver;
     end if;
 XR2: \* register's insert_epoch.fetch_add(1), after the insert
     if MutNoEpoch then
-        inflight := inflight \cup {self} || hEver := IF HzWalking THEN hEver \cup {self} ELSE hEver;
+        inflight := inflight \cup {self} || hEver := IF HzWalking THEN hEver \cup {self} ELSE hEver
+            || fEver := IF GcFWalking THEN fEver \cup {self} ELSE fEver;
     else
         epoch := epoch + 1;
     end if;
@@ -586,7 +638,7 @@ DR1: \* Drop of a Txn whose commit never ran: active_txns.unregister(txn_id), af
     active := active \ {self} || gThru := gThru \ {self};
     if MutUnregFirst /\ self \in inflight then goto DR2; else goto Done; end if;
 DR2: \* its inflight_writes.unregister (it holds no lock and has put no data)
-    inflight := inflight \ {self} || hThru := hThru \ {self};
+    inflight := inflight \ {self} || hThru := hThru \ {self} || fThru := fThru \ {self};
     if GcOn /\ ~MutUnregFirst then goto DR1; else goto Done; end if;
 
 \* ---------------------------------------------------------------- end: commit
@@ -659,7 +711,7 @@ PF: \* the failed prewrite's storage.delete_lock of each lock taken, in the orde
         if self \in inflight then goto RBP; else goto UR; end if;
     end if;
 RBP: \* a failed prewrite's inflight_writes.unregister (its locks are gone, and it put no data)
-    inflight := inflight \ {self} || hThru := hThru \ {self};
+    inflight := inflight \ {self} || hThru := hThru \ {self} || fThru := fThru \ {self};
     goto UR;
 PC: \* prewrite pass 2: storage.get_latest_write(key, u64::MAX) against start_ts
     with k = Head(todo), r = LatestWrite(wr[k], INF) do
@@ -888,7 +940,13 @@ SA: \* the commit is refused: its word is OPEN again (failed_word_kept: it is no
     failed := failed \cup {self};
     if ~MutFailedKept then stamp[self] := 0; end if;
     ck := 0;
-    if ExtApply then left := {}; goto RB0; else left := WSet[self]; goto RB1; end if;
+    if ExtApply \/ self \in inflight then
+        left := {};
+        goto RB0;
+    else
+        left := WSet[self];
+        goto RB1;
+    end if;
 
 \* ---------------------------------------------------------------- the commit itself
 CP1: \* commit_primary: storage.get_lock(primary), which must be this transaction's
@@ -911,7 +969,7 @@ CP3: \* storage.delete_lock(primary)
     elsif ~MutSecFirst /\ WSet[self] \ {Primary[self]} # {} then
         left := WSet[self] \ {Primary[self]};
         goto CS1;
-    elsif MutExtUnreg /\ self \in inflight then
+    elsif (MutExtUnreg \/ ~ExtApply) /\ self \in inflight then
         goto CE;
     elsif ExtApply then
         goto URX;
@@ -933,7 +991,7 @@ CS2: \* storage.get_lock(key): the lock is cleaned up if it is still this transa
         ck := 0;
         if left # {} then goto CS1;
         elsif MutSecFirst then goto CP1;
-        elsif MutExtUnreg /\ self \in inflight then goto CE;
+        elsif (MutExtUnreg \/ ~ExtApply) /\ self \in inflight then goto CE;
         elsif ExtApply then goto URX;
         else goto UR;
         end if;
@@ -944,16 +1002,17 @@ CS3: \* storage.delete_lock(key)
     ck := 0;
     if left # {} then goto CS1;
     elsif MutSecFirst then goto CP1;
-    elsif MutExtUnreg /\ self \in inflight then goto CE;
+    elsif (MutExtUnreg \/ ~ExtApply) /\ self \in inflight then goto CE;
     elsif ExtApply then goto URX;
     else goto UR;
     end if;
-CE: \* commit's end: inflight_writes.unregister when not external-apply (only
-    \* ext_commit_unregisters reaches it with a writer registered)
-    inflight := inflight \ {self} || hThru := hThru \ {self};
+CE: \* commit's end: inflight_writes.unregister when not external-apply (a writer the embedder
+    \* registered without it, InflAlways; in external-apply mode only ext_commit_unregisters
+    \* reaches it)
+    inflight := inflight \ {self} || hThru := hThru \ {self} || fThru := fThru \ {self};
     if ExtApply then goto URX; else goto UR; end if;
 XA: \* the embedder applies the writes, then mark_txn_applied(txn_id): inflight_writes.unregister
-    inflight := inflight \ {self} || hThru := hThru \ {self};
+    inflight := inflight \ {self} || hThru := hThru \ {self} || fThru := fThru \ {self};
     goto Done;
 
 \* ---------------------------------------------------------------- rollback
@@ -965,9 +1024,9 @@ URX: \* the same, then the embedder's apply
     if ~MutUnregFirst then active := active \ {self} || gThru := gThru \ {self}; end if;
     goto XA;
 
-RB0: \* the refused commit's inflight_writes.unregister (a step only in external-apply mode: no
-     \* other writer is registered)
-    inflight := inflight \ {self} || hThru := hThru \ {self};
+RB0: \* the refused commit's inflight_writes.unregister (a step only where a writer may be
+     \* registered)
+    inflight := inflight \ {self} || hThru := hThru \ {self} || fThru := fThru \ {self};
     left := WSet[self];
 RB1: \* storage.get_lock(key), for each key of the buffer in its order
     with k \in left do
@@ -1037,10 +1096,15 @@ end process;
 
 \* ---------------------------------------------------------------- the embedder's safe_read_ts
 process Horizon \in Hz
-variables now = 0, att = 0, scans = 0, cons = NONE, bef = 0, mn = NONE, h = 0, rd = 0;
+variables now = 0, att = 0, scans = 0, cons = NONE, bef = 0, mn = NONE, h = 0, rd = 0,
+          held = 0, hs = {};
 begin
-HZ0: \* oracle_now = ts_oracle.get_timestamp(), then safe_read_ts(oracle_now)
-    if rd >= HzRounds then
+HZ0: \* oracle_now = ts_oracle.get_timestamp(), then safe_read_ts(oracle_now). (HzTxn: the
+     \* transaction's begin: active_txns.enter(txn_id, its word), begun at issued)
+    if HzTxn then
+        hzWord := issued || gSaw := Saw(issued);
+        goto HB1;
+    elsif rd >= HzRounds then
         now := 0;
         att := 0;
         h := 0;
@@ -1072,13 +1136,13 @@ HZ4: \* insert_epoch loaded again: a stable pass answers; an unstable one is mer
             if m = NONE \/ m > now then
                 \* no writer at or below oracle_now: the horizon is oracle_now
                 h := now || errs := errs \cup HzErr(now);
-                goto HZ0;
+                if HzTxn then goto HP2; else goto HZ0; end if;
             elsif att >= SpinCap /\ ~MutSpinForever then
                 \* past the spin cap: strictly below the oldest writer (saturating_sub)
                 with hv = IF MutCapNow THEN now ELSE Min2(now, Max2(m - 1, 0)) do
                     h := hv || errs := errs \cup HzErr(hv);
                 end with;
-                goto HZ0;
+                if HzTxn then goto HP2; else goto HZ0; end if;
             else
                 \* the TTAS spin: the PAUSE loop, then min_ts again
                 att := IF MutSpinForever THEN att ELSE att + 1;
@@ -1086,11 +1150,56 @@ HZ4: \* insert_epoch loaded again: a stable pass answers; an unstable one is mer
             end if;
         end with;
     end if;
+HB1: \* its start_ts: the oracle's timestamp, and issued's fetch_max
+    now := clock + 1 || clock := clock + 1 || hiTs := Max2(hiTs, clock + 1)
+        || issued := Max2(issued, clock + 1) || errs := errs \cup TsErr(clock + 1);
+HB2: \* the word's begun: start_ts in the place of issued
+    hzWord := now || gSaw := Saw(now);
+HP0: \* Txn::safe_read_ts: what its word holds, 0 in its place, and the fence before it asks
+     \* (pin_without_word, pin_without_zero: no store). After its last call the transaction ends
+    if rd >= HzRounds then
+        goto HE;
+    else
+        held := hzWord;
+        if ~(MutPinNoWord \/ MutPinNoZero) then
+            hzWord := 0 || gSaw := Saw(0);
+        end if;
+        att := 0;
+        h := 0;
+        rd := rd + 1;
+        goto HZ1;
+    end if;
+HP2: \* its word: the least of the answer and what it held (pin_stores_answer: the answer;
+     \* pin_without_word: no store)
+    if ~MutPinNoWord then
+        with v = IF MutPinAnswer THEN h ELSE Min2(h, held) do
+            hzWord := v || gSaw := Saw(v);
+        end with;
+    end if;
+    hs := hs \cup {h};
+    held := 0;
+HR: \* the transaction reads a key at an answer it was given (storage.read_committed), any number
+    \* of times; then it asks again, or ends
+    either
+        with k \in Keys, a \in hs do
+            errs := errs \cup PinErr(k, a);
+        end with;
+        goto HR;
+    or
+        goto HP0;
+    end either;
+HE: \* the transaction ends: active_txns.unregister(txn_id)
+    hzWord := NONE || gSaw := Saw(NONE);
+    now := 0;
+    att := 0;
+    h := 0;
+    hs := {};
+    goto Done;
 end process;
 
 \* ---------------------------------------------------------------- the embedder's GC
 process Collector \in Gc
-variables wm = 0, gk = <<>>, gr = 0, bnd = 0;
+variables wm = 0, gk = <<>>, gr = 0, bnd = 0, ep = NONE, wa = NONE, fm = NONE;
 begin
 GC0: \* a pass: gc_watermark(): issued loaded as the bound, then min_active_ts's walk of the
      \* registry; or a watermark the embedder computes soundly
@@ -1101,15 +1210,94 @@ GC0: \* a pass: gc_watermark(): issued loaded as the bound, then min_active_ts's
         gk := Ascending(Keys);
         gr := gr + 1;
         goto GC2;
+    elsif MutGcEpochFirst /\ ep = NONE then
+        \* (gc_epoch_first) insert_epoch, loaded before the bound
+        ep := epoch;
+        goto GC0;
+    elsif MutGcInflightFirst then
+        \* (gc_inflight_first) the bound, then the walk of the in-flight registry
+        wa := issued;
+        goto GF0;
     else
-        bnd := issued || gThru := active || gEver := active;
+        bnd := issued || gThru := active || gEver := active || gSaw := {hzWord};
     end if;
-GC1: \* the walk ends: the watermark is the least value among the transactions it yielded, at
-     \* most the bound (walk_only: the least alone, and no pass on an empty registry)
-    with Y \in {Y \in SUBSET gEver : gThru \subseteq Y},
-         w = IF MutWalkOnly THEN MinReg(Y) ELSE MinOpt(MinReg(Y), bnd) do
-        gThru := {} || gEver := {} || bnd := 0;
+GC1: \* the walk ends: its answer is the least value among the transactions it yielded, at most
+     \* the bound (walk_only: the least alone, and no pass on an empty registry). Of the caller's
+     \* word it read one of the values the word held during the walk. Where no writer is ever
+     \* registered in flight insert_epoch stays 0, its load after the walk (GE) changes nothing,
+     \* and the answer is the watermark
+    with Y \in {Y \in SUBSET gEver : gThru \subseteq Y}, hv \in gSaw,
+         w = IF MutWalkOnly THEN MinOpt(MinReg(Y), hv)
+             ELSE MinOpt(MinOpt(MinReg(Y), hv), bnd) do
+        gThru := {} || gEver := {} || gSaw := {} || bnd := 0;
+        if InflUsed /\ ~MutGcFirstOnly then
+            wa := w;
+            goto GE;
+        else
+            gr := gr + 1;
+            if w = NONE then
+                goto GC0;
+            else
+                wm := w || errs := errs \cup WmErr(w);
+                gk := Ascending(Keys);
+                goto GC2;
+            end if;
+        end if;
+    end with;
+GE: \* insert_epoch, loaded after the first walk: at 0 no writer was registered in flight, and
+    \* the first walk's answer is the watermark (gc_epoch_first: the value loaded before it;
+    \* gc_no_inflight_walk: the second walk of the active registry next)
+    if (IF MutGcEpochFirst THEN ep ELSE epoch) = 0 then
         gr := gr + 1;
+        ep := NONE;
+        if wa = NONE then
+            goto GC0;
+        else
+            wm := wa || errs := errs \cup WmErr(wa);
+            wa := NONE;
+            gk := Ascending(Keys);
+            goto GC2;
+        end if;
+    elsif MutGcNoInflight then
+        ep := NONE;
+        goto GA0;
+    else
+        ep := NONE;
+    end if;
+GF0: \* inflight_writes.min_ts(): its walk of the writers begins. (Its passes and their epoch
+     \* loads are the caller's HZ1 to HZ4; here the call is one walk, which yields every writer
+     \* registered for its whole length and any registered at some moment of it, as every answer
+     \* of the passes does)
+    fThru := inflight || fEver := inflight;
+GF1: \* it ends: the least start_ts among the writers it yielded, and the fence after it
+     \* (gc_no_second_walk: the least of the two answers is the watermark)
+    with Y \in {Y \in SUBSET fEver : fThru \subseteq Y} do
+        fThru := {} || fEver := {};
+        if MutGcNoSecond then
+            gr := gr + 1;
+            with w = MinOpt(wa, MinStart(Y)) do
+                wa := NONE;
+                if w = NONE then
+                    goto GC0;
+                else
+                    wm := w || errs := errs \cup WmErr(w);
+                    gk := Ascending(Keys);
+                    goto GC2;
+                end if;
+            end with;
+        else
+            fm := MinStart(Y);
+        end if;
+    end with;
+GA0: \* the second walk of the active registry begins
+    gThru := active || gEver := active || gSaw := {hzWord};
+GA1: \* it ends: the watermark is the least of the three answers
+    with Y \in {Y \in SUBSET gEver : gThru \subseteq Y}, hv \in gSaw,
+         w = MinOpt(MinOpt(MinOpt(MinReg(Y), hv), fm), wa) do
+        gThru := {} || gEver := {} || gSaw := {};
+        gr := gr + 1;
+        wa := NONE;
+        fm := NONE;
         if w = NONE then
             goto GC0;
         else
@@ -1141,14 +1329,19 @@ GC3: \* storage.gc_data(key, watermark)
     end with;
 end process;
 end algorithm; *)
-\* BEGIN TRANSLATION (chksum(pcal) = "972c0454" /\ chksum(tla) = "c510de68")
+\* BEGIN TRANSLATION (chksum(pcal) = "552e6a85" /\ chksum(tla) = "b4868a02")
 VARIABLES clock, hiTs, lock, wr, data, startTs, commitTs, readTs, cdone, 
           issued, regTs, active, gThru, gEver, inflight, epoch, hThru, hEver, 
-          stamp, taken, failed, unwound, flo, errs, pc
+          fThru, fEver, hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+          errs, pc
 
 (* define statement *)
 GcOn == Gc # {}
-GcWalking == \E g \in Gc : pc[g] = "GC1"
+GcWalking == \E g \in Gc : pc[g] \in {"GC1", "GA1"}
+GcFWalking == \E g \in Gc : pc[g] = "GF1"
+
+
+Saw(v) == IF GcWalking THEN gSaw \cup {v} ELSE gSaw
 HzWalking == \E x \in Hz : pc[x] = "HZ3"
 TsErr(v) == IF v <= hiTs THEN {"ts"} ELSE {}
 
@@ -1228,18 +1421,27 @@ MinStart(Y) == IF Y = {} THEN NONE ELSE MinOf({startTs[t] : t \in Y})
 MinReg(Y) == IF Y = {} THEN NONE ELSE MinOf({regTs[t] : t \in Y})
 
 
+
+Applied(w) == pc[w] = "Done" \/ (~ExtApply /\ pc[w] = "UR")
 HzErr(hv) ==
-    IF \E w \in Txns : Commits(w) /\ CTs(w) <= hv /\ pc[w] # "Done"
+    IF \E w \in Txns : Commits(w) /\ CTs(w) <= hv /\ ~Applied(w)
     THEN {"horizon"} ELSE {}
 
+
+PinErr(k, a) ==
+    LET r == LatestCommit(wr[k], a)
+        v == IF r.kind = "put" THEN DataAt(data[k], r.st) ELSE NONE
+    IN IF (r = NoRec /\ flo[k] # 0) \/ (r.kind = "put" /\ v = NONE) \/ v # SnapVal(k, a)
+       THEN {"pin"} ELSE {}
+
 VARIABLES i, todo, acq, left, rc, ck, ld, ho, fz, now, att, scans, cons, bef, 
-          mn, h, rd, wm, gk, gr, bnd
+          mn, h, rd, held, hs, wm, gk, gr, bnd, ep, wa, fm
 
 vars == << clock, hiTs, lock, wr, data, startTs, commitTs, readTs, cdone, 
            issued, regTs, active, gThru, gEver, inflight, epoch, hThru, hEver, 
-           stamp, taken, failed, unwound, flo, errs, pc, i, todo, acq, left, 
-           rc, ck, ld, ho, fz, now, att, scans, cons, bef, mn, h, rd, wm, gk, 
-           gr, bnd >>
+           fThru, fEver, hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+           errs, pc, i, todo, acq, left, rc, ck, ld, ho, fz, now, att, scans, 
+           cons, bef, mn, h, rd, held, hs, wm, gk, gr, bnd, ep, wa, fm >>
 
 ProcSet == (Txns) \cup (Hz) \cup (Gc)
 
@@ -1262,6 +1464,10 @@ Init == (* Global variables *)
         /\ epoch = 0
         /\ hThru = {}
         /\ hEver = {}
+        /\ fThru = {}
+        /\ fEver = {}
+        /\ hzWord = NONE
+        /\ gSaw = {}
         /\ stamp = [t \in Txns |-> 0]
         /\ taken = [t \in Txns |-> 0]
         /\ failed = {}
@@ -1287,11 +1493,16 @@ Init == (* Global variables *)
         /\ mn = [self \in Hz |-> NONE]
         /\ h = [self \in Hz |-> 0]
         /\ rd = [self \in Hz |-> 0]
+        /\ held = [self \in Hz |-> 0]
+        /\ hs = [self \in Hz |-> {}]
         (* Process Collector *)
         /\ wm = [self \in Gc |-> 0]
         /\ gk = [self \in Gc |-> <<>>]
         /\ gr = [self \in Gc |-> 0]
         /\ bnd = [self \in Gc |-> 0]
+        /\ ep = [self \in Gc |-> NONE]
+        /\ wa = [self \in Gc |-> NONE]
+        /\ fm = [self \in Gc |-> NONE]
         /\ pc = [self \in ProcSet |-> CASE self \in Txns -> "BG0"
                                         [] self \in Hz -> "HZ0"
                                         [] self \in Gc -> "GC0"]
@@ -1306,9 +1517,11 @@ BG0(self) == /\ pc[self] = "BG0"
              /\ pc' = [pc EXCEPT ![self] = "BG1"]
              /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                              readTs, cdone, issued, gThru, inflight, epoch, 
-                             hThru, hEver, stamp, taken, failed, unwound, flo, 
-                             errs, i, todo, acq, left, rc, ck, ld, ho, fz, now, 
-                             att, scans, cons, bef, mn, h, rd, wm, gk, gr, bnd >>
+                             hThru, hEver, fThru, fEver, hzWord, gSaw, stamp, 
+                             taken, failed, unwound, flo, errs, i, todo, acq, 
+                             left, rc, ck, ld, ho, fz, now, att, scans, cons, 
+                             bef, mn, h, rd, held, hs, wm, gk, gr, bnd, ep, wa, 
+                             fm >>
 
 BG1(self) == /\ pc[self] = "BG1"
              /\ IF MutOracle
@@ -1326,9 +1539,10 @@ BG1(self) == /\ pc[self] = "BG1"
                         /\ ld' = ld
              /\ UNCHANGED << lock, wr, data, commitTs, readTs, cdone, regTs, 
                              active, gThru, gEver, inflight, epoch, hThru, 
-                             hEver, stamp, taken, failed, unwound, flo, i, 
-                             todo, acq, left, rc, ck, ho, fz, now, att, scans, 
-                             cons, bef, mn, h, rd, wm, gk, gr, bnd >>
+                             hEver, fThru, fEver, hzWord, gSaw, stamp, taken, 
+                             failed, unwound, flo, i, todo, acq, left, rc, ck, 
+                             ho, fz, now, att, scans, cons, bef, mn, h, rd, 
+                             held, hs, wm, gk, gr, bnd, ep, wa, fm >>
 
 BG1b(self) == /\ pc[self] = "BG1b"
               /\ /\ clock' = ld[self] + 1
@@ -1342,9 +1556,10 @@ BG1b(self) == /\ pc[self] = "BG1b"
                     ELSE /\ pc' = [pc EXCEPT ![self] = "OP"]
               /\ UNCHANGED << lock, wr, data, commitTs, readTs, cdone, regTs, 
                               active, gThru, gEver, inflight, epoch, hThru, 
-                              hEver, stamp, taken, failed, unwound, flo, i, 
-                              todo, acq, left, rc, ck, ho, fz, now, att, scans, 
-                              cons, bef, mn, h, rd, wm, gk, gr, bnd >>
+                              hEver, fThru, fEver, hzWord, gSaw, stamp, taken, 
+                              failed, unwound, flo, i, todo, acq, left, rc, ck, 
+                              ho, fz, now, att, scans, cons, bef, mn, h, rd, 
+                              held, hs, wm, gk, gr, bnd, ep, wa, fm >>
 
 BG2(self) == /\ pc[self] = "BG2"
              /\ /\ active' = (active \cup {self})
@@ -1353,14 +1568,16 @@ BG2(self) == /\ pc[self] = "BG2"
              /\ pc' = [pc EXCEPT ![self] = "OP"]
              /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                              readTs, cdone, issued, gThru, inflight, epoch, 
-                             hThru, hEver, stamp, taken, failed, unwound, flo, 
-                             errs, i, todo, acq, left, rc, ck, ld, ho, fz, now, 
-                             att, scans, cons, bef, mn, h, rd, wm, gk, gr, bnd >>
+                             hThru, hEver, fThru, fEver, hzWord, gSaw, stamp, 
+                             taken, failed, unwound, flo, errs, i, todo, acq, 
+                             left, rc, ck, ld, ho, fz, now, att, scans, cons, 
+                             bef, mn, h, rd, held, hs, wm, gk, gr, bnd, ep, wa, 
+                             fm >>
 
 OP(self) == /\ pc[self] = "OP"
             /\ LET j == NextT[self][i[self]] IN
                  /\ i' = [i EXCEPT ![self] = j]
-                 /\ IF ExtApply /\ FirstW[self] # 0 /\ FirstW[self] < j /\ self \notin inflight
+                 /\ IF InflUsed /\ FirstW[self] # 0 /\ FirstW[self] < j /\ self \notin inflight
                        THEN /\ pc' = [pc EXCEPT ![self] = "XR1"]
                             /\ UNCHANGED << readTs, todo >>
                        ELSE /\ IF j <= NOps(self)
@@ -1393,38 +1610,43 @@ OP(self) == /\ pc[self] = "OP"
                                        /\ UNCHANGED readTs
             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                             cdone, issued, regTs, active, gThru, gEver, 
-                            inflight, epoch, hThru, hEver, stamp, taken, 
-                            failed, unwound, flo, errs, acq, left, rc, ck, ld, 
-                            ho, fz, now, att, scans, cons, bef, mn, h, rd, wm, 
-                            gk, gr, bnd >>
+                            inflight, epoch, hThru, hEver, fThru, fEver, 
+                            hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+                            errs, acq, left, rc, ck, ld, ho, fz, now, att, 
+                            scans, cons, bef, mn, h, rd, held, hs, wm, gk, gr, 
+                            bnd, ep, wa, fm >>
 
 XR1(self) == /\ pc[self] = "XR1"
              /\ IF MutNoEpoch
                    THEN /\ epoch' = epoch + 1
-                        /\ UNCHANGED << inflight, hEver >>
-                   ELSE /\ /\ hEver' = (IF HzWalking THEN hEver \cup {self} ELSE hEver)
+                        /\ UNCHANGED << inflight, hEver, fEver >>
+                   ELSE /\ /\ fEver' = (IF GcFWalking THEN fEver \cup {self} ELSE fEver)
+                           /\ hEver' = (IF HzWalking THEN hEver \cup {self} ELSE hEver)
                            /\ inflight' = (inflight \cup {self})
                         /\ epoch' = epoch
              /\ pc' = [pc EXCEPT ![self] = "XR2"]
              /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                              readTs, cdone, issued, regTs, active, gThru, 
-                             gEver, hThru, stamp, taken, failed, unwound, flo, 
-                             errs, i, todo, acq, left, rc, ck, ld, ho, fz, now, 
-                             att, scans, cons, bef, mn, h, rd, wm, gk, gr, bnd >>
+                             gEver, hThru, fThru, hzWord, gSaw, stamp, taken, 
+                             failed, unwound, flo, errs, i, todo, acq, left, 
+                             rc, ck, ld, ho, fz, now, att, scans, cons, bef, 
+                             mn, h, rd, held, hs, wm, gk, gr, bnd, ep, wa, fm >>
 
 XR2(self) == /\ pc[self] = "XR2"
              /\ IF MutNoEpoch
-                   THEN /\ /\ hEver' = (IF HzWalking THEN hEver \cup {self} ELSE hEver)
+                   THEN /\ /\ fEver' = (IF GcFWalking THEN fEver \cup {self} ELSE fEver)
+                           /\ hEver' = (IF HzWalking THEN hEver \cup {self} ELSE hEver)
                            /\ inflight' = (inflight \cup {self})
                         /\ epoch' = epoch
                    ELSE /\ epoch' = epoch + 1
-                        /\ UNCHANGED << inflight, hEver >>
+                        /\ UNCHANGED << inflight, hEver, fEver >>
              /\ pc' = [pc EXCEPT ![self] = "OP"]
              /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                              readTs, cdone, issued, regTs, active, gThru, 
-                             gEver, hThru, stamp, taken, failed, unwound, flo, 
-                             errs, i, todo, acq, left, rc, ck, ld, ho, fz, now, 
-                             att, scans, cons, bef, mn, h, rd, wm, gk, gr, bnd >>
+                             gEver, hThru, fThru, hzWord, gSaw, stamp, taken, 
+                             failed, unwound, flo, errs, i, todo, acq, left, 
+                             rc, ck, ld, ho, fz, now, att, scans, cons, bef, 
+                             mn, h, rd, held, hs, wm, gk, gr, bnd, ep, wa, fm >>
 
 RO(self) == /\ pc[self] = "RO"
             /\ /\ clock' = clock + 1
@@ -1435,9 +1657,10 @@ RO(self) == /\ pc[self] = "RO"
             /\ pc' = [pc EXCEPT ![self] = "RL"]
             /\ UNCHANGED << lock, wr, data, startTs, commitTs, cdone, regTs, 
                             active, gThru, gEver, inflight, epoch, hThru, 
-                            hEver, stamp, taken, failed, unwound, flo, i, todo, 
-                            acq, left, rc, ck, ld, ho, fz, now, att, scans, 
-                            cons, bef, mn, h, rd, wm, gk, gr, bnd >>
+                            hEver, fThru, fEver, hzWord, gSaw, stamp, taken, 
+                            failed, unwound, flo, i, todo, acq, left, rc, ck, 
+                            ld, ho, fz, now, att, scans, cons, bef, mn, h, rd, 
+                            held, hs, wm, gk, gr, bnd, ep, wa, fm >>
 
 RL(self) == /\ pc[self] = "RL"
             /\ LET hd == lock[OpK(self, i[self])] IN
@@ -1449,10 +1672,11 @@ RL(self) == /\ pc[self] = "RL"
                          /\ ho' = ho
             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                             readTs, cdone, issued, regTs, active, gThru, gEver, 
-                            inflight, epoch, hThru, hEver, stamp, taken, 
-                            failed, unwound, flo, errs, i, todo, acq, left, rc, 
-                            ck, ld, fz, now, att, scans, cons, bef, mn, h, rd, 
-                            wm, gk, gr, bnd >>
+                            inflight, epoch, hThru, hEver, fThru, fEver, 
+                            hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+                            errs, i, todo, acq, left, rc, ck, ld, fz, now, att, 
+                            scans, cons, bef, mn, h, rd, held, hs, wm, gk, gr, 
+                            bnd, ep, wa, fm >>
 
 RH(self) == /\ pc[self] = "RH"
             /\ IF Registered(ho[self]) /\ stamp[ho[self]] = STAMPING /\ ~MutReadPassStamping
@@ -1474,10 +1698,11 @@ RH(self) == /\ pc[self] = "RH"
                                         /\ pc' = [pc EXCEPT ![self] = "OP"]
             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                             cdone, issued, regTs, active, gThru, gEver, 
-                            inflight, epoch, hThru, hEver, stamp, taken, 
-                            failed, unwound, flo, todo, acq, left, rc, ck, ld, 
-                            fz, now, att, scans, cons, bef, mn, h, rd, wm, gk, 
-                            gr, bnd >>
+                            inflight, epoch, hThru, hEver, fThru, fEver, 
+                            hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+                            todo, acq, left, rc, ck, ld, fz, now, att, scans, 
+                            cons, bef, mn, h, rd, held, hs, wm, gk, gr, bnd, 
+                            ep, wa, fm >>
 
 RW(self) == /\ pc[self] = "RW"
             /\ LET k == OpK(self, i[self]) IN
@@ -1511,10 +1736,11 @@ RW(self) == /\ pc[self] = "RW"
                                                  /\ rc' = rc
             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                             cdone, issued, regTs, active, gThru, gEver, 
-                            inflight, epoch, hThru, hEver, stamp, taken, 
-                            failed, unwound, flo, todo, acq, left, ck, ld, fz, 
-                            now, att, scans, cons, bef, mn, h, rd, wm, gk, gr, 
-                            bnd >>
+                            inflight, epoch, hThru, hEver, fThru, fEver, 
+                            hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+                            todo, acq, left, ck, ld, fz, now, att, scans, cons, 
+                            bef, mn, h, rd, held, hs, wm, gk, gr, bnd, ep, wa, 
+                            fm >>
 
 RK(self) == /\ pc[self] = "RK"
             /\ LET k == OpK(self, i[self]) IN
@@ -1535,10 +1761,11 @@ RK(self) == /\ pc[self] = "RK"
                            /\ ho' = ho
             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                             cdone, issued, regTs, active, gThru, gEver, 
-                            inflight, epoch, hThru, hEver, stamp, taken, 
-                            failed, unwound, flo, todo, acq, left, ck, ld, fz, 
-                            now, att, scans, cons, bef, mn, h, rd, wm, gk, gr, 
-                            bnd >>
+                            inflight, epoch, hThru, hEver, fThru, fEver, 
+                            hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+                            todo, acq, left, ck, ld, fz, now, att, scans, cons, 
+                            bef, mn, h, rd, held, hs, wm, gk, gr, bnd, ep, wa, 
+                            fm >>
 
 RD(self) == /\ pc[self] = "RD"
             /\ LET k == OpK(self, i[self]) IN
@@ -1554,10 +1781,11 @@ RD(self) == /\ pc[self] = "RD"
                    /\ pc' = [pc EXCEPT ![self] = "OP"]
             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                             cdone, issued, regTs, active, gThru, gEver, 
-                            inflight, epoch, hThru, hEver, stamp, taken, 
-                            failed, unwound, flo, todo, acq, left, ck, ld, fz, 
-                            now, att, scans, cons, bef, mn, h, rd, wm, gk, gr, 
-                            bnd >>
+                            inflight, epoch, hThru, hEver, fThru, fEver, 
+                            hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+                            todo, acq, left, ck, ld, fz, now, att, scans, cons, 
+                            bef, mn, h, rd, held, hs, wm, gk, gr, bnd, ep, wa, 
+                            fm >>
 
 DR1(self) == /\ pc[self] = "DR1"
              /\ /\ active' = active \ {self}
@@ -1567,23 +1795,26 @@ DR1(self) == /\ pc[self] = "DR1"
                    ELSE /\ pc' = [pc EXCEPT ![self] = "Done"]
              /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                              readTs, cdone, issued, regTs, gEver, inflight, 
-                             epoch, hThru, hEver, stamp, taken, failed, 
-                             unwound, flo, errs, i, todo, acq, left, rc, ck, 
-                             ld, ho, fz, now, att, scans, cons, bef, mn, h, rd, 
-                             wm, gk, gr, bnd >>
+                             epoch, hThru, hEver, fThru, fEver, hzWord, gSaw, 
+                             stamp, taken, failed, unwound, flo, errs, i, todo, 
+                             acq, left, rc, ck, ld, ho, fz, now, att, scans, 
+                             cons, bef, mn, h, rd, held, hs, wm, gk, gr, bnd, 
+                             ep, wa, fm >>
 
 DR2(self) == /\ pc[self] = "DR2"
-             /\ /\ hThru' = hThru \ {self}
+             /\ /\ fThru' = fThru \ {self}
+                /\ hThru' = hThru \ {self}
                 /\ inflight' = inflight \ {self}
              /\ IF GcOn /\ ~MutUnregFirst
                    THEN /\ pc' = [pc EXCEPT ![self] = "DR1"]
                    ELSE /\ pc' = [pc EXCEPT ![self] = "Done"]
              /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                              readTs, cdone, issued, regTs, active, gThru, 
-                             gEver, epoch, hEver, stamp, taken, failed, 
-                             unwound, flo, errs, i, todo, acq, left, rc, ck, 
-                             ld, ho, fz, now, att, scans, cons, bef, mn, h, rd, 
-                             wm, gk, gr, bnd >>
+                             gEver, epoch, hEver, fEver, hzWord, gSaw, stamp, 
+                             taken, failed, unwound, flo, errs, i, todo, acq, 
+                             left, rc, ck, ld, ho, fz, now, att, scans, cons, 
+                             bef, mn, h, rd, held, hs, wm, gk, gr, bnd, ep, wa, 
+                             fm >>
 
 CM0(self) == /\ pc[self] = "CM0"
              /\ IF MutUnregFirst
@@ -1601,10 +1832,11 @@ CM0(self) == /\ pc[self] = "CM0"
                                    /\ pc' = [pc EXCEPT ![self] = "PL"]
              /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                              readTs, cdone, issued, regTs, gEver, inflight, 
-                             epoch, hThru, hEver, stamp, taken, failed, 
-                             unwound, flo, errs, i, acq, left, rc, ck, ld, ho, 
-                             fz, now, att, scans, cons, bef, mn, h, rd, wm, gk, 
-                             gr, bnd >>
+                             epoch, hThru, hEver, fThru, fEver, hzWord, gSaw, 
+                             stamp, taken, failed, unwound, flo, errs, i, acq, 
+                             left, rc, ck, ld, ho, fz, now, att, scans, cons, 
+                             bef, mn, h, rd, held, hs, wm, gk, gr, bnd, ep, wa, 
+                             fm >>
 
 PL(self) == /\ pc[self] = "PL"
             /\ LET k == Head(todo[self]) IN
@@ -1639,10 +1871,11 @@ PL(self) == /\ pc[self] = "PL"
                                                                      /\ pc' = [pc EXCEPT ![self] = "ST"]
             /\ UNCHANGED << clock, hiTs, wr, data, startTs, commitTs, readTs, 
                             cdone, issued, regTs, active, gThru, gEver, 
-                            inflight, epoch, hThru, hEver, stamp, taken, 
-                            failed, unwound, flo, errs, i, left, rc, ck, ld, 
-                            ho, fz, now, att, scans, cons, bef, mn, h, rd, wm, 
-                            gk, gr, bnd >>
+                            inflight, epoch, hThru, hEver, fThru, fEver, 
+                            hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+                            errs, i, left, rc, ck, ld, ho, fz, now, att, scans, 
+                            cons, bef, mn, h, rd, held, hs, wm, gk, gr, bnd, 
+                            ep, wa, fm >>
 
 PL2(self) == /\ pc[self] = "PL2"
              /\ LET k == Head(todo[self]) IN
@@ -1655,10 +1888,11 @@ PL2(self) == /\ pc[self] = "PL2"
                              /\ pc' = [pc EXCEPT ![self] = "PC"]
              /\ UNCHANGED << clock, hiTs, wr, data, startTs, commitTs, readTs, 
                              cdone, issued, regTs, active, gThru, gEver, 
-                             inflight, epoch, hThru, hEver, stamp, taken, 
-                             failed, unwound, flo, errs, i, left, rc, ck, ld, 
-                             ho, fz, now, att, scans, cons, bef, mn, h, rd, wm, 
-                             gk, gr, bnd >>
+                             inflight, epoch, hThru, hEver, fThru, fEver, 
+                             hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+                             errs, i, left, rc, ck, ld, ho, fz, now, att, 
+                             scans, cons, bef, mn, h, rd, held, hs, wm, gk, gr, 
+                             bnd, ep, wa, fm >>
 
 PF(self) == /\ pc[self] = "PF"
             /\ lock' = [lock EXCEPT ![Head(acq[self])] = 0]
@@ -1671,21 +1905,24 @@ PF(self) == /\ pc[self] = "PF"
                              ELSE /\ pc' = [pc EXCEPT ![self] = "UR"]
             /\ UNCHANGED << clock, hiTs, wr, data, startTs, commitTs, readTs, 
                             cdone, issued, regTs, active, gThru, gEver, 
-                            inflight, epoch, hThru, hEver, stamp, taken, 
-                            failed, unwound, flo, errs, i, todo, left, rc, ck, 
-                            ld, ho, fz, now, att, scans, cons, bef, mn, h, rd, 
-                            wm, gk, gr, bnd >>
+                            inflight, epoch, hThru, hEver, fThru, fEver, 
+                            hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+                            errs, i, todo, left, rc, ck, ld, ho, fz, now, att, 
+                            scans, cons, bef, mn, h, rd, held, hs, wm, gk, gr, 
+                            bnd, ep, wa, fm >>
 
 RBP(self) == /\ pc[self] = "RBP"
-             /\ /\ hThru' = hThru \ {self}
+             /\ /\ fThru' = fThru \ {self}
+                /\ hThru' = hThru \ {self}
                 /\ inflight' = inflight \ {self}
              /\ pc' = [pc EXCEPT ![self] = "UR"]
              /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                              readTs, cdone, issued, regTs, active, gThru, 
-                             gEver, epoch, hEver, stamp, taken, failed, 
-                             unwound, flo, errs, i, todo, acq, left, rc, ck, 
-                             ld, ho, fz, now, att, scans, cons, bef, mn, h, rd, 
-                             wm, gk, gr, bnd >>
+                             gEver, epoch, hEver, fEver, hzWord, gSaw, stamp, 
+                             taken, failed, unwound, flo, errs, i, todo, acq, 
+                             left, rc, ck, ld, ho, fz, now, att, scans, cons, 
+                             bef, mn, h, rd, held, hs, wm, gk, gr, bnd, ep, wa, 
+                             fm >>
 
 PC(self) == /\ pc[self] = "PC"
             /\ LET k == Head(todo[self]) IN
@@ -1724,10 +1961,11 @@ PC(self) == /\ pc[self] = "PC"
                                                                        /\ left' = left
             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                             readTs, cdone, issued, regTs, active, gThru, gEver, 
-                            inflight, epoch, hThru, hEver, stamp, taken, 
-                            failed, unwound, flo, errs, i, rc, ck, ld, ho, fz, 
-                            now, att, scans, cons, bef, mn, h, rd, wm, gk, gr, 
-                            bnd >>
+                            inflight, epoch, hThru, hEver, fThru, fEver, 
+                            hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+                            errs, i, rc, ck, ld, ho, fz, now, att, scans, cons, 
+                            bef, mn, h, rd, held, hs, wm, gk, gr, bnd, ep, wa, 
+                            fm >>
 
 PD(self) == /\ pc[self] = "PD"
             /\ LET k == Head(todo[self]) IN
@@ -1746,10 +1984,11 @@ PD(self) == /\ pc[self] = "PD"
                                        /\ left' = left
             /\ UNCHANGED << clock, hiTs, lock, wr, startTs, commitTs, readTs, 
                             cdone, issued, regTs, active, gThru, gEver, 
-                            inflight, epoch, hThru, hEver, stamp, taken, 
-                            failed, unwound, flo, i, acq, rc, ck, ld, ho, fz, 
-                            now, att, scans, cons, bef, mn, h, rd, wm, gk, gr, 
-                            bnd >>
+                            inflight, epoch, hThru, hEver, fThru, fEver, 
+                            hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+                            i, acq, rc, ck, ld, ho, fz, now, att, scans, cons, 
+                            bef, mn, h, rd, held, hs, wm, gk, gr, bnd, ep, wa, 
+                            fm >>
 
 ST(self) == /\ pc[self] = "ST"
             /\ IF ~MutStampLate
@@ -1759,10 +1998,11 @@ ST(self) == /\ pc[self] = "ST"
             /\ pc' = [pc EXCEPT ![self] = "CT"]
             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                             readTs, cdone, issued, regTs, active, gThru, gEver, 
-                            inflight, epoch, hThru, hEver, taken, failed, 
-                            unwound, flo, errs, i, todo, acq, left, rc, ck, ld, 
-                            ho, fz, now, att, scans, cons, bef, mn, h, rd, wm, 
-                            gk, gr, bnd >>
+                            inflight, epoch, hThru, hEver, fThru, fEver, 
+                            hzWord, gSaw, taken, failed, unwound, flo, errs, i, 
+                            todo, acq, left, rc, ck, ld, ho, fz, now, att, 
+                            scans, cons, bef, mn, h, rd, held, hs, wm, gk, gr, 
+                            bnd, ep, wa, fm >>
 
 CT(self) == /\ pc[self] = "CT"
             /\ /\ clock' = clock + 1
@@ -1773,9 +2013,10 @@ CT(self) == /\ pc[self] = "CT"
             /\ pc' = [pc EXCEPT ![self] = "SW"]
             /\ UNCHANGED << lock, wr, data, startTs, commitTs, readTs, cdone, 
                             regTs, active, gThru, gEver, inflight, epoch, 
-                            hThru, hEver, stamp, failed, unwound, flo, i, todo, 
-                            acq, left, rc, ck, ld, ho, fz, now, att, scans, 
-                            cons, bef, mn, h, rd, wm, gk, gr, bnd >>
+                            hThru, hEver, fThru, fEver, hzWord, gSaw, stamp, 
+                            failed, unwound, flo, i, todo, acq, left, rc, ck, 
+                            ld, ho, fz, now, att, scans, cons, bef, mn, h, rd, 
+                            held, hs, wm, gk, gr, bnd, ep, wa, fm >>
 
 SW(self) == /\ pc[self] = "SW"
             /\ IF stamp[self] = STAMPING \/ MutStampLate \/ MutGivenIgnored
@@ -1794,9 +2035,11 @@ SW(self) == /\ pc[self] = "SW"
                                   /\ left' = left
             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, readTs, 
                             cdone, issued, regTs, active, gThru, gEver, 
-                            inflight, epoch, hThru, hEver, failed, unwound, 
-                            flo, errs, i, todo, acq, rc, ck, ld, ho, fz, now, 
-                            att, scans, cons, bef, mn, h, rd, wm, gk, gr, bnd >>
+                            inflight, epoch, hThru, hEver, fThru, fEver, 
+                            hzWord, gSaw, failed, unwound, flo, errs, i, todo, 
+                            acq, rc, ck, ld, ho, fz, now, att, scans, cons, 
+                            bef, mn, h, rd, held, hs, wm, gk, gr, bnd, ep, wa, 
+                            fm >>
 
 SK(self) == /\ pc[self] = "SK"
             /\ \E k \in IF ck[self] # 0 THEN {ck[self]} ELSE left[self]:
@@ -1824,10 +2067,11 @@ SK(self) == /\ pc[self] = "SK"
                                       /\ left' = left
             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                             readTs, cdone, issued, regTs, active, gThru, gEver, 
-                            inflight, epoch, hThru, hEver, stamp, taken, 
-                            failed, unwound, flo, errs, i, todo, acq, rc, ld, 
-                            fz, now, att, scans, cons, bef, mn, h, rd, wm, gk, 
-                            gr, bnd >>
+                            inflight, epoch, hThru, hEver, fThru, fEver, 
+                            hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+                            errs, i, todo, acq, rc, ld, fz, now, att, scans, 
+                            cons, bef, mn, h, rd, held, hs, wm, gk, gr, bnd, 
+                            ep, wa, fm >>
 
 SH(self) == /\ pc[self] = "SH"
             /\ LET v == Verdict(self, ho[self]) IN
@@ -1868,9 +2112,10 @@ SH(self) == /\ pc[self] = "SH"
                                                                           ck >>
             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                             readTs, cdone, issued, regTs, active, gThru, gEver, 
-                            inflight, epoch, hThru, hEver, stamp, failed, 
-                            unwound, flo, i, todo, acq, rc, ld, fz, now, att, 
-                            scans, cons, bef, mn, h, rd, wm, gk, gr, bnd >>
+                            inflight, epoch, hThru, hEver, fThru, fEver, 
+                            hzWord, gSaw, stamp, failed, unwound, flo, i, todo, 
+                            acq, rc, ld, fz, now, att, scans, cons, bef, mn, h, 
+                            rd, held, hs, wm, gk, gr, bnd, ep, wa, fm >>
 
 SG(self) == /\ pc[self] = "SG"
             /\ IF lock[ck[self]] = ho[self] /\ ~MutForeignPass
@@ -1890,10 +2135,11 @@ SG(self) == /\ pc[self] = "SG"
                                              /\ pc' = [pc EXCEPT ![self] = "CP1"]
             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                             readTs, cdone, issued, regTs, active, gThru, gEver, 
-                            inflight, epoch, hThru, hEver, stamp, taken, 
-                            failed, unwound, flo, errs, i, todo, acq, rc, ld, 
-                            fz, now, att, scans, cons, bef, mn, h, rd, wm, gk, 
-                            gr, bnd >>
+                            inflight, epoch, hThru, hEver, fThru, fEver, 
+                            hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+                            errs, i, todo, acq, rc, ld, fz, now, att, scans, 
+                            cons, bef, mn, h, rd, held, hs, wm, gk, gr, bnd, 
+                            ep, wa, fm >>
 
 GT(self) == /\ pc[self] = "GT"
             /\ /\ clock' = clock + 1
@@ -1904,9 +2150,10 @@ GT(self) == /\ pc[self] = "GT"
             /\ pc' = [pc EXCEPT ![self] = "GW"]
             /\ UNCHANGED << lock, wr, data, startTs, commitTs, readTs, cdone, 
                             regTs, active, gThru, gEver, inflight, epoch, 
-                            hThru, hEver, stamp, failed, unwound, flo, i, todo, 
-                            acq, left, rc, ck, ld, ho, fz, now, att, scans, 
-                            cons, bef, mn, h, rd, wm, gk, gr, bnd >>
+                            hThru, hEver, fThru, fEver, hzWord, gSaw, stamp, 
+                            failed, unwound, flo, i, todo, acq, left, rc, ck, 
+                            ld, ho, fz, now, att, scans, cons, bef, mn, h, rd, 
+                            held, hs, wm, gk, gr, bnd, ep, wa, fm >>
 
 GW(self) == /\ pc[self] = "GW"
             /\ IF stamp[ho[self]] = STAMPING
@@ -1923,10 +2170,11 @@ GW(self) == /\ pc[self] = "GW"
                   ELSE /\ pc' = [pc EXCEPT ![self] = "SH"]
             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, readTs, 
                             cdone, issued, regTs, active, gThru, gEver, 
-                            inflight, epoch, hThru, hEver, failed, unwound, 
-                            flo, errs, i, todo, acq, left, rc, ck, ld, ho, fz, 
-                            now, att, scans, cons, bef, mn, h, rd, wm, gk, gr, 
-                            bnd >>
+                            inflight, epoch, hThru, hEver, fThru, fEver, 
+                            hzWord, gSaw, failed, unwound, flo, errs, i, todo, 
+                            acq, left, rc, ck, ld, ho, fz, now, att, scans, 
+                            cons, bef, mn, h, rd, held, hs, wm, gk, gr, bnd, 
+                            ep, wa, fm >>
 
 SR(self) == /\ pc[self] = "SR"
             /\ LET b == IF ld[self] # 0 \/ MutOneLook THEN Bound(self) ELSE INF IN
@@ -1974,9 +2222,10 @@ SR(self) == /\ pc[self] = "SR"
                                                  /\ errs' = errs
             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                             readTs, cdone, issued, regTs, active, gThru, gEver, 
-                            inflight, epoch, hThru, hEver, stamp, taken, 
-                            failed, unwound, flo, i, todo, acq, rc, ho, now, 
-                            att, scans, cons, bef, mn, h, rd, wm, gk, gr, bnd >>
+                            inflight, epoch, hThru, hEver, fThru, fEver, 
+                            hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+                            i, todo, acq, rc, ho, now, att, scans, cons, bef, 
+                            mn, h, rd, held, hs, wm, gk, gr, bnd, ep, wa, fm >>
 
 SF(self) == /\ pc[self] = "SF"
             /\ IF ((IF MutFloorEarly THEN fz[self] ELSE flo[ck[self]]) # 0 \/ MutNoneRefused) /\ ~MutFloorIgnored
@@ -1989,10 +2238,11 @@ SF(self) == /\ pc[self] = "SF"
                        /\ UNCHANGED << errs, fz >>
             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                             readTs, cdone, issued, regTs, active, gThru, gEver, 
-                            inflight, epoch, hThru, hEver, stamp, taken, 
-                            failed, unwound, flo, i, todo, acq, left, rc, ck, 
-                            ho, now, att, scans, cons, bef, mn, h, rd, wm, gk, 
-                            gr, bnd >>
+                            inflight, epoch, hThru, hEver, fThru, fEver, 
+                            hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+                            i, todo, acq, left, rc, ck, ho, now, att, scans, 
+                            cons, bef, mn, h, rd, held, hs, wm, gk, gr, bnd, 
+                            ep, wa, fm >>
 
 SA(self) == /\ pc[self] = "SA"
             /\ failed' = (failed \cup {self})
@@ -2001,16 +2251,17 @@ SA(self) == /\ pc[self] = "SA"
                   ELSE /\ TRUE
                        /\ stamp' = stamp
             /\ ck' = [ck EXCEPT ![self] = 0]
-            /\ IF ExtApply
+            /\ IF ExtApply \/ self \in inflight
                   THEN /\ left' = [left EXCEPT ![self] = {}]
                        /\ pc' = [pc EXCEPT ![self] = "RB0"]
                   ELSE /\ left' = [left EXCEPT ![self] = WSet[self]]
                        /\ pc' = [pc EXCEPT ![self] = "RB1"]
             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                             readTs, cdone, issued, regTs, active, gThru, gEver, 
-                            inflight, epoch, hThru, hEver, taken, unwound, flo, 
-                            errs, i, todo, acq, rc, ld, ho, fz, now, att, 
-                            scans, cons, bef, mn, h, rd, wm, gk, gr, bnd >>
+                            inflight, epoch, hThru, hEver, fThru, fEver, 
+                            hzWord, gSaw, taken, unwound, flo, errs, i, todo, 
+                            acq, rc, ld, ho, fz, now, att, scans, cons, bef, 
+                            mn, h, rd, held, hs, wm, gk, gr, bnd, ep, wa, fm >>
 
 CP1(self) == /\ pc[self] = "CP1"
              /\ IF lock[Primary[self]] # self
@@ -2020,10 +2271,11 @@ CP1(self) == /\ pc[self] = "CP1"
                         /\ errs' = errs
              /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                              readTs, cdone, issued, regTs, active, gThru, 
-                             gEver, inflight, epoch, hThru, hEver, stamp, 
-                             taken, failed, unwound, flo, i, todo, acq, left, 
-                             rc, ck, ld, ho, fz, now, att, scans, cons, bef, 
-                             mn, h, rd, wm, gk, gr, bnd >>
+                             gEver, inflight, epoch, hThru, hEver, fThru, 
+                             fEver, hzWord, gSaw, stamp, taken, failed, 
+                             unwound, flo, i, todo, acq, left, rc, ck, ld, ho, 
+                             fz, now, att, scans, cons, bef, mn, h, rd, held, 
+                             hs, wm, gk, gr, bnd, ep, wa, fm >>
 
 CP2(self) == /\ pc[self] = "CP2"
              /\ errs' = (errs \cup RecErr(self, Primary[self], commitTs[self]))
@@ -2034,10 +2286,11 @@ CP2(self) == /\ pc[self] = "CP2"
              /\ pc' = [pc EXCEPT ![self] = "CP3"]
              /\ UNCHANGED << clock, hiTs, lock, data, startTs, commitTs, 
                              readTs, issued, regTs, active, gThru, gEver, 
-                             inflight, epoch, hThru, hEver, stamp, taken, 
-                             failed, unwound, flo, i, todo, acq, left, rc, ck, 
-                             ld, ho, fz, now, att, scans, cons, bef, mn, h, rd, 
-                             wm, gk, gr, bnd >>
+                             inflight, epoch, hThru, hEver, fThru, fEver, 
+                             hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+                             i, todo, acq, left, rc, ck, ld, ho, fz, now, att, 
+                             scans, cons, bef, mn, h, rd, held, hs, wm, gk, gr, 
+                             bnd, ep, wa, fm >>
 
 CP3(self) == /\ pc[self] = "CP3"
              /\ lock' = [lock EXCEPT ![Primary[self]] = 0]
@@ -2047,7 +2300,7 @@ CP3(self) == /\ pc[self] = "CP3"
                    ELSE /\ IF ~MutSecFirst /\ WSet[self] \ {Primary[self]} # {}
                               THEN /\ left' = [left EXCEPT ![self] = WSet[self] \ {Primary[self]}]
                                    /\ pc' = [pc EXCEPT ![self] = "CS1"]
-                              ELSE /\ IF MutExtUnreg /\ self \in inflight
+                              ELSE /\ IF (MutExtUnreg \/ ~ExtApply) /\ self \in inflight
                                          THEN /\ pc' = [pc EXCEPT ![self] = "CE"]
                                          ELSE /\ IF ExtApply
                                                     THEN /\ pc' = [pc EXCEPT ![self] = "URX"]
@@ -2055,10 +2308,11 @@ CP3(self) == /\ pc[self] = "CP3"
                                    /\ left' = left
              /\ UNCHANGED << clock, hiTs, wr, data, startTs, commitTs, readTs, 
                              cdone, issued, regTs, active, gThru, gEver, 
-                             inflight, epoch, hThru, hEver, stamp, taken, 
-                             failed, unwound, flo, errs, i, todo, acq, rc, ck, 
-                             ld, ho, fz, now, att, scans, cons, bef, mn, h, rd, 
-                             wm, gk, gr, bnd >>
+                             inflight, epoch, hThru, hEver, fThru, fEver, 
+                             hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+                             errs, i, todo, acq, rc, ck, ld, ho, fz, now, att, 
+                             scans, cons, bef, mn, h, rd, held, hs, wm, gk, gr, 
+                             bnd, ep, wa, fm >>
 
 CS1(self) == /\ pc[self] = "CS1"
              /\ \E k \in left[self]:
@@ -2069,10 +2323,11 @@ CS1(self) == /\ pc[self] = "CS1"
              /\ pc' = [pc EXCEPT ![self] = "CS2"]
              /\ UNCHANGED << clock, hiTs, lock, data, startTs, commitTs, 
                              readTs, cdone, issued, regTs, active, gThru, 
-                             gEver, inflight, epoch, hThru, hEver, stamp, 
-                             taken, failed, unwound, flo, i, todo, acq, left, 
-                             rc, ld, ho, fz, now, att, scans, cons, bef, mn, h, 
-                             rd, wm, gk, gr, bnd >>
+                             gEver, inflight, epoch, hThru, hEver, fThru, 
+                             fEver, hzWord, gSaw, stamp, taken, failed, 
+                             unwound, flo, i, todo, acq, left, rc, ld, ho, fz, 
+                             now, att, scans, cons, bef, mn, h, rd, held, hs, 
+                             wm, gk, gr, bnd, ep, wa, fm >>
 
 CS2(self) == /\ pc[self] = "CS2"
              /\ IF lock[ck[self]] = self /\ ~MutSecKeepsLock
@@ -2084,17 +2339,18 @@ CS2(self) == /\ pc[self] = "CS2"
                               THEN /\ pc' = [pc EXCEPT ![self] = "CS1"]
                               ELSE /\ IF MutSecFirst
                                          THEN /\ pc' = [pc EXCEPT ![self] = "CP1"]
-                                         ELSE /\ IF MutExtUnreg /\ self \in inflight
+                                         ELSE /\ IF (MutExtUnreg \/ ~ExtApply) /\ self \in inflight
                                                     THEN /\ pc' = [pc EXCEPT ![self] = "CE"]
                                                     ELSE /\ IF ExtApply
                                                                THEN /\ pc' = [pc EXCEPT ![self] = "URX"]
                                                                ELSE /\ pc' = [pc EXCEPT ![self] = "UR"]
              /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                              readTs, cdone, issued, regTs, active, gThru, 
-                             gEver, inflight, epoch, hThru, hEver, stamp, 
-                             taken, failed, unwound, flo, errs, i, todo, acq, 
-                             rc, ld, ho, fz, now, att, scans, cons, bef, mn, h, 
-                             rd, wm, gk, gr, bnd >>
+                             gEver, inflight, epoch, hThru, hEver, fThru, 
+                             fEver, hzWord, gSaw, stamp, taken, failed, 
+                             unwound, flo, errs, i, todo, acq, rc, ld, ho, fz, 
+                             now, att, scans, cons, bef, mn, h, rd, held, hs, 
+                             wm, gk, gr, bnd, ep, wa, fm >>
 
 CS3(self) == /\ pc[self] = "CS3"
              /\ lock' = [lock EXCEPT ![ck[self]] = 0]
@@ -2104,39 +2360,44 @@ CS3(self) == /\ pc[self] = "CS3"
                    THEN /\ pc' = [pc EXCEPT ![self] = "CS1"]
                    ELSE /\ IF MutSecFirst
                               THEN /\ pc' = [pc EXCEPT ![self] = "CP1"]
-                              ELSE /\ IF MutExtUnreg /\ self \in inflight
+                              ELSE /\ IF (MutExtUnreg \/ ~ExtApply) /\ self \in inflight
                                          THEN /\ pc' = [pc EXCEPT ![self] = "CE"]
                                          ELSE /\ IF ExtApply
                                                     THEN /\ pc' = [pc EXCEPT ![self] = "URX"]
                                                     ELSE /\ pc' = [pc EXCEPT ![self] = "UR"]
              /\ UNCHANGED << clock, hiTs, wr, data, startTs, commitTs, readTs, 
                              cdone, issued, regTs, active, gThru, gEver, 
-                             inflight, epoch, hThru, hEver, stamp, taken, 
-                             failed, unwound, flo, errs, i, todo, acq, rc, ld, 
-                             ho, fz, now, att, scans, cons, bef, mn, h, rd, wm, 
-                             gk, gr, bnd >>
+                             inflight, epoch, hThru, hEver, fThru, fEver, 
+                             hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+                             errs, i, todo, acq, rc, ld, ho, fz, now, att, 
+                             scans, cons, bef, mn, h, rd, held, hs, wm, gk, gr, 
+                             bnd, ep, wa, fm >>
 
 CE(self) == /\ pc[self] = "CE"
-            /\ /\ hThru' = hThru \ {self}
+            /\ /\ fThru' = fThru \ {self}
+               /\ hThru' = hThru \ {self}
                /\ inflight' = inflight \ {self}
             /\ IF ExtApply
                   THEN /\ pc' = [pc EXCEPT ![self] = "URX"]
                   ELSE /\ pc' = [pc EXCEPT ![self] = "UR"]
             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                             readTs, cdone, issued, regTs, active, gThru, gEver, 
-                            epoch, hEver, stamp, taken, failed, unwound, flo, 
-                            errs, i, todo, acq, left, rc, ck, ld, ho, fz, now, 
-                            att, scans, cons, bef, mn, h, rd, wm, gk, gr, bnd >>
+                            epoch, hEver, fEver, hzWord, gSaw, stamp, taken, 
+                            failed, unwound, flo, errs, i, todo, acq, left, rc, 
+                            ck, ld, ho, fz, now, att, scans, cons, bef, mn, h, 
+                            rd, held, hs, wm, gk, gr, bnd, ep, wa, fm >>
 
 XA(self) == /\ pc[self] = "XA"
-            /\ /\ hThru' = hThru \ {self}
+            /\ /\ fThru' = fThru \ {self}
+               /\ hThru' = hThru \ {self}
                /\ inflight' = inflight \ {self}
             /\ pc' = [pc EXCEPT ![self] = "Done"]
             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                             readTs, cdone, issued, regTs, active, gThru, gEver, 
-                            epoch, hEver, stamp, taken, failed, unwound, flo, 
-                            errs, i, todo, acq, left, rc, ck, ld, ho, fz, now, 
-                            att, scans, cons, bef, mn, h, rd, wm, gk, gr, bnd >>
+                            epoch, hEver, fEver, hzWord, gSaw, stamp, taken, 
+                            failed, unwound, flo, errs, i, todo, acq, left, rc, 
+                            ck, ld, ho, fz, now, att, scans, cons, bef, mn, h, 
+                            rd, held, hs, wm, gk, gr, bnd, ep, wa, fm >>
 
 UR(self) == /\ pc[self] = "UR"
             /\ IF ~MutUnregFirst
@@ -2147,10 +2408,11 @@ UR(self) == /\ pc[self] = "UR"
             /\ pc' = [pc EXCEPT ![self] = "Done"]
             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                             readTs, cdone, issued, regTs, gEver, inflight, 
-                            epoch, hThru, hEver, stamp, taken, failed, unwound, 
-                            flo, errs, i, todo, acq, left, rc, ck, ld, ho, fz, 
-                            now, att, scans, cons, bef, mn, h, rd, wm, gk, gr, 
-                            bnd >>
+                            epoch, hThru, hEver, fThru, fEver, hzWord, gSaw, 
+                            stamp, taken, failed, unwound, flo, errs, i, todo, 
+                            acq, left, rc, ck, ld, ho, fz, now, att, scans, 
+                            cons, bef, mn, h, rd, held, hs, wm, gk, gr, bnd, 
+                            ep, wa, fm >>
 
 URX(self) == /\ pc[self] = "URX"
              /\ IF ~MutUnregFirst
@@ -2161,22 +2423,24 @@ URX(self) == /\ pc[self] = "URX"
              /\ pc' = [pc EXCEPT ![self] = "XA"]
              /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                              readTs, cdone, issued, regTs, gEver, inflight, 
-                             epoch, hThru, hEver, stamp, taken, failed, 
-                             unwound, flo, errs, i, todo, acq, left, rc, ck, 
-                             ld, ho, fz, now, att, scans, cons, bef, mn, h, rd, 
-                             wm, gk, gr, bnd >>
+                             epoch, hThru, hEver, fThru, fEver, hzWord, gSaw, 
+                             stamp, taken, failed, unwound, flo, errs, i, todo, 
+                             acq, left, rc, ck, ld, ho, fz, now, att, scans, 
+                             cons, bef, mn, h, rd, held, hs, wm, gk, gr, bnd, 
+                             ep, wa, fm >>
 
 RB0(self) == /\ pc[self] = "RB0"
-             /\ /\ hThru' = hThru \ {self}
+             /\ /\ fThru' = fThru \ {self}
+                /\ hThru' = hThru \ {self}
                 /\ inflight' = inflight \ {self}
              /\ left' = [left EXCEPT ![self] = WSet[self]]
              /\ pc' = [pc EXCEPT ![self] = "RB1"]
              /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                              readTs, cdone, issued, regTs, active, gThru, 
-                             gEver, epoch, hEver, stamp, taken, failed, 
-                             unwound, flo, errs, i, todo, acq, rc, ck, ld, ho, 
-                             fz, now, att, scans, cons, bef, mn, h, rd, wm, gk, 
-                             gr, bnd >>
+                             gEver, epoch, hEver, fEver, hzWord, gSaw, stamp, 
+                             taken, failed, unwound, flo, errs, i, todo, acq, 
+                             rc, ck, ld, ho, fz, now, att, scans, cons, bef, 
+                             mn, h, rd, held, hs, wm, gk, gr, bnd, ep, wa, fm >>
 
 RB1(self) == /\ pc[self] = "RB1"
              /\ \E k \in left[self]:
@@ -2193,10 +2457,11 @@ RB1(self) == /\ pc[self] = "RB1"
                           /\ ck' = ck
              /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                              readTs, cdone, issued, regTs, active, gThru, 
-                             gEver, inflight, epoch, hThru, hEver, stamp, 
-                             taken, failed, unwound, flo, errs, i, todo, acq, 
-                             rc, ld, ho, fz, now, att, scans, cons, bef, mn, h, 
-                             rd, wm, gk, gr, bnd >>
+                             gEver, inflight, epoch, hThru, hEver, fThru, 
+                             fEver, hzWord, gSaw, stamp, taken, failed, 
+                             unwound, flo, errs, i, todo, acq, rc, ld, ho, fz, 
+                             now, att, scans, cons, bef, mn, h, rd, held, hs, 
+                             wm, gk, gr, bnd, ep, wa, fm >>
 
 RB2(self) == /\ pc[self] = "RB2"
              /\ errs' = (errs \cup DataErr(self, ck[self]))
@@ -2212,10 +2477,11 @@ RB2(self) == /\ pc[self] = "RB2"
                         /\ UNCHANGED << left, ck >>
              /\ UNCHANGED << clock, hiTs, lock, wr, startTs, commitTs, readTs, 
                              cdone, issued, regTs, active, gThru, gEver, 
-                             inflight, epoch, hThru, hEver, stamp, taken, 
-                             failed, unwound, flo, i, todo, acq, rc, ld, ho, 
-                             fz, now, att, scans, cons, bef, mn, h, rd, wm, gk, 
-                             gr, bnd >>
+                             inflight, epoch, hThru, hEver, fThru, fEver, 
+                             hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+                             i, todo, acq, rc, ld, ho, fz, now, att, scans, 
+                             cons, bef, mn, h, rd, held, hs, wm, gk, gr, bnd, 
+                             ep, wa, fm >>
 
 RB4(self) == /\ pc[self] = "RB4"
              /\ lock' = [lock EXCEPT ![ck[self]] = 0]
@@ -2229,10 +2495,11 @@ RB4(self) == /\ pc[self] = "RB4"
                               ELSE /\ pc' = [pc EXCEPT ![self] = "UR"]
              /\ UNCHANGED << clock, hiTs, wr, data, startTs, commitTs, readTs, 
                              cdone, issued, regTs, active, gThru, gEver, 
-                             inflight, epoch, hThru, hEver, stamp, taken, 
-                             failed, unwound, flo, errs, i, todo, acq, rc, ld, 
-                             ho, fz, now, att, scans, cons, bef, mn, h, rd, wm, 
-                             gk, gr, bnd >>
+                             inflight, epoch, hThru, hEver, fThru, fEver, 
+                             hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+                             errs, i, todo, acq, rc, ld, ho, fz, now, att, 
+                             scans, cons, bef, mn, h, rd, held, hs, wm, gk, gr, 
+                             bnd, ep, wa, fm >>
 
 PX(self) == /\ pc[self] = "PX"
             /\ /\ acq' = [acq EXCEPT ![self] = <<>>]
@@ -2253,9 +2520,10 @@ PX(self) == /\ pc[self] = "PX"
                                   /\ left' = left
             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                             readTs, cdone, issued, regTs, active, gThru, gEver, 
-                            inflight, epoch, hThru, hEver, stamp, failed, 
-                            unwound, flo, errs, i, rc, now, att, scans, cons, 
-                            bef, mn, h, rd, wm, gk, gr, bnd >>
+                            inflight, epoch, hThru, hEver, fThru, fEver, 
+                            hzWord, gSaw, stamp, failed, unwound, flo, errs, i, 
+                            rc, now, att, scans, cons, bef, mn, h, rd, held, 
+                            hs, wm, gk, gr, bnd, ep, wa, fm >>
 
 FW1(self) == /\ pc[self] = "FW1"
              /\ \E k \in left[self]:
@@ -2270,10 +2538,11 @@ FW1(self) == /\ pc[self] = "FW1"
                           /\ ck' = ck
              /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                              readTs, cdone, issued, regTs, active, gThru, 
-                             gEver, inflight, epoch, hThru, hEver, stamp, 
-                             taken, failed, unwound, flo, errs, i, todo, acq, 
-                             rc, ld, ho, fz, now, att, scans, cons, bef, mn, h, 
-                             rd, wm, gk, gr, bnd >>
+                             gEver, inflight, epoch, hThru, hEver, fThru, 
+                             fEver, hzWord, gSaw, stamp, taken, failed, 
+                             unwound, flo, errs, i, todo, acq, rc, ld, ho, fz, 
+                             now, att, scans, cons, bef, mn, h, rd, held, hs, 
+                             wm, gk, gr, bnd, ep, wa, fm >>
 
 FW2(self) == /\ pc[self] = "FW2"
              /\ IF ~\E r \in wr[ck[self]] : r.ts = commitTs[self]
@@ -2285,10 +2554,11 @@ FW2(self) == /\ pc[self] = "FW2"
              /\ pc' = [pc EXCEPT ![self] = "FW3"]
              /\ UNCHANGED << clock, hiTs, lock, data, startTs, commitTs, 
                              readTs, cdone, issued, regTs, active, gThru, 
-                             gEver, inflight, epoch, hThru, hEver, stamp, 
-                             taken, failed, unwound, flo, i, todo, acq, left, 
-                             rc, ck, ld, ho, fz, now, att, scans, cons, bef, 
-                             mn, h, rd, wm, gk, gr, bnd >>
+                             gEver, inflight, epoch, hThru, hEver, fThru, 
+                             fEver, hzWord, gSaw, stamp, taken, failed, 
+                             unwound, flo, i, todo, acq, left, rc, ck, ld, ho, 
+                             fz, now, att, scans, cons, bef, mn, h, rd, held, 
+                             hs, wm, gk, gr, bnd, ep, wa, fm >>
 
 FW3(self) == /\ pc[self] = "FW3"
              /\ lock' = [lock EXCEPT ![ck[self]] = 0]
@@ -2299,10 +2569,11 @@ FW3(self) == /\ pc[self] = "FW3"
                    ELSE /\ pc' = [pc EXCEPT ![self] = "UR"]
              /\ UNCHANGED << clock, hiTs, wr, data, startTs, commitTs, readTs, 
                              cdone, issued, regTs, active, gThru, gEver, 
-                             inflight, epoch, hThru, hEver, stamp, taken, 
-                             failed, unwound, flo, errs, i, todo, acq, rc, ld, 
-                             ho, fz, now, att, scans, cons, bef, mn, h, rd, wm, 
-                             gk, gr, bnd >>
+                             inflight, epoch, hThru, hEver, fThru, fEver, 
+                             hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+                             errs, i, todo, acq, rc, ld, ho, fz, now, att, 
+                             scans, cons, bef, mn, h, rd, held, hs, wm, gk, gr, 
+                             bnd, ep, wa, fm >>
 
 Tx(self) == BG0(self) \/ BG1(self) \/ BG1b(self) \/ BG2(self) \/ OP(self)
                \/ XR1(self) \/ XR2(self) \/ RO(self) \/ RL(self)
@@ -2318,35 +2589,43 @@ Tx(self) == BG0(self) \/ BG1(self) \/ BG1b(self) \/ BG2(self) \/ OP(self)
                \/ FW2(self) \/ FW3(self)
 
 HZ0(self) == /\ pc[self] = "HZ0"
-             /\ IF rd[self] >= HzRounds
-                   THEN /\ now' = [now EXCEPT ![self] = 0]
-                        /\ att' = [att EXCEPT ![self] = 0]
-                        /\ h' = [h EXCEPT ![self] = 0]
-                        /\ pc' = [pc EXCEPT ![self] = "Done"]
-                        /\ UNCHANGED << clock, hiTs, errs, rd >>
-                   ELSE /\ /\ clock' = clock + 1
-                           /\ errs' = (errs \cup TsErr(clock + 1))
-                           /\ hiTs' = Max2(hiTs, clock + 1)
-                           /\ now' = [now EXCEPT ![self] = clock + 1]
-                        /\ att' = [att EXCEPT ![self] = 0]
-                        /\ h' = [h EXCEPT ![self] = 0]
-                        /\ rd' = [rd EXCEPT ![self] = rd[self] + 1]
-                        /\ pc' = [pc EXCEPT ![self] = "HZ1"]
+             /\ IF HzTxn
+                   THEN /\ /\ gSaw' = Saw(issued)
+                           /\ hzWord' = issued
+                        /\ pc' = [pc EXCEPT ![self] = "HB1"]
+                        /\ UNCHANGED << clock, hiTs, errs, now, att, h, rd >>
+                   ELSE /\ IF rd[self] >= HzRounds
+                              THEN /\ now' = [now EXCEPT ![self] = 0]
+                                   /\ att' = [att EXCEPT ![self] = 0]
+                                   /\ h' = [h EXCEPT ![self] = 0]
+                                   /\ pc' = [pc EXCEPT ![self] = "Done"]
+                                   /\ UNCHANGED << clock, hiTs, errs, rd >>
+                              ELSE /\ /\ clock' = clock + 1
+                                      /\ errs' = (errs \cup TsErr(clock + 1))
+                                      /\ hiTs' = Max2(hiTs, clock + 1)
+                                      /\ now' = [now EXCEPT ![self] = clock + 1]
+                                   /\ att' = [att EXCEPT ![self] = 0]
+                                   /\ h' = [h EXCEPT ![self] = 0]
+                                   /\ rd' = [rd EXCEPT ![self] = rd[self] + 1]
+                                   /\ pc' = [pc EXCEPT ![self] = "HZ1"]
+                        /\ UNCHANGED << hzWord, gSaw >>
              /\ UNCHANGED << lock, wr, data, startTs, commitTs, readTs, cdone, 
                              issued, regTs, active, gThru, gEver, inflight, 
-                             epoch, hThru, hEver, stamp, taken, failed, 
-                             unwound, flo, i, todo, acq, left, rc, ck, ld, ho, 
-                             fz, scans, cons, bef, mn, wm, gk, gr, bnd >>
+                             epoch, hThru, hEver, fThru, fEver, stamp, taken, 
+                             failed, unwound, flo, i, todo, acq, left, rc, ck, 
+                             ld, ho, fz, scans, cons, bef, mn, held, hs, wm, 
+                             gk, gr, bnd, ep, wa, fm >>
 
 HZ1(self) == /\ pc[self] = "HZ1"
              /\ bef' = [bef EXCEPT ![self] = epoch]
              /\ pc' = [pc EXCEPT ![self] = "HZ2"]
              /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                              readTs, cdone, issued, regTs, active, gThru, 
-                             gEver, inflight, epoch, hThru, hEver, stamp, 
-                             taken, failed, unwound, flo, errs, i, todo, acq, 
-                             left, rc, ck, ld, ho, fz, now, att, scans, cons, 
-                             mn, h, rd, wm, gk, gr, bnd >>
+                             gEver, inflight, epoch, hThru, hEver, fThru, 
+                             fEver, hzWord, gSaw, stamp, taken, failed, 
+                             unwound, flo, errs, i, todo, acq, left, rc, ck, 
+                             ld, ho, fz, now, att, scans, cons, mn, h, rd, 
+                             held, hs, wm, gk, gr, bnd, ep, wa, fm >>
 
 HZ2(self) == /\ pc[self] = "HZ2"
              /\ /\ hEver' = inflight
@@ -2354,10 +2633,11 @@ HZ2(self) == /\ pc[self] = "HZ2"
              /\ pc' = [pc EXCEPT ![self] = "HZ3"]
              /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                              readTs, cdone, issued, regTs, active, gThru, 
-                             gEver, inflight, epoch, stamp, taken, failed, 
-                             unwound, flo, errs, i, todo, acq, left, rc, ck, 
-                             ld, ho, fz, now, att, scans, cons, bef, mn, h, rd, 
-                             wm, gk, gr, bnd >>
+                             gEver, inflight, epoch, fThru, fEver, hzWord, 
+                             gSaw, stamp, taken, failed, unwound, flo, errs, i, 
+                             todo, acq, left, rc, ck, ld, ho, fz, now, att, 
+                             scans, cons, bef, mn, h, rd, held, hs, wm, gk, gr, 
+                             bnd, ep, wa, fm >>
 
 HZ3(self) == /\ pc[self] = "HZ3"
              /\ \E Y \in {Y \in SUBSET hEver : hThru \subseteq Y}:
@@ -2367,10 +2647,11 @@ HZ3(self) == /\ pc[self] = "HZ3"
              /\ pc' = [pc EXCEPT ![self] = "HZ4"]
              /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                              readTs, cdone, issued, regTs, active, gThru, 
-                             gEver, inflight, epoch, stamp, taken, failed, 
-                             unwound, flo, errs, i, todo, acq, left, rc, ck, 
-                             ld, ho, fz, now, att, scans, cons, bef, h, rd, wm, 
-                             gk, gr, bnd >>
+                             gEver, inflight, epoch, fThru, fEver, hzWord, 
+                             gSaw, stamp, taken, failed, unwound, flo, errs, i, 
+                             todo, acq, left, rc, ck, ld, ho, fz, now, att, 
+                             scans, cons, bef, h, rd, held, hs, wm, gk, gr, 
+                             bnd, ep, wa, fm >>
 
 HZ4(self) == /\ pc[self] = "HZ4"
              /\ IF epoch # bef[self] /\ ~MutNoEpoch /\ scans[self] + 1 < ScanRetries
@@ -2388,67 +2669,297 @@ HZ4(self) == /\ pc[self] = "HZ4"
                              /\ IF m = NONE \/ m > now[self]
                                    THEN /\ /\ errs' = (errs \cup HzErr(now[self]))
                                            /\ h' = [h EXCEPT ![self] = now[self]]
-                                        /\ pc' = [pc EXCEPT ![self] = "HZ0"]
+                                        /\ IF HzTxn
+                                              THEN /\ pc' = [pc EXCEPT ![self] = "HP2"]
+                                              ELSE /\ pc' = [pc EXCEPT ![self] = "HZ0"]
                                         /\ att' = att
                                    ELSE /\ IF att[self] >= SpinCap /\ ~MutSpinForever
                                               THEN /\ LET hv == IF MutCapNow THEN now[self] ELSE Min2(now[self], Max2(m - 1, 0)) IN
                                                         /\ errs' = (errs \cup HzErr(hv))
                                                         /\ h' = [h EXCEPT ![self] = hv]
-                                                   /\ pc' = [pc EXCEPT ![self] = "HZ0"]
+                                                   /\ IF HzTxn
+                                                         THEN /\ pc' = [pc EXCEPT ![self] = "HP2"]
+                                                         ELSE /\ pc' = [pc EXCEPT ![self] = "HZ0"]
                                                    /\ att' = att
                                               ELSE /\ att' = [att EXCEPT ![self] = IF MutSpinForever THEN att[self] ELSE att[self] + 1]
                                                    /\ pc' = [pc EXCEPT ![self] = "HZ1"]
                                                    /\ UNCHANGED << errs, h >>
              /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                              readTs, cdone, issued, regTs, active, gThru, 
-                             gEver, inflight, epoch, hThru, hEver, stamp, 
+                             gEver, inflight, epoch, hThru, hEver, fThru, 
+                             fEver, hzWord, gSaw, stamp, taken, failed, 
+                             unwound, flo, i, todo, acq, left, rc, ck, ld, ho, 
+                             fz, now, rd, held, hs, wm, gk, gr, bnd, ep, wa, 
+                             fm >>
+
+HB1(self) == /\ pc[self] = "HB1"
+             /\ /\ clock' = clock + 1
+                /\ errs' = (errs \cup TsErr(clock + 1))
+                /\ hiTs' = Max2(hiTs, clock + 1)
+                /\ issued' = Max2(issued, clock + 1)
+                /\ now' = [now EXCEPT ![self] = clock + 1]
+             /\ pc' = [pc EXCEPT ![self] = "HB2"]
+             /\ UNCHANGED << lock, wr, data, startTs, commitTs, readTs, cdone, 
+                             regTs, active, gThru, gEver, inflight, epoch, 
+                             hThru, hEver, fThru, fEver, hzWord, gSaw, stamp, 
                              taken, failed, unwound, flo, i, todo, acq, left, 
-                             rc, ck, ld, ho, fz, now, rd, wm, gk, gr, bnd >>
+                             rc, ck, ld, ho, fz, att, scans, cons, bef, mn, h, 
+                             rd, held, hs, wm, gk, gr, bnd, ep, wa, fm >>
+
+HB2(self) == /\ pc[self] = "HB2"
+             /\ /\ gSaw' = Saw(now[self])
+                /\ hzWord' = now[self]
+             /\ pc' = [pc EXCEPT ![self] = "HP0"]
+             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
+                             readTs, cdone, issued, regTs, active, gThru, 
+                             gEver, inflight, epoch, hThru, hEver, fThru, 
+                             fEver, stamp, taken, failed, unwound, flo, errs, 
+                             i, todo, acq, left, rc, ck, ld, ho, fz, now, att, 
+                             scans, cons, bef, mn, h, rd, held, hs, wm, gk, gr, 
+                             bnd, ep, wa, fm >>
+
+HP0(self) == /\ pc[self] = "HP0"
+             /\ IF rd[self] >= HzRounds
+                   THEN /\ pc' = [pc EXCEPT ![self] = "HE"]
+                        /\ UNCHANGED << hzWord, gSaw, att, h, rd, held >>
+                   ELSE /\ held' = [held EXCEPT ![self] = hzWord]
+                        /\ IF ~(MutPinNoWord \/ MutPinNoZero)
+                              THEN /\ /\ gSaw' = Saw(0)
+                                      /\ hzWord' = 0
+                              ELSE /\ TRUE
+                                   /\ UNCHANGED << hzWord, gSaw >>
+                        /\ att' = [att EXCEPT ![self] = 0]
+                        /\ h' = [h EXCEPT ![self] = 0]
+                        /\ rd' = [rd EXCEPT ![self] = rd[self] + 1]
+                        /\ pc' = [pc EXCEPT ![self] = "HZ1"]
+             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
+                             readTs, cdone, issued, regTs, active, gThru, 
+                             gEver, inflight, epoch, hThru, hEver, fThru, 
+                             fEver, stamp, taken, failed, unwound, flo, errs, 
+                             i, todo, acq, left, rc, ck, ld, ho, fz, now, 
+                             scans, cons, bef, mn, hs, wm, gk, gr, bnd, ep, wa, 
+                             fm >>
+
+HP2(self) == /\ pc[self] = "HP2"
+             /\ IF ~MutPinNoWord
+                   THEN /\ LET v == IF MutPinAnswer THEN h[self] ELSE Min2(h[self], held[self]) IN
+                             /\ gSaw' = Saw(v)
+                             /\ hzWord' = v
+                   ELSE /\ TRUE
+                        /\ UNCHANGED << hzWord, gSaw >>
+             /\ hs' = [hs EXCEPT ![self] = hs[self] \cup {h[self]}]
+             /\ held' = [held EXCEPT ![self] = 0]
+             /\ pc' = [pc EXCEPT ![self] = "HR"]
+             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
+                             readTs, cdone, issued, regTs, active, gThru, 
+                             gEver, inflight, epoch, hThru, hEver, fThru, 
+                             fEver, stamp, taken, failed, unwound, flo, errs, 
+                             i, todo, acq, left, rc, ck, ld, ho, fz, now, att, 
+                             scans, cons, bef, mn, h, rd, wm, gk, gr, bnd, ep, 
+                             wa, fm >>
+
+HR(self) == /\ pc[self] = "HR"
+            /\ \/ /\ \E k \in Keys:
+                       \E a \in hs[self]:
+                         errs' = (errs \cup PinErr(k, a))
+                  /\ pc' = [pc EXCEPT ![self] = "HR"]
+               \/ /\ pc' = [pc EXCEPT ![self] = "HP0"]
+                  /\ errs' = errs
+            /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
+                            readTs, cdone, issued, regTs, active, gThru, gEver, 
+                            inflight, epoch, hThru, hEver, fThru, fEver, 
+                            hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+                            i, todo, acq, left, rc, ck, ld, ho, fz, now, att, 
+                            scans, cons, bef, mn, h, rd, held, hs, wm, gk, gr, 
+                            bnd, ep, wa, fm >>
+
+HE(self) == /\ pc[self] = "HE"
+            /\ /\ gSaw' = Saw(NONE)
+               /\ hzWord' = NONE
+            /\ now' = [now EXCEPT ![self] = 0]
+            /\ att' = [att EXCEPT ![self] = 0]
+            /\ h' = [h EXCEPT ![self] = 0]
+            /\ hs' = [hs EXCEPT ![self] = {}]
+            /\ pc' = [pc EXCEPT ![self] = "Done"]
+            /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
+                            readTs, cdone, issued, regTs, active, gThru, gEver, 
+                            inflight, epoch, hThru, hEver, fThru, fEver, stamp, 
+                            taken, failed, unwound, flo, errs, i, todo, acq, 
+                            left, rc, ck, ld, ho, fz, scans, cons, bef, mn, rd, 
+                            held, wm, gk, gr, bnd, ep, wa, fm >>
 
 Horizon(self) == HZ0(self) \/ HZ1(self) \/ HZ2(self) \/ HZ3(self)
-                    \/ HZ4(self)
+                    \/ HZ4(self) \/ HB1(self) \/ HB2(self) \/ HP0(self)
+                    \/ HP2(self) \/ HR(self) \/ HE(self)
 
 GC0(self) == /\ pc[self] = "GC0"
              /\ IF gr[self] >= GcRounds
                    THEN /\ pc' = [pc EXCEPT ![self] = "Done"]
-                        /\ UNCHANGED << gThru, gEver, wm, gk, gr, bnd >>
+                        /\ UNCHANGED << gThru, gEver, gSaw, wm, gk, gr, bnd, 
+                                        ep, wa >>
                    ELSE /\ IF Watermark \in {"sound", "any"}
                               THEN /\ \E w \in 1 .. (IF Watermark = "any" THEN clock + 1 ELSE SoundMax):
                                         wm' = [wm EXCEPT ![self] = w]
                                    /\ gk' = [gk EXCEPT ![self] = Ascending(Keys)]
                                    /\ gr' = [gr EXCEPT ![self] = gr[self] + 1]
                                    /\ pc' = [pc EXCEPT ![self] = "GC2"]
-                                   /\ UNCHANGED << gThru, gEver, bnd >>
-                              ELSE /\ /\ bnd' = [bnd EXCEPT ![self] = issued]
-                                      /\ gEver' = active
-                                      /\ gThru' = active
-                                   /\ pc' = [pc EXCEPT ![self] = "GC1"]
+                                   /\ UNCHANGED << gThru, gEver, gSaw, bnd, ep, 
+                                                   wa >>
+                              ELSE /\ IF MutGcEpochFirst /\ ep[self] = NONE
+                                         THEN /\ ep' = [ep EXCEPT ![self] = epoch]
+                                              /\ pc' = [pc EXCEPT ![self] = "GC0"]
+                                              /\ UNCHANGED << gThru, gEver, 
+                                                              gSaw, bnd, wa >>
+                                         ELSE /\ IF MutGcInflightFirst
+                                                    THEN /\ wa' = [wa EXCEPT ![self] = issued]
+                                                         /\ pc' = [pc EXCEPT ![self] = "GF0"]
+                                                         /\ UNCHANGED << gThru, 
+                                                                         gEver, 
+                                                                         gSaw, 
+                                                                         bnd >>
+                                                    ELSE /\ /\ bnd' = [bnd EXCEPT ![self] = issued]
+                                                            /\ gEver' = active
+                                                            /\ gSaw' = {hzWord}
+                                                            /\ gThru' = active
+                                                         /\ pc' = [pc EXCEPT ![self] = "GC1"]
+                                                         /\ wa' = wa
+                                              /\ ep' = ep
                                    /\ UNCHANGED << wm, gk, gr >>
              /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                              readTs, cdone, issued, regTs, active, inflight, 
-                             epoch, hThru, hEver, stamp, taken, failed, 
-                             unwound, flo, errs, i, todo, acq, left, rc, ck, 
-                             ld, ho, fz, now, att, scans, cons, bef, mn, h, rd >>
+                             epoch, hThru, hEver, fThru, fEver, hzWord, stamp, 
+                             taken, failed, unwound, flo, errs, i, todo, acq, 
+                             left, rc, ck, ld, ho, fz, now, att, scans, cons, 
+                             bef, mn, h, rd, held, hs, fm >>
 
 GC1(self) == /\ pc[self] = "GC1"
              /\ \E Y \in {Y \in SUBSET gEver : gThru \subseteq Y}:
-                  LET w == IF MutWalkOnly THEN MinReg(Y) ELSE MinOpt(MinReg(Y), bnd[self]) IN
-                    /\ /\ bnd' = [bnd EXCEPT ![self] = 0]
-                       /\ gEver' = {}
-                       /\ gThru' = {}
-                    /\ gr' = [gr EXCEPT ![self] = gr[self] + 1]
-                    /\ IF w = NONE
-                          THEN /\ pc' = [pc EXCEPT ![self] = "GC0"]
-                               /\ UNCHANGED << errs, wm, gk >>
-                          ELSE /\ /\ errs' = (errs \cup WmErr(w))
-                                  /\ wm' = [wm EXCEPT ![self] = w]
-                               /\ gk' = [gk EXCEPT ![self] = Ascending(Keys)]
-                               /\ pc' = [pc EXCEPT ![self] = "GC2"]
+                  \E hv \in gSaw:
+                    LET w == IF MutWalkOnly THEN MinOpt(MinReg(Y), hv)
+                             ELSE MinOpt(MinOpt(MinReg(Y), hv), bnd[self]) IN
+                      /\ /\ bnd' = [bnd EXCEPT ![self] = 0]
+                         /\ gEver' = {}
+                         /\ gSaw' = {}
+                         /\ gThru' = {}
+                      /\ IF InflUsed /\ ~MutGcFirstOnly
+                            THEN /\ wa' = [wa EXCEPT ![self] = w]
+                                 /\ pc' = [pc EXCEPT ![self] = "GE"]
+                                 /\ UNCHANGED << errs, wm, gk, gr >>
+                            ELSE /\ gr' = [gr EXCEPT ![self] = gr[self] + 1]
+                                 /\ IF w = NONE
+                                       THEN /\ pc' = [pc EXCEPT ![self] = "GC0"]
+                                            /\ UNCHANGED << errs, wm, gk >>
+                                       ELSE /\ /\ errs' = (errs \cup WmErr(w))
+                                               /\ wm' = [wm EXCEPT ![self] = w]
+                                            /\ gk' = [gk EXCEPT ![self] = Ascending(Keys)]
+                                            /\ pc' = [pc EXCEPT ![self] = "GC2"]
+                                 /\ wa' = wa
              /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
                              readTs, cdone, issued, regTs, active, inflight, 
-                             epoch, hThru, hEver, stamp, taken, failed, 
-                             unwound, flo, i, todo, acq, left, rc, ck, ld, ho, 
-                             fz, now, att, scans, cons, bef, mn, h, rd >>
+                             epoch, hThru, hEver, fThru, fEver, hzWord, stamp, 
+                             taken, failed, unwound, flo, i, todo, acq, left, 
+                             rc, ck, ld, ho, fz, now, att, scans, cons, bef, 
+                             mn, h, rd, held, hs, ep, fm >>
+
+GE(self) == /\ pc[self] = "GE"
+            /\ IF (IF MutGcEpochFirst THEN ep[self] ELSE epoch) = 0
+                  THEN /\ gr' = [gr EXCEPT ![self] = gr[self] + 1]
+                       /\ ep' = [ep EXCEPT ![self] = NONE]
+                       /\ IF wa[self] = NONE
+                             THEN /\ pc' = [pc EXCEPT ![self] = "GC0"]
+                                  /\ UNCHANGED << errs, wm, gk, wa >>
+                             ELSE /\ /\ errs' = (errs \cup WmErr(wa[self]))
+                                     /\ wm' = [wm EXCEPT ![self] = wa[self]]
+                                  /\ wa' = [wa EXCEPT ![self] = NONE]
+                                  /\ gk' = [gk EXCEPT ![self] = Ascending(Keys)]
+                                  /\ pc' = [pc EXCEPT ![self] = "GC2"]
+                  ELSE /\ IF MutGcNoInflight
+                             THEN /\ ep' = [ep EXCEPT ![self] = NONE]
+                                  /\ pc' = [pc EXCEPT ![self] = "GA0"]
+                             ELSE /\ ep' = [ep EXCEPT ![self] = NONE]
+                                  /\ pc' = [pc EXCEPT ![self] = "GF0"]
+                       /\ UNCHANGED << errs, wm, gk, gr, wa >>
+            /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
+                            readTs, cdone, issued, regTs, active, gThru, gEver, 
+                            inflight, epoch, hThru, hEver, fThru, fEver, 
+                            hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+                            i, todo, acq, left, rc, ck, ld, ho, fz, now, att, 
+                            scans, cons, bef, mn, h, rd, held, hs, bnd, fm >>
+
+GF0(self) == /\ pc[self] = "GF0"
+             /\ /\ fEver' = inflight
+                /\ fThru' = inflight
+             /\ pc' = [pc EXCEPT ![self] = "GF1"]
+             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
+                             readTs, cdone, issued, regTs, active, gThru, 
+                             gEver, inflight, epoch, hThru, hEver, hzWord, 
+                             gSaw, stamp, taken, failed, unwound, flo, errs, i, 
+                             todo, acq, left, rc, ck, ld, ho, fz, now, att, 
+                             scans, cons, bef, mn, h, rd, held, hs, wm, gk, gr, 
+                             bnd, ep, wa, fm >>
+
+GF1(self) == /\ pc[self] = "GF1"
+             /\ \E Y \in {Y \in SUBSET fEver : fThru \subseteq Y}:
+                  /\ /\ fEver' = {}
+                     /\ fThru' = {}
+                  /\ IF MutGcNoSecond
+                        THEN /\ gr' = [gr EXCEPT ![self] = gr[self] + 1]
+                             /\ LET w == MinOpt(wa[self], MinStart(Y)) IN
+                                  /\ wa' = [wa EXCEPT ![self] = NONE]
+                                  /\ IF w = NONE
+                                        THEN /\ pc' = [pc EXCEPT ![self] = "GC0"]
+                                             /\ UNCHANGED << errs, wm, gk >>
+                                        ELSE /\ /\ errs' = (errs \cup WmErr(w))
+                                                /\ wm' = [wm EXCEPT ![self] = w]
+                                             /\ gk' = [gk EXCEPT ![self] = Ascending(Keys)]
+                                             /\ pc' = [pc EXCEPT ![self] = "GC2"]
+                             /\ fm' = fm
+                        ELSE /\ fm' = [fm EXCEPT ![self] = MinStart(Y)]
+                             /\ pc' = [pc EXCEPT ![self] = "GA0"]
+                             /\ UNCHANGED << errs, wm, gk, gr, wa >>
+             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
+                             readTs, cdone, issued, regTs, active, gThru, 
+                             gEver, inflight, epoch, hThru, hEver, hzWord, 
+                             gSaw, stamp, taken, failed, unwound, flo, i, todo, 
+                             acq, left, rc, ck, ld, ho, fz, now, att, scans, 
+                             cons, bef, mn, h, rd, held, hs, bnd, ep >>
+
+GA0(self) == /\ pc[self] = "GA0"
+             /\ /\ gEver' = active
+                /\ gSaw' = {hzWord}
+                /\ gThru' = active
+             /\ pc' = [pc EXCEPT ![self] = "GA1"]
+             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
+                             readTs, cdone, issued, regTs, active, inflight, 
+                             epoch, hThru, hEver, fThru, fEver, hzWord, stamp, 
+                             taken, failed, unwound, flo, errs, i, todo, acq, 
+                             left, rc, ck, ld, ho, fz, now, att, scans, cons, 
+                             bef, mn, h, rd, held, hs, wm, gk, gr, bnd, ep, wa, 
+                             fm >>
+
+GA1(self) == /\ pc[self] = "GA1"
+             /\ \E Y \in {Y \in SUBSET gEver : gThru \subseteq Y}:
+                  \E hv \in gSaw:
+                    LET w == MinOpt(MinOpt(MinOpt(MinReg(Y), hv), fm[self]), wa[self]) IN
+                      /\ /\ gEver' = {}
+                         /\ gSaw' = {}
+                         /\ gThru' = {}
+                      /\ gr' = [gr EXCEPT ![self] = gr[self] + 1]
+                      /\ wa' = [wa EXCEPT ![self] = NONE]
+                      /\ fm' = [fm EXCEPT ![self] = NONE]
+                      /\ IF w = NONE
+                            THEN /\ pc' = [pc EXCEPT ![self] = "GC0"]
+                                 /\ UNCHANGED << errs, wm, gk >>
+                            ELSE /\ /\ errs' = (errs \cup WmErr(w))
+                                    /\ wm' = [wm EXCEPT ![self] = w]
+                                 /\ gk' = [gk EXCEPT ![self] = Ascending(Keys)]
+                                 /\ pc' = [pc EXCEPT ![self] = "GC2"]
+             /\ UNCHANGED << clock, hiTs, lock, wr, data, startTs, commitTs, 
+                             readTs, cdone, issued, regTs, active, inflight, 
+                             epoch, hThru, hEver, fThru, fEver, hzWord, stamp, 
+                             taken, failed, unwound, flo, i, todo, acq, left, 
+                             rc, ck, ld, ho, fz, now, att, scans, cons, bef, 
+                             mn, h, rd, held, hs, bnd, ep >>
 
 GC2(self) == /\ pc[self] = "GC2"
              /\ LET k == Head(gk[self]) IN
@@ -2467,10 +2978,11 @@ GC2(self) == /\ pc[self] = "GC2"
                      /\ UNCHANGED <<wr, flo>>
              /\ UNCHANGED << clock, hiTs, lock, data, startTs, commitTs, 
                              readTs, cdone, issued, regTs, active, gThru, 
-                             gEver, inflight, epoch, hThru, hEver, stamp, 
-                             taken, failed, unwound, errs, i, todo, acq, left, 
-                             rc, ck, ld, ho, fz, now, att, scans, cons, bef, 
-                             mn, h, rd, gr, bnd >>
+                             gEver, inflight, epoch, hThru, hEver, fThru, 
+                             fEver, hzWord, gSaw, stamp, taken, failed, 
+                             unwound, errs, i, todo, acq, left, rc, ck, ld, ho, 
+                             fz, now, att, scans, cons, bef, mn, h, rd, held, 
+                             hs, gr, bnd, ep, wa, fm >>
 
 GC3(self) == /\ pc[self] = "GC3"
              /\ LET k == Head(gk[self]) IN
@@ -2484,12 +2996,15 @@ GC3(self) == /\ pc[self] = "GC3"
                              /\ pc' = [pc EXCEPT ![self] = "GC0"]
              /\ UNCHANGED << clock, hiTs, lock, wr, startTs, commitTs, readTs, 
                              cdone, issued, regTs, active, gThru, gEver, 
-                             inflight, epoch, hThru, hEver, stamp, taken, 
-                             failed, unwound, flo, errs, i, todo, acq, left, 
-                             rc, ck, ld, ho, fz, now, att, scans, cons, bef, 
-                             mn, h, rd, gr, bnd >>
+                             inflight, epoch, hThru, hEver, fThru, fEver, 
+                             hzWord, gSaw, stamp, taken, failed, unwound, flo, 
+                             errs, i, todo, acq, left, rc, ck, ld, ho, fz, now, 
+                             att, scans, cons, bef, mn, h, rd, held, hs, gr, 
+                             bnd, ep, wa, fm >>
 
-Collector(self) == GC0(self) \/ GC1(self) \/ GC2(self) \/ GC3(self)
+Collector(self) == GC0(self) \/ GC1(self) \/ GE(self) \/ GF0(self)
+                      \/ GF1(self) \/ GA0(self) \/ GA1(self) \/ GC2(self)
+                      \/ GC3(self)
 
 (* Allow infinite stuttering to prevent deadlock on termination. *)
 Terminating == /\ \A self \in ProcSet: pc[self] = "Done"

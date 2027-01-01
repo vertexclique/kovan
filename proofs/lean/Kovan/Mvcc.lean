@@ -64,6 +64,14 @@ the lookups and the garbage collection of `InMemoryStorage`'s version chains.
    share no ID, and one database's IDs differ until its count wraps, after `2^64` transactions.
    With `std` the ID is a random UUID, which this file does not model.
 
+9. A transaction that asks `Txn::safe_read_ts` stores the least of its answer and what its word
+   held: the word is at or below its `start_ts` and every answer it was given. The watermark
+   under horizons (`watermark_under_horizons`) is the least of its first walk's answer, the
+   oldest writer in flight and the least word of its second walk. A writer's `start_ts` carries
+   no commit, so a collection there is the collection one below it: a collection at that
+   watermark changes no read at an answer a transaction holds, nor one at the answer below a
+   writer still in flight.
+
 ## What the model leaves out
 
 Timestamps are numbers, and `u64` arithmetic is arithmetic modulo `2^64` where the code wraps. A
@@ -75,8 +83,9 @@ here it is a hypothesis of the one theorem that needs it. That a record is put a
 key has is the protocol's too (`AddsNewest`), and part of what `Later` says. The validation is
 modelled from its looks at the key's records on: a commit whose record is not in the chain yet is
 found before them, by the key's lock and the word of its holder, which is the TLA+ model's
-(`SerialReads`). Nothing here is about threads or memory ordering: the chain's steps under every
-interleaving are `proofs/tla/mvcc/Versions.tla`.
+(`SerialReads`). That a walk finds the word of the transaction that asked, or the writer above
+its answer, is the TLA+ model's too (`PinnedRead`). Nothing here is about threads or memory
+ordering: the chain's steps under every interleaving are `proofs/tla/mvcc/Versions.tla`.
 -/
 
 namespace Kovan.Mvcc
@@ -1074,5 +1083,110 @@ theorem ssi_floor_none_under :
       ∧ ssiConflictFloor (gcWrites overwrittenKey 8) (gcWrites overwrittenKey 8) (some 8) 10 3 6
           = some 8 := by
   decide
+
+/-! ## The answer a transaction holds, and the watermark under it -/
+
+/-- `held.min(horizon)`: what `Txn::safe_read_ts` leaves in the transaction's word after an
+answer. -/
+def hold (held answer : Nat) : Nat := min held answer
+
+/-- The word of a transaction that began at `start`, after the answers it was given, oldest
+first. -/
+def holds (start : Nat) (answers : List Nat) : Nat := answers.foldl hold start
+
+/-- The word never rises above the transaction's `start_ts`. -/
+theorem holds_le_start (start : Nat) (answers : List Nat) : holds start answers ≤ start := by
+  unfold holds
+  induction answers generalizing start with
+  | nil => exact Nat.le_refl _
+  | cons a rest ih =>
+    simp only [List.foldl_cons]
+    exact Nat.le_trans (ih (hold start a)) (Nat.min_le_left _ _)
+
+/-- Every answer stays held: the word is at or below each one the transaction was given. -/
+theorem holds_le_answer {start a : Nat} {answers : List Nat} (ha : a ∈ answers) :
+    holds start answers ≤ a := by
+  induction answers generalizing start with
+  | nil => cases ha
+  | cons b rest ih =>
+    have hstep : holds start (b :: rest) = holds (hold start b) rest := rfl
+    rw [hstep]
+    rcases List.mem_cons.mp ha with hab | hrest
+    · subst hab
+      exact Nat.le_trans (holds_le_start (hold start a) rest) (Nat.min_le_right _ _)
+    · exact ih hrest
+
+/-- `watermark_under_horizons`: the least of the first walk's answer, the oldest writer in
+flight and the second walk's answer, `[in_flight, held].flatten().fold(least, min)`. -/
+def under (least : Nat) (inFlight held : Option Nat) : Nat :=
+  match inFlight, held with
+  | none, none => least
+  | some w, none => min least w
+  | none, some h => min least h
+  | some w, some h => min (min least w) h
+
+theorem under_le_least (least : Nat) (inFlight held : Option Nat) :
+    under least inFlight held ≤ least := by
+  cases inFlight <;> cases held <;> simp only [under] <;> omega
+
+/-- The watermark is at or below the oldest writer the walk of the writers found. -/
+theorem under_le_in_flight (least w : Nat) (held : Option Nat) :
+    under least (some w) held ≤ w := by
+  cases held <;> simp only [under] <;> omega
+
+/-- And at or below the least word the second walk found: an answer held, or the 0 of a
+transaction that asks. -/
+theorem under_le_held (least h : Nat) (inFlight : Option Nat) :
+    under least inFlight (some h) ≤ h := by
+  cases inFlight <;> simp only [under] <;> omega
+
+/-- No commit at `w`: the greatest commit at or below `w` is the one at or below `w - 1`. -/
+theorem latestCommit_below {m : Writes} {w : Nat} (hno : isCommit (m w) = false) :
+    latestCommit m w = latestCommit m (w - 1) := by
+  cases w with
+  | zero => rfl
+  | succ n =>
+    unfold latestCommit
+    rw [latest]
+    simp [hno]
+
+/-- A collection at the `start_ts` `w` of a writer is the collection at `w - 1`: the oracle gave
+`w` as a `start_ts`, so no commit is at it. -/
+theorem gcWrites_at_writer {m : Writes} {w : Nat} (hno : isCommit (m w) = false) :
+    gcWrites m w = gcWrites m (w - 1) := by
+  unfold gcWrites
+  rw [latestCommit_below hno]
+
+theorem gcData_at_writer {α : Type} {d : Nat → Option α} {m : Writes} {w : Nat}
+    (hno : isCommit (m w) = false) : gcData d m w = gcData d m (w - 1) := by
+  unfold gcData
+  rw [latestCommit_below hno]
+
+/-- A collection at a watermark at or below the `start_ts` `w` of a writer changes no read at
+the answer given below that writer, `w - 1`. -/
+theorem gcWrites_keeps_read_below_writer {m : Writes} {wm w : Nat} (hwm : wm ≤ w)
+    (hno : isCommit (m w) = false) :
+    latestCommit (gcWrites m wm) (w - 1) = latestCommit m (w - 1) := by
+  by_cases h : wm ≤ w - 1
+  · exact gcWrites_keeps_reads h
+  · have hw : wm = w := by omega
+    subst hw
+    rw [gcWrites_at_writer hno]
+    exact gcWrites_keeps_reads (Nat.le_refl _)
+
+/-- A read at an answer `a` that a transaction holds finds the version it found before a
+collection at the watermark: the second walk found the transaction's word, at or below `a`
+(`holds_le_answer`). -/
+theorem under_keeps_held_read {m : Writes} {least word a : Nat} {inFlight : Option Nat}
+    (hword : word ≤ a) :
+    latestCommit (gcWrites m (under least inFlight (some word))) a = latestCommit m a :=
+  gcWrites_keeps_reads (Nat.le_trans (under_le_held least word inFlight) hword)
+
+/-- And a read at the answer below a writer `w` still in flight, whose walk found a writer `f`
+at or below it. -/
+theorem under_keeps_read_below_writer {m : Writes} {least f w : Nat} {held : Option Nat}
+    (hf : f ≤ w) (hno : isCommit (m w) = false) :
+    latestCommit (gcWrites m (under least (some f) held)) (w - 1) = latestCommit m (w - 1) :=
+  gcWrites_keeps_read_below_writer (Nat.le_trans (under_le_in_flight least f held) hf) hno
 
 end Kovan.Mvcc
