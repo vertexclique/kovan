@@ -1,0 +1,7 @@
+Invariant OneHolder is violated
+  1  init
+  2  q1:   idle -> idle             owns.1={q1}; table.1=q1; calls.q1=1
+  3  q1:   idle -> insert           at.q1.k=1; calls.q1=2
+  4  q2:   idle -> idle             owns.1={}; table.1=NULL; calls.q2=1
+  5  p1:   idle -> idle             owns.1={p1}; table.1=p1; calls.p1=1
+  6  q1:   insert -> idle           owns.1={p1, q1}; at.q1.k=0; table.1=q1

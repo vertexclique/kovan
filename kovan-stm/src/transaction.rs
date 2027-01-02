@@ -1,20 +1,22 @@
 use super::node::StmNode;
 use super::var::TVarInner;
-use super::{Stm, StmError, TVar};
+use super::{CLOCK, StmError, TVar};
 use alloc::boxed::Box;
+use alloc::collections::BTreeMap;
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+use core::any::Any;
+use core::mem::ManuallyDrop;
+use core::sync::atomic::Ordering;
 use kovan::{Guard, Shared, alloc_node, retire_node};
-use std::any::Any;
-use std::collections::BTreeMap;
-use std::sync::Arc;
-use std::sync::atomic::Ordering;
 
 // See `var.rs`: must resolve to the identical concrete type as
 // `TVarInner::version_lock`, since `lock_atomic` below is a raw pointer to
 // that same field.
+#[cfg(not(feature = "shuttle"))]
+use kovan::AtomicU64;
 #[cfg(feature = "shuttle")]
 use shuttle::sync::atomic::AtomicU64;
-#[cfg(not(feature = "shuttle"))]
-use std::sync::atomic::AtomicU64;
 
 /// Unique ID for a TVar (memory address) to sort locks.
 type TVarId = usize;
@@ -38,52 +40,112 @@ struct ReadEntry {
 /// Type erasure lets one write set hold the writes of variables of different types. The
 /// entry owns the value until commit moves it into the node it publishes, or until the
 /// transaction rolls back and drops it: either way the value is dropped exactly once.
+/// After the commit it owns the node the value replaced, and retires it when dropped:
+/// the commit drops its write set only once every variable is published and unlocked,
+/// since the retire may run destructors, which may run transactions.
 trait PendingWrite: Send {
-    /// The value, for the transaction's own reads of the variable.
+    /// The value, for the transaction's own reads of the variable. Not after `publish`.
     fn value(&self) -> &dyn Any;
     /// The variable's version lock.
     fn lock(&self) -> &AtomicU64;
-    /// Publishes the value in a new node, retires the node it replaces, and releases the
-    /// variable's lock with `version`.
-    fn commit(self: Box<Self>, version: u64);
+    /// Publishes the value in a new node and releases the variable's lock with `version`.
+    /// The node it replaces is kept until the entry is dropped. Runs no code of the
+    /// program.
+    fn publish(&mut self, version: u64, guard: &Guard);
 }
 
 /// The [`PendingWrite`] of a variable of `T`. Holding the variable's `Arc` keeps its
 /// `version_lock` and `data` alive until the commit, even if every `TVar` handle is gone.
 struct Write<T: Send + Sync + 'static> {
     var: Arc<TVarInner<T>>,
-    value: T,
+    /// Moved out by `publish`, which sets `published` first.
+    value: ManuallyDrop<T>,
+    published: bool,
+    /// The node `publish` replaced; null until then.
+    old: *mut StmNode<T>,
 }
+
+// SAFETY: `old` is null or the node this entry's `publish` unlinked, which the entry alone
+// owns; `T: Send + Sync`.
+unsafe impl<T: Send + Sync + 'static> Send for Write<T> {}
 
 impl<T: Any + Send + Sync + 'static> PendingWrite for Write<T> {
     fn value(&self) -> &dyn Any {
-        &self.value
+        // Called only before `publish`, so the value is here: no check on the read path.
+        &*self.value
     }
 
     fn lock(&self) -> &AtomicU64 {
         &self.var.version_lock
     }
 
-    fn commit(self: Box<Self>, version: u64) {
-        let Write { var, value } = *self;
+    fn publish(&mut self, version: u64, guard: &Guard) {
+        // First, so that the drop never drops a value moved out, whatever unwinds.
+        self.published = true;
+        // SAFETY: with `published` set the entry does not touch the value again, and a
+        // commit publishes an entry once.
+        let value = unsafe { ManuallyDrop::take(&mut self.value) };
         let node = alloc_node(StmNode::new(value));
-        let guard = kovan::pin();
         // SAFETY: a fresh node, published here once.
-        let old = var
+        let old = self
+            .var
             .data
-            .swap(unsafe { Shared::from_raw(node) }, Ordering::AcqRel, &guard);
-        if !old.is_null() {
-            // SAFETY: unlinked by the swap, which only this committer (holding the
-            // variable's lock) makes; every node of `data` comes from `alloc_node`, and
-            // `StmNode` is #[repr(C)] with its RetiredNode at offset 0.
-            unsafe { retire_node(old.as_raw()) };
-        }
+            .swap(unsafe { Shared::from_raw(node) }, Ordering::AcqRel, guard);
+        self.old = old.as_raw();
         // Release: a reader that sees the new version sees the new node.
-        var.version_lock.store(version, Ordering::Release);
+        self.var.version_lock.store(version, Ordering::Release);
+    }
+}
+
+impl<T: Send + Sync + 'static> Drop for Write<T> {
+    fn drop(&mut self) {
+        if !self.published {
+            // SAFETY: not published, so the value was never moved out.
+            unsafe { ManuallyDrop::drop(&mut self.value) };
+        } else if !self.old.is_null() {
+            // SAFETY: unlinked by the swap of `publish`, which only a committer holding
+            // the variable's lock makes; every node of `data` comes from `alloc_node`,
+            // and `StmNode` is #[repr(C)] with its RetiredNode at offset 0.
+            unsafe { retire_node(self.old) };
+        }
     }
 }
 
 type WriteEntry = Box<dyn PendingWrite>;
+
+/// A commit or rollback hook.
+type Hook = Box<dyn FnOnce() + Send>;
+
+/// Runs each hook once, in order. If one panics, those after it run while its panic unwinds,
+/// which then goes on: a second panic there aborts, as in `std`.
+#[inline]
+fn run_hooks(hooks: &mut Vec<Hook>) {
+    // Most transactions have none: a length check, and nothing moved or called.
+    if !hooks.is_empty() {
+        run_each(core::mem::take(hooks));
+    }
+}
+
+#[cold]
+fn run_each(hooks: Vec<Hook>) {
+    struct Rest<'h>(&'h mut alloc::vec::IntoIter<Hook>);
+
+    impl Drop for Rest<'_> {
+        fn drop(&mut self) {
+            for hook in self.0.by_ref() {
+                hook();
+            }
+        }
+    }
+
+    let mut hooks = hooks.into_iter();
+    let rest = Rest(&mut hooks);
+    for hook in rest.0.by_ref() {
+        hook();
+    }
+    // Nothing is left to run; `hooks` frees the list.
+    core::mem::forget(rest);
+}
 
 /// Clear the lock bit of every entry an aborting commit locked, leaving each version as it was.
 fn unlock<'e>(locked: impl Iterator<Item = &'e WriteEntry>) {
@@ -92,9 +154,24 @@ fn unlock<'e>(locked: impl Iterator<Item = &'e WriteEntry>) {
     }
 }
 
+/// A committed transaction whose retires and commit hooks are still to run: code of the
+/// program, which may panic. Dropped only then, it lets go of what the transaction still
+/// holds, in the order the transaction's own drop would, before the caller's locals are
+/// dropped: the transaction is gone before the answer of its closure on this path as on
+/// every other.
+struct Unwound<'t, 'a>(&'t mut Transaction<'a>);
+
+impl Drop for Unwound<'_, '_> {
+    #[cold]
+    fn drop(&mut self) {
+        drop(core::mem::take(&mut self.0.post_commit_hooks));
+        drop(core::mem::take(&mut self.0.read_set));
+        drop(core::mem::take(&mut self.0.post_rollback_hooks));
+    }
+}
+
 /// Representation of a transaction in STM.
 pub struct Transaction<'a> {
-    stm: &'a Stm,
     guard: &'a Guard,
     /// Timestamp at the start of the transaction.
     read_version: u64,
@@ -103,9 +180,9 @@ pub struct Transaction<'a> {
     /// Map of TVar address -> Write Record.
     write_set: BTreeMap<TVarId, WriteEntry>, // BTreeMap for deterministic locking order
     /// Side effects to run only after a successful commit.
-    post_commit_hooks: Vec<Box<dyn FnOnce() + Send>>,
+    post_commit_hooks: Vec<Hook>,
     /// Side effects to run only if the transaction aborts/rolls back.
-    post_rollback_hooks: Vec<Box<dyn FnOnce() + Send>>,
+    post_rollback_hooks: Vec<Hook>,
     /// Tracks if the transaction committed successfully to prevent rollback hooks in Drop.
     committed: bool,
 }
@@ -115,20 +192,16 @@ impl<'a> Drop for Transaction<'a> {
         if !self.committed {
             // Transaction is being dropped without a successful commit.
             // Run rollback hooks.
-            let hooks = std::mem::take(&mut self.post_rollback_hooks);
-            for hook in hooks {
-                hook();
-            }
+            run_hooks(&mut self.post_rollback_hooks);
         }
     }
 }
 
 impl<'a> Transaction<'a> {
-    pub(crate) fn new(stm: &'a Stm, guard: &'a Guard) -> Self {
+    pub(crate) fn new(guard: &'a Guard) -> Self {
         Self {
-            stm,
             guard,
-            read_version: stm.global_clock.load(Ordering::Acquire),
+            read_version: CLOCK.load(Ordering::Acquire),
             read_set: BTreeMap::new(),
             write_set: BTreeMap::new(),
             post_commit_hooks: Vec::new(),
@@ -139,7 +212,11 @@ impl<'a> Transaction<'a> {
 
     /// Schedule a side-effect (I/O) to run ONLY if the transaction commits successfully.
     ///
-    /// This closure will run *after* all locks are released.
+    /// This closure will run *after* all locks are released and the replaced values are
+    /// retired.
+    ///
+    /// If it panics, the hooks registered after it still run, and then the panic goes on to
+    /// the caller, the transaction committed. A second hook that panics aborts the process.
     pub fn on_commit<F>(&mut self, f: F)
     where
         F: FnOnce() + Send + 'static,
@@ -157,6 +234,9 @@ impl<'a> Transaction<'a> {
     /// let tmp_file = create_temp_file();
     /// tx.on_rollback(move || remove_file(tmp_file));
     /// ```
+    ///
+    /// If it panics, the hooks registered after it still run, and then the panic goes on to
+    /// the caller. A second hook that panics aborts the process.
     pub fn on_rollback<F>(&mut self, f: F)
     where
         F: FnOnce() + Send + 'static,
@@ -248,7 +328,9 @@ impl<'a> Transaction<'a> {
         // A second store to the variable replaces (and drops) the first one's value.
         let entry: WriteEntry = Box::new(Write {
             var: Arc::clone(&tvar.0),
-            value: val,
+            value: ManuallyDrop::new(val),
+            published: false,
+            old: core::ptr::null_mut(),
         });
         self.write_set.insert(id, entry);
         Ok(())
@@ -256,33 +338,34 @@ impl<'a> Transaction<'a> {
 
     /// Commit the transaction.
     /// Returns true if successful, false if conflict (caller should retry).
-    pub(crate) fn commit(mut self) -> bool {
-        // Because we implement Drop, we cannot move fields out of self directly.
-        // We use std::mem::take to ownership of the sets.
-        let write_set = std::mem::take(&mut self.write_set);
-        let post_commit_hooks = std::mem::take(&mut self.post_commit_hooks);
-
+    ///
+    /// The caller drops the transaction right after, whatever the answer. By reference, and
+    /// with its sets used where they are: a transaction is never copied on its way here,
+    /// and a set is moved only to be dropped.
+    pub(crate) fn commit(&mut self) -> bool {
         // 0. Read-only optimization
-        if write_set.is_empty() {
+        if self.write_set.is_empty() {
             // Mark committed so Drop doesn't run rollback hooks
             self.committed = true;
-            for hook in post_commit_hooks {
-                hook();
-            }
+            let rest = Unwound(self);
+            run_hooks(&mut rest.0.post_commit_hooks);
+            core::mem::forget(rest);
             return true;
         }
 
         // 1. Acquire Locks
-        for (id, entry) in &write_set {
+        // The read entries of variables this commit also writes: each is checked under
+        // its lock here, so step 3 has only the others to look at.
+        let mut read_and_written = 0;
+        for (id, entry) in &self.write_set {
             let lock_atomic = entry.lock();
             let mut current = lock_atomic.load(Ordering::Acquire);
             loop {
                 if current & 1 == 1 {
                     // Locked by another committer: abort, releasing the locks already taken.
                     // One kept is never released, and no transaction touching it could commit.
-                    // self is dropped here, committed is false -> rollback hooks run
-                    unlock(write_set.range(..*id).map(|(_, e)| e));
-                    return false;
+                    unlock(self.write_set.range(..*id).map(|(_, e)| e));
+                    return self.abort();
                 }
                 match lock_atomic.compare_exchange_weak(
                     current,
@@ -301,9 +384,10 @@ impl<'a> Transaction<'a> {
                 if current > read_entry.version {
                     // Version changed since we read it: abort, releasing this lock and
                     // every one taken before it.
-                    unlock(write_set.range(..=*id).map(|(_, e)| e));
-                    return false;
+                    unlock(self.write_set.range(..=*id).map(|(_, e)| e));
+                    return self.abort();
                 }
+                read_and_written += 1;
             }
         }
 
@@ -320,7 +404,7 @@ impl<'a> Transaction<'a> {
         // TLII is still safe (stale reads are caught by validation), but throughput suffers.
         // TODO(vclq): A correct alternative is to increment the clock *after* validation succeeds,
         // while holding all write locks.
-        let global_ver = self.stm.global_clock.fetch_add(2, Ordering::AcqRel);
+        let global_ver = CLOCK.fetch_add(2, Ordering::AcqRel);
         let write_version = global_ver + 2;
 
         // 3. Validate Read Set
@@ -328,45 +412,64 @@ impl<'a> Transaction<'a> {
         // `ReadEntry` stores `lock_atomic: *const AtomicU64` - a direct pointer
         // to the `version_lock` field captured at read time. We load the atomic directly,
         // decode the (locked, version) pair, and validate without any TVar pointer cast.
+        // A transaction that wrote every variable it read (an update of each) has none
+        // left to validate, and skips the walk.
         let mut valid = true;
-        for (id, entry) in &self.read_set {
-            // If writing to this var, we have lock, no need to check
-            if write_set.contains_key(id) {
-                continue;
-            }
+        if read_and_written != self.read_set.len() {
+            for (id, entry) in &self.read_set {
+                // If writing to this var, we have lock, no need to check
+                if self.write_set.contains_key(id) {
+                    continue;
+                }
 
-            let (locked, ver) = unsafe {
-                let lock = &*entry.lock_atomic;
-                let val = lock.load(std::sync::atomic::Ordering::Acquire);
-                (val & 1 == 1, val & !1)
-            };
-            if locked || ver > entry.version {
-                valid = false;
-                break;
+                let (locked, ver) = unsafe {
+                    let lock = &*entry.lock_atomic;
+                    let val = lock.load(core::sync::atomic::Ordering::Acquire);
+                    (val & 1 == 1, val & !1)
+                };
+                if locked || ver > entry.version {
+                    valid = false;
+                    break;
+                }
             }
         }
 
         if !valid {
             // Release locks and abort
-            unlock(write_set.values());
-            // self dropped here -> rollback hooks run
-            return false;
+            unlock(self.write_set.values());
+            return self.abort();
         }
 
-        // 4. Commit Writes
-        for (_, entry) in write_set {
-            entry.commit(write_version);
+        // 4. Publish and unlock every variable. No code of the program runs while one
+        // is still locked.
+        let guard = self.guard;
+        for entry in self.write_set.values_mut() {
+            entry.publish(write_version, guard);
         }
 
         // 5. Success
         self.committed = true; // Disable rollback hooks in Drop
 
-        // Run post-commit hooks
-        for hook in post_commit_hooks {
-            hook();
-        }
+        // 6. With no lock held: retire the replaced values and let go of the variables.
+        // Their destructors may run here, and may run transactions.
+        let rest = Unwound(self);
+        drop(core::mem::take(&mut rest.0.write_set));
+
+        // 7. Run post-commit hooks
+        run_hooks(&mut rest.0.post_commit_hooks);
+        core::mem::forget(rest);
 
         true
+    }
+
+    /// The end of a commit that failed, its locks released: drops the commit hooks, then
+    /// the values it would have written. The caller's drop of the transaction runs the
+    /// rollback hooks after that.
+    #[cold]
+    fn abort(&mut self) -> bool {
+        drop(core::mem::take(&mut self.post_commit_hooks));
+        drop(core::mem::take(&mut self.write_set));
+        false
     }
 }
 
@@ -436,7 +539,7 @@ mod tests {
         second.0.version_lock.fetch_or(1, Ordering::AcqRel);
         {
             let guard = kovan::pin();
-            let mut tx = Transaction::new(&stm, &guard);
+            let mut tx = Transaction::new(&guard);
             tx.store(first, 10).unwrap();
             tx.store(second, 20).unwrap();
             assert!(!tx.commit(), "a commit meeting a held lock must abort");

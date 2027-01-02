@@ -3,13 +3,17 @@
 //! every other caller must receive THAT winner's value.
 //!
 //! The failure mode this guards (observed in the wild as a lost counter
-//! increment): phase-1 of `try_insert` scans the neighborhood for the key,
+//! increment): phase-1 of an insert scans the neighborhood for the key,
 //! phase-2 claims any empty slot by CAS and only then sets the hop bit.
 //! Two same-key inserters can claim DIFFERENT slots in the same window -
 //! both return `Success(None)`, the map holds two "versions", and `get`
 //! only ever returns one of them. Any state accumulated through the other
 //! caller's value (an `Arc<AtomicI64>` counter, a channel handle, ...) is
 //! silently shadowed.
+
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
 
 use kovan_map::HopscotchMap;
 use std::sync::Arc;

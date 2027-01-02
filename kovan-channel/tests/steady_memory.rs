@@ -4,16 +4,23 @@
 //! after a thread's exit leave the bytes held at a quiet point where they
 //! were.
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "support/clock.rs"]
+mod clock;
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 #[path = "../../kovan/tests/support/steady_memory.rs"]
 mod steady_memory;
 #[path = "../../kovan/tests/support/thread_exit.rs"]
 mod thread_exit;
 
 use futures::FutureExt;
-use kovan_channel::{after, bounded, never, tick, unbounded};
+use kovan_channel::{Instant, after, bounded, never, tick, unbounded};
 use std::sync::Arc;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use steady_memory::assert_flat;
 
 const THREADS: usize = 8;

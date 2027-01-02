@@ -20,12 +20,28 @@
 //! does not end (a wake-up that never comes inside a structure) ends the process with the
 //! property's name after [`CASE_LIMIT`].
 
+pub mod attempts;
+pub mod channels;
+pub mod hashers;
+pub mod heap;
+pub mod interposed;
+pub mod kinds;
+pub mod late;
+pub mod lin;
+pub mod maps;
+pub mod nodes;
+pub mod panics;
+pub mod turns;
+pub mod versions;
+pub mod wakers;
+
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::any::Any;
 use std::collections::BTreeSet;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::io::Write;
+use std::ptr;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once};
 use std::thread::{self, Thread};
@@ -57,29 +73,66 @@ pub struct Dirty;
 // after the system handed it out and before the system takes it back. `realloc` is the
 // trait's own (a new block, a copy, the old block freed), so a grown block's new bytes are
 // filled too. `alloc_zeroed` is the system's: zero is what the caller asked for.
+// Each block is preceded by a header of `head_of` bytes, whose first four hold the mark of a
+// counted block (see `heap`).
 unsafe impl GlobalAlloc for Dirty {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        let block = unsafe { System.alloc(layout) };
-        if !block.is_null() {
-            unsafe { block.write_bytes(FRESH, layout.size()) };
+        let Some(whole) = headed(layout) else {
+            return ptr::null_mut();
+        };
+        let head = unsafe { System.alloc(whole) };
+        if head.is_null() {
+            return head;
         }
-        block
+        unsafe {
+            let block = head.add(head_of(layout));
+            block.write_bytes(FRESH, layout.size());
+            head.cast::<u32>()
+                .write_unaligned(heap::taken(layout.size()));
+            block
+        }
     }
 
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
-        unsafe { System.alloc_zeroed(layout) }
+        let Some(whole) = headed(layout) else {
+            return ptr::null_mut();
+        };
+        let head = unsafe { System.alloc_zeroed(whole) };
+        if head.is_null() {
+            return head;
+        }
+        unsafe {
+            head.cast::<u32>()
+                .write_unaligned(heap::taken(layout.size()));
+            head.add(head_of(layout))
+        }
     }
 
     unsafe fn dealloc(&self, block: *mut u8, layout: Layout) {
         unsafe {
+            let head = block.sub(head_of(layout));
+            heap::given(layout.size(), head.cast::<u32>().read_unaligned());
             // Volatile writes: a plain fill of a block about to be freed is a write that
             // nothing reads, one a compiler may drop.
             for at in 0..layout.size() {
                 block.add(at).write_volatile(FREED);
             }
-            System.dealloc(block, layout);
+            let whole =
+                Layout::from_size_align_unchecked(layout.size() + head_of(layout), layout.align());
+            System.dealloc(head, whole);
         }
     }
+}
+
+/// The bytes before a block: a multiple of its alignment, room for a mark.
+fn head_of(layout: Layout) -> usize {
+    layout.align().max(size_of::<u32>())
+}
+
+/// The layout of a block and its header, when there is one.
+fn headed(layout: Layout) -> Option<Layout> {
+    let size = layout.size().checked_add(head_of(layout))?;
+    Layout::from_size_align(size, layout.align()).ok()
 }
 
 #[global_allocator]
@@ -110,6 +163,7 @@ impl Sink for Seeds {
 pub fn config() -> Config {
     static RECORDED: Once = Once::new();
     RECORDED.call_once(|| sink::install(Seeds));
+    panics::install_hook();
     Config::default()
 }
 
@@ -163,6 +217,7 @@ pub struct Serial {
 
 impl Drop for Serial {
     fn drop(&mut self) {
+        heap::count(false);
         *lock(&CASE) = None;
     }
 }
@@ -185,6 +240,7 @@ pub fn serial() -> Serial {
     });
     let turn = lock(&SERIAL);
     *lock(&CASE) = Some((Instant::now(), thread::current()));
+    heap::begin();
     Serial { _turn: turn }
 }
 
@@ -295,6 +351,7 @@ pub struct Ledger {
     first: u64,
     double_drops: usize,
     dead_reads: usize,
+    nothings: isize,
 }
 
 impl Ledger {
@@ -304,6 +361,7 @@ impl Ledger {
             first: MADE.load(Ordering::SeqCst),
             double_drops: DOUBLE_DROPS.load(Ordering::SeqCst),
             dead_reads: DEAD_READS.load(Ordering::SeqCst),
+            nothings: kinds::nothings(),
         })
     }
 
@@ -317,9 +375,15 @@ impl Ledger {
         alive().contains(&id)
     }
 
-    /// How many of the case's values are alive.
+    /// How many of the case's values are alive, the zero-sized ones included.
     pub fn live(&self) -> usize {
-        alive().range(self.first..).count()
+        let tracked = alive().range(self.first..).count();
+        tracked.saturating_add_signed(self.nothings())
+    }
+
+    /// How many more [`kinds::Nothing`]s are alive than when the case began.
+    fn nothings(&self) -> isize {
+        kinds::nothings() - self.nothings
     }
 
     /// How many values were dropped a second time since the case began.
@@ -343,6 +407,10 @@ impl Ledger {
             }
             thread::yield_now();
         }
+        assert!(
+            self.nothings() >= 0,
+            "{what}: a zero-sized value was dropped twice"
+        );
         let live = self.live();
         assert!(
             live <= expected,
@@ -442,13 +510,16 @@ impl fmt::Debug for Tracked {
 pub fn together<I: Send, R: Send>(inputs: Vec<I>, body: impl Fn(usize, I) -> R + Sync) -> Vec<R> {
     let threads = inputs.len();
     let start = Gate::default();
+    let counted = heap::counting();
     let mut refused = None;
     let results: Vec<thread::Result<Option<R>>> = thread::scope(|scope| {
         let mut handles = Vec::with_capacity(threads);
         for (index, input) in inputs.into_iter().enumerate() {
             let (start, body) = (&start, &body);
-            let spawned = thread::Builder::new()
-                .spawn_scoped(scope, move || start.wait().then(|| body(index, input)));
+            let spawned = thread::Builder::new().spawn_scoped(scope, move || {
+                heap::count(counted);
+                start.wait().then(|| body(index, input))
+            });
             match spawned {
                 Ok(handle) => handles.push(handle),
                 Err(error) => {

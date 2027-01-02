@@ -14,7 +14,7 @@ use alloc::boxed::Box;
 use alloc::vec::Vec;
 use core::borrow::Borrow;
 use core::sync::atomic::Ordering;
-use kovan::{Atomic, NodeBox, RetiredNode, Shared, drop_node, pin, retire_node};
+use kovan::{Atomic, NodeBox, RetiredNode, Shared, drop_node};
 
 // A bucket's control word describes the bucket as a home, in three fields:
 // - the hop bits (`HOP_MASK`): bit `i` set means slot `home + i` holds an entry of this home. An
@@ -365,7 +365,8 @@ fn prefetch<T>(ptr: *const T) {
 /// once, `WALK_AHEAD` slots before it yields it, and prefetches the entry the slot names: with
 /// the slots unchanging, the same answers as reading each slot when it is yielded, only the
 /// entries' lines arrive earlier. Every call passes the same table and the same guard, which
-/// keeps the entries yielded from being freed.
+/// keeps the entries yielded from being freed; a walk of a table held by exclusive access
+/// ([`Walk::new_mut`], [`Walk::next_mut`]) passes no guard.
 pub(super) struct Walk<K, V> {
     /// The next slot to yield.
     next: usize,
@@ -377,9 +378,19 @@ pub(super) struct Walk<K, V> {
 impl<K, V> Walk<K, V> {
     /// A walk of `table` from its first slot.
     pub(super) fn new(table: &Table<K, V>, guard: &kovan::Guard) -> Self {
+        Self::start(|idx| table.read_ahead(idx, guard))
+    }
+
+    /// [`new`](Self::new) for the one owner of `table`, which needs no guard.
+    pub(super) fn new_mut(table: &mut Table<K, V>) -> Self {
+        Self::start(|idx| table.read_ahead_mut(idx))
+    }
+
+    #[inline(always)]
+    fn start(mut read: impl FnMut(usize) -> *mut Entry<K, V>) -> Self {
         let mut ahead = [core::ptr::null_mut(); WALK_AHEAD];
         for (idx, entry) in ahead.iter_mut().enumerate() {
-            *entry = table.read_ahead(idx, guard);
+            *entry = read(idx);
         }
         Self { next: 0, ahead }
     }
@@ -391,8 +402,25 @@ impl<K, V> Walk<K, V> {
         table: &Table<K, V>,
         guard: &kovan::Guard,
     ) -> Option<(usize, *mut Entry<K, V>)> {
+        self.step(table.buckets.len(), |idx| table.read_ahead(idx, guard))
+    }
+
+    /// [`next`](Self::next) for the one owner of `table`, which needs no guard.
+    #[inline]
+    pub(super) fn next_mut(
+        &mut self,
+        table: &mut Table<K, V>,
+    ) -> Option<(usize, *mut Entry<K, V>)> {
+        self.step(table.buckets.len(), |idx| table.read_ahead_mut(idx))
+    }
+
+    #[inline(always)]
+    fn step(
+        &mut self,
+        len: usize,
+        read: impl FnOnce(usize) -> *mut Entry<K, V>,
+    ) -> Option<(usize, *mut Entry<K, V>)> {
         let idx = self.next;
-        let len = table.buckets.len();
         if idx == len {
             return None;
         }
@@ -400,7 +428,7 @@ impl<K, V> Walk<K, V> {
         let cell = &mut self.ahead[idx % WALK_AHEAD];
         let entry = *cell;
         if idx + WALK_AHEAD < len {
-            *cell = table.read_ahead(idx + WALK_AHEAD, guard);
+            *cell = read(idx + WALK_AHEAD);
         }
         Some((idx, entry))
     }
@@ -441,7 +469,7 @@ unsafe impl<K: Send + Sync, V: Send + Sync> Sync for Table<K, V> {}
 
 impl<K, V> Table<K, V> {
     pub(super) fn new(capacity: usize) -> Self {
-        let capacity = capacity.next_power_of_two().max(MIN_CAPACITY);
+        let capacity = crate::buckets_for(capacity, MIN_CAPACITY);
         // We add padding to the array so we don't have to check bounds constantly
         // during neighborhood scans.
         let mut buckets = Vec::with_capacity(capacity + NEIGHBORHOOD_SIZE);
@@ -489,7 +517,20 @@ impl<K, V> Table<K, V> {
         entry
     }
 
-    /// Ask the cache for `entry`, a slot's entry read under a guard, ahead of a read of it: the
+    /// [`read_ahead`](Self::read_ahead) through exclusive access, without a guard.
+    #[inline(always)]
+    fn read_ahead_mut(&mut self, idx: usize) -> *mut Entry<K, V> {
+        debug_assert!(idx < self.buckets.len());
+        // SAFETY: as `get_bucket`: a walk reads indices below the slot count.
+        let word = unsafe { self.buckets.get_unchecked_mut(idx) }
+            .slot
+            .load_mut();
+        let entry = word.map_addr(|addr| addr & !TAG_MASK);
+        self.prefetch_entry(entry);
+        entry
+    }
+
+    /// Ask the cache for `entry`, a slot's entry read under a guard or by the table's owner, ahead of a read of it: the
     /// line of its hash, which a walk reads first, and the line of its last byte, where its
     /// value ends (the two are one line unless the entry's fields straddle two). A free slot's
     /// null prefetches the table itself, which keeps the prefetch free of a branch.
@@ -664,14 +705,21 @@ impl<K, V> Table<K, V> {
     ///
     /// `held` is the guard of `old`'s home in this table, and `old` is the entry that slot holds
     /// (found by [`find_held`](Self::find_held) under `held`).
+    ///
+    ///
+    /// Answers the entry replaced, unlinked and not retired: the caller retires it once it has
+    /// given the guard back. A retire may free what was retired before it and so run a
+    /// destructor, which may write to this map and would wait for the guard.
     #[inline(always)]
+    #[must_use = "the entry replaced is retired by the caller, after the guard"]
     pub(super) unsafe fn replace_held(
         &self,
         held: &HomeGuard<'_>,
         offset: usize,
         old: *mut Entry<K, V>,
         entry: NodeBox<Entry<K, V>>,
-    ) where
+    ) -> *mut Entry<K, V>
+    where
         K: 'static,
         V: 'static,
     {
@@ -679,9 +727,7 @@ impl<K, V> Table<K, V> {
         // call holds. Release: a reader that acquires the slot sees the entry's fields.
         self.get_bucket(held.idx + offset)
             .store(Word::of(entry), Ordering::Release);
-        // SAFETY: unlinked above under its home guard, so no other thread unlinks or retires
-        // it; a reader that loaded it holds a guard that keeps it alive.
-        unsafe { retire_node(old) };
+        old
     }
 
     /// The scan of [`find`](Self::find) and [`find_held`](Self::find_held), reading a slot with
@@ -728,13 +774,33 @@ impl<K, V> Drop for Table<K, V> {
         // entry's home guard, and a resize holds every home guard before it
         // replaces (and retires) a table. Without this, every resize leaked
         // the old table's entries.
-        let guard = pin();
-        let mut walk = Walk::new(self, &guard);
-        while let Some((_, entry_ptr)) = walk.next(self, &guard) {
+        let walk = Walk::new_mut(self);
+        let mut entries = Entries { table: self, walk };
+        entries.drop_entries();
+    }
+}
+
+/// The entries a table being dropped has yet to drop. Dropped itself, it drops the ones left
+/// (there are some only when a key's or a value's destructor panicked).
+struct Entries<'a, K, V> {
+    table: &'a mut Table<K, V>,
+    walk: Walk<K, V>,
+}
+
+impl<K, V> Entries<'_, K, V> {
+    #[inline(always)]
+    fn drop_entries(&mut self) {
+        while let Some((_, entry_ptr)) = self.walk.next_mut(self.table) {
             if !entry_ptr.is_null() {
-                // SAFETY: the table owns the entries its slots hold (see above).
+                // SAFETY: the table owns the entries its slots hold (see `Table::drop`).
                 unsafe { drop_node(entry_ptr) };
             }
         }
+    }
+}
+
+impl<K, V> Drop for Entries<'_, K, V> {
+    fn drop(&mut self) {
+        self.drop_entries();
     }
 }

@@ -1,0 +1,531 @@
+Error: Invariant NoLostWakeup is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ xp = <<0>>
+/\ timers = {}
+/\ loc = << [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"idle">>
+/\ wkr = <<1>>
+/\ due = 1
+/\ ip = <<1>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 2: <Start line 379, col 5 to line 389, col 54 of module Clock>
+/\ xp = <<0>>
+/\ timers = {}
+/\ loc = << [ op |-> "async",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "first",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"po_take">>
+/\ wkr = <<1>>
+/\ due = 1
+/\ ip = <<2>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 3: <PollTake line 267, col 17 to line 267, col 83 of module Clock>
+/\ xp = <<0>>
+/\ timers = {}
+/\ loc = << [ op |-> "async",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "po_took",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"tk_load">>
+/\ wkr = <<1>>
+/\ due = 1
+/\ ip = <<2>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 4: <TakeLoad line 135, col 5 to line 139, col 32 of module Clock>
+/\ xp = <<0>>
+/\ timers = {}
+/\ loc = << [ op |-> "async",
+     deadline |-> 0,
+     d |-> 1,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "po_took",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"tk_now">>
+/\ wkr = <<1>>
+/\ due = 1
+/\ ip = <<2>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 5: <TakeNow line 144, col 5 to line 148, col 32 of module Clock>
+/\ xp = <<0>>
+/\ timers = {}
+/\ loc = << [ op |-> "async",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "po_took",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"po_took">>
+/\ wkr = <<1>>
+/\ due = 1
+/\ ip = <<2>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 6: <Took line 204, col 5 to line 206, col 32 of module Clock>
+/\ xp = <<0>>
+/\ timers = {}
+/\ loc = << [ op |-> "async",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "po_took",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"po_disc">>
+/\ wkr = <<1>>
+/\ due = 1
+/\ ip = <<2>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 7: <DiscLoad line 181, col 5 to line 183, col 41 of module Clock>
+/\ xp = <<0>>
+/\ timers = {}
+/\ loc = << [ op |-> "async",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "po_took",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"po_disc2">>
+/\ wkr = <<1>>
+/\ due = 1
+/\ ip = <<2>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 8: <IsDue line 187, col 5 to line 191, col 32 of module Clock>
+/\ xp = <<0>>
+/\ timers = {}
+/\ loc = << [ op |-> "async",
+     deadline |-> 0,
+     d |-> 1,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "po_took",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"po_disc3">>
+/\ wkr = <<1>>
+/\ due = 1
+/\ ip = <<2>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 9: <IsDueNow line 194, col 5 to line 197, col 32 of module Clock>
+/\ xp = <<0>>
+/\ timers = {}
+/\ loc = << [ op |-> "async",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "po_took",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"po_next">>
+/\ wkr = <<1>>
+/\ due = 1
+/\ ip = <<2>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 10: <PollNext line 283, col 5 to line 296, col 54 of module Clock>
+/\ xp = <<0>>
+/\ timers = {[p |-> 1, at |-> 1, w |-> 1]}
+/\ loc = << [ op |-> "async",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> <<1, 0>>,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "po_took",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"pending">>
+/\ wkr = <<1>>
+/\ due = 1
+/\ ip = <<2>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 11: <Poll line 301, col 5 to line 308, col 58 of module Clock>
+/\ xp = <<1>>
+/\ timers = {[p |-> 1, at |-> 1, w |-> 1]}
+/\ loc = << [ op |-> "async",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> <<1, 0>>,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "po_took",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"po_take">>
+/\ wkr = <<2>>
+/\ due = 1
+/\ ip = <<2>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 12: <PollTake line 267, col 17 to line 267, col 83 of module Clock>
+/\ xp = <<1>>
+/\ timers = {[p |-> 1, at |-> 1, w |-> 1]}
+/\ loc = << [ op |-> "async",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> <<1, 0>>,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "po_took",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"tk_load">>
+/\ wkr = <<2>>
+/\ due = 1
+/\ ip = <<2>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 13: <TakeLoad line 135, col 5 to line 139, col 32 of module Clock>
+/\ xp = <<1>>
+/\ timers = {[p |-> 1, at |-> 1, w |-> 1]}
+/\ loc = << [ op |-> "async",
+     deadline |-> 0,
+     d |-> 1,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> <<1, 0>>,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "po_took",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"tk_now">>
+/\ wkr = <<2>>
+/\ due = 1
+/\ ip = <<2>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 14: <TakeNow line 144, col 5 to line 148, col 32 of module Clock>
+/\ xp = <<1>>
+/\ timers = {[p |-> 1, at |-> 1, w |-> 1]}
+/\ loc = << [ op |-> "async",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> <<1, 0>>,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "po_took",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"po_took">>
+/\ wkr = <<2>>
+/\ due = 1
+/\ ip = <<2>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 15: <Took line 204, col 5 to line 206, col 32 of module Clock>
+/\ xp = <<1>>
+/\ timers = {[p |-> 1, at |-> 1, w |-> 1]}
+/\ loc = << [ op |-> "async",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> <<1, 0>>,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "po_took",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"po_disc">>
+/\ wkr = <<2>>
+/\ due = 1
+/\ ip = <<2>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 16: <DiscLoad line 181, col 5 to line 183, col 41 of module Clock>
+/\ xp = <<1>>
+/\ timers = {[p |-> 1, at |-> 1, w |-> 1]}
+/\ loc = << [ op |-> "async",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> <<1, 0>>,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "po_took",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"po_disc2">>
+/\ wkr = <<2>>
+/\ due = 1
+/\ ip = <<2>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 17: <IsDue line 187, col 5 to line 191, col 32 of module Clock>
+/\ xp = <<1>>
+/\ timers = {[p |-> 1, at |-> 1, w |-> 1]}
+/\ loc = << [ op |-> "async",
+     deadline |-> 0,
+     d |-> 1,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> <<1, 0>>,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "po_took",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"po_disc3">>
+/\ wkr = <<2>>
+/\ due = 1
+/\ ip = <<2>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 18: <IsDueNow line 194, col 5 to line 197, col 32 of module Clock>
+/\ xp = <<1>>
+/\ timers = {[p |-> 1, at |-> 1, w |-> 1]}
+/\ loc = << [ op |-> "async",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> <<1, 0>>,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "po_took",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"po_next">>
+/\ wkr = <<2>>
+/\ due = 1
+/\ ip = <<2>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 19: <Tick line 416, col 9 to line 417, col 75 of module Clock>
+/\ xp = <<1>>
+/\ timers = {[p |-> 1, at |-> 1, w |-> 1]}
+/\ loc = << [ op |-> "async",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> <<1, 0>>,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "po_took",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 1
+/\ pc = <<"po_next">>
+/\ wkr = <<2>>
+/\ due = 1
+/\ ip = <<2>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 20: <Tick line 416, col 9 to line 417, col 75 of module Clock>
+/\ xp = <<1>>
+/\ timers = {[p |-> 1, at |-> 1, w |-> 1]}
+/\ loc = << [ op |-> "async",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> <<1, 0>>,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "po_took",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 2
+/\ pc = <<"po_next">>
+/\ wkr = <<2>>
+/\ due = 1
+/\ ip = <<2>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 21: <Fire line 425, col 9 to line 425, col 36 of module Clock>
+/\ xp = <<1>>
+/\ timers = {}
+/\ loc = << [ op |-> "async",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> <<1, 0>>,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "po_took",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 2
+/\ pc = <<"po_next">>
+/\ wkr = <<2>>
+/\ due = 1
+/\ ip = <<2>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+State 22: <PollNext line 283, col 5 to line 296, col 54 of module Clock>
+/\ xp = <<1>>
+/\ timers = {}
+/\ loc = << [ op |-> "async",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> <<1, 0>>,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "po_took",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 2
+/\ pc = <<"pending">>
+/\ wkr = <<2>>
+/\ due = 1
+/\ ip = <<2>>
+/\ given = {}
+/\ wok = <<FALSE>>
+/\ err = {}
+
+239 states generated, 142 distinct states found, 6 states left on queue.

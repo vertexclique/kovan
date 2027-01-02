@@ -1,0 +1,85 @@
+{
+  "id": "D-4",
+  "title": "With external apply, a collection at gc_watermark() removes the version a pinned reader needs",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "gc_watermark is the least start_ts of the active registry; a reader pinned by safe_read_ts below an in-flight writer reads below its own start_ts, and commit() has already taken that writer out of the active registry.",
+  "trigger": "External apply is on; a writer's commit() returned and mark_txn_applied has not been called; a reader asks for its horizon; a collection runs at gc_watermark().",
+  "consequence": "The reader finds no value, or a missing version, for a key that has one at its horizon.",
+  "sites": [
+    "kovan-mvcc/src/percolator.rs:KovanMVCC::gc_watermark",
+    "kovan-mvcc/src/percolator.rs:KovanMVCC::safe_read_ts",
+    "kovan-mvcc/src/percolator.rs:Txn::commit"
+  ],
+  "actions": [
+    "CmUnreg",
+    "SrWalk",
+    "GcLoad",
+    "GcWalk",
+    "GcMark",
+    "GcWrites"
+  ],
+  "invariants": [
+    "HorizonKept"
+  ],
+  "premises": [
+    "The embedder registers the writer, applies and marks it as the registry's document asks.",
+    "The reader is a registered transaction for the whole time."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    pub fn commit(mut self) -> Result<u64, MvccError> {",
+      "end": "    fn prewrite(&mut self, primary_key: &[u8]) -> Result<(), MvccError> {"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    pub fn mark_txn_applied(&self, txn_id: u128) {",
+      "end": "    /// Get a reference to the timestamp oracle."
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/storage.rs",
+      "start": "    fn gc_writes(&self, key: &[u8], watermark: u64) -> usize {",
+      "end": "        remove_below(&mut map_mutex.lock(), keep_start)"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_txn.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_env.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_horizon.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/counterexamples/MC_hunt_horizon.txt"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt",
+    "repro/tests/test_bug4_horizon_collected.rs",
+    "repro/tests/controls.rs"
+  ]
+}

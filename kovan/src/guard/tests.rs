@@ -28,6 +28,16 @@ fn exit_over() -> bool {
     with_handle(Handle::exit_over)
 }
 
+/// Whether this thread's exit ran to its end. With `std` it is then over for
+/// good; without it the handle has started over as a new one
+/// (`exit_finished`).
+fn exit_ended() -> bool {
+    #[cfg(any(feature = "std", not(feature = "no-std")))]
+    return exit_over();
+    #[cfg(all(feature = "no-std", not(feature = "std")))]
+    return with_handle(|h| h.tid.get().is_none() && !h.exited.get() && !h.late.get());
+}
+
 /// The epoch this thread's reservation slot publishes.
 fn published_epoch() -> u64 {
     with_handle(|h| h.global().thread_slots(h.tid()).epoch[0].load_lo())
@@ -885,7 +895,13 @@ fn flush_without_a_tid_or_a_batch_claims_none() {
 }
 
 mod era;
+mod held;
+// Without `std` no section comes after an exit: the handle starts over
+// (`local`).
+#[cfg(any(feature = "std", not(feature = "no-std")))]
 mod late;
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+mod local;
 mod nesting;
 mod progress;
 mod serial;
@@ -898,7 +914,11 @@ mod tag;
 /// own, whose exit places it, and it is freed.
 ///
 /// Before the fix the value was dropped unfreed, and this test failed.
+///
+/// Without `std` a retire after an exit joins the batch of a handle that
+/// started over, which the thread's next exit submits (`local`).
 #[test]
+#[cfg(any(feature = "std", not(feature = "no-std")))]
 #[cfg_attr(miri, ignore)] // multi-threaded: hits the intentional mixed-size DCAS, outside Miri's model
 fn a_retire_after_the_exit_is_freed() {
     struct Late {

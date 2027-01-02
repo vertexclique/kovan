@@ -1,0 +1,71 @@
+{
+  "id": "D-7",
+  "title": "What a thread retires after an exit that got a thread ID while it placed a batch without one is never freed",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "An exit that found no thread ID placed its batch without one and went on with an ID that a destructor claimed meanwhile, without clearing the mark (late) by which that claim had made the thread owe an exit.",
+  "trigger": "Every thread ID is in use; a thread with no ID retires a value and exits; the destructor of the value claims an ID that another thread gave back; a thread-local destructor that runs later retires a value.",
+  "consequence": "The handle still counts as one that owes an exit, so the value goes to a batch that nothing submits: it is never freed. Nothing is freed early.",
+  "sites": [
+    "kovan/src/guard.rs:Handle::cleanup",
+    "kovan/src/guard.rs:Handle::exit_no_id"
+  ],
+  "actions": [
+    "CleanupStart",
+    "CleanupLeave",
+    "ClaimDone",
+    "CleanupSettle",
+    "OpRetireOwn",
+    "RetireEnqueue"
+  ],
+  "invariants": [
+    "NoLoss"
+  ],
+  "premises": [
+    "The defect was in the first form of the fix of D-5 only, which was never released.",
+    "A claim made once the exit has begun marks the handle as owing an exit, because no sentinel is left to run one."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan/src/guard.rs",
+      "start": "    fn cleanup(&self) {",
+      "end": "    fn exit_held(&self) {"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_firstuse.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_guard.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_retire.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_seeded_exit_stays_owed.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "spec/counterexamples/MC_seeded_exit_stays_owed.txt",
+    "repro/tests/test_bug7_lost_after_an_exit_with_no_id.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt"
+  ]
+}

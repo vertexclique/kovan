@@ -41,6 +41,13 @@
 (* while the destructors they ran retired; the exit leaves the slot first  *)
 (* and releases the tid last, for another thread to take.                  *)
 (*                                                                          *)
+(* The tids may run out (`MaxTid`). A pin then fails and leaves the thread *)
+(* as it was; a retire, a flush and an exit place what the thread retired  *)
+(* without one and leave the epoch where it is. A guard may outlive its    *)
+(* thread's exit: that exit submits what the thread retired and leaves the *)
+(* guard's section and the tid in place, and is owed (`late`) until the    *)
+(* thread's last guard drops.                                              *)
+(*                                                                          *)
 (* Recycling (`Recycle`). In the Rust code a structure may retire a node   *)
 (* with `retire_reclaimable` instead of `retire`. When kovan frees that    *)
 (* node's batch it calls `Reclaimable::dealloc`, and a recycling `dealloc` *)
@@ -93,6 +100,9 @@ UntagV(x) == IF x < 0 THEN 0 - x - 2 ELSE x
 UNC == 1000                    \* EPOCH_UNCONDITIONAL: above every epoch the model reaches
 BIAS == 1000                   \* REFC_PROTECT: the count an unsubmitted batch carries
 NoTid == -1
+\* What a claim that found no tid leaves in rv (try_alloc_tid's None): the step after the claim
+\* reads it and clears it.
+NOID == -9999
 SJ == {0, 2}                   \* slot indices: 0 the reservation, 2 the helper slot (hr_num + 1)
 Tids == 0 .. (MaxTid - 1)
 Nodes == 1 .. MaxNodes
@@ -221,6 +231,47 @@ MutEarlyFree == Mutation = "early_free"
 \* never makes (the helpee's check of the result word records "handoff", which WellFormed
 \* catches).
 MutHandsPointer == Mutation = "help_hands_pointer"
+\* The defects of the tids running out (README.md, "When every thread ID is in use").
+\*
+\* pin_count_kept: a pin that found no tid leaves the pin count raised, so every later pin of the
+\* thread is a nested one and enters no slot (NoUseAfterFree).
+MutPinCountKept == Mutation = "pin_count_kept"
+\* noid_flush_keeps_flag: a flush that found no tid panics with in_reclaim set, and the thread's
+\* later flushes do nothing (RetiredFreed).
+MutNoIdFlushFlag == Mutation = "noid_flush_keeps_flag"
+\* noid_exit_aborts: the exit of a thread with no tid panics when it finds none, in a thread-local
+\* destructor, where a panic ends the process (NoAbort).
+MutNoIdExitAborts == Mutation = "noid_exit_aborts"
+\* claim_one_pass: once every tid was handed out, a claim gives up after its one pass over the
+\* released ones, though a tid was released meanwhile (ClaimExact).
+MutClaimOnePass == Mutation = "claim_one_pass"
+\* noid_stale_birth: a thread with no tid leaves its birth stamp as it is where a thread with one
+\* advances the epoch and stamps with it (LastReleased).
+MutNoIdStaleBirth == Mutation = "noid_stale_birth"
+\* noid_exit_once: the exit of a thread with no tid ends once its batch is placed, though a
+\* destructor it ran claimed a tid meanwhile (ExitSettled).
+MutNoIdExitOnce == Mutation = "noid_exit_once"
+\* The defects of a guard that outlives its thread's exit (README.md, the section of that name).
+\*
+\* exit_ends_section: the exit of a thread whose guard is live ends its section all the same: the
+\* slot left, the tid released, the pin count 0 (NoUseAfterFree, twice: what that guard holds,
+\* and what a guard taken after the exit holds, whose section the older guard's drop then ends).
+MutExitEndsSection == Mutation = "exit_ends_section"
+\* exit_gives_kept_id: the exit releases the tid though a destructor it ran keeps a guard, whose
+\* section entered that tid's slot (NoUseAfterFree).
+MutExitGivesKeptId == Mutation = "exit_gives_kept_id"
+\* exit_held_no_flush: the exit that finds a guard live submits nothing (YoungFreed).
+MutHeldNoFlush == Mutation = "exit_held_no_flush"
+\* exit_keeps_late: the exit leaves `late` set where it releases the tid (LateHoldsId).
+MutExitKeepsLate == Mutation = "exit_keeps_late"
+\* late_exit_inside: a destructor that drops the thread's last guard runs the owed exit there,
+\* inside the reclamation whose frames go on with the tid (ExitOutside).
+MutLateExitInside == Mutation = "late_exit_inside"
+\* owed_exit_lost: a retire or a flush does not run the exit owed at its end (ExitSettled).
+MutOwedExitLost == Mutation = "owed_exit_lost"
+\* late_exit_lost: the last guard of a handle whose exit is owed only leaves the slot, as any
+\* outermost drop does (RetiredFreed).
+MutLateExitLost == Mutation = "late_exit_lost"
 
 (* --algorithm Reclaim
 variables
@@ -271,10 +322,16 @@ variables
     cep = [t \in Threads |-> 0],        \* cached_epoch
     cbe = [t \in Threads |-> 0],        \* cached_birth_epoch
     inr = [t \in Threads |-> FALSE],    \* in_reclaim
+    late = [t \in Threads |-> FALSE],   \* late: this handle owes its exit
+    exd = [t \in Threads |-> FALSE],    \* exited: the exit has begun, so its sentinel is gone and
+                                        \* no exit is registered for a tid claimed from here on
     \* ghosts
-    held = [t \in Threads |-> {}],      \* <<node, program level, "p" | "u", incarnation>>: a
-                                        \* pointer loaded and not yet dropped, with the
-                                        \* incarnation its node had when it was loaded
+    held = [t \in Threads |-> {}],      \* <<node, program level or guard name, "p" | "u",
+                                        \* incarnation>>: a pointer loaded and not yet dropped,
+                                        \* with the incarnation its node had when it was loaded
+    gds = [t \in Threads |-> {}],       \* the names of the guards the thread keeps where another
+                                        \* level of its program, or an operation after its exit,
+                                        \* reaches them (a thread-local, a value's field)
     lvl = [t \in Threads |-> 0],        \* program level: 0 the thread's own, k a destructor k deep
     rv = [t \in Threads |-> 0],         \* a procedure's return value
     rok = [t \in Threads |-> TRUE],     \* try_retire's answer
@@ -301,8 +358,13 @@ define
     \* The incarnation of what a load returned (0 for null).
     Inc(n) == IF n \in Nodes THEN ninc[n] ELSE 0
     \* A pointer thread t loaded (kind k: protected or not), remembered with the incarnation i
-    \* its node had at the load: the reader's view of "which object" it holds.
-    Held(t, n, k, i) == IF n = NULL THEN {} ELSE {<<n, lvl[t], k, i>>}
+    \* its node had at the load: the reader's view of "which object" it holds. It dies with the
+    \* guard named g, or with the next guard its program level drops (g = 0).
+    Held(t, n, k, i, g) == IF n = NULL THEN {} ELSE {<<n, IF g = 0 THEN lvl[t] ELSE g, k, i>>}
+    \* Thread t has the guard an operation names (0: the operation names none).
+    HasGuard(t, g) == g = 0 \/ g \in gds[t]
+    \* exit_if_owed's condition (guard.rs exit_owed).
+    Owed(t) == late[t] /\ pinc[t] = 0 /\ ~inr[t]
     \* The birth epoch RetiredNode::new() writes when thread t creates a node or re-initialises
     \* a recycled one: t's cached epoch, or the global epoch if t has none yet (guard.rs
     \* current_birth_epoch). kovan's protection needs it to be no later than the epoch at which
@@ -402,6 +464,27 @@ begin
     cep[self] := e || cbe[self] := e;
 end macro;
 
+\* (ghost) the guard a pin returns, kept under its name when the program gives it one.
+macro Pinned()
+begin
+    gds[self] := gds[self] \cup (IF pg = 0 THEN {} ELSE {pg});
+end macro;
+
+\* The end of a claim that found tid i (guard.rs try_claim): the thread's exit gives it back, or,
+\* once that exit has begun, the exit the handle now owes.
+macro Claimed(i)
+begin
+    tid[self] := i || late[self] := late[self] \/ exd[self];
+    if MutLocks then lkT := FALSE end if;
+end macro;
+
+\* The end of a claim that found none; (ghost) whether one was free all the same.
+macro ClaimFails()
+begin
+    rv[self] := NOID || errs := errs \cup (IF rel # {} THEN {"id_free"} ELSE {});
+    if MutLocks then lkT := FALSE end if;
+end macro;
+
 \* ------------------------------------------------------------ tids and orphans (slot.rs)
 
 \* (ttas_locks) take the spin lock of the tid hand-over: test, then test-and-set, until it is
@@ -416,7 +499,9 @@ SK3:
     return;
 end procedure;
 
-\* tid() (guard.rs) through alloc_tid (slot.rs).
+\* try_claim (guard.rs) through try_alloc_tid (slot.rs): a released tid, else the next one never
+\* handed out, else (every one was) a released one after all. A claim that finds none leaves the
+\* thread without a tid and NOID in rv.
 procedure AllocTid()
 variables ah = 0, aseen = {};
 begin
@@ -431,8 +516,8 @@ TidClaim2: \* the release word's load (one word: MaxTid <= 64)
 TidClaim3: \* fetch_and clearing the lowest bit the load saw: the id is this thread's when the
            \* bit was still set
     if MinOf(aseen) \in rel then
-        rel := rel \ {MinOf(aseen)} || tid[self] := MinOf(aseen);
-        if MutLocks then lkT := FALSE end if;
+        rel := rel \ {MinOf(aseen)};
+        Claimed(MinOf(aseen));
         return;
     elsif aseen = {MinOf(aseen)} then
         goto TidFresh;
@@ -440,17 +525,46 @@ TidClaim3: \* fetch_and clearing the lowest bit the load saw: the id is this thr
         aseen := aseen \ {MinOf(aseen)} || acl[self] := acl[self] + (IF CountSteps THEN 1 ELSE 0);
         goto TidClaim3;
     end if;
-TidFresh: \* next_tid.load; ensure_page's allocation is not modelled
-    ah := ntid;
-    assert ntid < MaxTid;
+TidFresh: \* next_tid.load; ensure_page's allocation is not modelled. With every id handed out only
+          \* a released one is left (claim_one_pass: the claim gives up here)
+    if ntid = MaxTid then
+        if MutClaimOnePass then
+            ClaimFails();
+            return;
+        else
+            goto TidRescan;
+        end if;
+    else
+        ah := ntid;
+    end if;
 TidFresh2: \* the strong compare_exchange: it fails only when another thread took that id
     if ntid = ah then
-        ntid := ah + 1 || tid[self] := ah;
-        if MutLocks then lkT := FALSE end if;
+        ntid := ah + 1;
+        Claimed(ah);
         return;
     else
         afr[self] := afr[self] + (IF CountSteps THEN 1 ELSE 0);
         goto TidFresh;
+    end if;
+TidRescan: \* [TidRescan] claim_reused: the release word's load, a pass over every id begun; the claim
+           \* gives up when the pass saw no released id
+    if rel = {} then
+        ClaimFails();
+        return;
+    else
+        aseen := rel || acl[self] := (IF CountSteps THEN 1 ELSE 0);
+    end if;
+TidRescan2: \* fetch_and clearing the lowest bit the pass saw, as at TidClaim3; a pass that lost
+            \* every id it saw to other threads is made again
+    if MinOf(aseen) \in rel then
+        rel := rel \ {MinOf(aseen)};
+        Claimed(MinOf(aseen));
+        return;
+    elsif aseen = {MinOf(aseen)} then
+        goto TidRescan;
+    else
+        aseen := aseen \ {MinOf(aseen)} || acl[self] := acl[self] + (IF CountSteps THEN 1 ELSE 0);
+        goto TidRescan2;
     end if;
 end procedure;
 
@@ -521,14 +635,23 @@ DS1: \* the call (reclaim.rs)
     else
         lvl[self] := lvl[self] + 1;
     end if;
-DS2: \* the drop's next operation; at its end the node is freed
-    if di = Len(Dtor[dn]) then
+DS2: \* the drop's next operation; at its end the node is freed. A drop whose pin found no tid
+     \* panics there: free_batch_list catches the panic and goes on, the value's memory freed as the
+     \* panic unwinds. An operation on a named guard the thread does not have does nothing (the
+     \* drop found the place it is kept in empty)
+    if rv[self] = NOID \/ di = Len(Dtor[dn]) then
+        rv[self] := IF rv[self] = NOID THEN 0 ELSE rv[self];
         Dealloc(dn);
         lvl[self] := lvl[self] - 1;
         return;
-    elsif Dtor[dn][di + 1].k = "pin" then di := di + 1; call Pin(); goto DS2;
-    elsif Dtor[dn][di + 1].k = "unpin" then di := di + 1; call Unpin(); goto DS2;
-    elsif Dtor[dn][di + 1].k = "ld" then di := di + 1; call Load(Dtor[dn][di].c); goto DS2;
+    elsif Dtor[dn][di + 1].k = "pin" then di := di + 1; call Pin(0, Dtor[dn][di].g); goto DS2;
+    elsif Dtor[dn][di + 1].k = "trypin" then di := di + 1; call Pin(1, Dtor[dn][di].g); goto DS2;
+    elsif Dtor[dn][di + 1].k \in {"unpin", "ld"} /\ ~HasGuard(self, Dtor[dn][di + 1].g) then
+        di := di + 1;
+        goto DS2;
+    elsif Dtor[dn][di + 1].k = "unpin" then di := di + 1; call Unpin(Dtor[dn][di].g); goto DS2;
+    elsif Dtor[dn][di + 1].k = "ld" then
+        di := di + 1; call Load(Dtor[dn][di].c, Dtor[dn][di].g); goto DS2;
     elsif Dtor[dn][di + 1].k = "lu" then di := di + 1; call LoadU(Dtor[dn][di].c); goto DS2;
     elsif Dtor[dn][di + 1].k = "wr" then di := di + 1; call Write(Dtor[dn][di].c); goto DS2;
     elsif Dtor[dn][di + 1].k = "rt" then di := di + 1; call RetireNew(); goto DS2;
@@ -1123,7 +1246,7 @@ RE3: \* a batch that could not be placed goes back to the accumulating one
     if MutHelpFirst then return end if;
 RE4: \* the epoch-advance counter, checked before it is raised: the first retire advances, then
      \* every EpochFreq-th (late_first_advance: raised first), and a retire that placed a batch
-     \* advances; tid()
+     \* advances; try_tid()
     acnt[self] := (acnt[self] + 1) % EpochFreq;
     if acnt[self] # AdvanceAt /\ ~plc[self] then
         plc[self] := FALSE;
@@ -1134,17 +1257,39 @@ RE4: \* the epoch-advance counter, checked before it is raised: the first retire
     else
         plc[self] := FALSE;
     end if;
-RE5: \* increment_era: in_reclaim around help_read
-    ewas := inr[self] || inr[self] := TRUE;
-    call HelpRead(tid[self]);
+RE5: \* increment_era: in_reclaim around help_read. With no tid left there is no advance (it helps
+     \* first, in slots of its own): refresh_birth stamps the thread's next births with the epoch
+     \* the others reached (noid_stale_birth: not)
+    if tid[self] = NoTid then
+        cbe[self] := (IF MutNoIdStaleBirth THEN cbe[self] ELSE ep) || rv[self] := 0;
+        if MutHelpFirst /\ ecnt % RetireFreq = 0 then goto RE2 else goto RE7 end if;
+    else
+        ewas := inr[self] || inr[self] := TRUE;
+        call HelpRead(tid[self]);
+    end if;
 RE6: \* advance_epoch, the birth stamp set to the epoch it advanced to
     inr[self] := ewas || ep := ep + 1 || adv[self] := ep + 1
         || cbe[self] := IF MutStaleBirth THEN cbe[self] ELSE ep + 1;
     if MutHelpFirst /\ ecnt % RetireFreq = 0 then goto RE2 else goto RE7 end if;
 RE7: \* a retire outside every reclamation drains the cache: the batches its submission and its
-     \* help freed (a nested retire leaves them to the reclamation it runs in)
-    if eout /\ flst[self] # NULL then
+     \* help freed (a nested retire leaves them to the reclamation it runs in); then exit_if_owed,
+     \* which only a thread whose exit has begun can owe
+    if eout /\ flst[self] # NULL /\ exd[self] then
         call Drain();
+        goto RE8;
+    elsif eout /\ flst[self] # NULL then
+        call Drain();
+        return;
+    elsif Owed(self) /\ ~MutOwedExitLost then
+        call Exit();
+        return;
+    else
+        return;
+    end if;
+RE8: \* [ExitOwed] after the drain: a destructor may have dropped the thread's last guard
+     \* (owed_exit_lost: the exit is not run)
+    if Owed(self) /\ ~MutOwedExitLost then
+        call Exit();
         return;
     else
         return;
@@ -1153,8 +1298,9 @@ end procedure;
 
 \* ------------------------------------------------------------ user operations
 
-\* pin (guard.rs) and transition: an outermost pin always enters.
-procedure Pin()
+\* pin (guard.rs) and transition: an outermost pin always enters. pt = 1 is a pin the program
+\* expects may find no tid (it catches the panic); pg names the guard (0: no name).
+procedure Pin(pt, pg)
 variables pce = 0, pa = 0, pl = NULL, pe = 0;
 begin
 PN1: \* the count raised; an outermost pin claims the tid on a thread's first pin
@@ -1163,6 +1309,7 @@ PN1: \* the count raised; an outermost pin claims the tid on a thread's first pi
         return;
     elsif pinc[self] > 0 then
         pinc[self] := pinc[self] + 1;
+        Pinned();
         return;
     else
         pinc[self] := 1;
@@ -1171,8 +1318,13 @@ PN1: \* the count raised; an outermost pin claims the tid on a thread's first pi
 PNE: \* [Enter] ThreadSlots::activate: the era word's load_lo; a tagged word is cleared at PNE2,
      \* before the exchange, so a scan that reads the list word active reads the era untagged
      \* (tag_clear_late: cleared after the exchange; pin_skips_activation: nothing at all when
-     \* the epoch did not move)
-    if MutPinSkips /\ ep = cep[self] then
+     \* the epoch did not move). A pin that found no tid ends here (no_id): the count back to 0
+     \* (pin_count_kept: left raised), then the panic, NOID in rv for the program that catches it
+    if tid[self] = NoTid then
+        assert pt = 1;
+        pinc[self] := IF MutPinCountKept THEN pinc[self] ELSE 0;
+        return;
+    elsif MutPinSkips /\ ep = cep[self] then
         rv[self] := 0;
         return;
     else
@@ -1194,6 +1346,7 @@ PNF: \* the epoch against the cached one: only a moved epoch publishes, through 
      \* (no store, no fence otherwise)
     if pce = cep[self] then
         rv[self] := 0 || cbe[self] := pce;
+        Pinned();
         return;
     else
         pl := NULL;
@@ -1207,10 +1360,12 @@ PNC: \* attempts; the global epoch compared with the one published (no_pin_reche
         return;
     elsif pa = 1 then
         rv[self] := 0;
+        Pinned();
         call SlowPath();
         return;
     elsif ep = rv[self] then
         rv[self] := 0;
+        Pinned();
         return;
     else
         pa := pa - 1 || pce := ep || rv[self] := 0;
@@ -1218,19 +1373,28 @@ PNC: \* attempts; the global epoch compared with the one published (no_pin_reche
     end if;
 end procedure;
 
-\* Guard::drop (guard.rs), unpin and leave.
-procedure Unpin()
+\* Guard::drop (guard.rs), unpin and leave: the guard named ug, or the last one the program level
+\* took (0).
+procedure Unpin(ug)
 variables ul = NULL, ue = 0;
 begin
 UP1: \* the pointers the guard's section loaded die with it; the count lowered; a nested drop
      \* returns (leave_pinned: it leaves too); the outermost one leaves (no_leave: returns, the
-     \* slot still active, as 0.2.3 did)
-    held[self] := {h \in held[self] : h[2] # lvl[self]};
+     \* slot still active, as 0.2.3 did). On a handle that owes its exit the outermost drop runs
+     \* it (leave_late; late_exit_lost: not), except inside a reclamation of the handle, whose
+     \* frames go on in the tid's slots: [LeaveLateInside] there it leaves as any other does, and
+     \* the operation the reclamation belongs to runs the exit at its end (late_exit_inside: the
+     \* exit runs there)
+    held[self] := {h \in held[self] : h[2] # (IF ug = 0 THEN lvl[self] ELSE ug)};
+    gds[self] := gds[self] \ {ug};
     if NoHandle(self) then
         return;
     elsif pinc[self] = 1 \/ (MutLeavePinned /\ pinc[self] > 1) then
         pinc[self] := pinc[self] - 1;
-        if MutNoLeave then
+        if late[self] /\ (~inr[self] \/ MutLateExitInside) /\ ~MutLateExitLost then
+            call Exit();
+            return;
+        elsif MutNoLeave then
             return;
         elsif MutDrainFirst then
             goto LeaveActive;
@@ -1281,24 +1445,30 @@ LeaveLate: \* (drain_before_leave) INVPTR stored after the drain: a node exchang
 end procedure;
 
 \* Atomic::load (atomic.rs) through protect_load (guard.rs),
-\* protect_load_cold and escalate.
-procedure Load(lc)
+\* protect_load_cold and escalate; lg names the guard it loads under (0: the program level's).
+procedure Load(lc, lg)
 variables lp = NULL, lpi = 0, le = 0, la = 0;
 begin
 LD1: \* data.load. lpi records the incarnation of the node loaded at this very step, so that
      \* a reuse between this load and the epoch check after it is still seen as a different
      \* object, not mistaken for the one the reader loaded.
     lp := cell[lc] || lpi := Inc(cell[lc]);
-LD2: \* epoch(), compared with cached_epoch
+LD2: \* epoch(), compared with cached_epoch; protect_load_cold's slots() claims a tid for a handle
+     \* with none, which only a planted defect leaves under a live guard
     if ep <= cep[self] \/ MutNoEraCheck \/ NoHandle(self) then
-        held[self] := held[self] \cup Held(self, lp, "p", lpi);
+        held[self] := held[self] \cup Held(self, lp, "p", lpi, lg);
         return;
     else
         le := ep || la := LoadAttempts;
+        if tid[self] = NoTid then call AllocTid() end if;
     end if;
 LD3: \* attempts; a raise: store_lo(curr, SeqCst), fence, cached_epoch; the last
-     \* attempt escalates
-    if la = 1 /\ ~MutNoEscalate then
+     \* attempt escalates. (a planted defect's guard with no tid, and none left: the load panics)
+    if tid[self] = NoTid then
+        assert MutPinCountKept \/ MutExitEndsSection \/ MutExitGivesKeptId;
+        rv[self] := 0;
+        return;
+    elsif la = 1 /\ ~MutNoEscalate then
         sep[tid[self]][0].lo := UNC || cep[self] := UNC;
         goto LD6;
     elsif MutLoadTraverses then
@@ -1314,14 +1484,14 @@ LD4: \* data.load
     lp := cell[lc] || lpi := Inc(cell[lc]);
 LD5: \* epoch(), compared
     if ep = le then
-        held[self] := held[self] \cup Held(self, lp, "p", lpi);
+        held[self] := held[self] \cup Held(self, lp, "p", lpi, lg);
         return;
     else
         le := ep;
         goto LD3;
     end if;
 LD6: \* the load after escalating
-    held[self] := held[self] \cup Held(self, cell[lc], "p", Inc(cell[lc]));
+    held[self] := held[self] \cup Held(self, cell[lc], "p", Inc(cell[lc]), lg);
     return;
 end procedure;
 
@@ -1329,7 +1499,7 @@ end procedure;
 procedure LoadU(uc)
 begin
 LU1:
-    held[self] := held[self] \cup Held(self, cell[uc], "u", Inc(cell[uc]));
+    held[self] := held[self] \cup Held(self, cell[uc], "u", Inc(cell[uc]), 0);
     return;
 end procedure;
 
@@ -1414,54 +1584,101 @@ variables fsv = 0, ff = NULL, fl2 = NULL;
 begin
 FL1: \* The start of flush(), one step: the thread's own handle read (its tid, in_reclaim, whether
      \* its own batch holds a value: `bfst`). Return at once when the thread has no tid (it never
-     \* pinned) and its batch is empty, or when this flush runs inside a destructor that a
-     \* reclamation of this thread is running (`inr`, in_reclaim): the outer operation finishes
-     \* the work. Otherwise in_reclaim is set and a thread with no tid claims one (tid() through
-     \* alloc_tid, the claim a first pin makes; its exit releases it). (nested_destructors: the
-     \* pin count raised too, as 0.2.3 did, so the destructors' pins are nested.)
-    if (tid[self] = NoTid /\ bfst[self] = NULL) \/ inr[self] then
+     \* pinned) and its batch is empty or no exit is left to give a tid back (exit_pending), or
+     \* when this flush runs inside a destructor that a reclamation of this thread is running
+     \* (`inr`, in_reclaim): the outer operation finishes the work. Otherwise in_reclaim is set
+     \* and a thread with no tid claims one (try_tid(), the claim a first pin makes; its exit
+     \* releases it). (nested_destructors: the pin count raised too, as 0.2.3 did, so the
+     \* destructors' pins are nested.)
+    if (tid[self] = NoTid /\ (bfst[self] = NULL \/ exd[self])) \/ inr[self] then
         return;
     else
         inr[self] := TRUE || fsv := pinc[self]
             || pinc[self] := IF MutNestedDtors THEN pinc[self] + 1 ELSE pinc[self];
         if tid[self] = NoTid then call AllocTid() end if;
     end if;
-FL4: \* [FlushPlace] take_batch, the batch submitted padded; with an empty batch, the drain
-    if bfst[self] = NULL then
+FL4: \* [FlushPlace] take_batch, the batch submitted padded; with an empty batch, the drain. A flush
+     \* whose claim found no tid makes every round without one (fsv keeps that), whatever a
+     \* destructor claims meanwhile (noid_flush_keeps_flag: it panics here, in_reclaim still set)
+    if rv[self] = NOID /\ MutNoIdFlushFlag then
+        rv[self] := 0;
+        return;
+    elsif bfst[self] = NULL then
         ff := NULL;
         goto FL8;
     else
+        fsv := (IF rv[self] = NOID THEN NOID ELSE fsv) || rv[self] := (IF rv[self] = NOID THEN 0 ELSE rv[self]);
         ff := bfst[self] || fl2 := blst[self] || bfst[self] := NULL || blst[self] := NULL
             || bcnt[self] := 0 || nbl[blst[self]] := RNODE(bfst[self]);
         call TryRetire(ff, fl2, TRUE);
     end if;
-FL6: \* [FlushAdvance] increment_era: help_read (a padded batch is always placed)
+FL6: \* [FlushAdvance] increment_era: help_read (a padded batch is always placed). With no tid,
+     \* refresh_birth and no advance (noid_stale_birth: the stamp left too)
     assert rok[self];
-    call HelpRead(tid[self]);
+    if fsv = NOID then
+        cbe[self] := IF MutNoIdStaleBirth THEN cbe[self] ELSE ep;
+        goto FL8;
+    else
+        call HelpRead(tid[self]);
+    end if;
 FL7: \* advance_epoch, the birth stamp set to the epoch it advanced to
     ep := ep + 1 || adv[self] := ep + 1 || cbe[self] := IF MutStaleBirth THEN cbe[self] ELSE ep + 1;
 FL8: \* [FlushDrain] drain_free_list
     if flst[self] # NULL then call Drain() end if;
 FL8b: \* another round while the destructors retired into the batch
     if bfst[self] # NULL then goto FL4 end if;
-FL9: \* in_reclaim restored (and the pin count, under nested_destructors)
-    pinc[self] := fsv || inr[self] := FALSE || rv[self] := 0;
-    return;
+FL9: \* in_reclaim restored (and the pin count, under nested_destructors); then exit_if_owed: a
+     \* destructor this flush ran may have dropped the last guard of a handle that owes its exit
+     \* ([ExitOwed]; owed_exit_lost: the exit is not run)
+    pinc[self] := (IF MutNestedDtors /\ fsv # NOID THEN fsv ELSE pinc[self]) || inr[self] := FALSE || rv[self] := 0;
+    if late[self] /\ pinc[self] = 0 /\ ~MutOwedExitLost then
+        call Exit();
+        return;
+    else
+        return;
+    end if;
 end procedure;
 
-\* A thread's exit: Handle::drop (guard.rs) and cleanup.
+\* A thread's exit (guard.rs cleanup, exit_held, exit_no_id): the sentinel's destructor, and the
+\* exit a handle owes (`late`), run by the operation that leaves it with no guard. It ends with a
+\* guard of the thread live and the exit owed, or with no tid, nothing retired and nothing owed.
 procedure Exit()
 variables xf = NULL, xl = NULL, xx = NULL, xr = 0, xe = 0;
 begin
-EX1: \* in_reclaim; the pin count 0 (a guard still live was never dropped: its section ends here;
-     \* nested_destructors: raised instead, as 0.2.3 did)
+EX1: \* exited; in_reclaim (nested_destructors: the pin count raised too, as 0.2.3 did)
+    exd[self] := TRUE;
+    \* [ExitHeld] A guard of the thread is live (kept where it outlives this exit, or never
+    \* dropped): its section goes on, the slot active and the tid taken, and the exit is owed to
+    \* the drop of the last guard. What the thread retired is submitted now, as a flush submits it
+    \* (exit_held_no_flush: not), since no later drop may come. (exit_ends_section: the section
+    \* ends here, its count put to 0 under the guard.)
+    if pinc[self] > 0 /\ ~MutExitEndsSection then
+        late[self] := TRUE;
+        if MutHeldNoFlush then
+            return;
+        else
+            call Flush();
+            return;
+        end if;
     \* A thread with no tid and an empty batch has nothing to leave: its exit does nothing.
     \* (exit_skips_batch: the exit did nothing on any thread with no tid, so a batch it retired
     \* without pinning stayed in its handle forever, never submitted, never freed.)
-    if tid[self] = NoTid /\ (bfst[self] = NULL \/ MutExitSkipsBatch) then
+    elsif tid[self] = NoTid /\ (bfst[self] = NULL \/ MutExitSkipsBatch) then
         return;
+    \* [ExitPlaceNoId] The claim below found no tid: no slot to leave and no tid to release, the
+    \* batch placed as a flush with no tid places it (xx keeps that). (noid_exit_aborts: the claim
+    \* panics, in a thread-local destructor.)
+    elsif tid[self] = NoTid /\ rv[self] = NOID then
+        rv[self] := 0;
+        if MutNoIdExitAborts then
+            errs := errs \cup {"abort"};
+            return;
+        else
+            inr[self] := TRUE || xx := NOID;
+            goto ExitPlace;
+        end if;
     \* A thread with no tid whose batch holds a value (it retired without ever pinning) claims a
-    \* tid (alloc_tid, the claim a first pin makes) and comes back to EX1, which now runs the exit
+    \* tid (try_claim, the claim a first pin makes) and comes back to EX1, which now runs the exit
     \* every thread with a tid runs: leave, place, release the tid last.
     elsif tid[self] = NoTid then
         call AllocTid();
@@ -1490,20 +1707,48 @@ ExitPlace: \* [ExitPlace] take_batch, the batch submitted padded; with an empty 
             || bcnt[self] := 0 || nbl[blst[self]] := RNODE(bfst[self]);
         call TryRetire(xf, xl, TRUE);
     end if;
-ExitHelp: \* increment_era: help_read first (a padded batch is always placed)
+ExitHelp: \* increment_era: help_read first (a padded batch is always placed); with no tid,
+          \* refresh_birth and no advance (noid_stale_birth: the stamp left too)
     assert rok[self];
-    call HelpRead(tid[self]);
+    if xx = NOID then
+        cbe[self] := IF MutNoIdStaleBirth THEN cbe[self] ELSE ep;
+        goto ExitFree;
+    else
+        call HelpRead(tid[self]);
+    end if;
 ExitAdvance: \* advance_epoch, the birth stamp set to the epoch it advanced to
     ep := ep + 1 || adv[self] := ep + 1 || cbe[self] := IF MutStaleBirth THEN cbe[self] ELSE ep + 1;
 ExitFree: \* drain_free_list
     if flst[self] # NULL then call Drain() end if;
-ExitRound: \* another round while the destructors retired into the batch
-    if bfst[self] # NULL then goto ExitPlace end if;
-EX12b: \* the tid released only now, after every destructor this exit ran
-    if ~MutTidEarly then call ReleaseTid(tid[self]) end if;
-EX13: \* restored; the tid unset, no cached epoch claims a publication
+ExitRound: \* another round while the destructors retired into the batch. An exit that placed without a
+           \* tid is over then, unless a destructor it ran claimed one (its pin, or its retire's
+           \* advance): the exit runs again and gives that one back (noid_exit_once: not)
+    if bfst[self] # NULL then
+        goto ExitPlace;
+    elsif xx = NOID then
+        inr[self] := FALSE;
+        if tid[self] # NoTid /\ ~MutNoIdExitOnce then
+            xx := NULL || xr := 0;
+            goto EX1;
+        else
+            return;
+        end if;
+    end if;
+EX12b: \* [ExitKept] a destructor this exit ran holds a guard: its section entered this tid's slot and
+       \* goes on, the exit owed (exit_gives_kept_id: the tid released under it). Otherwise the tid
+       \* is released, only now, after every destructor this exit ran
+    if pinc[self] > 0 /\ ~MutNestedDtors /\ ~MutExitGivesKeptId then
+        inr[self] := FALSE || late[self] := TRUE;
+        return;
+    elsif ~MutTidEarly then
+        call ReleaseTid(tid[self]);
+    end if;
+EX13: \* restored; the tid unset, no cached epoch claims a publication, no exit owed
+      \* (exit_keeps_late: `late` left as it is)
     inr[self] := FALSE || tid[self] := NoTid || cep[self] := 0
-        || pinc[self] := IF MutNestedDtors THEN pinc[self] - 1 ELSE 0;
+        || late[self] := (IF MutExitKeepsLate THEN late[self] ELSE FALSE)
+        || pinc[self] := IF MutNestedDtors THEN pinc[self] - 1
+                         ELSE IF MutExitGivesKeptId THEN pinc[self] ELSE 0;
     return;
 end procedure;
 
@@ -1511,13 +1756,20 @@ end procedure;
 
 process Th \in Threads
 begin
-TH2: \* the program's next operation
-    opi[self] := opi[self] + 1;
+TH2: \* the program's next operation. After a pin that found no tid the program catches the panic and
+     \* goes on at the operation its trypin names. An operation on a named guard the thread does
+     \* not have does nothing
+    opi[self] := (IF rv[self] = NOID THEN Prog[self][opi[self]].n ELSE opi[self] + 1)
+        || rv[self] := (IF rv[self] = NOID THEN 0 ELSE rv[self]);
     if opi[self] > Len(Prog[self]) then goto Done;
-    elsif Prog[self][opi[self]].k = "idle" then call Pin(); goto TI2;
-    elsif Prog[self][opi[self]].k = "pin" then call Pin(); goto TH2;
-    elsif Prog[self][opi[self]].k = "unpin" then call Unpin(); goto TH2;
-    elsif Prog[self][opi[self]].k = "ld" then call Load(Prog[self][opi[self]].c); goto TH2;
+    elsif Prog[self][opi[self]].k = "idle" then call Pin(0, 0); goto TI2;
+    elsif Prog[self][opi[self]].k = "pin" then call Pin(0, Prog[self][opi[self]].g); goto TH2;
+    elsif Prog[self][opi[self]].k = "trypin" then call Pin(1, Prog[self][opi[self]].g); goto TH2;
+    elsif Prog[self][opi[self]].k \in {"unpin", "ld"} /\ ~HasGuard(self, Prog[self][opi[self]].g) then
+        goto TH2;
+    elsif Prog[self][opi[self]].k = "unpin" then call Unpin(Prog[self][opi[self]].g); goto TH2;
+    elsif Prog[self][opi[self]].k = "ld" then
+        call Load(Prog[self][opi[self]].c, Prog[self][opi[self]].g); goto TH2;
     elsif Prog[self][opi[self]].k = "lu" then call LoadU(Prog[self][opi[self]].c); goto TH2;
     elsif Prog[self][opi[self]].k = "wr" then call Write(Prog[self][opi[self]].c); goto TH2;
     elsif Prog[self][opi[self]].k = "rt" then call RetireNew(); goto TH2;
@@ -1537,17 +1789,17 @@ THA: \* (environment) the thread goes on once thread c is past its first n opera
     await opi[Prog[self][opi[self]].c] > Prog[self][opi[self]].n \/ pc[Prog[self][opi[self]].c] = "Done";
     goto TH2;
 TI2: \* an idle thread keeps entering and leaving critical sections
-    call Unpin(); goto TI3;
+    call Unpin(0); goto TI3;
 TI3:
-    call Pin(); goto TI2;
+    call Pin(0, 0); goto TI2;
 end process;
 end algorithm; *)
 \* BEGIN TRANSLATION
 CONSTANT defaultInitValue
 VARIABLES ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, nbl, nro, nbe, 
           fil, inlist, sub, cell, nalloc, pool, ninc, plk, tid, pinc, bfst, 
-          blst, bcnt, acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, rv, 
-          rok, opi, afr, acl, detaching, adv, errs, pc, stack
+          blst, bcnt, acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, held, 
+          gds, lvl, rv, rok, opi, afr, acl, detaching, adv, errs, pc, stack
 
 (* define statement *)
 Gone(x) == x \in Nodes /\ (nst[x] = "freed" \/ (Recycle /\ nst[x] # "retired"))
@@ -1562,7 +1814,12 @@ Chain(f, r) == ChainW(f, r, <<>>)
 Inc(n) == IF n \in Nodes THEN ninc[n] ELSE 0
 
 
-Held(t, n, k, i) == IF n = NULL THEN {} ELSE {<<n, lvl[t], k, i>>}
+
+Held(t, n, k, i, g) == IF n = NULL THEN {} ELSE {<<n, IF g = 0 THEN lvl[t] ELSE g, k, i>>}
+
+HasGuard(t, g) == g = 0 \/ g \in gds[t]
+
+Owed(t) == late[t] /\ pinc[t] = 0 /\ ~inr[t]
 
 
 
@@ -1583,20 +1840,20 @@ VARIABLES ah, aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, fci,
           kl, kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
           he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
           rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
-          ewas, eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, wc, 
-          wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe
+          ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, 
+          le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe
 
 vars == << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, nbl, nro, nbe, 
            fil, inlist, sub, cell, nalloc, pool, ninc, plk, tid, pinc, bfst, 
-           blst, bcnt, acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, rv, 
-           rok, opi, afr, acl, detaching, adv, errs, pc, stack, ah, aseen, rt, 
-           tf, tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, 
-           twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, kt, 
-           swas, spe, ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, he, hme, 
-           hh, hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
-           radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-           eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, wc, wn, nn, 
-           fsv, ff, fl2, xf, xl, xx, xr, xe >>
+           blst, bcnt, acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, held, 
+           gds, lvl, rv, rok, opi, afr, acl, detaching, adv, errs, pc, stack, 
+           ah, aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, 
+           fci, tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+           tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, 
+           hx, he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, 
+           ri, rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, 
+           el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, 
+           lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 ProcSet == (Threads)
 
@@ -1634,7 +1891,10 @@ Init == (* Global variables *)
         /\ cep = [t \in Threads |-> 0]
         /\ cbe = [t \in Threads |-> 0]
         /\ inr = [t \in Threads |-> FALSE]
+        /\ late = [t \in Threads |-> FALSE]
+        /\ exd = [t \in Threads |-> FALSE]
         /\ held = [t \in Threads |-> {}]
+        /\ gds = [t \in Threads |-> {}]
         /\ lvl = [t \in Threads |-> 0]
         /\ rv = [t \in Threads |-> 0]
         /\ rok = [t \in Threads |-> TRUE]
@@ -1730,15 +1990,19 @@ Init == (* Global variables *)
         /\ ewas = [ self \in ProcSet |-> FALSE]
         /\ eout = [ self \in ProcSet |-> FALSE]
         (* Procedure Pin *)
+        /\ pt = [ self \in ProcSet |-> defaultInitValue]
+        /\ pg = [ self \in ProcSet |-> defaultInitValue]
         /\ pce = [ self \in ProcSet |-> 0]
         /\ pa = [ self \in ProcSet |-> 0]
         /\ pl = [ self \in ProcSet |-> NULL]
         /\ pe = [ self \in ProcSet |-> 0]
         (* Procedure Unpin *)
+        /\ ug = [ self \in ProcSet |-> defaultInitValue]
         /\ ul = [ self \in ProcSet |-> NULL]
         /\ ue = [ self \in ProcSet |-> 0]
         (* Procedure Load *)
         /\ lc = [ self \in ProcSet |-> defaultInitValue]
+        /\ lg = [ self \in ProcSet |-> defaultInitValue]
         /\ lp = [ self \in ProcSet |-> NULL]
         /\ lpi = [ self \in ProcSet |-> 0]
         /\ le = [ self \in ProcSet |-> 0]
@@ -1770,18 +2034,18 @@ SK1(self) == /\ pc[self] = "SK1"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 SK2(self) == /\ pc[self] = "SK2"
              /\ IF lkT
@@ -1792,17 +2056,18 @@ SK2(self) == /\ pc[self] = "SK2"
              /\ UNCHANGED << ep, slow, ntid, rel, fst, sep, res, nst, nnx, nbl, 
                              nro, nbe, fil, inlist, sub, cell, nalloc, pool, 
                              ninc, plk, tid, pinc, bfst, blst, bcnt, acnt, plc, 
-                             flst, lcnt, cep, cbe, inr, held, lvl, rv, rok, 
-                             opi, afr, acl, detaching, adv, errs, stack, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             flst, lcnt, cep, cbe, inr, late, exd, held, gds, 
+                             lvl, rv, rok, opi, afr, acl, detaching, adv, errs, 
+                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
+                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, 
+                             lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
+                             xl, xx, xr, xe >>
 
 SK3(self) == /\ pc[self] = "SK3"
              /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
@@ -1810,17 +2075,18 @@ SK3(self) == /\ pc[self] = "SK3"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, ah, aseen, rt, tf, tacc, tcache, tnx, 
+                             trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 SpinLock(self) == SK1(self) \/ SK2(self) \/ SK3(self)
 
@@ -1835,17 +2101,18 @@ AT0(self) == /\ pc[self] = "AT0"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, ah, aseen, rt, tf, tacc, tcache, tnx, 
+                             trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 TidClaim(self) == /\ pc[self] = "TidClaim"
                   /\ /\ acl' = [acl EXCEPT ![self] = 0]
@@ -1858,18 +2125,18 @@ TidClaim(self) == /\ pc[self] = "TidClaim"
                                   nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                                   nalloc, pool, ninc, plk, tid, pinc, bfst, 
                                   blst, bcnt, acnt, plc, flst, lcnt, cep, cbe, 
-                                  inr, held, lvl, rv, rok, opi, detaching, adv, 
-                                  errs, stack, aseen, rt, tf, tacc, tcache, 
-                                  tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, 
-                                  twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, 
-                                  dera, sk, tg, kl, kt, swas, spe, ssq, sfi, 
-                                  spr, sce, sex, sre, sps, hm, hmx, hx, he, 
-                                  hme, hh, hsq, hce, hol, hoh, hps, hep, rf, 
-                                  rr, rpad, rmx, ri, rl, rmin, radj, rprv, rsi, 
-                                  rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                                  eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, 
-                                  le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, 
-                                  xx, xr, xe >>
+                                  inr, late, exd, held, gds, lvl, rv, rok, opi, 
+                                  detaching, adv, errs, stack, aseen, rt, tf, 
+                                  tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, 
+                                  fci, tt, tdo, twas, tloc, tlc, dwas, dl, ce, 
+                                  ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
+                                  ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, 
+                                  hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                                  hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, 
+                                  rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                                  ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, 
+                                  ug, ul, ue, lc, lg, lp, lpi, le, la, uc, wc, 
+                                  wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 TidClaim2(self) == /\ pc[self] = "TidClaim2"
                    /\ /\ acl' = [acl EXCEPT ![self] = acl[self] + (IF CountSteps THEN 1 ELSE 0)]
@@ -1881,22 +2148,24 @@ TidClaim2(self) == /\ pc[self] = "TidClaim2"
                                    nst, nnx, nbl, nro, nbe, fil, inlist, sub, 
                                    cell, nalloc, pool, ninc, plk, tid, pinc, 
                                    bfst, blst, bcnt, acnt, plc, flst, lcnt, 
-                                   cep, cbe, inr, held, lvl, rv, rok, opi, afr, 
-                                   detaching, adv, errs, stack, ah, rt, tf, 
-                                   tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, 
-                                   fci, tt, tdo, twas, tloc, tlc, dwas, dl, ce, 
-                                   ix, dt, dlo, dera, sk, tg, kl, kt, swas, 
-                                   spe, ssq, sfi, spr, sce, sex, sre, sps, hm, 
-                                   hmx, hx, he, hme, hh, hsq, hce, hol, hoh, 
-                                   hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
-                                   radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, 
-                                   ecnt, ef, el, ewas, eout, pce, pa, pl, pe, 
-                                   ul, ue, lc, lp, lpi, le, la, uc, wc, wn, nn, 
+                                   cep, cbe, inr, late, exd, held, gds, lvl, 
+                                   rv, rok, opi, afr, detaching, adv, errs, 
+                                   stack, ah, rt, tf, tacc, tcache, tnx, trf, 
+                                   dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                                   tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, 
+                                   sk, tg, kl, kt, swas, spe, ssq, sfi, spr, 
+                                   sce, sex, sre, sps, hm, hmx, hx, he, hme, 
+                                   hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
+                                   rpad, rmx, ri, rl, rmin, radj, rprv, rsi, 
+                                   rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
+                                   ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, 
+                                   ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
                                    fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 TidClaim3(self) == /\ pc[self] = "TidClaim3"
                    /\ IF MinOf(aseen[self]) \in rel
-                         THEN /\ /\ rel' = rel \ {MinOf(aseen[self])}
+                         THEN /\ rel' = rel \ {MinOf(aseen[self])}
+                              /\ /\ late' = [late EXCEPT ![self] = late[self] \/ exd[self]]
                                  /\ tid' = [tid EXCEPT ![self] = MinOf(aseen[self])]
                               /\ IF MutLocks
                                     THEN /\ lkT' = FALSE
@@ -1913,49 +2182,64 @@ TidClaim3(self) == /\ pc[self] = "TidClaim3"
                                     ELSE /\ /\ acl' = [acl EXCEPT ![self] = acl[self] + (IF CountSteps THEN 1 ELSE 0)]
                                             /\ aseen' = [aseen EXCEPT ![self] = aseen[self] \ {MinOf(aseen[self])}]
                                          /\ pc' = [pc EXCEPT ![self] = "TidClaim3"]
-                              /\ UNCHANGED << rel, lkT, tid, stack, ah >>
+                              /\ UNCHANGED << rel, lkT, tid, late, stack, ah >>
                    /\ UNCHANGED << ep, slow, ntid, fst, sep, res, nst, nnx, 
                                    nbl, nro, nbe, fil, inlist, sub, cell, 
                                    nalloc, pool, ninc, plk, pinc, bfst, blst, 
                                    bcnt, acnt, plc, flst, lcnt, cep, cbe, inr, 
-                                   held, lvl, rv, rok, opi, afr, detaching, 
-                                   adv, errs, rt, tf, tacc, tcache, tnx, trf, 
-                                   dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
-                                   tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, 
-                                   sk, tg, kl, kt, swas, spe, ssq, sfi, spr, 
-                                   sce, sex, sre, sps, hm, hmx, hx, he, hme, 
-                                   hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                                   rpad, rmx, ri, rl, rmin, radj, rprv, rsi, 
-                                   rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
-                                   ewas, eout, pce, pa, pl, pe, ul, ue, lc, lp, 
-                                   lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, 
-                                   xf, xl, xx, xr, xe >>
+                                   exd, held, gds, lvl, rv, rok, opi, afr, 
+                                   detaching, adv, errs, rt, tf, tacc, tcache, 
+                                   tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, 
+                                   twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, 
+                                   dera, sk, tg, kl, kt, swas, spe, ssq, sfi, 
+                                   spr, sce, sex, sre, sps, hm, hmx, hx, he, 
+                                   hme, hh, hsq, hce, hol, hoh, hps, hep, rf, 
+                                   rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                                   rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
+                                   ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, 
+                                   ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                                   fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 TidFresh(self) == /\ pc[self] = "TidFresh"
-                  /\ ah' = [ah EXCEPT ![self] = ntid]
-                  /\ Assert(ntid < MaxTid, 
-                            "Failure of assertion at line 445, column 5.")
-                  /\ pc' = [pc EXCEPT ![self] = "TidFresh2"]
-                  /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, 
-                                  nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
+                  /\ IF ntid = MaxTid
+                        THEN /\ IF MutClaimOnePass
+                                   THEN /\ /\ errs' = (errs \cup (IF rel # {} THEN {"id_free"} ELSE {}))
+                                           /\ rv' = [rv EXCEPT ![self] = NOID]
+                                        /\ IF MutLocks
+                                              THEN /\ lkT' = FALSE
+                                              ELSE /\ TRUE
+                                                   /\ lkT' = lkT
+                                        /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
+                                        /\ ah' = [ah EXCEPT ![self] = Head(stack[self]).ah]
+                                        /\ aseen' = [aseen EXCEPT ![self] = Head(stack[self]).aseen]
+                                        /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                                   ELSE /\ pc' = [pc EXCEPT ![self] = "TidRescan"]
+                                        /\ UNCHANGED << lkT, rv, errs, stack, 
+                                                        ah, aseen >>
+                        ELSE /\ ah' = [ah EXCEPT ![self] = ntid]
+                             /\ pc' = [pc EXCEPT ![self] = "TidFresh2"]
+                             /\ UNCHANGED << lkT, rv, errs, stack, aseen >>
+                  /\ UNCHANGED << ep, slow, ntid, rel, fst, sep, res, nst, nnx, 
+                                  nbl, nro, nbe, fil, inlist, sub, cell, 
                                   nalloc, pool, ninc, plk, tid, pinc, bfst, 
                                   blst, bcnt, acnt, plc, flst, lcnt, cep, cbe, 
-                                  inr, held, lvl, rv, rok, opi, afr, acl, 
-                                  detaching, adv, errs, stack, aseen, rt, tf, 
-                                  tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, 
-                                  fci, tt, tdo, twas, tloc, tlc, dwas, dl, ce, 
-                                  ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
+                                  inr, late, exd, held, gds, lvl, rok, opi, 
+                                  afr, acl, detaching, adv, rt, tf, tacc, 
+                                  tcache, tnx, trf, dn, di, fl, fc, fnx, fci, 
+                                  tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, 
+                                  dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
                                   ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, 
                                   hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
                                   hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, 
                                   rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
-                                  ef, el, ewas, eout, pce, pa, pl, pe, ul, ue, 
-                                  lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
-                                  fl2, xf, xl, xx, xr, xe >>
+                                  ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, 
+                                  ug, ul, ue, lc, lg, lp, lpi, le, la, uc, wc, 
+                                  wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 TidFresh2(self) == /\ pc[self] = "TidFresh2"
                    /\ IF ntid = ah[self]
-                         THEN /\ /\ ntid' = ah[self] + 1
+                         THEN /\ ntid' = ah[self] + 1
+                              /\ /\ late' = [late EXCEPT ![self] = late[self] \/ exd[self]]
                                  /\ tid' = [tid EXCEPT ![self] = ah[self]]
                               /\ IF MutLocks
                                     THEN /\ lkT' = FALSE
@@ -1968,27 +2252,102 @@ TidFresh2(self) == /\ pc[self] = "TidFresh2"
                               /\ afr' = afr
                          ELSE /\ afr' = [afr EXCEPT ![self] = afr[self] + (IF CountSteps THEN 1 ELSE 0)]
                               /\ pc' = [pc EXCEPT ![self] = "TidFresh"]
-                              /\ UNCHANGED << ntid, lkT, tid, stack, ah, aseen >>
+                              /\ UNCHANGED << ntid, lkT, tid, late, stack, ah, 
+                                              aseen >>
                    /\ UNCHANGED << ep, slow, rel, fst, sep, res, nst, nnx, nbl, 
                                    nro, nbe, fil, inlist, sub, cell, nalloc, 
                                    pool, ninc, plk, pinc, bfst, blst, bcnt, 
-                                   acnt, plc, flst, lcnt, cep, cbe, inr, held, 
-                                   lvl, rv, rok, opi, acl, detaching, adv, 
-                                   errs, rt, tf, tacc, tcache, tnx, trf, dn, 
-                                   di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                                   tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
-                                   tg, kl, kt, swas, spe, ssq, sfi, spr, sce, 
-                                   sex, sre, sps, hm, hmx, hx, he, hme, hh, 
-                                   hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, 
-                                   rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                                   rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                                   eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, 
-                                   le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
-                                   xl, xx, xr, xe >>
+                                   acnt, plc, flst, lcnt, cep, cbe, inr, exd, 
+                                   held, gds, lvl, rv, rok, opi, acl, 
+                                   detaching, adv, errs, rt, tf, tacc, tcache, 
+                                   tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, 
+                                   twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, 
+                                   dera, sk, tg, kl, kt, swas, spe, ssq, sfi, 
+                                   spr, sce, sex, sre, sps, hm, hmx, hx, he, 
+                                   hme, hh, hsq, hce, hol, hoh, hps, hep, rf, 
+                                   rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                                   rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
+                                   ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, 
+                                   ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                                   fsv, ff, fl2, xf, xl, xx, xr, xe >>
+
+TidRescan(self) == /\ pc[self] = "TidRescan"
+                   /\ IF rel = {}
+                         THEN /\ /\ errs' = (errs \cup (IF rel # {} THEN {"id_free"} ELSE {}))
+                                 /\ rv' = [rv EXCEPT ![self] = NOID]
+                              /\ IF MutLocks
+                                    THEN /\ lkT' = FALSE
+                                    ELSE /\ TRUE
+                                         /\ lkT' = lkT
+                              /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
+                              /\ ah' = [ah EXCEPT ![self] = Head(stack[self]).ah]
+                              /\ aseen' = [aseen EXCEPT ![self] = Head(stack[self]).aseen]
+                              /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                              /\ acl' = acl
+                         ELSE /\ /\ acl' = [acl EXCEPT ![self] = (IF CountSteps THEN 1 ELSE 0)]
+                                 /\ aseen' = [aseen EXCEPT ![self] = rel]
+                              /\ pc' = [pc EXCEPT ![self] = "TidRescan2"]
+                              /\ UNCHANGED << lkT, rv, errs, stack, ah >>
+                   /\ UNCHANGED << ep, slow, ntid, rel, fst, sep, res, nst, 
+                                   nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
+                                   nalloc, pool, ninc, plk, tid, pinc, bfst, 
+                                   blst, bcnt, acnt, plc, flst, lcnt, cep, cbe, 
+                                   inr, late, exd, held, gds, lvl, rok, opi, 
+                                   afr, detaching, adv, rt, tf, tacc, tcache, 
+                                   tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, 
+                                   twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, 
+                                   dera, sk, tg, kl, kt, swas, spe, ssq, sfi, 
+                                   spr, sce, sex, sre, sps, hm, hmx, hx, he, 
+                                   hme, hh, hsq, hce, hol, hoh, hps, hep, rf, 
+                                   rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                                   rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
+                                   ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, 
+                                   ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                                   fsv, ff, fl2, xf, xl, xx, xr, xe >>
+
+TidRescan2(self) == /\ pc[self] = "TidRescan2"
+                    /\ IF MinOf(aseen[self]) \in rel
+                          THEN /\ rel' = rel \ {MinOf(aseen[self])}
+                               /\ /\ late' = [late EXCEPT ![self] = late[self] \/ exd[self]]
+                                  /\ tid' = [tid EXCEPT ![self] = MinOf(aseen[self])]
+                               /\ IF MutLocks
+                                     THEN /\ lkT' = FALSE
+                                     ELSE /\ TRUE
+                                          /\ lkT' = lkT
+                               /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
+                               /\ ah' = [ah EXCEPT ![self] = Head(stack[self]).ah]
+                               /\ aseen' = [aseen EXCEPT ![self] = Head(stack[self]).aseen]
+                               /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                               /\ acl' = acl
+                          ELSE /\ IF aseen[self] = {MinOf(aseen[self])}
+                                     THEN /\ pc' = [pc EXCEPT ![self] = "TidRescan"]
+                                          /\ UNCHANGED << acl, aseen >>
+                                     ELSE /\ /\ acl' = [acl EXCEPT ![self] = acl[self] + (IF CountSteps THEN 1 ELSE 0)]
+                                             /\ aseen' = [aseen EXCEPT ![self] = aseen[self] \ {MinOf(aseen[self])}]
+                                          /\ pc' = [pc EXCEPT ![self] = "TidRescan2"]
+                               /\ UNCHANGED << rel, lkT, tid, late, stack, ah >>
+                    /\ UNCHANGED << ep, slow, ntid, fst, sep, res, nst, nnx, 
+                                    nbl, nro, nbe, fil, inlist, sub, cell, 
+                                    nalloc, pool, ninc, plk, pinc, bfst, blst, 
+                                    bcnt, acnt, plc, flst, lcnt, cep, cbe, inr, 
+                                    exd, held, gds, lvl, rv, rok, opi, afr, 
+                                    detaching, adv, errs, rt, tf, tacc, tcache, 
+                                    tnx, trf, dn, di, fl, fc, fnx, fci, tt, 
+                                    tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, 
+                                    dlo, dera, sk, tg, kl, kt, swas, spe, ssq, 
+                                    sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
+                                    he, hme, hh, hsq, hce, hol, hoh, hps, hep, 
+                                    rf, rr, rpad, rmx, ri, rl, rmin, radj, 
+                                    rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                                    ef, el, ewas, eout, pt, pg, pce, pa, pl, 
+                                    pe, ug, ul, ue, lc, lg, lp, lpi, le, la, 
+                                    uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, 
+                                    xr, xe >>
 
 AllocTid(self) == AT0(self) \/ TidClaim(self) \/ TidClaim2(self)
                      \/ TidClaim3(self) \/ TidFresh(self)
-                     \/ TidFresh2(self)
+                     \/ TidFresh2(self) \/ TidRescan(self)
+                     \/ TidRescan2(self)
 
 RL0(self) == /\ pc[self] = "RL0"
              /\ IF MutLocks
@@ -2001,17 +2360,18 @@ RL0(self) == /\ pc[self] = "RL0"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, ah, aseen, rt, tf, tacc, tcache, tnx, 
+                             trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 TidRelease(self) == /\ pc[self] = "TidRelease"
                     /\ rel' = (rel \cup {rt[self]})
@@ -2026,19 +2386,19 @@ TidRelease(self) == /\ pc[self] = "TidRelease"
                                     nbl, nro, nbe, fil, inlist, sub, cell, 
                                     nalloc, pool, ninc, plk, tid, pinc, bfst, 
                                     blst, bcnt, acnt, plc, flst, lcnt, cep, 
-                                    cbe, inr, held, lvl, rv, rok, opi, afr, 
-                                    acl, detaching, adv, errs, ah, aseen, tf, 
-                                    tacc, tcache, tnx, trf, dn, di, fl, fc, 
-                                    fnx, fci, tt, tdo, twas, tloc, tlc, dwas, 
-                                    dl, ce, ix, dt, dlo, dera, sk, tg, kl, kt, 
-                                    swas, spe, ssq, sfi, spr, sce, sex, sre, 
-                                    sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
-                                    hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
-                                    rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
-                                    rbh, rn, ecnt, ef, el, ewas, eout, pce, pa, 
-                                    pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                                    wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                                    xe >>
+                                    cbe, inr, late, exd, held, gds, lvl, rv, 
+                                    rok, opi, afr, acl, detaching, adv, errs, 
+                                    ah, aseen, tf, tacc, tcache, tnx, trf, dn, 
+                                    di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                                    tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                                    tg, kl, kt, swas, spe, ssq, sfi, spr, sce, 
+                                    sex, sre, sps, hm, hmx, hx, he, hme, hh, 
+                                    hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, 
+                                    rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
+                                    rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                                    eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, 
+                                    lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                                    fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 ReleaseTid(self) == RL0(self) \/ TidRelease(self)
 
@@ -2083,16 +2443,17 @@ TV1(self) == /\ pc[self] = "TV1"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nbl, 
                              nro, nbe, fil, inlist, sub, cell, nalloc, pool, 
                              ninc, plk, tid, pinc, bfst, blst, bcnt, acnt, plc, 
-                             cep, cbe, inr, held, lvl, rok, opi, afr, acl, 
-                             detaching, adv, ah, aseen, rt, dn, di, fl, fc, 
-                             fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, ce, 
-                             ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, ssq, 
-                             sfi, spr, sce, sex, sre, sps, hm, hmx, hx, he, 
-                             hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             cep, cbe, inr, late, exd, held, gds, lvl, rok, 
+                             opi, afr, acl, detaching, adv, ah, aseen, rt, dn, 
+                             di, fl, fc, fnx, fci, tt, tdo, twas, tloc, tlc, 
+                             dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, kt, 
+                             swas, spe, ssq, sfi, spr, sce, sex, sre, sps, hm, 
+                             hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, 
+                             lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
+                             xl, xx, xr, xe >>
 
 TV2(self) == /\ pc[self] = "TV2"
              /\ /\ errs' = (errs \cup Bad({tf[self]}))
@@ -2101,17 +2462,18 @@ TV2(self) == /\ pc[self] = "TV2"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, stack, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, dn, di, fl, fc, 
-                             fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, ce, 
-                             ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, ssq, 
-                             sfi, spr, sce, sex, sre, sps, hm, hmx, hx, he, 
-                             hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, stack, ah, aseen, rt, tf, tacc, tcache, tnx, 
+                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
+                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, 
+                             lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
+                             xl, xx, xr, xe >>
 
 TV3(self) == /\ pc[self] = "TV3"
              /\ errs' = (errs \cup Bad({trf[self]}))
@@ -2129,17 +2491,17 @@ TV3(self) == /\ pc[self] = "TV3"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nbl, 
                              nbe, fil, sub, cell, nalloc, pool, ninc, plk, tid, 
                              pinc, bfst, blst, bcnt, acnt, plc, flst, lcnt, 
-                             cep, cbe, inr, held, lvl, rv, rok, opi, afr, acl, 
-                             detaching, adv, stack, ah, aseen, rt, tcache, tnx, 
-                             trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
-                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
-                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
-                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
-                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
-                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
-                             ef, el, ewas, eout, pce, pa, pl, pe, ul, ue, lc, 
-                             lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
-                             xl, xx, xr, xe >>
+                             cep, cbe, inr, late, exd, held, gds, lvl, rv, rok, 
+                             opi, afr, acl, detaching, adv, stack, ah, aseen, 
+                             rt, tcache, tnx, trf, dn, di, fl, fc, fnx, fci, 
+                             tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, 
+                             dlo, dera, sk, tg, kl, kt, swas, spe, ssq, sfi, 
+                             spr, sce, sex, sre, sps, hm, hmx, hx, he, hme, hh, 
+                             hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, 
+                             ri, rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
+                             rbh, rn, ecnt, ef, el, ewas, eout, pt, pg, pce, 
+                             pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, le, la, 
+                             uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 Traverse(self) == TV1(self) \/ TV2(self) \/ TV3(self)
 
@@ -2170,21 +2532,22 @@ DS1(self) == /\ pc[self] = "DS1"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nbl, nro, 
                              fil, inlist, sub, cell, nalloc, ninc, plk, tid, 
                              pinc, bfst, blst, bcnt, acnt, plc, flst, lcnt, 
-                             cep, cbe, inr, held, rv, rok, opi, afr, acl, 
-                             detaching, adv, ah, aseen, rt, tf, tacc, tcache, 
-                             tnx, trf, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             cep, cbe, inr, late, exd, held, gds, rv, rok, opi, 
+                             afr, acl, detaching, adv, ah, aseen, rt, tf, tacc, 
+                             tcache, tnx, trf, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 DS2(self) == /\ pc[self] = "DS2"
-             /\ IF di[self] = Len(Dtor[dn[self]])
-                   THEN /\ ~MutPoolLock \/ plk = 0
+             /\ IF rv[self] = NOID \/ di[self] = Len(Dtor[dn[self]])
+                   THEN /\ rv' = [rv EXCEPT ![self] = IF rv[self] = NOID THEN 0 ELSE rv[self]]
+                        /\ ~MutPoolLock \/ plk = 0
                         /\ /\ nbe' = [nbe EXCEPT ![dn[self]] = IF PoolLink = "birth" THEN UNC ELSE nbe[dn[self]]]
                            /\ nnx' = [nnx EXCEPT ![dn[self]] = IF PoolLink = "next" THEN (IF pool = {} THEN NULL ELSE MinOf(pool)) ELSE nnx[dn[self]]]
                            /\ nst' = [nst EXCEPT ![dn[self]] = "freed"]
@@ -2194,142 +2557,207 @@ DS2(self) == /\ pc[self] = "DS2"
                         /\ di' = [di EXCEPT ![self] = Head(stack[self]).di]
                         /\ dn' = [dn EXCEPT ![self] = Head(stack[self]).dn]
                         /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
-                        /\ UNCHANGED << pce, pa, pl, pe, ul, ue, lc, lp, lpi, 
-                                        le, la, uc, wc, wn, nn, fsv, ff, fl2 >>
+                        /\ UNCHANGED << pt, pg, pce, pa, pl, pe, ug, ul, ue, 
+                                        lc, lg, lp, lpi, le, la, uc, wc, wn, 
+                                        nn, fsv, ff, fl2 >>
                    ELSE /\ IF Dtor[dn[self]][di[self] + 1].k = "pin"
                               THEN /\ di' = [di EXCEPT ![self] = di[self] + 1]
-                                   /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Pin",
-                                                                            pc        |->  "DS2",
-                                                                            pce       |->  pce[self],
-                                                                            pa        |->  pa[self],
-                                                                            pl        |->  pl[self],
-                                                                            pe        |->  pe[self] ] >>
-                                                                        \o stack[self]]
+                                   /\ /\ pg' = [pg EXCEPT ![self] = Dtor[dn[self]][di'[self]].g]
+                                      /\ pt' = [pt EXCEPT ![self] = 0]
+                                      /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Pin",
+                                                                               pc        |->  "DS2",
+                                                                               pce       |->  pce[self],
+                                                                               pa        |->  pa[self],
+                                                                               pl        |->  pl[self],
+                                                                               pe        |->  pe[self],
+                                                                               pt        |->  pt[self],
+                                                                               pg        |->  pg[self] ] >>
+                                                                           \o stack[self]]
                                    /\ pce' = [pce EXCEPT ![self] = 0]
                                    /\ pa' = [pa EXCEPT ![self] = 0]
                                    /\ pl' = [pl EXCEPT ![self] = NULL]
                                    /\ pe' = [pe EXCEPT ![self] = 0]
                                    /\ pc' = [pc EXCEPT ![self] = "PN1"]
-                                   /\ UNCHANGED << ul, ue, lc, lp, lpi, le, la, 
-                                                   uc, wc, wn, nn, fsv, ff, 
-                                                   fl2 >>
-                              ELSE /\ IF Dtor[dn[self]][di[self] + 1].k = "unpin"
+                                   /\ UNCHANGED << ug, ul, ue, lc, lg, lp, lpi, 
+                                                   le, la, uc, wc, wn, nn, fsv, 
+                                                   ff, fl2 >>
+                              ELSE /\ IF Dtor[dn[self]][di[self] + 1].k = "trypin"
                                          THEN /\ di' = [di EXCEPT ![self] = di[self] + 1]
-                                              /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Unpin",
-                                                                                       pc        |->  "DS2",
-                                                                                       ul        |->  ul[self],
-                                                                                       ue        |->  ue[self] ] >>
-                                                                                   \o stack[self]]
-                                              /\ ul' = [ul EXCEPT ![self] = NULL]
-                                              /\ ue' = [ue EXCEPT ![self] = 0]
-                                              /\ pc' = [pc EXCEPT ![self] = "UP1"]
-                                              /\ UNCHANGED << lc, lp, lpi, le, 
+                                              /\ /\ pg' = [pg EXCEPT ![self] = Dtor[dn[self]][di'[self]].g]
+                                                 /\ pt' = [pt EXCEPT ![self] = 1]
+                                                 /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Pin",
+                                                                                          pc        |->  "DS2",
+                                                                                          pce       |->  pce[self],
+                                                                                          pa        |->  pa[self],
+                                                                                          pl        |->  pl[self],
+                                                                                          pe        |->  pe[self],
+                                                                                          pt        |->  pt[self],
+                                                                                          pg        |->  pg[self] ] >>
+                                                                                      \o stack[self]]
+                                              /\ pce' = [pce EXCEPT ![self] = 0]
+                                              /\ pa' = [pa EXCEPT ![self] = 0]
+                                              /\ pl' = [pl EXCEPT ![self] = NULL]
+                                              /\ pe' = [pe EXCEPT ![self] = 0]
+                                              /\ pc' = [pc EXCEPT ![self] = "PN1"]
+                                              /\ UNCHANGED << ug, ul, ue, lc, 
+                                                              lg, lp, lpi, le, 
                                                               la, uc, wc, wn, 
                                                               nn, fsv, ff, fl2 >>
-                                         ELSE /\ IF Dtor[dn[self]][di[self] + 1].k = "ld"
+                                         ELSE /\ IF Dtor[dn[self]][di[self] + 1].k \in {"unpin", "ld"} /\ ~HasGuard(self, Dtor[dn[self]][di[self] + 1].g)
                                                     THEN /\ di' = [di EXCEPT ![self] = di[self] + 1]
-                                                         /\ /\ lc' = [lc EXCEPT ![self] = Dtor[dn[self]][di'[self]].c]
-                                                            /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Load",
-                                                                                                     pc        |->  "DS2",
-                                                                                                     lp        |->  lp[self],
-                                                                                                     lpi       |->  lpi[self],
-                                                                                                     le        |->  le[self],
-                                                                                                     la        |->  la[self],
-                                                                                                     lc        |->  lc[self] ] >>
-                                                                                                 \o stack[self]]
-                                                         /\ lp' = [lp EXCEPT ![self] = NULL]
-                                                         /\ lpi' = [lpi EXCEPT ![self] = 0]
-                                                         /\ le' = [le EXCEPT ![self] = 0]
-                                                         /\ la' = [la EXCEPT ![self] = 0]
-                                                         /\ pc' = [pc EXCEPT ![self] = "LD1"]
-                                                         /\ UNCHANGED << uc, 
+                                                         /\ pc' = [pc EXCEPT ![self] = "DS2"]
+                                                         /\ UNCHANGED << stack, 
+                                                                         ug, 
+                                                                         ul, 
+                                                                         ue, 
+                                                                         lc, 
+                                                                         lg, 
+                                                                         lp, 
+                                                                         lpi, 
+                                                                         le, 
+                                                                         la, 
+                                                                         uc, 
                                                                          wc, 
                                                                          wn, 
                                                                          nn, 
                                                                          fsv, 
                                                                          ff, 
                                                                          fl2 >>
-                                                    ELSE /\ IF Dtor[dn[self]][di[self] + 1].k = "lu"
+                                                    ELSE /\ IF Dtor[dn[self]][di[self] + 1].k = "unpin"
                                                                THEN /\ di' = [di EXCEPT ![self] = di[self] + 1]
-                                                                    /\ /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "LoadU",
+                                                                    /\ /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Unpin",
                                                                                                                 pc        |->  "DS2",
-                                                                                                                uc        |->  uc[self] ] >>
+                                                                                                                ul        |->  ul[self],
+                                                                                                                ue        |->  ue[self],
+                                                                                                                ug        |->  ug[self] ] >>
                                                                                                             \o stack[self]]
-                                                                       /\ uc' = [uc EXCEPT ![self] = Dtor[dn[self]][di'[self]].c]
-                                                                    /\ pc' = [pc EXCEPT ![self] = "LU1"]
-                                                                    /\ UNCHANGED << wc, 
+                                                                       /\ ug' = [ug EXCEPT ![self] = Dtor[dn[self]][di'[self]].g]
+                                                                    /\ ul' = [ul EXCEPT ![self] = NULL]
+                                                                    /\ ue' = [ue EXCEPT ![self] = 0]
+                                                                    /\ pc' = [pc EXCEPT ![self] = "UP1"]
+                                                                    /\ UNCHANGED << lc, 
+                                                                                    lg, 
+                                                                                    lp, 
+                                                                                    lpi, 
+                                                                                    le, 
+                                                                                    la, 
+                                                                                    uc, 
+                                                                                    wc, 
                                                                                     wn, 
                                                                                     nn, 
                                                                                     fsv, 
                                                                                     ff, 
                                                                                     fl2 >>
-                                                               ELSE /\ IF Dtor[dn[self]][di[self] + 1].k = "wr"
+                                                               ELSE /\ IF Dtor[dn[self]][di[self] + 1].k = "ld"
                                                                           THEN /\ di' = [di EXCEPT ![self] = di[self] + 1]
-                                                                               /\ /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Write",
+                                                                               /\ /\ lc' = [lc EXCEPT ![self] = Dtor[dn[self]][di'[self]].c]
+                                                                                  /\ lg' = [lg EXCEPT ![self] = Dtor[dn[self]][di'[self]].g]
+                                                                                  /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Load",
                                                                                                                            pc        |->  "DS2",
-                                                                                                                           wn        |->  wn[self],
-                                                                                                                           wc        |->  wc[self] ] >>
+                                                                                                                           lp        |->  lp[self],
+                                                                                                                           lpi       |->  lpi[self],
+                                                                                                                           le        |->  le[self],
+                                                                                                                           la        |->  la[self],
+                                                                                                                           lc        |->  lc[self],
+                                                                                                                           lg        |->  lg[self] ] >>
                                                                                                                        \o stack[self]]
-                                                                                  /\ wc' = [wc EXCEPT ![self] = Dtor[dn[self]][di'[self]].c]
-                                                                               /\ wn' = [wn EXCEPT ![self] = NULL]
-                                                                               /\ pc' = [pc EXCEPT ![self] = "WR1"]
-                                                                               /\ UNCHANGED << nn, 
+                                                                               /\ lp' = [lp EXCEPT ![self] = NULL]
+                                                                               /\ lpi' = [lpi EXCEPT ![self] = 0]
+                                                                               /\ le' = [le EXCEPT ![self] = 0]
+                                                                               /\ la' = [la EXCEPT ![self] = 0]
+                                                                               /\ pc' = [pc EXCEPT ![self] = "LD1"]
+                                                                               /\ UNCHANGED << uc, 
+                                                                                               wc, 
+                                                                                               wn, 
+                                                                                               nn, 
                                                                                                fsv, 
                                                                                                ff, 
                                                                                                fl2 >>
-                                                                          ELSE /\ IF Dtor[dn[self]][di[self] + 1].k = "rt"
+                                                                          ELSE /\ IF Dtor[dn[self]][di[self] + 1].k = "lu"
                                                                                      THEN /\ di' = [di EXCEPT ![self] = di[self] + 1]
-                                                                                          /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "RetireNew",
-                                                                                                                                   pc        |->  "DS2",
-                                                                                                                                   nn        |->  nn[self] ] >>
-                                                                                                                               \o stack[self]]
-                                                                                          /\ nn' = [nn EXCEPT ![self] = NULL]
-                                                                                          /\ pc' = [pc EXCEPT ![self] = "RN1"]
-                                                                                          /\ UNCHANGED << fsv, 
+                                                                                          /\ /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "LoadU",
+                                                                                                                                      pc        |->  "DS2",
+                                                                                                                                      uc        |->  uc[self] ] >>
+                                                                                                                                  \o stack[self]]
+                                                                                             /\ uc' = [uc EXCEPT ![self] = Dtor[dn[self]][di'[self]].c]
+                                                                                          /\ pc' = [pc EXCEPT ![self] = "LU1"]
+                                                                                          /\ UNCHANGED << wc, 
+                                                                                                          wn, 
+                                                                                                          nn, 
+                                                                                                          fsv, 
                                                                                                           ff, 
                                                                                                           fl2 >>
-                                                                                     ELSE /\ IF Dtor[dn[self]][di[self] + 1].k = "fl"
+                                                                                     ELSE /\ IF Dtor[dn[self]][di[self] + 1].k = "wr"
                                                                                                 THEN /\ di' = [di EXCEPT ![self] = di[self] + 1]
-                                                                                                     /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Flush",
-                                                                                                                                              pc        |->  "DS2",
-                                                                                                                                              fsv       |->  fsv[self],
-                                                                                                                                              ff        |->  ff[self],
-                                                                                                                                              fl2       |->  fl2[self] ] >>
-                                                                                                                                          \o stack[self]]
-                                                                                                     /\ fsv' = [fsv EXCEPT ![self] = 0]
-                                                                                                     /\ ff' = [ff EXCEPT ![self] = NULL]
-                                                                                                     /\ fl2' = [fl2 EXCEPT ![self] = NULL]
-                                                                                                     /\ pc' = [pc EXCEPT ![self] = "FL1"]
-                                                                                                ELSE /\ pc' = [pc EXCEPT ![self] = "Error"]
-                                                                                                     /\ UNCHANGED << stack, 
-                                                                                                                     di, 
+                                                                                                     /\ /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Write",
+                                                                                                                                                 pc        |->  "DS2",
+                                                                                                                                                 wn        |->  wn[self],
+                                                                                                                                                 wc        |->  wc[self] ] >>
+                                                                                                                                             \o stack[self]]
+                                                                                                        /\ wc' = [wc EXCEPT ![self] = Dtor[dn[self]][di'[self]].c]
+                                                                                                     /\ wn' = [wn EXCEPT ![self] = NULL]
+                                                                                                     /\ pc' = [pc EXCEPT ![self] = "WR1"]
+                                                                                                     /\ UNCHANGED << nn, 
                                                                                                                      fsv, 
                                                                                                                      ff, 
                                                                                                                      fl2 >>
-                                                                                          /\ nn' = nn
-                                                                               /\ UNCHANGED << wc, 
-                                                                                               wn >>
-                                                                    /\ uc' = uc
-                                                         /\ UNCHANGED << lc, 
-                                                                         lp, 
-                                                                         lpi, 
-                                                                         le, 
-                                                                         la >>
-                                              /\ UNCHANGED << ul, ue >>
-                                   /\ UNCHANGED << pce, pa, pl, pe >>
-                        /\ UNCHANGED << nst, nnx, nbe, pool, lvl, dn >>
+                                                                                                ELSE /\ IF Dtor[dn[self]][di[self] + 1].k = "rt"
+                                                                                                           THEN /\ di' = [di EXCEPT ![self] = di[self] + 1]
+                                                                                                                /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "RetireNew",
+                                                                                                                                                         pc        |->  "DS2",
+                                                                                                                                                         nn        |->  nn[self] ] >>
+                                                                                                                                                     \o stack[self]]
+                                                                                                                /\ nn' = [nn EXCEPT ![self] = NULL]
+                                                                                                                /\ pc' = [pc EXCEPT ![self] = "RN1"]
+                                                                                                                /\ UNCHANGED << fsv, 
+                                                                                                                                ff, 
+                                                                                                                                fl2 >>
+                                                                                                           ELSE /\ IF Dtor[dn[self]][di[self] + 1].k = "fl"
+                                                                                                                      THEN /\ di' = [di EXCEPT ![self] = di[self] + 1]
+                                                                                                                           /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Flush",
+                                                                                                                                                                    pc        |->  "DS2",
+                                                                                                                                                                    fsv       |->  fsv[self],
+                                                                                                                                                                    ff        |->  ff[self],
+                                                                                                                                                                    fl2       |->  fl2[self] ] >>
+                                                                                                                                                                \o stack[self]]
+                                                                                                                           /\ fsv' = [fsv EXCEPT ![self] = 0]
+                                                                                                                           /\ ff' = [ff EXCEPT ![self] = NULL]
+                                                                                                                           /\ fl2' = [fl2 EXCEPT ![self] = NULL]
+                                                                                                                           /\ pc' = [pc EXCEPT ![self] = "FL1"]
+                                                                                                                      ELSE /\ pc' = [pc EXCEPT ![self] = "Error"]
+                                                                                                                           /\ UNCHANGED << stack, 
+                                                                                                                                           di, 
+                                                                                                                                           fsv, 
+                                                                                                                                           ff, 
+                                                                                                                                           fl2 >>
+                                                                                                                /\ nn' = nn
+                                                                                                     /\ UNCHANGED << wc, 
+                                                                                                                     wn >>
+                                                                                          /\ uc' = uc
+                                                                               /\ UNCHANGED << lc, 
+                                                                                               lg, 
+                                                                                               lp, 
+                                                                                               lpi, 
+                                                                                               le, 
+                                                                                               la >>
+                                                                    /\ UNCHANGED << ug, 
+                                                                                    ul, 
+                                                                                    ue >>
+                                              /\ UNCHANGED << pt, pg, pce, pa, 
+                                                              pl, pe >>
+                        /\ UNCHANGED << nst, nnx, nbe, pool, lvl, rv, dn >>
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nbl, nro, 
                              fil, inlist, sub, cell, nalloc, ninc, plk, tid, 
                              pinc, bfst, blst, bcnt, acnt, plc, flst, lcnt, 
-                             cep, cbe, inr, held, rv, rok, opi, afr, acl, 
-                             detaching, adv, errs, ah, aseen, rt, tf, tacc, 
-                             tcache, tnx, trf, fl, fc, fnx, fci, tt, tdo, twas, 
-                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
-                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
-                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
-                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
-                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
-                             ef, el, ewas, eout, xf, xl, xx, xr, xe >>
+                             cep, cbe, inr, late, exd, held, gds, rok, opi, 
+                             afr, acl, detaching, adv, errs, ah, aseen, rt, tf, 
+                             tacc, tcache, tnx, trf, fl, fc, fnx, fci, tt, tdo, 
+                             twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, 
+                             sk, tg, kl, kt, swas, spe, ssq, sfi, spr, sce, 
+                             sex, sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
+                             hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, 
+                             rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, 
+                             ecnt, ef, el, ewas, eout, xf, xl, xx, xr, xe >>
 
 Destroy(self) == DS1(self) \/ DS2(self)
 
@@ -2467,16 +2895,17 @@ FB1(self) == /\ pc[self] = "FB1"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nbl, nro, 
                              fil, inlist, sub, cell, nalloc, ninc, plk, tid, 
                              pinc, bfst, blst, bcnt, acnt, plc, flst, lcnt, 
-                             cep, cbe, inr, held, lvl, rv, rok, opi, afr, acl, 
-                             detaching, adv, ah, aseen, rt, tf, tacc, tcache, 
-                             tnx, trf, tt, tdo, twas, tloc, tlc, dwas, dl, ce, 
-                             ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, ssq, 
-                             sfi, spr, sce, sex, sre, sps, hm, hmx, hx, he, 
-                             hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             cep, cbe, inr, late, exd, held, gds, lvl, rv, rok, 
+                             opi, afr, acl, detaching, adv, ah, aseen, rt, tf, 
+                             tacc, tcache, tnx, trf, tt, tdo, twas, tloc, tlc, 
+                             dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, kt, 
+                             swas, spe, ssq, sfi, spr, sce, sex, sre, sps, hm, 
+                             hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, 
+                             lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
+                             xl, xx, xr, xe >>
 
 FB2(self) == /\ pc[self] = "FB2"
              /\ errs' = (errs \cup (IF ninc[fc[self]] # fci[self] \/ (~Recycle /\ nst[fc[self]] = "freed")
@@ -2486,17 +2915,18 @@ FB2(self) == /\ pc[self] = "FB2"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, stack, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fci, tt, tdo, twas, tloc, tlc, dwas, dl, ce, 
-                             ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, ssq, 
-                             sfi, spr, sce, sex, sre, sps, hm, hmx, hx, he, 
-                             hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, stack, ah, aseen, rt, tf, tacc, tcache, tnx, 
+                             trf, dn, di, fl, fc, fci, tt, tdo, twas, tloc, 
+                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
+                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, 
+                             lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
+                             xl, xx, xr, xe >>
 
 FreeBatch(self) == FB1(self) \/ FB2(self)
 
@@ -2591,16 +3021,16 @@ TC1(self) == /\ pc[self] = "TC1"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, cep, cbe, held, lvl, rv, rok, opi, afr, 
-                             acl, detaching, adv, errs, ah, aseen, rt, dn, di, 
-                             tt, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, cep, cbe, late, exd, held, gds, lvl, 
+                             rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
+                             aseen, rt, dn, di, tt, dwas, dl, ce, ix, dt, dlo, 
+                             dera, sk, tg, kl, kt, swas, spe, ssq, sfi, spr, 
+                             sce, sex, sre, sps, hm, hmx, hx, he, hme, hh, hsq, 
+                             hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
+                             rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, 
+                             rn, ecnt, ef, el, ewas, eout, pt, pg, pce, pa, pl, 
+                             pe, ug, ul, ue, lc, lg, lp, lpi, le, la, uc, wc, 
+                             wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 TC2(self) == /\ pc[self] = "TC2"
              /\ IF MutCopied \/ MutOverwritten
@@ -2649,16 +3079,17 @@ TC2(self) == /\ pc[self] = "TC2"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, held, lvl, rv, 
-                             rok, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, dn, di, fl, fc, fnx, fci, tt, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, late, exd, held, 
+                             gds, lvl, rv, rok, opi, afr, acl, detaching, adv, 
+                             errs, ah, aseen, rt, dn, di, fl, fc, fnx, fci, tt, 
+                             dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, kt, 
+                             swas, spe, ssq, sfi, spr, sce, sex, sre, sps, hm, 
+                             hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, 
+                             lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
+                             xl, xx, xr, xe >>
 
 TC3(self) == /\ pc[self] = "TC3"
              /\ IF MutOverwritten
@@ -2678,17 +3109,17 @@ TC3(self) == /\ pc[self] = "TC3"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, cep, cbe, held, lvl, rok, opi, afr, 
-                             acl, detaching, adv, errs, ah, aseen, rt, tf, 
-                             tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, fci, 
-                             dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, kt, 
-                             swas, spe, ssq, sfi, spr, sce, sex, sre, sps, hm, 
-                             hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, cep, cbe, late, exd, held, gds, lvl, 
+                             rok, opi, afr, acl, detaching, adv, errs, ah, 
+                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
+                             fc, fnx, fci, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 TIC(self) == TC1(self) \/ TC2(self) \/ TC3(self)
 
@@ -2719,17 +3150,17 @@ DF1(self) == /\ pc[self] = "DF1"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, cep, cbe, held, lvl, rv, rok, opi, afr, 
-                             acl, detaching, adv, errs, ah, aseen, rt, tf, 
-                             tacc, tcache, tnx, trf, dn, di, tt, tdo, twas, 
-                             tloc, tlc, ce, ix, dt, dlo, dera, sk, tg, kl, kt, 
-                             swas, spe, ssq, sfi, spr, sce, sex, sre, sps, hm, 
-                             hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, cep, cbe, late, exd, held, gds, lvl, 
+                             rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
+                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, tt, 
+                             tdo, twas, tloc, tlc, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 DF2(self) == /\ pc[self] = "DF2"
              /\ IF flst[self] = NULL
@@ -2758,17 +3189,17 @@ DF2(self) == /\ pc[self] = "DF2"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, cep, cbe, held, lvl, rv, rok, opi, afr, 
-                             acl, detaching, adv, errs, ah, aseen, rt, tf, 
-                             tacc, tcache, tnx, trf, dn, di, tt, tdo, twas, 
-                             tloc, tlc, ce, ix, dt, dlo, dera, sk, tg, kl, kt, 
-                             swas, spe, ssq, sfi, spr, sce, sex, sre, sps, hm, 
-                             hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, cep, cbe, late, exd, held, gds, lvl, 
+                             rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
+                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, tt, 
+                             tdo, twas, tloc, tlc, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 Drain(self) == DF1(self) \/ DF2(self)
 
@@ -2779,18 +3210,18 @@ DU1(self) == /\ pc[self] = "DU1"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 DU2(self) == /\ pc[self] = "DU2"
              /\ dera' = [dera EXCEPT ![self] = sep[dt[self]][ix[self]].lo]
@@ -2800,18 +3231,18 @@ DU2(self) == /\ pc[self] = "DU2"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, sk, tg, kl, kt, 
-                             swas, spe, ssq, sfi, spr, sce, sex, sre, sps, hm, 
-                             hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, sk, tg, kl, 
+                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
+                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
                              hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
                              rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, 
+                             lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
+                             xl, xx, xr, xe >>
 
 DU2s(self) == /\ pc[self] = "DU2s"
               /\ sep' = [sep EXCEPT ![dt[self]][ix[self]].lo = UntagV(dera[self])]
@@ -2819,18 +3250,19 @@ DU2s(self) == /\ pc[self] = "DU2s"
               /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, res, nst, nnx, 
                               nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                               pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                              acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                              rv, rok, opi, afr, acl, detaching, adv, errs, 
-                              stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                              dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                              tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                              kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                              hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, 
-                              hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, 
-                              rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, 
-                              el, ewas, eout, pce, pa, pl, pe, ul, ue, lc, lp, 
-                              lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
-                              xl, xx, xr, xe >>
+                              acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                              held, gds, lvl, rv, rok, opi, afr, acl, 
+                              detaching, adv, errs, stack, ah, aseen, rt, tf, 
+                              tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, fci, 
+                              tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, 
+                              dlo, dera, sk, tg, kl, kt, swas, spe, ssq, sfi, 
+                              spr, sce, sex, sre, sps, hm, hmx, hx, he, hme, 
+                              hh, hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, 
+                              rmx, ri, rl, rmin, radj, rprv, rsi, rsj, rlate, 
+                              rf0, rbh, rn, ecnt, ef, el, ewas, eout, pt, pg, 
+                              pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, le, 
+                              la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
+                              xe >>
 
 DU2b(self) == /\ pc[self] = "DU2b"
               /\ /\ dlo' = [dlo EXCEPT ![self] = fst[dt[self]][ix[self]].lo]
@@ -2873,16 +3305,17 @@ DU2b(self) == /\ pc[self] = "DU2b"
               /\ UNCHANGED << ep, slow, ntid, rel, lkT, sep, res, nst, nnx, 
                               nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                               pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                              acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                              rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
-                              aseen, rt, dn, di, fl, fc, fnx, fci, dwas, dl, 
-                              ce, ix, dt, dera, sk, tg, kl, kt, swas, spe, ssq, 
-                              sfi, spr, sce, sex, sre, sps, hm, hmx, hx, he, 
-                              hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                              rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                              rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                              pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                              wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                              acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                              held, gds, lvl, rv, rok, opi, afr, acl, 
+                              detaching, adv, errs, ah, aseen, rt, dn, di, fl, 
+                              fc, fnx, fci, dwas, dl, ce, ix, dt, dera, sk, tg, 
+                              kl, kt, swas, spe, ssq, sfi, spr, sce, sex, sre, 
+                              sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                              hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                              radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                              ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                              ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                              fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 DU3(self) == /\ pc[self] = "DU3"
              /\ ce' = [ce EXCEPT ![self] = ep]
@@ -2890,18 +3323,18 @@ DU3(self) == /\ pc[self] = "DU3"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ix, dt, dlo, dera, sk, tg, kl, kt, 
-                             swas, spe, ssq, sfi, spr, sce, sex, sre, sps, hm, 
-                             hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ix, dt, dlo, dera, sk, tg, 
+                             kl, kt, swas, spe, ssq, sfi, spr, sce, sex, sre, 
+                             sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, 
+                             hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, 
+                             rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
+                             ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, 
+                             lc, lg, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
+                             fl2, xf, xl, xx, xr, xe >>
 
 DU4(self) == /\ pc[self] = "DU4"
              /\ sep' = [sep EXCEPT ![dt[self]][ix[self]].lo = ce[self]]
@@ -2921,17 +3354,17 @@ DU4(self) == /\ pc[self] = "DU4"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, res, nst, nnx, nbl, 
                              nro, nbe, fil, inlist, sub, cell, nalloc, pool, 
                              ninc, plk, tid, pinc, bfst, blst, bcnt, acnt, plc, 
-                             flst, lcnt, inr, held, lvl, rok, opi, afr, acl, 
-                             detaching, adv, errs, ah, aseen, rt, tf, tacc, 
-                             tcache, tnx, trf, dn, di, fl, fc, fnx, fci, tt, 
-                             tdo, twas, tloc, tlc, dwas, dl, sk, tg, kl, kt, 
-                             swas, spe, ssq, sfi, spr, sce, sex, sre, sps, hm, 
-                             hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             flst, lcnt, inr, late, exd, held, gds, lvl, rok, 
+                             opi, afr, acl, detaching, adv, errs, ah, aseen, 
+                             rt, tf, tacc, tcache, tnx, trf, dn, di, fl, fc, 
+                             fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 DoUpdate(self) == DU1(self) \/ DU2(self) \/ DU2s(self) \/ DU2b(self)
                      \/ DU3(self) \/ DU4(self)
@@ -2947,18 +3380,19 @@ DetachEra(self) == /\ pc[self] = "DetachEra"
                                    nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                                    nalloc, pool, ninc, plk, tid, pinc, bfst, 
                                    blst, bcnt, acnt, plc, flst, lcnt, cep, cbe, 
-                                   inr, held, lvl, rv, rok, opi, afr, acl, adv, 
-                                   errs, stack, ah, aseen, rt, tf, tacc, 
-                                   tcache, tnx, trf, dn, di, fl, fc, fnx, fci, 
-                                   tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, 
-                                   dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                                   ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, 
-                                   hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                                   hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, 
-                                   rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
-                                   ef, el, ewas, eout, pce, pa, pl, pe, ul, ue, 
-                                   lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, 
-                                   ff, fl2, xf, xl, xx, xr, xe >>
+                                   inr, late, exd, held, gds, lvl, rv, rok, 
+                                   opi, afr, acl, adv, errs, stack, ah, aseen, 
+                                   rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
+                                   fc, fnx, fci, tt, tdo, twas, tloc, tlc, 
+                                   dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                                   kt, swas, spe, ssq, sfi, spr, sce, sex, sre, 
+                                   sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
+                                   hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
+                                   rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
+                                   rbh, rn, ecnt, ef, el, ewas, eout, pt, pg, 
+                                   pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, 
+                                   lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, 
+                                   xf, xl, xx, xr, xe >>
 
 DetachList(self) == /\ pc[self] = "DetachList"
                     /\ /\ kl' = [kl EXCEPT ![self] = fst[sk[self]][0].lo]
@@ -2968,19 +3402,20 @@ DetachList(self) == /\ pc[self] = "DetachList"
                                     nst, nnx, nbl, nro, nbe, fil, inlist, sub, 
                                     cell, nalloc, pool, ninc, plk, tid, pinc, 
                                     bfst, blst, bcnt, acnt, plc, flst, lcnt, 
-                                    cep, cbe, inr, held, lvl, rv, rok, opi, 
-                                    afr, acl, detaching, adv, errs, stack, ah, 
-                                    aseen, rt, tf, tacc, tcache, tnx, trf, dn, 
-                                    di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                                    tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
-                                    tg, swas, spe, ssq, sfi, spr, sce, sex, 
-                                    sre, sps, hm, hmx, hx, he, hme, hh, hsq, 
-                                    hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, 
-                                    ri, rl, rmin, radj, rprv, rsi, rsj, rlate, 
-                                    rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                                    pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                                    la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, 
-                                    xx, xr, xe >>
+                                    cep, cbe, inr, late, exd, held, gds, lvl, 
+                                    rv, rok, opi, afr, acl, detaching, adv, 
+                                    errs, stack, ah, aseen, rt, tf, tacc, 
+                                    tcache, tnx, trf, dn, di, fl, fc, fnx, fci, 
+                                    tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, 
+                                    dt, dlo, dera, sk, tg, swas, spe, ssq, sfi, 
+                                    spr, sce, sex, sre, sps, hm, hmx, hx, he, 
+                                    hme, hh, hsq, hce, hol, hoh, hps, hep, rf, 
+                                    rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                                    rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, 
+                                    el, ewas, eout, pt, pg, pce, pa, pl, pe, 
+                                    ug, ul, ue, lc, lg, lp, lpi, le, la, uc, 
+                                    wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
+                                    xe >>
 
 DetachList2(self) == /\ pc[self] = "DetachList2"
                      /\ IF fst[sk[self]][0].hi # tg[self]
@@ -2999,18 +3434,19 @@ DetachList2(self) == /\ pc[self] = "DetachList2"
                                      nst, nnx, nbl, nro, nbe, fil, inlist, sub, 
                                      cell, nalloc, pool, ninc, plk, tid, pinc, 
                                      bfst, blst, bcnt, acnt, plc, flst, lcnt, 
-                                     cep, cbe, inr, held, lvl, rok, opi, afr, 
-                                     acl, adv, errs, ah, aseen, rt, tf, tacc, 
-                                     tcache, tnx, trf, dn, di, fl, fc, fnx, 
-                                     fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                                     ce, ix, dt, dlo, dera, swas, spe, ssq, 
-                                     sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                                     he, hme, hh, hsq, hce, hol, hoh, hps, hep, 
-                                     rf, rr, rpad, rmx, ri, rl, rmin, radj, 
-                                     rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
-                                     ef, el, ewas, eout, pce, pa, pl, pe, ul, 
-                                     ue, lc, lp, lpi, le, la, uc, wc, wn, nn, 
-                                     fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                                     cep, cbe, inr, late, exd, held, gds, lvl, 
+                                     rok, opi, afr, acl, adv, errs, ah, aseen, 
+                                     rt, tf, tacc, tcache, tnx, trf, dn, di, 
+                                     fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                                     tlc, dwas, dl, ce, ix, dt, dlo, dera, 
+                                     swas, spe, ssq, sfi, spr, sce, sex, sre, 
+                                     sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
+                                     hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
+                                     rl, rmin, radj, rprv, rsi, rsj, rlate, 
+                                     rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
+                                     pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, 
+                                     lg, lp, lpi, le, la, uc, wc, wn, nn, fsv, 
+                                     ff, fl2, xf, xl, xx, xr, xe >>
 
 DetachList3(self) == /\ pc[self] = "DetachList3"
                      /\ IF fst[sk[self]][0] = [lo |-> kl[self], hi |-> tg[self]]
@@ -3030,18 +3466,19 @@ DetachList3(self) == /\ pc[self] = "DetachList3"
                                      nnx, nbl, nro, nbe, fil, inlist, sub, 
                                      cell, nalloc, pool, ninc, plk, tid, pinc, 
                                      bfst, blst, bcnt, acnt, plc, flst, lcnt, 
-                                     cep, cbe, inr, held, lvl, rok, opi, afr, 
-                                     acl, adv, errs, ah, aseen, rt, tf, tacc, 
-                                     tcache, tnx, trf, dn, di, fl, fc, fnx, 
-                                     fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                                     ce, ix, dt, dlo, dera, swas, spe, ssq, 
-                                     sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                                     he, hme, hh, hsq, hce, hol, hoh, hps, hep, 
-                                     rf, rr, rpad, rmx, ri, rl, rmin, radj, 
-                                     rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
-                                     ef, el, ewas, eout, pce, pa, pl, pe, ul, 
-                                     ue, lc, lp, lpi, le, la, uc, wc, wn, nn, 
-                                     fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                                     cep, cbe, inr, late, exd, held, gds, lvl, 
+                                     rok, opi, afr, acl, adv, errs, ah, aseen, 
+                                     rt, tf, tacc, tcache, tnx, trf, dn, di, 
+                                     fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                                     tlc, dwas, dl, ce, ix, dt, dlo, dera, 
+                                     swas, spe, ssq, sfi, spr, sce, sex, sre, 
+                                     sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
+                                     hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
+                                     rl, rmin, radj, rprv, rsi, rsj, rlate, 
+                                     rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
+                                     pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, 
+                                     lg, lp, lpi, le, la, uc, wc, wn, nn, fsv, 
+                                     ff, fl2, xf, xl, xx, xr, xe >>
 
 Detach(self) == DetachEra(self) \/ DetachList(self) \/ DetachList2(self)
                    \/ DetachList3(self)
@@ -3054,17 +3491,18 @@ SP1(self) == /\ pc[self] = "SP1"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, held, lvl, rv, 
-                             rok, opi, afr, acl, detaching, adv, errs, stack, 
-                             ah, aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, 
-                             fl, fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, 
-                             dl, ce, ix, dt, dlo, dera, sk, tg, kl, kt, ssq, 
-                             sfi, spr, sce, sex, sre, sps, hm, hmx, hx, he, 
-                             hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, late, exd, held, 
+                             gds, lvl, rv, rok, opi, afr, acl, detaching, adv, 
+                             errs, stack, ah, aseen, rt, tf, tacc, tcache, tnx, 
+                             trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, ssq, sfi, spr, sce, sex, sre, sps, hm, 
+                             hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, 
+                             lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
+                             xl, xx, xr, xe >>
 
 SP2(self) == /\ pc[self] = "SP2"
              /\ slow' = slow + 1
@@ -3072,17 +3510,18 @@ SP2(self) == /\ pc[self] = "SP2"
              /\ UNCHANGED << ep, ntid, rel, lkT, fst, sep, res, nst, nnx, nbl, 
                              nro, nbe, fil, inlist, sub, cell, nalloc, pool, 
                              ninc, plk, tid, pinc, bfst, blst, bcnt, acnt, plc, 
-                             flst, lcnt, cep, cbe, inr, held, lvl, rv, rok, 
-                             opi, afr, acl, detaching, adv, errs, stack, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             flst, lcnt, cep, cbe, inr, late, exd, held, gds, 
+                             lvl, rv, rok, opi, afr, acl, detaching, adv, errs, 
+                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
+                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, 
+                             lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
+                             xl, xx, xr, xe >>
 
 SP3(self) == /\ pc[self] = "SP3"
              /\ ssq' = [ssq EXCEPT ![self] = sep[tid[self]][0].hi]
@@ -3090,18 +3529,18 @@ SP3(self) == /\ pc[self] = "SP3"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, sfi, spr, sce, sex, sre, sps, hm, 
-                             hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, sfi, spr, sce, sex, sre, 
+                             sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, 
+                             hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, 
+                             rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
+                             ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, 
+                             lc, lg, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
+                             fl2, xf, xl, xx, xr, xe >>
 
 SP4(self) == /\ pc[self] = "SP4"
              /\ res' = [res EXCEPT ![tid[self]].hi = ssq[self]]
@@ -3109,17 +3548,18 @@ SP4(self) == /\ pc[self] = "SP4"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, nst, nnx, nbl, 
                              nro, nbe, fil, inlist, sub, cell, nalloc, pool, 
                              ninc, plk, tid, pinc, bfst, blst, bcnt, acnt, plc, 
-                             flst, lcnt, cep, cbe, inr, held, lvl, rv, rok, 
-                             opi, afr, acl, detaching, adv, errs, stack, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             flst, lcnt, cep, cbe, inr, late, exd, held, gds, 
+                             lvl, rv, rok, opi, afr, acl, detaching, adv, errs, 
+                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
+                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, 
+                             lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
+                             xl, xx, xr, xe >>
 
 SP5(self) == /\ pc[self] = "SP5"
              /\ res' = [res EXCEPT ![tid[self]].lo = INV]
@@ -3127,17 +3567,18 @@ SP5(self) == /\ pc[self] = "SP5"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, nst, nnx, nbl, 
                              nro, nbe, fil, inlist, sub, cell, nalloc, pool, 
                              ninc, plk, tid, pinc, bfst, blst, bcnt, acnt, plc, 
-                             flst, lcnt, cep, cbe, inr, held, lvl, rv, rok, 
-                             opi, afr, acl, detaching, adv, errs, stack, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             flst, lcnt, cep, cbe, inr, late, exd, held, gds, 
+                             lvl, rv, rok, opi, afr, acl, detaching, adv, errs, 
+                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
+                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, 
+                             lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
+                             xl, xx, xr, xe >>
 
 SL1(self) == /\ pc[self] = "SL1"
              /\ /\ sce' = [sce EXCEPT ![self] = ep]
@@ -3148,17 +3589,18 @@ SL1(self) == /\ pc[self] = "SL1"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sex, sre, hm, hmx, 
-                             hx, he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, 
-                             rr, rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sex, sre, 
+                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, 
+                             lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
+                             xl, xx, xr, xe >>
 
 SL2(self) == /\ pc[self] = "SL2"
              /\ IF res[tid[self]] = [lo |-> INV, hi |-> ssq[self]]
@@ -3169,17 +3611,18 @@ SL2(self) == /\ pc[self] = "SL2"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, nst, nnx, nbl, 
                              nro, nbe, fil, inlist, sub, cell, nalloc, pool, 
                              ninc, plk, tid, pinc, bfst, blst, bcnt, acnt, plc, 
-                             flst, lcnt, cep, cbe, inr, held, lvl, rv, rok, 
-                             opi, afr, acl, detaching, adv, errs, stack, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             flst, lcnt, cep, cbe, inr, late, exd, held, gds, 
+                             lvl, rv, rok, opi, afr, acl, detaching, adv, errs, 
+                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
+                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, 
+                             lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
+                             xl, xx, xr, xe >>
 
 SL2a(self) == /\ pc[self] = "SL2a"
               /\ sep' = [sep EXCEPT ![tid[self]][0].hi = ssq[self] + 2]
@@ -3187,18 +3630,19 @@ SL2a(self) == /\ pc[self] = "SL2a"
               /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, res, nst, nnx, 
                               nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                               pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                              acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                              rv, rok, opi, afr, acl, detaching, adv, errs, 
-                              stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                              dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                              tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                              kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                              hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, 
-                              hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, 
-                              rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, 
-                              el, ewas, eout, pce, pa, pl, pe, ul, ue, lc, lp, 
-                              lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
-                              xl, xx, xr, xe >>
+                              acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                              held, gds, lvl, rv, rok, opi, afr, acl, 
+                              detaching, adv, errs, stack, ah, aseen, rt, tf, 
+                              tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, fci, 
+                              tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, 
+                              dlo, dera, sk, tg, kl, kt, swas, spe, ssq, sfi, 
+                              spr, sce, sex, sre, sps, hm, hmx, hx, he, hme, 
+                              hh, hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, 
+                              rmx, ri, rl, rmin, radj, rprv, rsi, rsj, rlate, 
+                              rf0, rbh, rn, ecnt, ef, el, ewas, eout, pt, pg, 
+                              pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, le, 
+                              la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
+                              xe >>
 
 SL2b(self) == /\ pc[self] = "SL2b"
               /\ fst' = [fst EXCEPT ![tid[self]][0].hi = ssq[self] + 2]
@@ -3206,18 +3650,19 @@ SL2b(self) == /\ pc[self] = "SL2b"
               /\ UNCHANGED << ep, slow, ntid, rel, lkT, sep, res, nst, nnx, 
                               nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                               pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                              acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                              rv, rok, opi, afr, acl, detaching, adv, errs, 
-                              stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                              dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                              tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                              kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                              hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, 
-                              hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, 
-                              rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, 
-                              el, ewas, eout, pce, pa, pl, pe, ul, ue, lc, lp, 
-                              lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
-                              xl, xx, xr, xe >>
+                              acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                              held, gds, lvl, rv, rok, opi, afr, acl, 
+                              detaching, adv, errs, stack, ah, aseen, rt, tf, 
+                              tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, fci, 
+                              tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, 
+                              dlo, dera, sk, tg, kl, kt, swas, spe, ssq, sfi, 
+                              spr, sce, sex, sre, sps, hm, hmx, hx, he, hme, 
+                              hh, hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, 
+                              rmx, ri, rl, rmin, radj, rprv, rsi, rsj, rlate, 
+                              rf0, rbh, rn, ecnt, ef, el, ewas, eout, pt, pg, 
+                              pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, le, 
+                              la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
+                              xe >>
 
 SL2c(self) == /\ pc[self] = "SL2c"
               /\ slow' = slow - 1
@@ -3237,17 +3682,18 @@ SL2c(self) == /\ pc[self] = "SL2c"
               /\ UNCHANGED << ep, ntid, rel, lkT, fst, sep, res, nst, nnx, nbl, 
                               nro, nbe, fil, inlist, sub, cell, nalloc, pool, 
                               ninc, plk, tid, pinc, bfst, blst, bcnt, acnt, 
-                              plc, flst, lcnt, inr, held, lvl, rv, rok, opi, 
-                              afr, acl, detaching, adv, errs, ah, aseen, rt, 
-                              tf, tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, 
-                              fci, tt, tdo, twas, tloc, tlc, ce, ix, dt, dlo, 
-                              dera, sk, tg, kl, kt, swas, spe, ssq, sfi, spr, 
-                              sce, sex, sre, sps, hm, hmx, hx, he, hme, hh, 
-                              hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, 
-                              ri, rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
-                              rbh, rn, ecnt, ef, el, ewas, eout, pce, pa, pl, 
-                              pe, ul, ue, lc, lp, lpi, le, la, uc, wc, wn, nn, 
-                              fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                              plc, flst, lcnt, inr, late, exd, held, gds, lvl, 
+                              rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
+                              aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, 
+                              fl, fc, fnx, fci, tt, tdo, twas, tloc, tlc, ce, 
+                              ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
+                              ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
+                              he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, 
+                              rr, rpad, rmx, ri, rl, rmin, radj, rprv, rsi, 
+                              rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                              eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, 
+                              lg, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
+                              fl2, xf, xl, xx, xr, xe >>
 
 SL2d(self) == /\ pc[self] = "SL2d"
               /\ inr' = [inr EXCEPT ![self] = swas[self]]
@@ -3265,17 +3711,17 @@ SL2d(self) == /\ pc[self] = "SL2d"
               /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, 
                               nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                               nalloc, pool, ninc, plk, tid, pinc, bfst, blst, 
-                              bcnt, acnt, plc, flst, lcnt, cep, cbe, held, lvl, 
-                              rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
-                              aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, 
-                              fl, fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, 
-                              dl, ce, ix, dt, dlo, dera, sk, tg, kl, kt, hm, 
-                              hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                              hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                              rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
-                              ewas, eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, 
-                              le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, 
-                              xr, xe >>
+                              bcnt, acnt, plc, flst, lcnt, cep, cbe, late, exd, 
+                              held, gds, lvl, rv, rok, opi, afr, acl, 
+                              detaching, adv, errs, ah, aseen, rt, tf, tacc, 
+                              tcache, tnx, trf, dn, di, fl, fc, fnx, fci, tt, 
+                              tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, 
+                              dera, sk, tg, kl, kt, hm, hmx, hx, he, hme, hh, 
+                              hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, 
+                              ri, rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
+                              rbh, rn, ecnt, ef, el, ewas, eout, pt, pg, pce, 
+                              pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, le, la, 
+                              uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 SL3(self) == /\ pc[self] = "SL3"
              /\ IF fst[tid[self]][0].lo \in {NULL, INV}
@@ -3284,18 +3730,18 @@ SL3(self) == /\ pc[self] = "SL3"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 SL4(self) == /\ pc[self] = "SL4"
              /\ /\ fst' = [fst EXCEPT ![tid[self]][0].lo = NULL]
@@ -3304,17 +3750,18 @@ SL4(self) == /\ pc[self] = "SL4"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, sep, res, nst, nnx, nbl, 
                              nro, nbe, fil, inlist, sub, cell, nalloc, pool, 
                              ninc, plk, tid, pinc, bfst, blst, bcnt, acnt, plc, 
-                             flst, lcnt, cep, cbe, inr, held, lvl, rv, rok, 
-                             opi, afr, acl, detaching, adv, errs, stack, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sre, sps, hm, hmx, hx, he, 
-                             hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             flst, lcnt, cep, cbe, inr, late, exd, held, gds, 
+                             lvl, rv, rok, opi, afr, acl, detaching, adv, errs, 
+                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, swas, spe, ssq, sfi, spr, sce, sre, sps, hm, 
+                             hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, 
+                             lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
+                             xl, xx, xr, xe >>
 
 SL5(self) == /\ pc[self] = "SL5"
              /\ IF fst[tid[self]][0].hi # ssq[self]
@@ -3363,16 +3810,17 @@ SL5(self) == /\ pc[self] = "SL5"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, dn, di, fl, fc, fnx, fci, dwas, dl, ce, 
-                             ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, ssq, 
-                             sce, sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
-                             hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, 
-                             rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, 
-                             ecnt, ef, el, ewas, eout, pce, pa, pl, pe, ul, ue, 
-                             lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, 
-                             xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, ah, aseen, rt, dn, di, fl, fc, fnx, 
+                             fci, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, swas, spe, ssq, sce, sre, sps, hm, hmx, hx, 
+                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
+                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
+                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, pt, 
+                             pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, 
+                             le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, 
+                             xr, xe >>
 
 SL5b(self) == /\ pc[self] = "SL5b"
               /\ /\ sce' = [sce EXCEPT ![self] = ep]
@@ -3381,18 +3829,18 @@ SL5b(self) == /\ pc[self] = "SL5b"
               /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, 
                               nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                               nalloc, pool, ninc, plk, tid, pinc, bfst, blst, 
-                              bcnt, acnt, plc, flst, lcnt, cep, cbe, inr, held, 
-                              lvl, rv, rok, opi, afr, acl, detaching, adv, 
-                              errs, stack, ah, aseen, rt, tf, tacc, tcache, 
-                              tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, 
-                              twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, 
-                              sk, tg, kl, kt, swas, spe, ssq, sfi, spr, sre, 
-                              sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
-                              hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
-                              radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
-                              ef, el, ewas, eout, pce, pa, pl, pe, ul, ue, lc, 
-                              lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, 
-                              xf, xl, xx, xr, xe >>
+                              bcnt, acnt, plc, flst, lcnt, cep, cbe, inr, late, 
+                              exd, held, gds, lvl, rv, rok, opi, afr, acl, 
+                              detaching, adv, errs, stack, ah, aseen, rt, tf, 
+                              tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, fci, 
+                              tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, 
+                              dlo, dera, sk, tg, kl, kt, swas, spe, ssq, sfi, 
+                              spr, sre, sps, hm, hmx, hx, he, hme, hh, hsq, 
+                              hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
+                              rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, 
+                              rn, ecnt, ef, el, ewas, eout, pt, pg, pce, pa, 
+                              pl, pe, ug, ul, ue, lc, lg, lp, lpi, le, la, uc, 
+                              wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 SL6(self) == /\ pc[self] = "SL6"
              /\ IF sep[tid[self]][0] = [lo |-> spe[self], hi |-> ssq[self]]
@@ -3404,17 +3852,18 @@ SL6(self) == /\ pc[self] = "SL6"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, res, nst, nnx, nbl, 
                              nro, nbe, fil, inlist, sub, cell, nalloc, pool, 
                              ninc, plk, tid, pinc, bfst, blst, bcnt, acnt, plc, 
-                             flst, lcnt, cep, cbe, inr, held, lvl, rv, rok, 
-                             opi, afr, acl, detaching, adv, errs, stack, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, ssq, 
-                             sfi, spr, sce, sex, sre, sps, hm, hmx, hx, he, 
-                             hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             flst, lcnt, cep, cbe, inr, late, exd, held, gds, 
+                             lvl, rv, rok, opi, afr, acl, detaching, adv, errs, 
+                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, swas, ssq, sfi, spr, sce, sex, sre, sps, hm, 
+                             hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, 
+                             lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
+                             xl, xx, xr, xe >>
 
 SL7(self) == /\ pc[self] = "SL7"
              /\ IF res[tid[self]].lo # INV
@@ -3423,18 +3872,18 @@ SL7(self) == /\ pc[self] = "SL7"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 DN1(self) == /\ pc[self] = "DN1"
              /\ IF MutSlowFrees
@@ -3465,17 +3914,18 @@ DN1(self) == /\ pc[self] = "DN1"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, swas, spe, ssq, sfi, spr, 
-                             sce, sex, sre, sps, hm, hmx, hx, he, hme, hh, hsq, 
-                             hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
-                             rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, 
-                             rn, ecnt, ef, el, ewas, eout, pce, pa, pl, pe, ul, 
-                             ue, lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
-                             fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, ah, aseen, rt, tf, tacc, tcache, tnx, 
+                             trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, swas, 
+                             spe, ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, 
+                             hx, he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, 
+                             rr, rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
+                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, pt, 
+                             pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, 
+                             le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, 
+                             xr, xe >>
 
 Produced(self) == /\ pc[self] = "Produced"
                   /\ /\ rv' = [rv EXCEPT ![self] = 0]
@@ -3487,18 +3937,19 @@ Produced(self) == /\ pc[self] = "Produced"
                                   nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                                   nalloc, pool, ninc, plk, tid, pinc, bfst, 
                                   blst, bcnt, acnt, plc, flst, lcnt, cep, cbe, 
-                                  inr, held, lvl, rok, opi, afr, acl, 
-                                  detaching, adv, errs, stack, ah, aseen, rt, 
-                                  tf, tacc, tcache, tnx, trf, dn, di, fl, fc, 
-                                  fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                                  ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, 
-                                  spe, ssq, sce, sex, sps, hm, hmx, hx, he, 
-                                  hme, hh, hsq, hce, hol, hoh, hps, hep, rf, 
-                                  rr, rpad, rmx, ri, rl, rmin, radj, rprv, rsi, 
-                                  rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                                  eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, 
-                                  le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, 
-                                  xx, xr, xe >>
+                                  inr, late, exd, held, gds, lvl, rok, opi, 
+                                  afr, acl, detaching, adv, errs, stack, ah, 
+                                  aseen, rt, tf, tacc, tcache, tnx, trf, dn, 
+                                  di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                                  tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, 
+                                  kl, kt, swas, spe, ssq, sce, sex, sps, hm, 
+                                  hmx, hx, he, hme, hh, hsq, hce, hol, hoh, 
+                                  hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                                  radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, 
+                                  ecnt, ef, el, ewas, eout, pt, pg, pce, pa, 
+                                  pl, pe, ug, ul, ue, lc, lg, lp, lpi, le, la, 
+                                  uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
+                                  xe >>
 
 Produced2(self) == /\ pc[self] = "Produced2"
                    /\ sep' = [sep EXCEPT ![tid[self]][0].lo = sre[self]]
@@ -3507,18 +3958,19 @@ Produced2(self) == /\ pc[self] = "Produced2"
                                    nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                                    nalloc, pool, ninc, plk, tid, pinc, bfst, 
                                    blst, bcnt, acnt, plc, flst, lcnt, cep, cbe, 
-                                   inr, held, lvl, rv, rok, opi, afr, acl, 
-                                   detaching, adv, errs, stack, ah, aseen, rt, 
-                                   tf, tacc, tcache, tnx, trf, dn, di, fl, fc, 
-                                   fnx, fci, tt, tdo, twas, tloc, tlc, dwas, 
-                                   dl, ce, ix, dt, dlo, dera, sk, tg, kl, kt, 
-                                   swas, spe, ssq, sfi, spr, sce, sex, sre, 
-                                   sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
-                                   hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
-                                   rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
-                                   rbh, rn, ecnt, ef, el, ewas, eout, pce, pa, 
-                                   pl, pe, ul, ue, lc, lp, lpi, le, la, uc, wc, 
-                                   wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                                   inr, late, exd, held, gds, lvl, rv, rok, 
+                                   opi, afr, acl, detaching, adv, errs, stack, 
+                                   ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                                   dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                                   tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, 
+                                   sk, tg, kl, kt, swas, spe, ssq, sfi, spr, 
+                                   sce, sex, sre, sps, hm, hmx, hx, he, hme, 
+                                   hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
+                                   rpad, rmx, ri, rl, rmin, radj, rprv, rsi, 
+                                   rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
+                                   ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, 
+                                   ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                                   fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 Produced3(self) == /\ pc[self] = "Produced3"
                    /\ sep' = [sep EXCEPT ![tid[self]][0].hi = ssq[self] + 2]
@@ -3529,18 +3981,19 @@ Produced3(self) == /\ pc[self] = "Produced3"
                                    nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                                    nalloc, pool, ninc, plk, tid, pinc, bfst, 
                                    blst, bcnt, acnt, plc, flst, lcnt, inr, 
-                                   held, lvl, rv, rok, opi, afr, acl, 
-                                   detaching, adv, errs, stack, ah, aseen, rt, 
-                                   tf, tacc, tcache, tnx, trf, dn, di, fl, fc, 
-                                   fnx, fci, tt, tdo, twas, tloc, tlc, dwas, 
-                                   dl, ce, ix, dt, dlo, dera, sk, tg, kl, kt, 
-                                   swas, spe, ssq, sfi, spr, sce, sex, sre, 
-                                   sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
-                                   hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
-                                   rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
-                                   rbh, rn, ecnt, ef, el, ewas, eout, pce, pa, 
-                                   pl, pe, ul, ue, lc, lp, lpi, le, la, uc, wc, 
-                                   wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                                   late, exd, held, gds, lvl, rv, rok, opi, 
+                                   afr, acl, detaching, adv, errs, stack, ah, 
+                                   aseen, rt, tf, tacc, tcache, tnx, trf, dn, 
+                                   di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                                   tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                                   tg, kl, kt, swas, spe, ssq, sfi, spr, sce, 
+                                   sex, sre, sps, hm, hmx, hx, he, hme, hh, 
+                                   hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, 
+                                   rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
+                                   rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                                   eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, 
+                                   lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                                   fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 Produced4(self) == /\ pc[self] = "Produced4"
                    /\ fst' = [fst EXCEPT ![tid[self]][0].hi = ssq[self] + 2]
@@ -3549,18 +4002,19 @@ Produced4(self) == /\ pc[self] = "Produced4"
                                    nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                                    nalloc, pool, ninc, plk, tid, pinc, bfst, 
                                    blst, bcnt, acnt, plc, flst, lcnt, cep, cbe, 
-                                   inr, held, lvl, rv, rok, opi, afr, acl, 
-                                   detaching, adv, errs, stack, ah, aseen, rt, 
-                                   tf, tacc, tcache, tnx, trf, dn, di, fl, fc, 
-                                   fnx, fci, tt, tdo, twas, tloc, tlc, dwas, 
-                                   dl, ce, ix, dt, dlo, dera, sk, tg, kl, kt, 
-                                   swas, spe, ssq, sfi, spr, sce, sex, sre, 
-                                   sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
-                                   hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
-                                   rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
-                                   rbh, rn, ecnt, ef, el, ewas, eout, pce, pa, 
-                                   pl, pe, ul, ue, lc, lp, lpi, le, la, uc, wc, 
-                                   wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                                   inr, late, exd, held, gds, lvl, rv, rok, 
+                                   opi, afr, acl, detaching, adv, errs, stack, 
+                                   ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                                   dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                                   tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, 
+                                   sk, tg, kl, kt, swas, spe, ssq, sfi, spr, 
+                                   sce, sex, sre, sps, hm, hmx, hx, he, hme, 
+                                   hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
+                                   rpad, rmx, ri, rl, rmin, radj, rprv, rsi, 
+                                   rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
+                                   ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, 
+                                   ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                                   fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 DN9(self) == /\ pc[self] = "DN9"
              /\ IF res[tid[self]].lo # 0
@@ -3571,17 +4025,18 @@ DN9(self) == /\ pc[self] = "DN9"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, stack, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, stack, ah, aseen, rt, tf, tacc, tcache, tnx, 
+                             trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 DN10(self) == /\ pc[self] = "DN10"
               /\ slow' = slow - 1
@@ -3623,17 +4078,17 @@ DN10(self) == /\ pc[self] = "DN10"
               /\ UNCHANGED << ep, ntid, rel, lkT, fst, sep, res, nst, nnx, nbl, 
                               nro, nbe, fil, inlist, sub, cell, nalloc, pool, 
                               ninc, plk, tid, pinc, bfst, blst, bcnt, acnt, 
-                              plc, flst, lcnt, cep, cbe, inr, held, lvl, rv, 
-                              rok, opi, afr, acl, detaching, adv, errs, ah, 
-                              aseen, rt, dn, di, fl, fc, fnx, fci, dwas, dl, 
-                              ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                              ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                              he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, 
-                              rr, rpad, rmx, ri, rl, rmin, radj, rprv, rsi, 
-                              rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                              eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                              la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                              xe >>
+                              plc, flst, lcnt, cep, cbe, inr, late, exd, held, 
+                              gds, lvl, rv, rok, opi, afr, acl, detaching, adv, 
+                              errs, ah, aseen, rt, dn, di, fl, fc, fnx, fci, 
+                              dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, kt, 
+                              swas, spe, ssq, sfi, spr, sce, sex, sre, sps, hm, 
+                              hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                              hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                              rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
+                              ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, 
+                              lc, lg, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
+                              fl2, xf, xl, xx, xr, xe >>
 
 DN11(self) == /\ pc[self] = "DN11"
               /\ IF flst[self] # NULL
@@ -3663,17 +4118,17 @@ DN11(self) == /\ pc[self] = "DN11"
               /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, 
                               nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                               nalloc, pool, ninc, plk, tid, pinc, bfst, blst, 
-                              bcnt, acnt, plc, flst, lcnt, cep, cbe, held, lvl, 
-                              rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
-                              aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, 
-                              fl, fc, fnx, fci, tt, tdo, twas, tloc, tlc, ce, 
-                              ix, dt, dlo, dera, sk, tg, kl, kt, hm, hmx, hx, 
-                              he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, 
-                              rr, rpad, rmx, ri, rl, rmin, radj, rprv, rsi, 
-                              rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                              eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                              la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                              xe >>
+                              bcnt, acnt, plc, flst, lcnt, cep, cbe, late, exd, 
+                              held, gds, lvl, rv, rok, opi, afr, acl, 
+                              detaching, adv, errs, ah, aseen, rt, tf, tacc, 
+                              tcache, tnx, trf, dn, di, fl, fc, fnx, fci, tt, 
+                              tdo, twas, tloc, tlc, ce, ix, dt, dlo, dera, sk, 
+                              tg, kl, kt, hm, hmx, hx, he, hme, hh, hsq, hce, 
+                              hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, 
+                              rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, 
+                              ecnt, ef, el, ewas, eout, pt, pg, pce, pa, pl, 
+                              pe, ug, ul, ue, lc, lg, lp, lpi, le, la, uc, wc, 
+                              wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 DN12(self) == /\ pc[self] = "DN12"
               /\ inr' = [inr EXCEPT ![self] = swas[self]]
@@ -3691,17 +4146,17 @@ DN12(self) == /\ pc[self] = "DN12"
               /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, 
                               nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                               nalloc, pool, ninc, plk, tid, pinc, bfst, blst, 
-                              bcnt, acnt, plc, flst, lcnt, cep, cbe, held, lvl, 
-                              rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
-                              aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, 
-                              fl, fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, 
-                              dl, ce, ix, dt, dlo, dera, sk, tg, kl, kt, hm, 
-                              hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                              hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                              rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
-                              ewas, eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, 
-                              le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, 
-                              xr, xe >>
+                              bcnt, acnt, plc, flst, lcnt, cep, cbe, late, exd, 
+                              held, gds, lvl, rv, rok, opi, afr, acl, 
+                              detaching, adv, errs, ah, aseen, rt, tf, tacc, 
+                              tcache, tnx, trf, dn, di, fl, fc, fnx, fci, tt, 
+                              tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, 
+                              dera, sk, tg, kl, kt, hm, hmx, hx, he, hme, hh, 
+                              hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, 
+                              ri, rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
+                              rbh, rn, ecnt, ef, el, ewas, eout, pt, pg, pce, 
+                              pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, le, la, 
+                              uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 DN2(self) == /\ pc[self] = "DN2"
              /\ /\ sfi' = [sfi EXCEPT ![self] = NULL]
@@ -3726,17 +4181,17 @@ DN2(self) == /\ pc[self] = "DN2"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, dwas, dl, ce, ix, dt, dlo, dera, sk, 
-                             tg, kl, kt, swas, spe, ssq, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, ah, aseen, rt, tf, tacc, tcache, tnx, 
+                             trf, dn, di, fl, fc, fnx, fci, dwas, dl, ce, ix, 
+                             dt, dlo, dera, sk, tg, kl, kt, swas, spe, ssq, 
+                             sce, sex, sre, sps, hm, hmx, hx, he, hme, hh, hsq, 
+                             hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
+                             rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, 
+                             rn, ecnt, ef, el, ewas, eout, pt, pg, pce, pa, pl, 
+                             pe, ug, ul, ue, lc, lg, lp, lpi, le, la, uc, wc, 
+                             wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 SlowPath(self) == SP1(self) \/ SP2(self) \/ SP3(self) \/ SP4(self)
                      \/ SP5(self) \/ SL1(self) \/ SL2(self) \/ SL2a(self)
@@ -3759,17 +4214,18 @@ HR1(self) == /\ pc[self] = "HR1"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, he, hme, hh, 
-                             hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, 
-                             ri, rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
-                             rbh, rn, ecnt, ef, el, ewas, eout, pce, pa, pl, 
-                             pe, ul, ue, lc, lp, lpi, le, la, uc, wc, wn, nn, 
-                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, ah, aseen, rt, tf, tacc, tcache, tnx, 
+                             trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, 
+                             lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
+                             xl, xx, xr, xe >>
 
 HR2(self) == /\ pc[self] = "HR2"
              /\ hmx' = [hmx EXCEPT ![self] = ntid]
@@ -3777,18 +4233,18 @@ HR2(self) == /\ pc[self] = "HR2"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hx, he, hme, hh, hsq, hce, hol, hoh, hps, hep, 
-                             rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, rsi, 
-                             rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hx, he, hme, hh, hsq, hce, hol, hoh, 
+                             hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, 
+                             rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
+                             ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, 
+                             lc, lg, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
+                             fl2, xf, xl, xx, xr, xe >>
 
 HR3(self) == /\ pc[self] = "HR3"
              /\ IF hx[self] >= hmx[self]
@@ -3831,16 +4287,17 @@ HR3(self) == /\ pc[self] = "HR3"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, rf, rr, rpad, 
-                             rmx, ri, rl, rmin, radj, rprv, rsi, rsj, rlate, 
-                             rf0, rbh, rn, ecnt, ef, el, ewas, eout, pce, pa, 
-                             pl, pe, ul, ue, lc, lp, lpi, le, la, uc, wc, wn, 
-                             nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, ah, aseen, rt, tf, tacc, tcache, tnx, 
+                             trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, rf, rr, rpad, rmx, ri, rl, rmin, radj, 
+                             rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
+                             ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, 
+                             lc, lg, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
+                             fl2, xf, xl, xx, xr, xe >>
 
 HelpRead(self) == HR1(self) \/ HR2(self) \/ HR3(self)
 
@@ -3863,17 +4320,17 @@ HT1(self) == /\ pc[self] = "HT1"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, rsi, 
-                             rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, ah, aseen, rt, tf, tacc, tcache, tnx, 
+                             trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, rf, rr, rpad, rmx, ri, rl, 
+                             rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, 
+                             ecnt, ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, 
+                             ug, ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, 
+                             nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 HT2(self) == /\ pc[self] = "HT2"
              /\ hh' = [hh EXCEPT ![self] = res[he[self]].hi]
@@ -3881,18 +4338,18 @@ HT2(self) == /\ pc[self] = "HT2"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 HT3(self) == /\ pc[self] = "HT3"
              /\ hsq' = [hsq EXCEPT ![self] = sep[he[self]][0].hi]
@@ -3902,18 +4359,18 @@ HT3(self) == /\ pc[self] = "HT3"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hce, hol, hoh, hps, hep, 
-                             rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, rsi, 
-                             rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hce, hol, hoh, 
+                             hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, 
+                             rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
+                             ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, 
+                             lc, lg, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
+                             fl2, xf, xl, xx, xr, xe >>
 
 HT4(self) == /\ pc[self] = "HT4"
              /\ hce' = [hce EXCEPT ![self] = ep]
@@ -3921,18 +4378,18 @@ HT4(self) == /\ pc[self] = "HT4"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hol, hoh, hps, hep, 
-                             rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, rsi, 
-                             rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hol, hoh, 
+                             hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, 
+                             rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
+                             ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, 
+                             lc, lg, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
+                             fl2, xf, xl, xx, xr, xe >>
 
 HelpPass(self) == /\ pc[self] = "HelpPass"
                   /\ hps' = [hps EXCEPT ![self] = hps[self] + (IF CountSteps THEN 1 ELSE 0)]
@@ -3954,17 +4411,18 @@ HelpPass(self) == /\ pc[self] = "HelpPass"
                                   nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                                   nalloc, pool, ninc, plk, tid, pinc, bfst, 
                                   blst, bcnt, acnt, plc, flst, lcnt, cep, cbe, 
-                                  inr, held, lvl, rv, rok, opi, afr, acl, 
-                                  detaching, adv, errs, ah, aseen, rt, tf, 
-                                  tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, 
-                                  fci, tt, tdo, twas, tloc, tlc, dwas, dl, sk, 
-                                  tg, kl, kt, swas, spe, ssq, sfi, spr, sce, 
-                                  sex, sre, sps, hm, hmx, hx, he, hme, hh, hsq, 
-                                  hce, hol, hoh, hep, rf, rr, rpad, rmx, ri, 
-                                  rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
-                                  rbh, rn, ecnt, ef, el, ewas, eout, pce, pa, 
-                                  pl, pe, ul, ue, lc, lp, lpi, le, la, uc, wc, 
-                                  wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                                  inr, late, exd, held, gds, lvl, rv, rok, opi, 
+                                  afr, acl, detaching, adv, errs, ah, aseen, 
+                                  rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
+                                  fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, 
+                                  dl, sk, tg, kl, kt, swas, spe, ssq, sfi, spr, 
+                                  sce, sex, sre, sps, hm, hmx, hx, he, hme, hh, 
+                                  hsq, hce, hol, hoh, hep, rf, rr, rpad, rmx, 
+                                  ri, rl, rmin, radj, rprv, rsi, rsj, rlate, 
+                                  rf0, rbh, rn, ecnt, ef, el, ewas, eout, pt, 
+                                  pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, 
+                                  lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, 
+                                  xf, xl, xx, xr, xe >>
 
 HT6(self) == /\ pc[self] = "HT6"
              /\ IF rv[self] # ep
@@ -3977,17 +4435,18 @@ HT6(self) == /\ pc[self] = "HT6"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rok, opi, afr, acl, detaching, adv, errs, stack, 
-                             ah, aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, 
-                             fl, fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, 
-                             dl, ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, 
-                             spe, ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, 
-                             hx, he, hme, hh, hsq, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hol, hoh, 
+                             hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, 
+                             rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
+                             ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, 
+                             lc, lg, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
+                             fl2, xf, xl, xx, xr, xe >>
 
 HT7(self) == /\ pc[self] = "HT7"
              /\ IF res[he[self]] = [lo |-> INV, hi |-> hh[self]]
@@ -4009,17 +4468,17 @@ HT7(self) == /\ pc[self] = "HT7"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, nst, nnx, nbl, 
                              nro, nbe, fil, inlist, sub, cell, nalloc, pool, 
                              ninc, plk, tid, pinc, bfst, blst, bcnt, acnt, plc, 
-                             flst, lcnt, cep, cbe, inr, held, lvl, rv, rok, 
-                             opi, afr, acl, detaching, adv, errs, ah, aseen, 
-                             rt, tf, tacc, tcache, tnx, trf, dn, di, fl, fc, 
-                             fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, ce, 
-                             ix, dt, dlo, dera, swas, spe, ssq, sfi, spr, sce, 
-                             sex, sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
-                             hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, 
-                             rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, 
-                             ecnt, ef, el, ewas, eout, pce, pa, pl, pe, ul, ue, 
-                             lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, 
-                             xf, xl, xx, xr, xe >>
+                             flst, lcnt, cep, cbe, inr, late, exd, held, gds, 
+                             lvl, rv, rok, opi, afr, acl, detaching, adv, errs, 
+                             ah, aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, 
+                             fl, fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, 
+                             dl, ce, ix, dt, dlo, dera, swas, spe, ssq, sfi, 
+                             spr, sce, sex, sre, sps, hm, hmx, hx, he, hme, hh, 
+                             hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, 
+                             ri, rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
+                             rbh, rn, ecnt, ef, el, ewas, eout, pt, pg, pce, 
+                             pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, le, la, 
+                             uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 HT10(self) == /\ pc[self] = "HT10"
               /\ IF rv[self] \notin {NULL, INV}
@@ -4042,17 +4501,18 @@ HT10(self) == /\ pc[self] = "HT10"
               /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, 
                               nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                               nalloc, pool, ninc, plk, tid, pinc, bfst, blst, 
-                              bcnt, acnt, plc, flst, lcnt, cep, cbe, inr, held, 
-                              lvl, rv, rok, opi, afr, acl, detaching, adv, 
-                              errs, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                              dn, di, fl, fc, fnx, fci, dwas, dl, ce, ix, dt, 
-                              dlo, dera, sk, tg, kl, kt, swas, spe, ssq, sfi, 
-                              spr, sce, sex, sre, sps, hm, hmx, hx, he, hme, 
-                              hh, hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, 
-                              rmx, ri, rl, rmin, radj, rprv, rsi, rsj, rlate, 
-                              rf0, rbh, rn, ecnt, ef, el, ewas, eout, pce, pa, 
-                              pl, pe, ul, ue, lc, lp, lpi, le, la, uc, wc, wn, 
-                              nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                              bcnt, acnt, plc, flst, lcnt, cep, cbe, inr, late, 
+                              exd, held, gds, lvl, rv, rok, opi, afr, acl, 
+                              detaching, adv, errs, ah, aseen, rt, tf, tacc, 
+                              tcache, tnx, trf, dn, di, fl, fc, fnx, fci, dwas, 
+                              dl, ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, 
+                              spe, ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, 
+                              hx, he, hme, hh, hsq, hce, hol, hoh, hps, hep, 
+                              rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, rsi, 
+                              rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                              eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, 
+                              lg, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
+                              fl2, xf, xl, xx, xr, xe >>
 
 HandOverEpoch(self) == /\ pc[self] = "HandOverEpoch"
                        /\ /\ hol' = [hol EXCEPT ![self] = sep[he[self]][0].lo]
@@ -4062,20 +4522,20 @@ HandOverEpoch(self) == /\ pc[self] = "HandOverEpoch"
                                        nst, nnx, nbl, nro, nbe, fil, inlist, 
                                        sub, cell, nalloc, pool, ninc, plk, tid, 
                                        pinc, bfst, blst, bcnt, acnt, plc, flst, 
-                                       lcnt, cep, cbe, inr, held, lvl, rok, 
-                                       opi, afr, acl, detaching, adv, errs, 
-                                       stack, ah, aseen, rt, tf, tacc, tcache, 
-                                       tnx, trf, dn, di, fl, fc, fnx, fci, tt, 
-                                       tdo, twas, tloc, tlc, dwas, dl, ce, ix, 
-                                       dt, dlo, dera, sk, tg, kl, kt, swas, 
-                                       spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                                       hm, hmx, hx, he, hme, hh, hsq, hce, hoh, 
-                                       hps, hep, rf, rr, rpad, rmx, ri, rl, 
-                                       rmin, radj, rprv, rsi, rsj, rlate, rf0, 
-                                       rbh, rn, ecnt, ef, el, ewas, eout, pce, 
-                                       pa, pl, pe, ul, ue, lc, lp, lpi, le, la, 
-                                       uc, wc, wn, nn, fsv, ff, fl2, xf, xl, 
-                                       xx, xr, xe >>
+                                       lcnt, cep, cbe, inr, late, exd, held, 
+                                       gds, lvl, rok, opi, afr, acl, detaching, 
+                                       adv, errs, stack, ah, aseen, rt, tf, 
+                                       tacc, tcache, tnx, trf, dn, di, fl, fc, 
+                                       fnx, fci, tt, tdo, twas, tloc, tlc, 
+                                       dwas, dl, ce, ix, dt, dlo, dera, sk, tg, 
+                                       kl, kt, swas, spe, ssq, sfi, spr, sce, 
+                                       sex, sre, sps, hm, hmx, hx, he, hme, hh, 
+                                       hsq, hce, hoh, hps, hep, rf, rr, rpad, 
+                                       rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
+                                       rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                                       eout, pt, pg, pce, pa, pl, pe, ug, ul, 
+                                       ue, lc, lg, lp, lpi, le, la, uc, wc, wn, 
+                                       nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 HandOverEpoch2(self) == /\ pc[self] = "HandOverEpoch2"
                         /\ hoh' = [hoh EXCEPT ![self] = sep[he[self]][0].hi]
@@ -4084,21 +4544,21 @@ HandOverEpoch2(self) == /\ pc[self] = "HandOverEpoch2"
                                         res, nst, nnx, nbl, nro, nbe, fil, 
                                         inlist, sub, cell, nalloc, pool, ninc, 
                                         plk, tid, pinc, bfst, blst, bcnt, acnt, 
-                                        plc, flst, lcnt, cep, cbe, inr, held, 
-                                        lvl, rv, rok, opi, afr, acl, detaching, 
-                                        adv, errs, stack, ah, aseen, rt, tf, 
-                                        tacc, tcache, tnx, trf, dn, di, fl, fc, 
-                                        fnx, fci, tt, tdo, twas, tloc, tlc, 
-                                        dwas, dl, ce, ix, dt, dlo, dera, sk, 
-                                        tg, kl, kt, swas, spe, ssq, sfi, spr, 
-                                        sce, sex, sre, sps, hm, hmx, hx, he, 
-                                        hme, hh, hsq, hce, hol, hps, hep, rf, 
-                                        rr, rpad, rmx, ri, rl, rmin, radj, 
-                                        rprv, rsi, rsj, rlate, rf0, rbh, rn, 
-                                        ecnt, ef, el, ewas, eout, pce, pa, pl, 
-                                        pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                                        wc, wn, nn, fsv, ff, fl2, xf, xl, xx, 
-                                        xr, xe >>
+                                        plc, flst, lcnt, cep, cbe, inr, late, 
+                                        exd, held, gds, lvl, rv, rok, opi, afr, 
+                                        acl, detaching, adv, errs, stack, ah, 
+                                        aseen, rt, tf, tacc, tcache, tnx, trf, 
+                                        dn, di, fl, fc, fnx, fci, tt, tdo, 
+                                        twas, tloc, tlc, dwas, dl, ce, ix, dt, 
+                                        dlo, dera, sk, tg, kl, kt, swas, spe, 
+                                        ssq, sfi, spr, sce, sex, sre, sps, hm, 
+                                        hmx, hx, he, hme, hh, hsq, hce, hol, 
+                                        hps, hep, rf, rr, rpad, rmx, ri, rl, 
+                                        rmin, radj, rprv, rsi, rsj, rlate, rf0, 
+                                        rbh, rn, ecnt, ef, el, ewas, eout, pt, 
+                                        pg, pce, pa, pl, pe, ug, ul, ue, lc, 
+                                        lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                                        fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 HandOverEpoch3(self) == /\ pc[self] = "HandOverEpoch3"
                         /\ IF hoh[self] # hsq[self] + 1
@@ -4118,18 +4578,19 @@ HandOverEpoch3(self) == /\ pc[self] = "HandOverEpoch3"
                                         nst, nnx, nbl, nro, nbe, fil, inlist, 
                                         sub, cell, nalloc, pool, ninc, plk, 
                                         tid, pinc, bfst, blst, bcnt, acnt, plc, 
-                                        flst, lcnt, cep, cbe, inr, held, lvl, 
-                                        rv, rok, opi, afr, acl, detaching, adv, 
-                                        errs, stack, ah, aseen, rt, tf, tacc, 
-                                        tcache, tnx, trf, dn, di, fl, fc, fnx, 
-                                        fci, tt, tdo, twas, tloc, tlc, dwas, 
-                                        dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                                        kt, swas, spe, ssq, sfi, spr, sce, sex, 
-                                        sre, sps, hm, hmx, hx, he, hme, hh, 
-                                        hsq, hce, hps, rf, rr, rpad, rmx, ri, 
-                                        rl, rmin, radj, rprv, rsi, rsj, rlate, 
-                                        rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                                        pce, pa, pl, pe, ul, ue, lc, lp, lpi, 
+                                        flst, lcnt, cep, cbe, inr, late, exd, 
+                                        held, gds, lvl, rv, rok, opi, afr, acl, 
+                                        detaching, adv, errs, stack, ah, aseen, 
+                                        rt, tf, tacc, tcache, tnx, trf, dn, di, 
+                                        fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                                        tlc, dwas, dl, ce, ix, dt, dlo, dera, 
+                                        sk, tg, kl, kt, swas, spe, ssq, sfi, 
+                                        spr, sce, sex, sre, sps, hm, hmx, hx, 
+                                        he, hme, hh, hsq, hce, hps, rf, rr, 
+                                        rpad, rmx, ri, rl, rmin, radj, rprv, 
+                                        rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                                        ef, el, ewas, eout, pt, pg, pce, pa, 
+                                        pl, pe, ug, ul, ue, lc, lg, lp, lpi, 
                                         le, la, uc, wc, wn, nn, fsv, ff, fl2, 
                                         xf, xl, xx, xr, xe >>
 
@@ -4143,20 +4604,20 @@ HandOverList(self) == /\ pc[self] = "HandOverList"
                                       nnx, nbl, nro, nbe, fil, inlist, sub, 
                                       cell, nalloc, pool, ninc, plk, tid, pinc, 
                                       bfst, blst, bcnt, acnt, plc, flst, lcnt, 
-                                      cep, cbe, inr, held, lvl, rv, rok, opi, 
-                                      afr, acl, detaching, adv, errs, stack, 
-                                      ah, aseen, rt, tf, tacc, tcache, tnx, 
-                                      trf, dn, di, fl, fc, fnx, fci, tt, tdo, 
-                                      twas, tloc, tlc, dwas, dl, ce, ix, dt, 
-                                      dlo, dera, sk, tg, kl, kt, swas, spe, 
-                                      ssq, sfi, spr, sce, sex, sre, sps, hm, 
-                                      hmx, hx, he, hme, hh, hsq, hce, hol, hoh, 
-                                      hps, hep, rf, rr, rpad, rmx, ri, rl, 
-                                      rmin, radj, rprv, rsi, rsj, rlate, rf0, 
-                                      rbh, rn, ecnt, ef, el, ewas, eout, pce, 
-                                      pa, pl, pe, ul, ue, lc, lp, lpi, le, la, 
-                                      uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, 
-                                      xr, xe >>
+                                      cep, cbe, inr, late, exd, held, gds, lvl, 
+                                      rv, rok, opi, afr, acl, detaching, adv, 
+                                      errs, stack, ah, aseen, rt, tf, tacc, 
+                                      tcache, tnx, trf, dn, di, fl, fc, fnx, 
+                                      fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
+                                      ce, ix, dt, dlo, dera, sk, tg, kl, kt, 
+                                      swas, spe, ssq, sfi, spr, sce, sex, sre, 
+                                      sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
+                                      hol, hoh, hps, hep, rf, rr, rpad, rmx, 
+                                      ri, rl, rmin, radj, rprv, rsi, rsj, 
+                                      rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                                      eout, pt, pg, pce, pa, pl, pe, ug, ul, 
+                                      ue, lc, lg, lp, lpi, le, la, uc, wc, wn, 
+                                      nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 HT12(self) == /\ pc[self] = "HT12"
               /\ hol' = [hol EXCEPT ![self] = res[he[self]].lo]
@@ -4164,18 +4625,18 @@ HT12(self) == /\ pc[self] = "HT12"
               /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, 
                               nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                               nalloc, pool, ninc, plk, tid, pinc, bfst, blst, 
-                              bcnt, acnt, plc, flst, lcnt, cep, cbe, inr, held, 
-                              lvl, rv, rok, opi, afr, acl, detaching, adv, 
-                              errs, stack, ah, aseen, rt, tf, tacc, tcache, 
-                              tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, 
-                              twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, 
-                              sk, tg, kl, kt, swas, spe, ssq, sfi, spr, sce, 
-                              sex, sre, sps, hm, hmx, hx, he, hme, hh, hsq, 
-                              hce, hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, 
-                              rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, 
-                              ecnt, ef, el, ewas, eout, pce, pa, pl, pe, ul, 
-                              ue, lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
-                              fl2, xf, xl, xx, xr, xe >>
+                              bcnt, acnt, plc, flst, lcnt, cep, cbe, inr, late, 
+                              exd, held, gds, lvl, rv, rok, opi, afr, acl, 
+                              detaching, adv, errs, stack, ah, aseen, rt, tf, 
+                              tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, fci, 
+                              tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, 
+                              dlo, dera, sk, tg, kl, kt, swas, spe, ssq, sfi, 
+                              spr, sce, sex, sre, sps, hm, hmx, hx, he, hme, 
+                              hh, hsq, hce, hoh, hps, hep, rf, rr, rpad, rmx, 
+                              ri, rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
+                              rbh, rn, ecnt, ef, el, ewas, eout, pt, pg, pce, 
+                              pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, le, la, 
+                              uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 HT12b(self) == /\ pc[self] = "HT12b"
                /\ IF MutHelpFollows /\ hol[self] = INV
@@ -4194,17 +4655,18 @@ HT12b(self) == /\ pc[self] = "HT12b"
                                nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                                nalloc, pool, ninc, plk, tid, pinc, bfst, blst, 
                                bcnt, acnt, plc, flst, lcnt, cep, cbe, inr, 
-                               held, lvl, rv, rok, opi, afr, acl, detaching, 
-                               adv, errs, stack, ah, aseen, rt, tf, tacc, 
-                               tcache, tnx, trf, dn, di, fl, fc, fnx, fci, tt, 
-                               tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, 
-                               dera, sk, tg, kl, kt, swas, spe, ssq, sfi, spr, 
-                               sce, sex, sre, sps, hm, hmx, hx, he, hme, hsq, 
-                               hce, hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, 
-                               rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, 
-                               ecnt, ef, el, ewas, eout, pce, pa, pl, pe, ul, 
-                               ue, lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, 
-                               ff, fl2, xf, xl, xx, xr, xe >>
+                               late, exd, held, gds, lvl, rv, rok, opi, afr, 
+                               acl, detaching, adv, errs, stack, ah, aseen, rt, 
+                               tf, tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, 
+                               fci, tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, 
+                               dt, dlo, dera, sk, tg, kl, kt, swas, spe, ssq, 
+                               sfi, spr, sce, sex, sre, sps, hm, hmx, hx, he, 
+                               hme, hsq, hce, hoh, hps, hep, rf, rr, rpad, rmx, 
+                               ri, rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
+                               rbh, rn, ecnt, ef, el, ewas, eout, pt, pg, pce, 
+                               pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, le, la, 
+                               uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
+                               xe >>
 
 HT12c(self) == /\ pc[self] = "HT12c"
                /\ IF sep[he[self]][0].hi = hsq[self]
@@ -4214,17 +4676,18 @@ HT12c(self) == /\ pc[self] = "HT12c"
                                nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                                nalloc, pool, ninc, plk, tid, pinc, bfst, blst, 
                                bcnt, acnt, plc, flst, lcnt, cep, cbe, inr, 
-                               held, lvl, rv, rok, opi, afr, acl, detaching, 
-                               adv, errs, stack, ah, aseen, rt, tf, tacc, 
-                               tcache, tnx, trf, dn, di, fl, fc, fnx, fci, tt, 
-                               tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, 
-                               dera, sk, tg, kl, kt, swas, spe, ssq, sfi, spr, 
-                               sce, sex, sre, sps, hm, hmx, hx, he, hme, hh, 
-                               hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, 
-                               ri, rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
-                               rbh, rn, ecnt, ef, el, ewas, eout, pce, pa, pl, 
-                               pe, ul, ue, lc, lp, lpi, le, la, uc, wc, wn, nn, 
-                               fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                               late, exd, held, gds, lvl, rv, rok, opi, afr, 
+                               acl, detaching, adv, errs, stack, ah, aseen, rt, 
+                               tf, tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, 
+                               fci, tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, 
+                               dt, dlo, dera, sk, tg, kl, kt, swas, spe, ssq, 
+                               sfi, spr, sce, sex, sre, sps, hm, hmx, hx, he, 
+                               hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
+                               rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
+                               rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
+                               pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, 
+                               lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
+                               xl, xx, xr, xe >>
 
 HelperLeave(self) == /\ pc[self] = "HelperLeave"
                      /\ hol' = [hol EXCEPT ![self] = sep[hme[self]][2].lo]
@@ -4233,17 +4696,18 @@ HelperLeave(self) == /\ pc[self] = "HelperLeave"
                                      nst, nnx, nbl, nro, nbe, fil, inlist, sub, 
                                      cell, nalloc, pool, ninc, plk, tid, pinc, 
                                      bfst, blst, bcnt, acnt, plc, flst, lcnt, 
-                                     cep, cbe, inr, held, lvl, rv, rok, opi, 
-                                     afr, acl, detaching, adv, errs, stack, ah, 
-                                     aseen, rt, tf, tacc, tcache, tnx, trf, dn, 
-                                     di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                                     tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
-                                     tg, kl, kt, swas, spe, ssq, sfi, spr, sce, 
-                                     sex, sre, sps, hm, hmx, hx, he, hme, hh, 
-                                     hsq, hce, hoh, hps, hep, rf, rr, rpad, 
-                                     rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                                     rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                                     eout, pce, pa, pl, pe, ul, ue, lc, lp, 
+                                     cep, cbe, inr, late, exd, held, gds, lvl, 
+                                     rv, rok, opi, afr, acl, detaching, adv, 
+                                     errs, stack, ah, aseen, rt, tf, tacc, 
+                                     tcache, tnx, trf, dn, di, fl, fc, fnx, 
+                                     fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
+                                     ce, ix, dt, dlo, dera, sk, tg, kl, kt, 
+                                     swas, spe, ssq, sfi, spr, sce, sex, sre, 
+                                     sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
+                                     hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, 
+                                     rmin, radj, rprv, rsi, rsj, rlate, rf0, 
+                                     rbh, rn, ecnt, ef, el, ewas, eout, pt, pg, 
+                                     pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, 
                                      lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, 
                                      xf, xl, xx, xr, xe >>
 
@@ -4254,20 +4718,20 @@ HelperLeaveS(self) == /\ pc[self] = "HelperLeaveS"
                                       nnx, nbl, nro, nbe, fil, inlist, sub, 
                                       cell, nalloc, pool, ninc, plk, tid, pinc, 
                                       bfst, blst, bcnt, acnt, plc, flst, lcnt, 
-                                      cep, cbe, inr, held, lvl, rv, rok, opi, 
-                                      afr, acl, detaching, adv, errs, stack, 
-                                      ah, aseen, rt, tf, tacc, tcache, tnx, 
-                                      trf, dn, di, fl, fc, fnx, fci, tt, tdo, 
-                                      twas, tloc, tlc, dwas, dl, ce, ix, dt, 
-                                      dlo, dera, sk, tg, kl, kt, swas, spe, 
-                                      ssq, sfi, spr, sce, sex, sre, sps, hm, 
-                                      hmx, hx, he, hme, hh, hsq, hce, hol, hoh, 
-                                      hps, hep, rf, rr, rpad, rmx, ri, rl, 
-                                      rmin, radj, rprv, rsi, rsj, rlate, rf0, 
-                                      rbh, rn, ecnt, ef, el, ewas, eout, pce, 
-                                      pa, pl, pe, ul, ue, lc, lp, lpi, le, la, 
-                                      uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, 
-                                      xr, xe >>
+                                      cep, cbe, inr, late, exd, held, gds, lvl, 
+                                      rv, rok, opi, afr, acl, detaching, adv, 
+                                      errs, stack, ah, aseen, rt, tf, tacc, 
+                                      tcache, tnx, trf, dn, di, fl, fc, fnx, 
+                                      fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
+                                      ce, ix, dt, dlo, dera, sk, tg, kl, kt, 
+                                      swas, spe, ssq, sfi, spr, sce, sex, sre, 
+                                      sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
+                                      hol, hoh, hps, hep, rf, rr, rpad, rmx, 
+                                      ri, rl, rmin, radj, rprv, rsi, rsj, 
+                                      rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                                      eout, pt, pg, pce, pa, pl, pe, ug, ul, 
+                                      ue, lc, lg, lp, lpi, le, la, uc, wc, wn, 
+                                      nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 HelperLeave2(self) == /\ pc[self] = "HelperLeave2"
                       /\ /\ fst' = [fst EXCEPT ![hme[self]][2].lo = INV]
@@ -4294,19 +4758,19 @@ HelperLeave2(self) == /\ pc[self] = "HelperLeave2"
                                       nnx, nbl, nro, nbe, fil, inlist, sub, 
                                       cell, nalloc, pool, ninc, plk, tid, pinc, 
                                       bfst, blst, bcnt, acnt, plc, flst, lcnt, 
-                                      cep, cbe, inr, held, lvl, rv, rok, opi, 
-                                      afr, acl, detaching, adv, errs, ah, 
-                                      aseen, rt, tf, tacc, tcache, tnx, trf, 
-                                      dn, di, fl, fc, fnx, fci, dwas, dl, ce, 
-                                      ix, dt, dlo, dera, sk, tg, kl, kt, swas, 
-                                      spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                                      hm, hmx, hx, he, hme, hh, hsq, hce, hoh, 
-                                      hps, hep, rf, rr, rpad, rmx, ri, rl, 
-                                      rmin, radj, rprv, rsi, rsj, rlate, rf0, 
-                                      rbh, rn, ecnt, ef, el, ewas, eout, pce, 
-                                      pa, pl, pe, ul, ue, lc, lp, lpi, le, la, 
-                                      uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, 
-                                      xr, xe >>
+                                      cep, cbe, inr, late, exd, held, gds, lvl, 
+                                      rv, rok, opi, afr, acl, detaching, adv, 
+                                      errs, ah, aseen, rt, tf, tacc, tcache, 
+                                      tnx, trf, dn, di, fl, fc, fnx, fci, dwas, 
+                                      dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                                      kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                                      sre, sps, hm, hmx, hx, he, hme, hh, hsq, 
+                                      hce, hoh, hps, hep, rf, rr, rpad, rmx, 
+                                      ri, rl, rmin, radj, rprv, rsi, rsj, 
+                                      rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                                      eout, pt, pg, pce, pa, pl, pe, ug, ul, 
+                                      ue, lc, lg, lp, lpi, le, la, uc, wc, wn, 
+                                      nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 HT20(self) == /\ pc[self] = "HT20"
               /\ IF flst[self] # NULL
@@ -4341,17 +4805,17 @@ HT20(self) == /\ pc[self] = "HT20"
               /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, 
                               nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                               nalloc, pool, ninc, plk, tid, pinc, bfst, blst, 
-                              bcnt, acnt, plc, flst, lcnt, cep, cbe, inr, held, 
-                              lvl, rv, rok, opi, afr, acl, detaching, adv, 
-                              errs, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                              dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                              tlc, ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, 
-                              spe, ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, 
-                              hx, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                              rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
-                              ewas, eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, 
-                              le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, 
-                              xr, xe >>
+                              bcnt, acnt, plc, flst, lcnt, cep, cbe, inr, late, 
+                              exd, held, gds, lvl, rv, rok, opi, afr, acl, 
+                              detaching, adv, errs, ah, aseen, rt, tf, tacc, 
+                              tcache, tnx, trf, dn, di, fl, fc, fnx, fci, tt, 
+                              tdo, twas, tloc, tlc, ce, ix, dt, dlo, dera, sk, 
+                              tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                              sre, sps, hm, hmx, hx, rf, rr, rpad, rmx, ri, rl, 
+                              rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, 
+                              ecnt, ef, el, ewas, eout, pt, pg, pce, pa, pl, 
+                              pe, ug, ul, ue, lc, lg, lp, lpi, le, la, uc, wc, 
+                              wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 HelpThread(self) == HT1(self) \/ HT2(self) \/ HT3(self) \/ HT4(self)
                        \/ HelpPass(self) \/ HT6(self) \/ HT7(self)
@@ -4375,17 +4839,18 @@ TR1(self) == /\ pc[self] = "TR1"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rprv, rsi, rsj, rlate, rbh, rn, 
-                             ecnt, ef, el, ewas, eout, pce, pa, pl, pe, ul, ue, 
-                             lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, 
-                             xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rprv, rsi, rsj, 
+                             rlate, rbh, rn, ecnt, ef, el, ewas, eout, pt, pg, 
+                             pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, le, 
+                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
+                             xe >>
 
 TS2(self) == /\ pc[self] = "TS2"
              /\ IF fst[ri[self]][0].lo = INV
@@ -4394,18 +4859,18 @@ TS2(self) == /\ pc[self] = "TS2"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 TS3(self) == /\ pc[self] = "TS3"
              /\ IF fst[ri[self]][0].hi % 2 = 1
@@ -4414,18 +4879,18 @@ TS3(self) == /\ pc[self] = "TS3"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 TS4(self) == /\ pc[self] = "TS4"
              /\ IF sep[ri[self]][0].lo < rmin[self]
@@ -4434,18 +4899,18 @@ TS4(self) == /\ pc[self] = "TS4"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 TS5(self) == /\ pc[self] = "TS5"
              /\ IF sep[ri[self]][0].hi % 2 = 1
@@ -4476,7 +4941,7 @@ TS5(self) == /\ pc[self] = "TS5"
                                                    fil, nalloc >>
                               ELSE /\ IF rl[self] = rr[self]
                                          THEN /\ Assert(nalloc < MaxNodes, 
-                                                        "Failure of assertion at line 361, column 5 of macro called at line 963, column 9.")
+                                                        "Failure of assertion at line 423, column 5 of macro called at line 1086, column 9.")
                                               /\ /\ fil' = [fil EXCEPT ![nalloc + 1] = TRUE]
                                                  /\ nalloc' = nalloc + 1
                                                  /\ nbe' = [nbe EXCEPT ![nalloc + 1] = nbe[rr[self]]]
@@ -4501,16 +4966,17 @@ TS5(self) == /\ pc[self] = "TS5"
                                                    rsj, rf0, rbh >>
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, inlist, 
                              sub, cell, pool, ninc, plk, tid, pinc, bfst, blst, 
-                             bcnt, acnt, plc, flst, lcnt, cep, cbe, inr, held, 
-                             lvl, rv, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rn, 
-                             ecnt, ef, el, ewas, eout, pce, pa, pl, pe, ul, ue, 
-                             lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, 
-                             xf, xl, xx, xr, xe >>
+                             bcnt, acnt, plc, flst, lcnt, cep, cbe, inr, late, 
+                             exd, held, gds, lvl, rv, opi, afr, acl, detaching, 
+                             adv, errs, ah, aseen, rt, tf, tacc, tcache, tnx, 
+                             trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rn, ecnt, ef, el, ewas, eout, pt, 
+                             pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, 
+                             le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, 
+                             xr, xe >>
 
 TG0(self) == /\ pc[self] = "TG0"
              /\ TRUE
@@ -4518,18 +4984,18 @@ TG0(self) == /\ pc[self] = "TG0"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 TG1(self) == /\ pc[self] = "TG1"
              /\ IF fst[ri[self]][2].lo = INV
@@ -4542,18 +5008,18 @@ TG1(self) == /\ pc[self] = "TG1"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, rl, rmin, radj, rprv, rsi, 
-                             rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, rl, rmin, radj, 
+                             rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
+                             ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, 
+                             lc, lg, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
+                             fl2, xf, xl, xx, xr, xe >>
 
 TG2(self) == /\ pc[self] = "TG2"
              /\ IF sep[ri[self]][2].lo < rmin[self]
@@ -4587,7 +5053,7 @@ TG2(self) == /\ pc[self] = "TG2"
                                                    fil, nalloc >>
                               ELSE /\ IF rl[self] = rr[self]
                                          THEN /\ Assert(nalloc < MaxNodes, 
-                                                        "Failure of assertion at line 361, column 5 of macro called at line 987, column 9.")
+                                                        "Failure of assertion at line 423, column 5 of macro called at line 1110, column 9.")
                                               /\ /\ fil' = [fil EXCEPT ![nalloc + 1] = TRUE]
                                                  /\ nalloc' = nalloc + 1
                                                  /\ nbe' = [nbe EXCEPT ![nalloc + 1] = nbe[rr[self]]]
@@ -4615,16 +5081,17 @@ TG2(self) == /\ pc[self] = "TG2"
                                                    rlate, rf0, rbh >>
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, inlist, 
                              sub, cell, pool, ninc, plk, tid, pinc, bfst, blst, 
-                             bcnt, acnt, plc, flst, lcnt, cep, cbe, inr, held, 
-                             lvl, rv, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rn, 
-                             ecnt, ef, el, ewas, eout, pce, pa, pl, pe, ul, ue, 
-                             lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, 
-                             xf, xl, xx, xr, xe >>
+                             bcnt, acnt, plc, flst, lcnt, cep, cbe, inr, late, 
+                             exd, held, gds, lvl, rv, opi, afr, acl, detaching, 
+                             adv, errs, ah, aseen, rt, tf, tacc, tcache, tnx, 
+                             trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rn, ecnt, ef, el, ewas, eout, pt, 
+                             pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, 
+                             le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, 
+                             xr, xe >>
 
 TN1(self) == /\ pc[self] = "TN1"
              /\ IF rf[self] # rf0[self]
@@ -4635,17 +5102,18 @@ TN1(self) == /\ pc[self] = "TN1"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nro, nbe, fil, inlist, sub, cell, nalloc, pool, 
                              ninc, plk, tid, pinc, bfst, blst, bcnt, acnt, plc, 
-                             flst, lcnt, cep, cbe, inr, held, lvl, rv, rok, 
-                             opi, afr, acl, detaching, adv, errs, stack, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             flst, lcnt, cep, cbe, inr, late, exd, held, gds, 
+                             lvl, rv, rok, opi, afr, acl, detaching, adv, errs, 
+                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
+                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, 
+                             lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
+                             xl, xx, xr, xe >>
 
 TN2(self) == /\ pc[self] = "TN2"
              /\ IF rf[self] = rl[self]
@@ -4664,17 +5132,18 @@ TN2(self) == /\ pc[self] = "TN2"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nbl, 
                              nro, nbe, fil, inlist, sub, cell, nalloc, pool, 
                              ninc, plk, tid, pinc, bfst, blst, bcnt, acnt, plc, 
-                             flst, lcnt, cep, cbe, inr, held, lvl, rv, rok, 
-                             opi, afr, acl, detaching, adv, errs, stack, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rlate, rf0, 
-                             rbh, rn, ecnt, ef, el, ewas, eout, pce, pa, pl, 
-                             pe, ul, ue, lc, lp, lpi, le, la, uc, wc, wn, nn, 
-                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             flst, lcnt, cep, cbe, inr, late, exd, held, gds, 
+                             lvl, rv, rok, opi, afr, acl, detaching, adv, errs, 
+                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
+                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, pt, 
+                             pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, 
+                             le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, 
+                             xr, xe >>
 
 TN3(self) == /\ pc[self] = "TN3"
              /\ IF sep[rsi[self]][rsj[self]].lo < rmin[self]
@@ -4685,18 +5154,18 @@ TN3(self) == /\ pc[self] = "TN3"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rr, rpad, rmx, ri, rl, rmin, radj, rprv, rsi, 
-                             rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rr, rpad, rmx, ri, rl, rmin, radj, 
+                             rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
+                             ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, 
+                             lc, lg, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
+                             fl2, xf, xl, xx, xr, xe >>
 
 TN4(self) == /\ pc[self] = "TN4"
              /\ /\ errs' = (errs \cup (IF rsj[self] = 0 /\ rsi[self] \in rlate[self] /\ \E tk \in detaching[rsi[self]] : tk[2] = fst[rsi[self]][0].hi
@@ -4720,17 +5189,17 @@ TN4(self) == /\ pc[self] = "TN4"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, sep, res, nst, nnx, nbl, 
                              nro, nbe, fil, sub, cell, nalloc, pool, ninc, plk, 
                              tid, pinc, bfst, blst, bcnt, acnt, plc, flst, 
-                             lcnt, cep, cbe, inr, held, lvl, rv, rok, opi, afr, 
-                             acl, detaching, adv, stack, ah, aseen, rt, tf, 
-                             tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, fci, 
-                             tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, 
-                             dlo, dera, sk, tg, kl, kt, swas, spe, ssq, sfi, 
-                             spr, sce, sex, sre, sps, hm, hmx, hx, he, hme, hh, 
-                             hsq, hce, hol, hoh, hps, hep, rr, rpad, rmx, ri, 
-                             rl, rmin, rsi, rsj, rlate, rf0, rn, ecnt, ef, el, 
-                             ewas, eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, 
-                             le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, 
-                             xr, xe >>
+                             lcnt, cep, cbe, inr, late, exd, held, gds, lvl, 
+                             rv, rok, opi, afr, acl, detaching, adv, stack, ah, 
+                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
+                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
+                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
+                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
+                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rr, 
+                             rpad, rmx, ri, rl, rmin, rsi, rsj, rlate, rf0, rn, 
+                             ecnt, ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, 
+                             ug, ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, 
+                             nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 InsertRollback(self) == /\ pc[self] = "InsertRollback"
                         /\ IF fst[rsi[self]][rsj[self]].lo = rf[self]
@@ -4746,20 +5215,21 @@ InsertRollback(self) == /\ pc[self] = "InsertRollback"
                                         nst, nnx, nbl, nro, nbe, fil, sub, 
                                         cell, nalloc, pool, ninc, plk, tid, 
                                         pinc, bfst, blst, bcnt, acnt, plc, 
-                                        flst, lcnt, cep, cbe, inr, held, lvl, 
-                                        rv, rok, opi, afr, acl, detaching, adv, 
-                                        errs, stack, ah, aseen, rt, tf, tacc, 
-                                        tcache, tnx, trf, dn, di, fl, fc, fnx, 
-                                        fci, tt, tdo, twas, tloc, tlc, dwas, 
-                                        dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                                        kt, swas, spe, ssq, sfi, spr, sce, sex, 
-                                        sre, sps, hm, hmx, hx, he, hme, hh, 
-                                        hsq, hce, hol, hoh, hps, hep, rr, rpad, 
-                                        rmx, ri, rl, rmin, rprv, rsi, rsj, 
-                                        rlate, rf0, rbh, rn, ecnt, ef, el, 
-                                        ewas, eout, pce, pa, pl, pe, ul, ue, 
-                                        lc, lp, lpi, le, la, uc, wc, wn, nn, 
-                                        fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                                        flst, lcnt, cep, cbe, inr, late, exd, 
+                                        held, gds, lvl, rv, rok, opi, afr, acl, 
+                                        detaching, adv, errs, stack, ah, aseen, 
+                                        rt, tf, tacc, tcache, tnx, trf, dn, di, 
+                                        fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                                        tlc, dwas, dl, ce, ix, dt, dlo, dera, 
+                                        sk, tg, kl, kt, swas, spe, ssq, sfi, 
+                                        spr, sce, sex, sre, sps, hm, hmx, hx, 
+                                        he, hme, hh, hsq, hce, hol, hoh, hps, 
+                                        hep, rr, rpad, rmx, ri, rl, rmin, rprv, 
+                                        rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                                        ef, el, ewas, eout, pt, pg, pce, pa, 
+                                        pl, pe, ug, ul, ue, lc, lg, lp, lpi, 
+                                        le, la, uc, wc, wn, nn, fsv, ff, fl2, 
+                                        xf, xl, xx, xr, xe >>
 
 TL1(self) == /\ pc[self] = "TL1"
              /\ errs' = (errs \cup Bad({rf[self]}))
@@ -4786,17 +5256,17 @@ TL1(self) == /\ pc[self] = "TL1"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nbl, 
                              nro, nbe, fil, inlist, sub, cell, nalloc, pool, 
                              ninc, plk, tid, pinc, bfst, blst, bcnt, acnt, plc, 
-                             flst, lcnt, cep, cbe, inr, held, lvl, rv, rok, 
-                             opi, afr, acl, detaching, adv, ah, aseen, rt, dn, 
-                             di, fl, fc, fnx, fci, tt, tdo, twas, tloc, tlc, 
-                             dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, kt, 
-                             swas, spe, ssq, sfi, spr, sce, sex, sre, sps, hm, 
-                             hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             flst, lcnt, cep, cbe, inr, late, exd, held, gds, 
+                             lvl, rv, rok, opi, afr, acl, detaching, adv, ah, 
+                             aseen, rt, dn, di, fl, fc, fnx, fci, tt, tdo, 
+                             twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, 
+                             sk, tg, kl, kt, swas, spe, ssq, sfi, spr, sce, 
+                             sex, sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
+                             hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, 
+                             rmin, radj, rprv, rsi, rsj, rlate, rf0, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 TL2(self) == /\ pc[self] = "TL2"
              /\ /\ rbh' = [rbh EXCEPT ![self] = NULL]
@@ -4805,17 +5275,18 @@ TL2(self) == /\ pc[self] = "TL2"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rok, opi, afr, acl, detaching, adv, errs, stack, 
-                             ah, aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, 
-                             fl, fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, 
-                             dl, ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, 
-                             spe, ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, 
-                             hx, he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, 
-                             rr, rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rn, ecnt, ef, el, ewas, eout, pce, pa, 
-                             pl, pe, ul, ue, lc, lp, lpi, le, la, uc, wc, wn, 
-                             nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rn, ecnt, ef, 
+                             el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, 
+                             ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, fsv, 
+                             ff, fl2, xf, xl, xx, xr, xe >>
 
 TN5(self) == /\ pc[self] = "TN5"
              /\ IF MutNoInsertRecheck \/ sep[rsi[self]][rsj[self]].lo >= 0
@@ -4828,17 +5299,18 @@ TN5(self) == /\ pc[self] = "TN5"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rr, rpad, rmx, ri, rl, rmin, rprv, rsi, rsj, 
-                             rlate, rf0, rn, ecnt, ef, el, ewas, eout, pce, pa, 
-                             pl, pe, ul, ue, lc, lp, lpi, le, la, uc, wc, wn, 
-                             nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rr, rpad, rmx, ri, rl, rmin, rprv, 
+                             rsi, rsj, rlate, rf0, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, 
+                             lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
+                             xl, xx, xr, xe >>
 
 TN6(self) == /\ pc[self] = "TN6"
              /\ IF fst[rsi[self]][rsj[self]].lo = rf[self]
@@ -4872,16 +5344,17 @@ TN6(self) == /\ pc[self] = "TN6"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, sep, res, nst, nnx, nbl, 
                              nro, nbe, fil, sub, cell, nalloc, pool, ninc, plk, 
                              tid, pinc, bfst, blst, bcnt, acnt, plc, flst, 
-                             lcnt, cep, cbe, inr, held, lvl, rv, rok, opi, afr, 
-                             acl, detaching, adv, errs, ah, aseen, rt, dn, di, 
-                             fl, fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, 
-                             dl, ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, 
-                             spe, ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, 
-                             hx, he, hme, hh, hsq, hce, hol, hoh, hps, hep, rr, 
-                             rpad, rmx, ri, rl, rmin, rprv, rsi, rsj, rlate, 
-                             rf0, rn, ecnt, ef, el, ewas, eout, pce, pa, pl, 
-                             pe, ul, ue, lc, lp, lpi, le, la, uc, wc, wn, nn, 
-                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             lcnt, cep, cbe, inr, late, exd, held, gds, lvl, 
+                             rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
+                             aseen, rt, dn, di, fl, fc, fnx, fci, tt, tdo, 
+                             twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, 
+                             sk, tg, kl, kt, swas, spe, ssq, sfi, spr, sce, 
+                             sex, sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
+                             hol, hoh, hps, hep, rr, rpad, rmx, ri, rl, rmin, 
+                             rprv, rsi, rsj, rlate, rf0, rn, ecnt, ef, el, 
+                             ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, 
+                             lc, lg, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
+                             fl2, xf, xl, xx, xr, xe >>
 
 TN7(self) == /\ pc[self] = "TN7"
              /\ /\ rbh' = [rbh EXCEPT ![self] = NULL]
@@ -4891,17 +5364,18 @@ TN7(self) == /\ pc[self] = "TN7"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rok, opi, afr, acl, detaching, adv, errs, stack, 
-                             ah, aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, 
-                             fl, fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, 
-                             dl, ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, 
-                             spe, ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, 
-                             hx, he, hme, hh, hsq, hce, hol, hoh, hps, hep, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rn, ecnt, ef, el, ewas, eout, pce, pa, 
-                             pl, pe, ul, ue, lc, lp, lpi, le, la, uc, wc, wn, 
-                             nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rr, rpad, rmx, ri, rl, rmin, radj, 
+                             rprv, rsi, rsj, rlate, rf0, rn, ecnt, ef, el, 
+                             ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, 
+                             lc, lg, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
+                             fl2, xf, xl, xx, xr, xe >>
 
 TF1(self) == /\ pc[self] = "TF1"
              /\ errs' = (errs \cup Bad({rr[self]}))
@@ -4949,16 +5423,16 @@ TF1(self) == /\ pc[self] = "TF1"
                         /\ UNCHANGED << nst, nbe, pool >>
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nbl, fil, 
                              inlist, cell, nalloc, ninc, plk, tid, pinc, bfst, 
-                             blst, bcnt, acnt, plc, lcnt, cep, cbe, inr, held, 
-                             lvl, rv, opi, afr, acl, detaching, adv, ah, aseen, 
-                             rt, tf, tacc, tcache, tnx, trf, dn, di, fl, fc, 
-                             fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, ce, 
-                             ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, ssq, 
-                             sfi, spr, sce, sex, sre, sps, hm, hmx, hx, he, 
-                             hme, hh, hsq, hce, hol, hoh, hps, hep, rn, ecnt, 
-                             ef, el, ewas, eout, pce, pa, pl, pe, ul, ue, lc, 
-                             lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
-                             xl, xx, xr, xe >>
+                             blst, bcnt, acnt, plc, lcnt, cep, cbe, inr, late, 
+                             exd, held, gds, lvl, rv, opi, afr, acl, detaching, 
+                             adv, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
+                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rn, ecnt, ef, el, ewas, eout, pt, pg, pce, 
+                             pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, le, la, 
+                             uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 TF2(self) == /\ pc[self] = "TF2"
              /\ rok' = [rok EXCEPT ![self] = TRUE]
@@ -4981,16 +5455,16 @@ TF2(self) == /\ pc[self] = "TF2"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rn, 
-                             ecnt, ef, el, ewas, eout, pce, pa, pl, pe, ul, ue, 
-                             lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, 
-                             xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, opi, afr, acl, detaching, adv, 
+                             errs, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
+                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rn, ecnt, ef, el, ewas, eout, pt, pg, pce, 
+                             pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, le, la, 
+                             uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 TryRetire(self) == TR1(self) \/ TS2(self) \/ TS3(self) \/ TS4(self)
                       \/ TS5(self) \/ TG0(self) \/ TG1(self) \/ TG2(self)
@@ -5020,17 +5494,18 @@ RE1(self) == /\ pc[self] = "RE1"
                    ELSE /\ pc' = [pc EXCEPT ![self] = "RE2"]
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nnx, fil, 
                              inlist, sub, cell, nalloc, pool, ninc, plk, tid, 
-                             pinc, acnt, plc, flst, lcnt, cep, cbe, inr, held, 
-                             lvl, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ef, el, ewas, pce, 
-                             pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, wc, 
-                             wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             pinc, acnt, plc, flst, lcnt, cep, cbe, inr, late, 
+                             exd, held, gds, lvl, rok, opi, afr, acl, 
+                             detaching, adv, errs, stack, ah, aseen, rt, tf, 
+                             tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, fci, 
+                             tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, 
+                             dlo, dera, sk, tg, kl, kt, swas, spe, ssq, sfi, 
+                             spr, sce, sex, sre, sps, hm, hmx, hx, he, hme, hh, 
+                             hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, 
+                             ri, rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
+                             rbh, rn, ef, el, ewas, pt, pg, pce, pa, pl, pe, 
+                             ug, ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, 
+                             nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 RE2(self) == /\ pc[self] = "RE2"
              /\ IF bfst[self] = NULL
@@ -5093,14 +5568,15 @@ RE2(self) == /\ pc[self] = "RE2"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nro, nbe, fil, inlist, sub, cell, nalloc, pool, 
                              ninc, plk, tid, pinc, acnt, plc, flst, lcnt, cep, 
-                             cbe, held, lvl, rv, rok, opi, afr, acl, detaching, 
-                             adv, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, 
-                             uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             cbe, late, exd, held, gds, lvl, rv, rok, opi, afr, 
+                             acl, detaching, adv, ah, aseen, rt, tf, tacc, 
+                             tcache, tnx, trf, dn, di, fl, fc, fnx, fci, tt, 
+                             tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, 
+                             dera, sk, tg, kl, kt, swas, spe, ssq, sfi, spr, 
+                             sce, sex, sre, sps, hm, hmx, hx, he, hme, hh, hsq, 
+                             hce, hol, hoh, hps, hep, pt, pg, pce, pa, pl, pe, 
+                             ug, ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, 
+                             nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 RE3(self) == /\ pc[self] = "RE3"
              /\ IF rok[self] = FALSE
@@ -5136,17 +5612,17 @@ RE3(self) == /\ pc[self] = "RE3"
                         /\ UNCHANGED << stack, rn, ecnt, ef, el, ewas, eout >>
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              fil, inlist, sub, cell, nalloc, pool, ninc, plk, 
-                             tid, pinc, acnt, flst, lcnt, cep, cbe, held, lvl, 
-                             rv, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, pce, pa, pl, pe, ul, ue, lc, lp, 
-                             lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, 
-                             xx, xr, xe >>
+                             tid, pinc, acnt, flst, lcnt, cep, cbe, late, exd, 
+                             held, gds, lvl, rv, opi, afr, acl, detaching, adv, 
+                             errs, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
+                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, pt, pg, pce, pa, pl, 
+                             pe, ug, ul, ue, lc, lg, lp, lpi, le, la, uc, wc, 
+                             wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 RE4(self) == /\ pc[self] = "RE4"
              /\ acnt' = [acnt EXCEPT ![self] = (acnt[self] + 1) % EpochFreq]
@@ -5172,45 +5648,54 @@ RE4(self) == /\ pc[self] = "RE4"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             flst, lcnt, cep, cbe, inr, held, lvl, rv, rok, 
-                             opi, afr, acl, detaching, adv, errs, rt, tf, tacc, 
-                             tcache, tnx, trf, dn, di, fl, fc, fnx, fci, tt, 
-                             tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, 
-                             dera, sk, tg, kl, kt, swas, spe, ssq, sfi, spr, 
-                             sce, sex, sre, sps, hm, hmx, hx, he, hme, hh, hsq, 
-                             hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
-                             rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, 
-                             rn, ecnt, ef, el, ewas, eout, pce, pa, pl, pe, ul, 
-                             ue, lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
-                             fl2, xf, xl, xx, xr, xe >>
+                             flst, lcnt, cep, cbe, inr, late, exd, held, gds, 
+                             lvl, rv, rok, opi, afr, acl, detaching, adv, errs, 
+                             rt, tf, tacc, tcache, tnx, trf, dn, di, fl, fc, 
+                             fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, ce, 
+                             ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, ssq, 
+                             sfi, spr, sce, sex, sre, sps, hm, hmx, hx, he, 
+                             hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
+                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
+                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, pt, 
+                             pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, 
+                             le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, 
+                             xr, xe >>
 
 RE5(self) == /\ pc[self] = "RE5"
-             /\ /\ ewas' = [ewas EXCEPT ![self] = inr[self]]
-                /\ inr' = [inr EXCEPT ![self] = TRUE]
-             /\ /\ hm' = [hm EXCEPT ![self] = tid[self]]
-                /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "HelpRead",
-                                                         pc        |->  "RE6",
-                                                         hmx       |->  hmx[self],
-                                                         hx        |->  hx[self],
-                                                         hm        |->  hm[self] ] >>
-                                                     \o stack[self]]
-             /\ hmx' = [hmx EXCEPT ![self] = 0]
-             /\ hx' = [hx EXCEPT ![self] = 0]
-             /\ pc' = [pc EXCEPT ![self] = "HR1"]
+             /\ IF tid[self] = NoTid
+                   THEN /\ /\ cbe' = [cbe EXCEPT ![self] = (IF MutNoIdStaleBirth THEN cbe[self] ELSE ep)]
+                           /\ rv' = [rv EXCEPT ![self] = 0]
+                        /\ IF MutHelpFirst /\ ecnt[self] % RetireFreq = 0
+                              THEN /\ pc' = [pc EXCEPT ![self] = "RE2"]
+                              ELSE /\ pc' = [pc EXCEPT ![self] = "RE7"]
+                        /\ UNCHANGED << inr, stack, hm, hmx, hx, ewas >>
+                   ELSE /\ /\ ewas' = [ewas EXCEPT ![self] = inr[self]]
+                           /\ inr' = [inr EXCEPT ![self] = TRUE]
+                        /\ /\ hm' = [hm EXCEPT ![self] = tid[self]]
+                           /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "HelpRead",
+                                                                    pc        |->  "RE6",
+                                                                    hmx       |->  hmx[self],
+                                                                    hx        |->  hx[self],
+                                                                    hm        |->  hm[self] ] >>
+                                                                \o stack[self]]
+                        /\ hmx' = [hmx EXCEPT ![self] = 0]
+                        /\ hx' = [hx EXCEPT ![self] = 0]
+                        /\ pc' = [pc EXCEPT ![self] = "HR1"]
+                        /\ UNCHANGED << cbe, rv >>
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, held, lvl, rv, 
-                             rok, opi, afr, acl, detaching, adv, errs, ah, 
+                             acnt, plc, flst, lcnt, cep, late, exd, held, gds, 
+                             lvl, rok, opi, afr, acl, detaching, adv, errs, ah, 
                              aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
                              fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
                              ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
                              ssq, sfi, spr, sce, sex, sre, sps, he, hme, hh, 
                              hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, 
                              ri, rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
-                             rbh, rn, ecnt, ef, el, eout, pce, pa, pl, pe, ul, 
-                             ue, lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
-                             fl2, xf, xl, xx, xr, xe >>
+                             rbh, rn, ecnt, ef, el, eout, pt, pg, pce, pa, pl, 
+                             pe, ug, ul, ue, lc, lg, lp, lpi, le, la, uc, wc, 
+                             wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 RE6(self) == /\ pc[self] = "RE6"
              /\ /\ adv' = [adv EXCEPT ![self] = ep + 1]
@@ -5223,33 +5708,114 @@ RE6(self) == /\ pc[self] = "RE6"
              /\ UNCHANGED << slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, held, lvl, rv, rok, 
-                             opi, afr, acl, detaching, errs, stack, ah, aseen, 
-                             rt, tf, tacc, tcache, tnx, trf, dn, di, fl, fc, 
-                             fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, ce, 
-                             ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, ssq, 
-                             sfi, spr, sce, sex, sre, sps, hm, hmx, hx, he, 
-                             hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, late, exd, held, gds, 
+                             lvl, rv, rok, opi, afr, acl, detaching, errs, 
+                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
+                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, 
+                             lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
+                             xl, xx, xr, xe >>
 
 RE7(self) == /\ pc[self] = "RE7"
-             /\ IF eout[self] /\ flst[self] # NULL
+             /\ IF eout[self] /\ flst[self] # NULL /\ exd[self]
+                   THEN /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Drain",
+                                                                 pc        |->  "RE8",
+                                                                 dwas      |->  dwas[self],
+                                                                 dl        |->  dl[self] ] >>
+                                                             \o stack[self]]
+                        /\ dwas' = [dwas EXCEPT ![self] = FALSE]
+                        /\ dl' = [dl EXCEPT ![self] = NULL]
+                        /\ pc' = [pc EXCEPT ![self] = "DF1"]
+                        /\ UNCHANGED << rn, ecnt, ef, el, ewas, eout, xf, xl, 
+                                        xx, xr, xe >>
+                   ELSE /\ IF eout[self] /\ flst[self] # NULL
+                              THEN /\ /\ ecnt' = [ecnt EXCEPT ![self] = Head(stack[self]).ecnt]
+                                      /\ ef' = [ef EXCEPT ![self] = Head(stack[self]).ef]
+                                      /\ el' = [el EXCEPT ![self] = Head(stack[self]).el]
+                                      /\ eout' = [eout EXCEPT ![self] = Head(stack[self]).eout]
+                                      /\ ewas' = [ewas EXCEPT ![self] = Head(stack[self]).ewas]
+                                      /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Drain",
+                                                                               pc        |->  Head(stack[self]).pc,
+                                                                               dwas      |->  dwas[self],
+                                                                               dl        |->  dl[self] ] >>
+                                                                           \o Tail(stack[self])]
+                                   /\ dwas' = [dwas EXCEPT ![self] = FALSE]
+                                   /\ dl' = [dl EXCEPT ![self] = NULL]
+                                   /\ pc' = [pc EXCEPT ![self] = "DF1"]
+                                   /\ UNCHANGED << rn, xf, xl, xx, xr, xe >>
+                              ELSE /\ IF Owed(self) /\ ~MutOwedExitLost
+                                         THEN /\ /\ ecnt' = [ecnt EXCEPT ![self] = Head(stack[self]).ecnt]
+                                                 /\ ef' = [ef EXCEPT ![self] = Head(stack[self]).ef]
+                                                 /\ el' = [el EXCEPT ![self] = Head(stack[self]).el]
+                                                 /\ eout' = [eout EXCEPT ![self] = Head(stack[self]).eout]
+                                                 /\ ewas' = [ewas EXCEPT ![self] = Head(stack[self]).ewas]
+                                                 /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Exit",
+                                                                                          pc        |->  Head(stack[self]).pc,
+                                                                                          xf        |->  xf[self],
+                                                                                          xl        |->  xl[self],
+                                                                                          xx        |->  xx[self],
+                                                                                          xr        |->  xr[self],
+                                                                                          xe        |->  xe[self] ] >>
+                                                                                      \o Tail(stack[self])]
+                                              /\ xf' = [xf EXCEPT ![self] = NULL]
+                                              /\ xl' = [xl EXCEPT ![self] = NULL]
+                                              /\ xx' = [xx EXCEPT ![self] = NULL]
+                                              /\ xr' = [xr EXCEPT ![self] = 0]
+                                              /\ xe' = [xe EXCEPT ![self] = 0]
+                                              /\ pc' = [pc EXCEPT ![self] = "EX1"]
+                                              /\ rn' = rn
+                                         ELSE /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
+                                              /\ ecnt' = [ecnt EXCEPT ![self] = Head(stack[self]).ecnt]
+                                              /\ ef' = [ef EXCEPT ![self] = Head(stack[self]).ef]
+                                              /\ el' = [el EXCEPT ![self] = Head(stack[self]).el]
+                                              /\ ewas' = [ewas EXCEPT ![self] = Head(stack[self]).ewas]
+                                              /\ eout' = [eout EXCEPT ![self] = Head(stack[self]).eout]
+                                              /\ rn' = [rn EXCEPT ![self] = Head(stack[self]).rn]
+                                              /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                                              /\ UNCHANGED << xf, xl, xx, xr, 
+                                                              xe >>
+                                   /\ UNCHANGED << dwas, dl >>
+             /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
+                             nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
+                             pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, ah, aseen, rt, tf, tacc, tcache, tnx, 
+                             trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, ce, ix, dt, dlo, dera, sk, tg, kl, kt, 
+                             swas, spe, ssq, sfi, spr, sce, sex, sre, sps, hm, 
+                             hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, pt, pg, pce, pa, pl, 
+                             pe, ug, ul, ue, lc, lg, lp, lpi, le, la, uc, wc, 
+                             wn, nn, fsv, ff, fl2 >>
+
+RE8(self) == /\ pc[self] = "RE8"
+             /\ IF Owed(self) /\ ~MutOwedExitLost
                    THEN /\ /\ ecnt' = [ecnt EXCEPT ![self] = Head(stack[self]).ecnt]
                            /\ ef' = [ef EXCEPT ![self] = Head(stack[self]).ef]
                            /\ el' = [el EXCEPT ![self] = Head(stack[self]).el]
                            /\ eout' = [eout EXCEPT ![self] = Head(stack[self]).eout]
                            /\ ewas' = [ewas EXCEPT ![self] = Head(stack[self]).ewas]
-                           /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Drain",
+                           /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Exit",
                                                                     pc        |->  Head(stack[self]).pc,
-                                                                    dwas      |->  dwas[self],
-                                                                    dl        |->  dl[self] ] >>
+                                                                    xf        |->  xf[self],
+                                                                    xl        |->  xl[self],
+                                                                    xx        |->  xx[self],
+                                                                    xr        |->  xr[self],
+                                                                    xe        |->  xe[self] ] >>
                                                                 \o Tail(stack[self])]
-                        /\ dwas' = [dwas EXCEPT ![self] = FALSE]
-                        /\ dl' = [dl EXCEPT ![self] = NULL]
-                        /\ pc' = [pc EXCEPT ![self] = "DF1"]
+                        /\ xf' = [xf EXCEPT ![self] = NULL]
+                        /\ xl' = [xl EXCEPT ![self] = NULL]
+                        /\ xx' = [xx EXCEPT ![self] = NULL]
+                        /\ xr' = [xr EXCEPT ![self] = 0]
+                        /\ xe' = [xe EXCEPT ![self] = 0]
+                        /\ pc' = [pc EXCEPT ![self] = "EX1"]
                         /\ rn' = rn
                    ELSE /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
                         /\ ecnt' = [ecnt EXCEPT ![self] = Head(stack[self]).ecnt]
@@ -5259,24 +5825,24 @@ RE7(self) == /\ pc[self] = "RE7"
                         /\ eout' = [eout EXCEPT ![self] = Head(stack[self]).eout]
                         /\ rn' = [rn EXCEPT ![self] = Head(stack[self]).rn]
                         /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
-                        /\ UNCHANGED << dwas, dl >>
+                        /\ UNCHANGED << xf, xl, xx, xr, xe >>
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, ce, ix, 
-                             dt, dlo, dera, sk, tg, kl, kt, swas, spe, ssq, 
-                             sfi, spr, sce, sex, sre, sps, hm, hmx, hx, he, 
-                             hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, pce, pa, pl, pe, ul, ue, lc, lp, 
-                             lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, 
-                             xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, ah, aseen, rt, tf, tacc, tcache, tnx, 
+                             trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, pt, pg, 
+                             pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, le, 
+                             la, uc, wc, wn, nn, fsv, ff, fl2 >>
 
 Retire(self) == RE1(self) \/ RE2(self) \/ RE3(self) \/ RE4(self)
-                   \/ RE5(self) \/ RE6(self) \/ RE7(self)
+                   \/ RE5(self) \/ RE6(self) \/ RE7(self) \/ RE8(self)
 
 PN1(self) == /\ pc[self] = "PN1"
              /\ IF NoHandle(self)
@@ -5285,15 +5851,20 @@ PN1(self) == /\ pc[self] = "PN1"
                         /\ pa' = [pa EXCEPT ![self] = Head(stack[self]).pa]
                         /\ pl' = [pl EXCEPT ![self] = Head(stack[self]).pl]
                         /\ pe' = [pe EXCEPT ![self] = Head(stack[self]).pe]
+                        /\ pt' = [pt EXCEPT ![self] = Head(stack[self]).pt]
+                        /\ pg' = [pg EXCEPT ![self] = Head(stack[self]).pg]
                         /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
-                        /\ UNCHANGED << pinc, ah, aseen >>
+                        /\ UNCHANGED << pinc, gds, ah, aseen >>
                    ELSE /\ IF pinc[self] > 0
                               THEN /\ pinc' = [pinc EXCEPT ![self] = pinc[self] + 1]
+                                   /\ gds' = [gds EXCEPT ![self] = gds[self] \cup (IF pg[self] = 0 THEN {} ELSE {pg[self]})]
                                    /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
                                    /\ pce' = [pce EXCEPT ![self] = Head(stack[self]).pce]
                                    /\ pa' = [pa EXCEPT ![self] = Head(stack[self]).pa]
                                    /\ pl' = [pl EXCEPT ![self] = Head(stack[self]).pl]
                                    /\ pe' = [pe EXCEPT ![self] = Head(stack[self]).pe]
+                                   /\ pt' = [pt EXCEPT ![self] = Head(stack[self]).pt]
+                                   /\ pg' = [pg EXCEPT ![self] = Head(stack[self]).pg]
                                    /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
                                    /\ UNCHANGED << ah, aseen >>
                               ELSE /\ pinc' = [pinc EXCEPT ![self] = 1]
@@ -5308,50 +5879,68 @@ PN1(self) == /\ pc[self] = "PN1"
                                               /\ pc' = [pc EXCEPT ![self] = "AT0"]
                                          ELSE /\ pc' = [pc EXCEPT ![self] = "PNE"]
                                               /\ UNCHANGED << stack, ah, aseen >>
-                                   /\ UNCHANGED << pce, pa, pl, pe >>
+                                   /\ UNCHANGED << gds, pt, pg, pce, pa, pl, 
+                                                   pe >>
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, bfst, blst, bcnt, acnt, plc, 
-                             flst, lcnt, cep, cbe, inr, held, lvl, rv, rok, 
-                             opi, afr, acl, detaching, adv, errs, rt, tf, tacc, 
-                             tcache, tnx, trf, dn, di, fl, fc, fnx, fci, tt, 
-                             tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, 
-                             dera, sk, tg, kl, kt, swas, spe, ssq, sfi, spr, 
-                             sce, sex, sre, sps, hm, hmx, hx, he, hme, hh, hsq, 
-                             hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
-                             rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, 
-                             rn, ecnt, ef, el, ewas, eout, ul, ue, lc, lp, lpi, 
-                             le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, 
-                             xr, xe >>
+                             flst, lcnt, cep, cbe, inr, late, exd, held, lvl, 
+                             rv, rok, opi, afr, acl, detaching, adv, errs, rt, 
+                             tf, tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, 
+                             fci, tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, 
+                             dt, dlo, dera, sk, tg, kl, kt, swas, spe, ssq, 
+                             sfi, spr, sce, sex, sre, sps, hm, hmx, hx, he, 
+                             hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
+                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
+                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 PNE(self) == /\ pc[self] = "PNE"
-             /\ IF MutPinSkips /\ ep = cep[self]
-                   THEN /\ rv' = [rv EXCEPT ![self] = 0]
+             /\ IF tid[self] = NoTid
+                   THEN /\ Assert(pt[self] = 1, 
+                                  "Failure of assertion at line 1324, column 9.")
+                        /\ pinc' = [pinc EXCEPT ![self] = IF MutPinCountKept THEN pinc[self] ELSE 0]
                         /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
                         /\ pce' = [pce EXCEPT ![self] = Head(stack[self]).pce]
                         /\ pa' = [pa EXCEPT ![self] = Head(stack[self]).pa]
                         /\ pl' = [pl EXCEPT ![self] = Head(stack[self]).pl]
                         /\ pe' = [pe EXCEPT ![self] = Head(stack[self]).pe]
+                        /\ pt' = [pt EXCEPT ![self] = Head(stack[self]).pt]
+                        /\ pg' = [pg EXCEPT ![self] = Head(stack[self]).pg]
                         /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
-                   ELSE /\ pe' = [pe EXCEPT ![self] = sep[tid[self]][0].lo]
-                        /\ IF pe'[self] >= 0 \/ MutTagLate
-                              THEN /\ pc' = [pc EXCEPT ![self] = "PNX"]
-                              ELSE /\ pc' = [pc EXCEPT ![self] = "PNE2"]
-                        /\ UNCHANGED << rv, stack, pce, pa, pl >>
+                        /\ rv' = rv
+                   ELSE /\ IF MutPinSkips /\ ep = cep[self]
+                              THEN /\ rv' = [rv EXCEPT ![self] = 0]
+                                   /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
+                                   /\ pce' = [pce EXCEPT ![self] = Head(stack[self]).pce]
+                                   /\ pa' = [pa EXCEPT ![self] = Head(stack[self]).pa]
+                                   /\ pl' = [pl EXCEPT ![self] = Head(stack[self]).pl]
+                                   /\ pe' = [pe EXCEPT ![self] = Head(stack[self]).pe]
+                                   /\ pt' = [pt EXCEPT ![self] = Head(stack[self]).pt]
+                                   /\ pg' = [pg EXCEPT ![self] = Head(stack[self]).pg]
+                                   /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                              ELSE /\ pe' = [pe EXCEPT ![self] = sep[tid[self]][0].lo]
+                                   /\ IF pe'[self] >= 0 \/ MutTagLate
+                                         THEN /\ pc' = [pc EXCEPT ![self] = "PNX"]
+                                         ELSE /\ pc' = [pc EXCEPT ![self] = "PNE2"]
+                                   /\ UNCHANGED << rv, stack, pt, pg, pce, pa, 
+                                                   pl >>
+                        /\ pinc' = pinc
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
-                             pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rok, opi, afr, acl, detaching, adv, errs, ah, 
+                             pool, ninc, plk, tid, bfst, blst, bcnt, acnt, plc, 
+                             flst, lcnt, cep, cbe, inr, late, exd, held, gds, 
+                             lvl, rok, opi, afr, acl, detaching, adv, errs, ah, 
                              aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
                              fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
                              ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
                              ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
                              he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
                              rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, ul, 
-                             ue, lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
-                             fl2, xf, xl, xx, xr, xe >>
+                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 PNE2(self) == /\ pc[self] = "PNE2"
               /\ sep' = [sep EXCEPT ![tid[self]][0].lo = UntagV(pe[self])]
@@ -5359,18 +5948,19 @@ PNE2(self) == /\ pc[self] = "PNE2"
               /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, res, nst, nnx, 
                               nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                               pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                              acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                              rv, rok, opi, afr, acl, detaching, adv, errs, 
-                              stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                              dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                              tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                              kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                              hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, 
-                              hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, 
-                              rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, 
-                              el, ewas, eout, pce, pa, pl, pe, ul, ue, lc, lp, 
-                              lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
-                              xl, xx, xr, xe >>
+                              acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                              held, gds, lvl, rv, rok, opi, afr, acl, 
+                              detaching, adv, errs, stack, ah, aseen, rt, tf, 
+                              tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, fci, 
+                              tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, 
+                              dlo, dera, sk, tg, kl, kt, swas, spe, ssq, sfi, 
+                              spr, sce, sex, sre, sps, hm, hmx, hx, he, hme, 
+                              hh, hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, 
+                              rmx, ri, rl, rmin, radj, rprv, rsi, rsj, rlate, 
+                              rf0, rbh, rn, ecnt, ef, el, ewas, eout, pt, pg, 
+                              pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, le, 
+                              la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
+                              xe >>
 
 PNX(self) == /\ pc[self] = "PNX"
              /\ /\ fst' = [fst EXCEPT ![tid[self]][0].lo = NULL]
@@ -5379,17 +5969,18 @@ PNX(self) == /\ pc[self] = "PNX"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, sep, res, nst, nnx, nbl, 
                              nro, nbe, fil, inlist, sub, cell, nalloc, pool, 
                              ninc, plk, tid, pinc, bfst, blst, bcnt, acnt, plc, 
-                             flst, lcnt, cep, cbe, inr, held, lvl, rv, rok, 
-                             opi, afr, acl, detaching, adv, errs, stack, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pe, ul, ue, lc, lp, lpi, le, la, uc, wc, 
-                             wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             flst, lcnt, cep, cbe, inr, late, exd, held, gds, 
+                             lvl, rv, rok, opi, afr, acl, detaching, adv, errs, 
+                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
+                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pe, ug, ul, ue, lc, lg, lp, 
+                             lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, 
+                             xx, xr, xe >>
 
 PNX2(self) == /\ pc[self] = "PNX2"
               /\ IF MutTagLate /\ pe[self] < 0
@@ -5400,18 +5991,19 @@ PNX2(self) == /\ pc[self] = "PNX2"
               /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, res, nst, nnx, 
                               nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                               pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                              acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                              rv, rok, opi, afr, acl, detaching, adv, errs, 
-                              stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                              dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                              tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                              kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                              hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, 
-                              hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, 
-                              rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, 
-                              el, ewas, eout, pce, pa, pl, pe, ul, ue, lc, lp, 
-                              lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
-                              xl, xx, xr, xe >>
+                              acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                              held, gds, lvl, rv, rok, opi, afr, acl, 
+                              detaching, adv, errs, stack, ah, aseen, rt, tf, 
+                              tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, fci, 
+                              tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, 
+                              dlo, dera, sk, tg, kl, kt, swas, spe, ssq, sfi, 
+                              spr, sce, sex, sre, sps, hm, hmx, hx, he, hme, 
+                              hh, hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, 
+                              rmx, ri, rl, rmin, radj, rprv, rsi, rsj, rlate, 
+                              rf0, rbh, rn, ecnt, ef, el, ewas, eout, pt, pg, 
+                              pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, le, 
+                              la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
+                              xe >>
 
 PNG(self) == /\ pc[self] = "PNG"
              /\ pce' = [pce EXCEPT ![self] = ep]
@@ -5419,17 +6011,18 @@ PNG(self) == /\ pc[self] = "PNG"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pa, pl, pe, ug, ul, 
+                             ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, fsv, 
+                             ff, fl2, xf, xl, xx, xr, xe >>
 
 PNT(self) == /\ pc[self] = "PNT"
              /\ IF pl[self] \notin {NULL, INV}
@@ -5452,46 +6045,50 @@ PNT(self) == /\ pc[self] = "PNT"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, dn, di, fl, fc, fnx, fci, tt, tdo, 
-                             twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, 
-                             sk, tg, kl, kt, swas, spe, ssq, sfi, spr, sce, 
-                             sex, sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
-                             hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, 
-                             rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, 
-                             ecnt, ef, el, ewas, eout, pce, pa, pl, pe, ul, ue, 
-                             lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, 
-                             xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, ah, aseen, rt, dn, di, fl, fc, fnx, 
+                             fci, tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, 
+                             dt, dlo, dera, sk, tg, kl, kt, swas, spe, ssq, 
+                             sfi, spr, sce, sex, sre, sps, hm, hmx, hx, he, 
+                             hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
+                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
+                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, pt, 
+                             pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, 
+                             le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, 
+                             xr, xe >>
 
 PNF(self) == /\ pc[self] = "PNF"
              /\ IF pce[self] = cep[self]
                    THEN /\ /\ cbe' = [cbe EXCEPT ![self] = pce[self]]
                            /\ rv' = [rv EXCEPT ![self] = 0]
+                        /\ gds' = [gds EXCEPT ![self] = gds[self] \cup (IF pg[self] = 0 THEN {} ELSE {pg[self]})]
                         /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
                         /\ pce' = [pce EXCEPT ![self] = Head(stack[self]).pce]
                         /\ pa' = [pa EXCEPT ![self] = Head(stack[self]).pa]
                         /\ pl' = [pl EXCEPT ![self] = Head(stack[self]).pl]
                         /\ pe' = [pe EXCEPT ![self] = Head(stack[self]).pe]
+                        /\ pt' = [pt EXCEPT ![self] = Head(stack[self]).pt]
+                        /\ pg' = [pg EXCEPT ![self] = Head(stack[self]).pg]
                         /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
                    ELSE /\ pl' = [pl EXCEPT ![self] = NULL]
                         /\ pa' = [pa EXCEPT ![self] = PinAttempts]
                         /\ pc' = [pc EXCEPT ![self] = "PNU"]
-                        /\ UNCHANGED << cbe, rv, stack, pce, pe >>
+                        /\ UNCHANGED << cbe, gds, rv, stack, pt, pg, pce, pe >>
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, inr, held, lvl, rok, 
-                             opi, afr, acl, detaching, adv, errs, ah, aseen, 
-                             rt, tf, tacc, tcache, tnx, trf, dn, di, fl, fc, 
-                             fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, ce, 
-                             ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, ssq, 
-                             sfi, spr, sce, sex, sre, sps, hm, hmx, hx, he, 
-                             hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
+                             acnt, plc, flst, lcnt, cep, inr, late, exd, held, 
+                             lvl, rok, opi, afr, acl, detaching, adv, errs, ah, 
+                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
+                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
+                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
+                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
+                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
                              rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, ul, 
-                             ue, lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
-                             fl2, xf, xl, xx, xr, xe >>
+                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 PNU(self) == /\ pc[self] = "PNU"
              /\ /\ ce' = [ce EXCEPT ![self] = pce[self]]
@@ -5511,17 +6108,18 @@ PNU(self) == /\ pc[self] = "PNU"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             sk, tg, kl, kt, swas, spe, ssq, sfi, spr, sce, 
-                             sex, sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
-                             hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, 
-                             rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, 
-                             ecnt, ef, el, ewas, eout, pce, pa, pl, pe, ul, ue, 
-                             lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, 
-                             xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, ah, aseen, rt, tf, tacc, tcache, tnx, 
+                             trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, sk, tg, kl, kt, swas, spe, 
+                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
+                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
+                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
+                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, pt, 
+                             pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, 
+                             le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, 
+                             xr, xe >>
 
 PNC(self) == /\ pc[self] = "PNC"
              /\ IF MutNoPinRecheck
@@ -5531,11 +6129,14 @@ PNC(self) == /\ pc[self] = "PNC"
                         /\ pa' = [pa EXCEPT ![self] = Head(stack[self]).pa]
                         /\ pl' = [pl EXCEPT ![self] = Head(stack[self]).pl]
                         /\ pe' = [pe EXCEPT ![self] = Head(stack[self]).pe]
+                        /\ pt' = [pt EXCEPT ![self] = Head(stack[self]).pt]
+                        /\ pg' = [pg EXCEPT ![self] = Head(stack[self]).pg]
                         /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
-                        /\ UNCHANGED << swas, spe, ssq, sfi, spr, sce, sex, 
-                                        sre, sps >>
+                        /\ UNCHANGED << gds, swas, spe, ssq, sfi, spr, sce, 
+                                        sex, sre, sps >>
                    ELSE /\ IF pa[self] = 1
                               THEN /\ rv' = [rv EXCEPT ![self] = 0]
+                                   /\ gds' = [gds EXCEPT ![self] = gds[self] \cup (IF pg[self] = 0 THEN {} ELSE {pg[self]})]
                                    /\ /\ pa' = [pa EXCEPT ![self] = Head(stack[self]).pa]
                                       /\ pce' = [pce EXCEPT ![self] = Head(stack[self]).pce]
                                       /\ pe' = [pe EXCEPT ![self] = Head(stack[self]).pe]
@@ -5562,77 +6163,110 @@ PNC(self) == /\ pc[self] = "PNC"
                                    /\ sre' = [sre EXCEPT ![self] = 0]
                                    /\ sps' = [sps EXCEPT ![self] = 0]
                                    /\ pc' = [pc EXCEPT ![self] = "SP1"]
+                                   /\ UNCHANGED << pt, pg >>
                               ELSE /\ IF ep = rv[self]
                                          THEN /\ rv' = [rv EXCEPT ![self] = 0]
+                                              /\ gds' = [gds EXCEPT ![self] = gds[self] \cup (IF pg[self] = 0 THEN {} ELSE {pg[self]})]
                                               /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
                                               /\ pce' = [pce EXCEPT ![self] = Head(stack[self]).pce]
                                               /\ pa' = [pa EXCEPT ![self] = Head(stack[self]).pa]
                                               /\ pl' = [pl EXCEPT ![self] = Head(stack[self]).pl]
                                               /\ pe' = [pe EXCEPT ![self] = Head(stack[self]).pe]
+                                              /\ pt' = [pt EXCEPT ![self] = Head(stack[self]).pt]
+                                              /\ pg' = [pg EXCEPT ![self] = Head(stack[self]).pg]
                                               /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
                                          ELSE /\ /\ pa' = [pa EXCEPT ![self] = pa[self] - 1]
                                                  /\ pce' = [pce EXCEPT ![self] = ep]
                                                  /\ rv' = [rv EXCEPT ![self] = 0]
                                               /\ pc' = [pc EXCEPT ![self] = "PNU"]
-                                              /\ UNCHANGED << stack, pl, pe >>
+                                              /\ UNCHANGED << gds, stack, pt, 
+                                                              pg, pl, pe >>
                                    /\ UNCHANGED << swas, spe, ssq, sfi, spr, 
                                                    sce, sex, sre, sps >>
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rok, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, hm, hmx, 
-                             hx, he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, 
-                             rr, rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, ul, 
-                             ue, lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
-                             fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, lvl, rok, opi, afr, acl, detaching, adv, 
+                             errs, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, 
+                             hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, 
+                             rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
+                             ewas, eout, ug, ul, ue, lc, lg, lp, lpi, le, la, 
+                             uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 Pin(self) == PN1(self) \/ PNE(self) \/ PNE2(self) \/ PNX(self)
                 \/ PNX2(self) \/ PNG(self) \/ PNT(self) \/ PNF(self)
                 \/ PNU(self) \/ PNC(self)
 
 UP1(self) == /\ pc[self] = "UP1"
-             /\ held' = [held EXCEPT ![self] = {h \in held[self] : h[2] # lvl[self]}]
+             /\ held' = [held EXCEPT ![self] = {h \in held[self] : h[2] # (IF ug[self] = 0 THEN lvl[self] ELSE ug[self])}]
+             /\ gds' = [gds EXCEPT ![self] = gds[self] \ {ug[self]}]
              /\ IF NoHandle(self)
                    THEN /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
                         /\ ul' = [ul EXCEPT ![self] = Head(stack[self]).ul]
                         /\ ue' = [ue EXCEPT ![self] = Head(stack[self]).ue]
+                        /\ ug' = [ug EXCEPT ![self] = Head(stack[self]).ug]
                         /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
-                        /\ pinc' = pinc
+                        /\ UNCHANGED << pinc, xf, xl, xx, xr, xe >>
                    ELSE /\ IF pinc[self] = 1 \/ (MutLeavePinned /\ pinc[self] > 1)
                               THEN /\ pinc' = [pinc EXCEPT ![self] = pinc[self] - 1]
-                                   /\ IF MutNoLeave
-                                         THEN /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
-                                              /\ ul' = [ul EXCEPT ![self] = Head(stack[self]).ul]
-                                              /\ ue' = [ue EXCEPT ![self] = Head(stack[self]).ue]
-                                              /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
-                                         ELSE /\ IF MutDrainFirst
-                                                    THEN /\ pc' = [pc EXCEPT ![self] = "LeaveActive"]
-                                                    ELSE /\ pc' = [pc EXCEPT ![self] = "LeaveMark"]
-                                              /\ UNCHANGED << stack, ul, ue >>
+                                   /\ IF late[self] /\ (~inr[self] \/ MutLateExitInside) /\ ~MutLateExitLost
+                                         THEN /\ /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Exit",
+                                                                                          pc        |->  Head(stack[self]).pc,
+                                                                                          xf        |->  xf[self],
+                                                                                          xl        |->  xl[self],
+                                                                                          xx        |->  xx[self],
+                                                                                          xr        |->  xr[self],
+                                                                                          xe        |->  xe[self] ] >>
+                                                                                      \o Tail(stack[self])]
+                                                 /\ ue' = [ue EXCEPT ![self] = Head(stack[self]).ue]
+                                                 /\ ul' = [ul EXCEPT ![self] = Head(stack[self]).ul]
+                                              /\ xf' = [xf EXCEPT ![self] = NULL]
+                                              /\ xl' = [xl EXCEPT ![self] = NULL]
+                                              /\ xx' = [xx EXCEPT ![self] = NULL]
+                                              /\ xr' = [xr EXCEPT ![self] = 0]
+                                              /\ xe' = [xe EXCEPT ![self] = 0]
+                                              /\ pc' = [pc EXCEPT ![self] = "EX1"]
+                                              /\ ug' = ug
+                                         ELSE /\ IF MutNoLeave
+                                                    THEN /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
+                                                         /\ ul' = [ul EXCEPT ![self] = Head(stack[self]).ul]
+                                                         /\ ue' = [ue EXCEPT ![self] = Head(stack[self]).ue]
+                                                         /\ ug' = [ug EXCEPT ![self] = Head(stack[self]).ug]
+                                                         /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                                                    ELSE /\ IF MutDrainFirst
+                                                               THEN /\ pc' = [pc EXCEPT ![self] = "LeaveActive"]
+                                                               ELSE /\ pc' = [pc EXCEPT ![self] = "LeaveMark"]
+                                                         /\ UNCHANGED << stack, 
+                                                                         ug, 
+                                                                         ul, 
+                                                                         ue >>
+                                              /\ UNCHANGED << xf, xl, xx, xr, 
+                                                              xe >>
                               ELSE /\ pinc' = [pinc EXCEPT ![self] = IF pinc[self] = 0 THEN 0 ELSE pinc[self] - 1]
                                    /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
                                    /\ ul' = [ul EXCEPT ![self] = Head(stack[self]).ul]
                                    /\ ue' = [ue EXCEPT ![self] = Head(stack[self]).ue]
+                                   /\ ug' = [ug EXCEPT ![self] = Head(stack[self]).ug]
                                    /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                                   /\ UNCHANGED << xf, xl, xx, xr, xe >>
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, bfst, blst, bcnt, acnt, plc, 
-                             flst, lcnt, cep, cbe, inr, lvl, rv, rok, opi, afr, 
-                             acl, detaching, adv, errs, ah, aseen, rt, tf, 
-                             tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, fci, 
-                             tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, 
-                             dlo, dera, sk, tg, kl, kt, swas, spe, ssq, sfi, 
-                             spr, sce, sex, sre, sps, hm, hmx, hx, he, hme, hh, 
-                             hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, 
-                             ri, rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
-                             rbh, rn, ecnt, ef, el, ewas, eout, pce, pa, pl, 
-                             pe, lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
-                             fl2, xf, xl, xx, xr, xe >>
+                             flst, lcnt, cep, cbe, inr, late, exd, lvl, rv, 
+                             rok, opi, afr, acl, detaching, adv, errs, ah, 
+                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
+                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
+                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
+                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
+                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
+                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
+                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, pt, 
+                             pg, pce, pa, pl, pe, lc, lg, lp, lpi, le, la, uc, 
+                             wc, wn, nn, fsv, ff, fl2 >>
 
 LeaveMark(self) == /\ pc[self] = "LeaveMark"
                    /\ ue' = [ue EXCEPT ![self] = sep[tid[self]][0].lo]
@@ -5641,17 +6275,18 @@ LeaveMark(self) == /\ pc[self] = "LeaveMark"
                                    nst, nnx, nbl, nro, nbe, fil, inlist, sub, 
                                    cell, nalloc, pool, ninc, plk, tid, pinc, 
                                    bfst, blst, bcnt, acnt, plc, flst, lcnt, 
-                                   cep, cbe, inr, held, lvl, rv, rok, opi, afr, 
-                                   acl, detaching, adv, errs, stack, ah, aseen, 
-                                   rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                                   fc, fnx, fci, tt, tdo, twas, tloc, tlc, 
-                                   dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                                   kt, swas, spe, ssq, sfi, spr, sce, sex, sre, 
-                                   sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
-                                   hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
-                                   rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
-                                   rbh, rn, ecnt, ef, el, ewas, eout, pce, pa, 
-                                   pl, pe, ul, lc, lp, lpi, le, la, uc, wc, wn, 
+                                   cep, cbe, inr, late, exd, held, gds, lvl, 
+                                   rv, rok, opi, afr, acl, detaching, adv, 
+                                   errs, stack, ah, aseen, rt, tf, tacc, 
+                                   tcache, tnx, trf, dn, di, fl, fc, fnx, fci, 
+                                   tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, 
+                                   dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
+                                   ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, 
+                                   hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                                   hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, 
+                                   rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                                   ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, 
+                                   ug, ul, lc, lg, lp, lpi, le, la, uc, wc, wn, 
                                    nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 LeaveMarkS(self) == /\ pc[self] = "LeaveMarkS"
@@ -5661,19 +6296,20 @@ LeaveMarkS(self) == /\ pc[self] = "LeaveMarkS"
                                     nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                                     nalloc, pool, ninc, plk, tid, pinc, bfst, 
                                     blst, bcnt, acnt, plc, flst, lcnt, cep, 
-                                    cbe, inr, held, lvl, rv, rok, opi, afr, 
-                                    acl, detaching, adv, errs, stack, ah, 
-                                    aseen, rt, tf, tacc, tcache, tnx, trf, dn, 
-                                    di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                                    tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
-                                    tg, kl, kt, swas, spe, ssq, sfi, spr, sce, 
-                                    sex, sre, sps, hm, hmx, hx, he, hme, hh, 
-                                    hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, 
-                                    rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                                    rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                                    eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, 
-                                    le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
-                                    xl, xx, xr, xe >>
+                                    cbe, inr, late, exd, held, gds, lvl, rv, 
+                                    rok, opi, afr, acl, detaching, adv, errs, 
+                                    stack, ah, aseen, rt, tf, tacc, tcache, 
+                                    tnx, trf, dn, di, fl, fc, fnx, fci, tt, 
+                                    tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, 
+                                    dlo, dera, sk, tg, kl, kt, swas, spe, ssq, 
+                                    sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
+                                    he, hme, hh, hsq, hce, hol, hoh, hps, hep, 
+                                    rf, rr, rpad, rmx, ri, rl, rmin, radj, 
+                                    rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                                    ef, el, ewas, eout, pt, pg, pce, pa, pl, 
+                                    pe, ug, ul, ue, lc, lg, lp, lpi, le, la, 
+                                    uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, 
+                                    xr, xe >>
 
 Leave(self) == /\ pc[self] = "Leave"
                /\ cep' = [cep EXCEPT ![self] = IF cep[self] = UNC THEN 0 ELSE cep[self]]
@@ -5704,17 +6340,18 @@ Leave(self) == /\ pc[self] = "Leave"
                /\ UNCHANGED << ep, slow, ntid, rel, lkT, sep, res, nst, nnx, 
                                nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                                pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                               acnt, plc, flst, lcnt, cbe, inr, held, lvl, rv, 
-                               rok, opi, afr, acl, detaching, adv, errs, ah, 
-                               aseen, rt, dn, di, fl, fc, fnx, fci, tt, tdo, 
-                               twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, 
-                               dera, sk, tg, kl, kt, swas, spe, ssq, sfi, spr, 
-                               sce, sex, sre, sps, hm, hmx, hx, he, hme, hh, 
-                               hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, 
-                               ri, rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
-                               rbh, rn, ecnt, ef, el, ewas, eout, pce, pa, pl, 
-                               pe, ue, lc, lp, lpi, le, la, uc, wc, wn, nn, 
-                               fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                               acnt, plc, flst, lcnt, cbe, inr, late, exd, 
+                               held, gds, lvl, rv, rok, opi, afr, acl, 
+                               detaching, adv, errs, ah, aseen, rt, dn, di, fl, 
+                               fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, 
+                               dl, ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, 
+                               spe, ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, 
+                               hx, he, hme, hh, hsq, hce, hol, hoh, hps, hep, 
+                               rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                               rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
+                               ewas, eout, pt, pg, pce, pa, pl, pe, ug, ue, lc, 
+                               lg, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
+                               fl2, xf, xl, xx, xr, xe >>
 
 LeaveDrain(self) == /\ pc[self] = "LeaveDrain"
                     /\ IF flst[self] # NULL /\ ~inr[self]
@@ -5728,27 +6365,30 @@ LeaveDrain(self) == /\ pc[self] = "LeaveDrain"
                                /\ dwas' = [dwas EXCEPT ![self] = FALSE]
                                /\ dl' = [dl EXCEPT ![self] = NULL]
                                /\ pc' = [pc EXCEPT ![self] = "DF1"]
+                               /\ ug' = ug
                           ELSE /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
                                /\ ul' = [ul EXCEPT ![self] = Head(stack[self]).ul]
                                /\ ue' = [ue EXCEPT ![self] = Head(stack[self]).ue]
+                               /\ ug' = [ug EXCEPT ![self] = Head(stack[self]).ug]
                                /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
                                /\ UNCHANGED << dwas, dl >>
                     /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, 
                                     nst, nnx, nbl, nro, nbe, fil, inlist, sub, 
                                     cell, nalloc, pool, ninc, plk, tid, pinc, 
                                     bfst, blst, bcnt, acnt, plc, flst, lcnt, 
-                                    cep, cbe, inr, held, lvl, rv, rok, opi, 
-                                    afr, acl, detaching, adv, errs, ah, aseen, 
-                                    rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                                    fc, fnx, fci, tt, tdo, twas, tloc, tlc, ce, 
-                                    ix, dt, dlo, dera, sk, tg, kl, kt, swas, 
-                                    spe, ssq, sfi, spr, sce, sex, sre, sps, hm, 
-                                    hmx, hx, he, hme, hh, hsq, hce, hol, hoh, 
-                                    hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
-                                    radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, 
-                                    ecnt, ef, el, ewas, eout, pce, pa, pl, pe, 
-                                    lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, 
-                                    ff, fl2, xf, xl, xx, xr, xe >>
+                                    cep, cbe, inr, late, exd, held, gds, lvl, 
+                                    rv, rok, opi, afr, acl, detaching, adv, 
+                                    errs, ah, aseen, rt, tf, tacc, tcache, tnx, 
+                                    trf, dn, di, fl, fc, fnx, fci, tt, tdo, 
+                                    twas, tloc, tlc, ce, ix, dt, dlo, dera, sk, 
+                                    tg, kl, kt, swas, spe, ssq, sfi, spr, sce, 
+                                    sex, sre, sps, hm, hmx, hx, he, hme, hh, 
+                                    hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, 
+                                    rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
+                                    rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                                    eout, pt, pg, pce, pa, pl, pe, lc, lg, lp, 
+                                    lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, 
+                                    xf, xl, xx, xr, xe >>
 
 LeaveStore(self) == /\ pc[self] = "LeaveStore"
                     /\ fst' = [fst EXCEPT ![tid[self]][0].lo = INV]
@@ -5774,18 +6414,19 @@ LeaveStore(self) == /\ pc[self] = "LeaveStore"
                                     nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                                     nalloc, pool, ninc, plk, tid, pinc, bfst, 
                                     blst, bcnt, acnt, plc, flst, lcnt, cep, 
-                                    cbe, inr, held, lvl, rv, rok, opi, afr, 
-                                    acl, detaching, adv, errs, ah, aseen, rt, 
-                                    dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
-                                    tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, 
-                                    sk, tg, kl, kt, swas, spe, ssq, sfi, spr, 
-                                    sce, sex, sre, sps, hm, hmx, hx, he, hme, 
-                                    hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                                    rpad, rmx, ri, rl, rmin, radj, rprv, rsi, 
-                                    rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
-                                    ewas, eout, pce, pa, pl, pe, ul, ue, lc, 
-                                    lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
-                                    fl2, xf, xl, xx, xr, xe >>
+                                    cbe, inr, late, exd, held, gds, lvl, rv, 
+                                    rok, opi, afr, acl, detaching, adv, errs, 
+                                    ah, aseen, rt, dn, di, fl, fc, fnx, fci, 
+                                    tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, 
+                                    dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
+                                    ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, 
+                                    hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                                    hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, 
+                                    rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                                    ef, el, ewas, eout, pt, pg, pce, pa, pl, 
+                                    pe, ug, ul, ue, lc, lg, lp, lpi, le, la, 
+                                    uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, 
+                                    xr, xe >>
 
 LeaveStore2(self) == /\ pc[self] = "LeaveStore2"
                      /\ pc' = [pc EXCEPT ![self] = "LeaveDrain"]
@@ -5793,19 +6434,20 @@ LeaveStore2(self) == /\ pc[self] = "LeaveStore2"
                                      nst, nnx, nbl, nro, nbe, fil, inlist, sub, 
                                      cell, nalloc, pool, ninc, plk, tid, pinc, 
                                      bfst, blst, bcnt, acnt, plc, flst, lcnt, 
-                                     cep, cbe, inr, held, lvl, rv, rok, opi, 
-                                     afr, acl, detaching, adv, errs, stack, ah, 
-                                     aseen, rt, tf, tacc, tcache, tnx, trf, dn, 
-                                     di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                                     tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
-                                     tg, kl, kt, swas, spe, ssq, sfi, spr, sce, 
-                                     sex, sre, sps, hm, hmx, hx, he, hme, hh, 
-                                     hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                                     rpad, rmx, ri, rl, rmin, radj, rprv, rsi, 
-                                     rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
-                                     ewas, eout, pce, pa, pl, pe, ul, ue, lc, 
-                                     lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
-                                     fl2, xf, xl, xx, xr, xe >>
+                                     cep, cbe, inr, late, exd, held, gds, lvl, 
+                                     rv, rok, opi, afr, acl, detaching, adv, 
+                                     errs, stack, ah, aseen, rt, tf, tacc, 
+                                     tcache, tnx, trf, dn, di, fl, fc, fnx, 
+                                     fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
+                                     ce, ix, dt, dlo, dera, sk, tg, kl, kt, 
+                                     swas, spe, ssq, sfi, spr, sce, sex, sre, 
+                                     sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
+                                     hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
+                                     rl, rmin, radj, rprv, rsi, rsj, rlate, 
+                                     rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
+                                     pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, 
+                                     lg, lp, lpi, le, la, uc, wc, wn, nn, fsv, 
+                                     ff, fl2, xf, xl, xx, xr, xe >>
 
 LeaveActive(self) == /\ pc[self] = "LeaveActive"
                      /\ /\ fst' = [fst EXCEPT ![tid[self]][0].lo = NULL]
@@ -5832,18 +6474,19 @@ LeaveActive(self) == /\ pc[self] = "LeaveActive"
                                      nnx, nbl, nro, nbe, fil, inlist, sub, 
                                      cell, nalloc, pool, ninc, plk, tid, pinc, 
                                      bfst, blst, bcnt, acnt, plc, flst, lcnt, 
-                                     cep, cbe, inr, held, lvl, rv, rok, opi, 
-                                     afr, acl, detaching, adv, errs, ah, aseen, 
-                                     rt, dn, di, fl, fc, fnx, fci, tt, tdo, 
-                                     twas, tloc, tlc, dwas, dl, ce, ix, dt, 
-                                     dlo, dera, sk, tg, kl, kt, swas, spe, ssq, 
-                                     sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                                     he, hme, hh, hsq, hce, hol, hoh, hps, hep, 
-                                     rf, rr, rpad, rmx, ri, rl, rmin, radj, 
-                                     rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
-                                     ef, el, ewas, eout, pce, pa, pl, pe, ue, 
-                                     lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, 
-                                     ff, fl2, xf, xl, xx, xr, xe >>
+                                     cep, cbe, inr, late, exd, held, gds, lvl, 
+                                     rv, rok, opi, afr, acl, detaching, adv, 
+                                     errs, ah, aseen, rt, dn, di, fl, fc, fnx, 
+                                     fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
+                                     ce, ix, dt, dlo, dera, sk, tg, kl, kt, 
+                                     swas, spe, ssq, sfi, spr, sce, sex, sre, 
+                                     sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
+                                     hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
+                                     rl, rmin, radj, rprv, rsi, rsj, rlate, 
+                                     rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
+                                     pt, pg, pce, pa, pl, pe, ug, ue, lc, lg, 
+                                     lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
+                                     fl2, xf, xl, xx, xr, xe >>
 
 LeaveActiveDrain(self) == /\ pc[self] = "LeaveActiveDrain"
                           /\ IF flst[self] # NULL
@@ -5862,43 +6505,46 @@ LeaveActiveDrain(self) == /\ pc[self] = "LeaveActiveDrain"
                                           inlist, sub, cell, nalloc, pool, 
                                           ninc, plk, tid, pinc, bfst, blst, 
                                           bcnt, acnt, plc, flst, lcnt, cep, 
-                                          cbe, inr, held, lvl, rv, rok, opi, 
-                                          afr, acl, detaching, adv, errs, ah, 
-                                          aseen, rt, tf, tacc, tcache, tnx, 
-                                          trf, dn, di, fl, fc, fnx, fci, tt, 
-                                          tdo, twas, tloc, tlc, ce, ix, dt, 
-                                          dlo, dera, sk, tg, kl, kt, swas, spe, 
-                                          ssq, sfi, spr, sce, sex, sre, sps, 
-                                          hm, hmx, hx, he, hme, hh, hsq, hce, 
-                                          hol, hoh, hps, hep, rf, rr, rpad, 
-                                          rmx, ri, rl, rmin, radj, rprv, rsi, 
-                                          rsj, rlate, rf0, rbh, rn, ecnt, ef, 
-                                          el, ewas, eout, pce, pa, pl, pe, ul, 
-                                          ue, lc, lp, lpi, le, la, uc, wc, wn, 
-                                          nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                                          cbe, inr, late, exd, held, gds, lvl, 
+                                          rv, rok, opi, afr, acl, detaching, 
+                                          adv, errs, ah, aseen, rt, tf, tacc, 
+                                          tcache, tnx, trf, dn, di, fl, fc, 
+                                          fnx, fci, tt, tdo, twas, tloc, tlc, 
+                                          ce, ix, dt, dlo, dera, sk, tg, kl, 
+                                          kt, swas, spe, ssq, sfi, spr, sce, 
+                                          sex, sre, sps, hm, hmx, hx, he, hme, 
+                                          hh, hsq, hce, hol, hoh, hps, hep, rf, 
+                                          rr, rpad, rmx, ri, rl, rmin, radj, 
+                                          rprv, rsi, rsj, rlate, rf0, rbh, rn, 
+                                          ecnt, ef, el, ewas, eout, pt, pg, 
+                                          pce, pa, pl, pe, ug, ul, ue, lc, lg, 
+                                          lp, lpi, le, la, uc, wc, wn, nn, fsv, 
+                                          ff, fl2, xf, xl, xx, xr, xe >>
 
 LeaveLate(self) == /\ pc[self] = "LeaveLate"
                    /\ fst' = [fst EXCEPT ![tid[self]][0].lo = INV]
                    /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
                    /\ ul' = [ul EXCEPT ![self] = Head(stack[self]).ul]
                    /\ ue' = [ue EXCEPT ![self] = Head(stack[self]).ue]
+                   /\ ug' = [ug EXCEPT ![self] = Head(stack[self]).ug]
                    /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
                    /\ UNCHANGED << ep, slow, ntid, rel, lkT, sep, res, nst, 
                                    nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                                    nalloc, pool, ninc, plk, tid, pinc, bfst, 
                                    blst, bcnt, acnt, plc, flst, lcnt, cep, cbe, 
-                                   inr, held, lvl, rv, rok, opi, afr, acl, 
-                                   detaching, adv, errs, ah, aseen, rt, tf, 
-                                   tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, 
-                                   fci, tt, tdo, twas, tloc, tlc, dwas, dl, ce, 
-                                   ix, dt, dlo, dera, sk, tg, kl, kt, swas, 
-                                   spe, ssq, sfi, spr, sce, sex, sre, sps, hm, 
-                                   hmx, hx, he, hme, hh, hsq, hce, hol, hoh, 
-                                   hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
-                                   radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, 
-                                   ecnt, ef, el, ewas, eout, pce, pa, pl, pe, 
-                                   lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, 
-                                   ff, fl2, xf, xl, xx, xr, xe >>
+                                   inr, late, exd, held, gds, lvl, rv, rok, 
+                                   opi, afr, acl, detaching, adv, errs, ah, 
+                                   aseen, rt, tf, tacc, tcache, tnx, trf, dn, 
+                                   di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                                   tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                                   tg, kl, kt, swas, spe, ssq, sfi, spr, sce, 
+                                   sex, sre, sps, hm, hmx, hx, he, hme, hh, 
+                                   hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, 
+                                   rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
+                                   rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                                   eout, pt, pg, pce, pa, pl, pe, lc, lg, lp, 
+                                   lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, 
+                                   xf, xl, xx, xr, xe >>
 
 Unpin(self) == UP1(self) \/ LeaveMark(self) \/ LeaveMarkS(self)
                   \/ Leave(self) \/ LeaveDrain(self) \/ LeaveStore(self)
@@ -5912,93 +6558,122 @@ LD1(self) == /\ pc[self] = "LD1"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, le, la, uc, wc, 
-                             wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, le, la, uc, wc, wn, nn, fsv, ff, 
+                             fl2, xf, xl, xx, xr, xe >>
 
 LD2(self) == /\ pc[self] = "LD2"
              /\ IF ep <= cep[self] \/ MutNoEraCheck \/ NoHandle(self)
-                   THEN /\ held' = [held EXCEPT ![self] = held[self] \cup Held(self, lp[self], "p", lpi[self])]
+                   THEN /\ held' = [held EXCEPT ![self] = held[self] \cup Held(self, lp[self], "p", lpi[self], lg[self])]
                         /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
                         /\ lp' = [lp EXCEPT ![self] = Head(stack[self]).lp]
                         /\ lpi' = [lpi EXCEPT ![self] = Head(stack[self]).lpi]
                         /\ le' = [le EXCEPT ![self] = Head(stack[self]).le]
                         /\ la' = [la EXCEPT ![self] = Head(stack[self]).la]
                         /\ lc' = [lc EXCEPT ![self] = Head(stack[self]).lc]
+                        /\ lg' = [lg EXCEPT ![self] = Head(stack[self]).lg]
                         /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                        /\ UNCHANGED << ah, aseen >>
                    ELSE /\ /\ la' = [la EXCEPT ![self] = LoadAttempts]
                            /\ le' = [le EXCEPT ![self] = ep]
-                        /\ pc' = [pc EXCEPT ![self] = "LD3"]
-                        /\ UNCHANGED << held, stack, lc, lp, lpi >>
+                        /\ IF tid[self] = NoTid
+                              THEN /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "AllocTid",
+                                                                            pc        |->  "LD3",
+                                                                            ah        |->  ah[self],
+                                                                            aseen     |->  aseen[self] ] >>
+                                                                        \o stack[self]]
+                                   /\ ah' = [ah EXCEPT ![self] = 0]
+                                   /\ aseen' = [aseen EXCEPT ![self] = {}]
+                                   /\ pc' = [pc EXCEPT ![self] = "AT0"]
+                              ELSE /\ pc' = [pc EXCEPT ![self] = "LD3"]
+                                   /\ UNCHANGED << stack, ah, aseen >>
+                        /\ UNCHANGED << held, lc, lg, lp, lpi >>
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, lvl, rv, 
-                             rok, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             gds, lvl, rv, rok, opi, afr, acl, detaching, adv, 
+                             errs, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
                              fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
                              ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
                              ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
                              he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
                              rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, uc, wc, wn, nn, fsv, ff, 
-                             fl2, xf, xl, xx, xr, xe >>
+                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, pt, 
+                             pg, pce, pa, pl, pe, ug, ul, ue, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 LD3(self) == /\ pc[self] = "LD3"
-             /\ IF la[self] = 1 /\ ~MutNoEscalate
-                   THEN /\ /\ cep' = [cep EXCEPT ![self] = UNC]
-                           /\ sep' = [sep EXCEPT ![tid[self]][0].lo = UNC]
-                        /\ pc' = [pc EXCEPT ![self] = "LD6"]
-                        /\ UNCHANGED << stack, ce, ix, dt, dlo, dera, la >>
-                   ELSE /\ IF MutLoadTraverses
-                              THEN /\ la' = [la EXCEPT ![self] = la[self] - 1]
-                                   /\ /\ ce' = [ce EXCEPT ![self] = le[self]]
-                                      /\ dt' = [dt EXCEPT ![self] = tid[self]]
-                                      /\ ix' = [ix EXCEPT ![self] = 0]
-                                      /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "DoUpdate",
-                                                                               pc        |->  "LD4",
-                                                                               dlo       |->  dlo[self],
-                                                                               dera      |->  dera[self],
-                                                                               ce        |->  ce[self],
-                                                                               ix        |->  ix[self],
-                                                                               dt        |->  dt[self] ] >>
-                                                                           \o stack[self]]
-                                   /\ dlo' = [dlo EXCEPT ![self] = 0]
-                                   /\ dera' = [dera EXCEPT ![self] = 0]
-                                   /\ pc' = [pc EXCEPT ![self] = "DU1"]
-                                   /\ UNCHANGED << sep, cep >>
-                              ELSE /\ IF MutCacheAhead
-                                         THEN /\ /\ cep' = [cep EXCEPT ![self] = le[self]]
-                                                 /\ la' = [la EXCEPT ![self] = la[self] - 1]
-                                              /\ sep' = sep
-                                         ELSE /\ /\ cep' = [cep EXCEPT ![self] = le[self]]
-                                                 /\ la' = [la EXCEPT ![self] = la[self] - 1]
-                                                 /\ sep' = [sep EXCEPT ![tid[self]][0].lo = le[self]]
-                                   /\ pc' = [pc EXCEPT ![self] = "LD4"]
+             /\ IF tid[self] = NoTid
+                   THEN /\ Assert(MutPinCountKept \/ MutExitEndsSection \/ MutExitGivesKeptId, 
+                                  "Failure of assertion at line 1468, column 9.")
+                        /\ rv' = [rv EXCEPT ![self] = 0]
+                        /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
+                        /\ lp' = [lp EXCEPT ![self] = Head(stack[self]).lp]
+                        /\ lpi' = [lpi EXCEPT ![self] = Head(stack[self]).lpi]
+                        /\ le' = [le EXCEPT ![self] = Head(stack[self]).le]
+                        /\ la' = [la EXCEPT ![self] = Head(stack[self]).la]
+                        /\ lc' = [lc EXCEPT ![self] = Head(stack[self]).lc]
+                        /\ lg' = [lg EXCEPT ![self] = Head(stack[self]).lg]
+                        /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                        /\ UNCHANGED << sep, cep, ce, ix, dt, dlo, dera >>
+                   ELSE /\ IF la[self] = 1 /\ ~MutNoEscalate
+                              THEN /\ /\ cep' = [cep EXCEPT ![self] = UNC]
+                                      /\ sep' = [sep EXCEPT ![tid[self]][0].lo = UNC]
+                                   /\ pc' = [pc EXCEPT ![self] = "LD6"]
                                    /\ UNCHANGED << stack, ce, ix, dt, dlo, 
-                                                   dera >>
+                                                   dera, la >>
+                              ELSE /\ IF MutLoadTraverses
+                                         THEN /\ la' = [la EXCEPT ![self] = la[self] - 1]
+                                              /\ /\ ce' = [ce EXCEPT ![self] = le[self]]
+                                                 /\ dt' = [dt EXCEPT ![self] = tid[self]]
+                                                 /\ ix' = [ix EXCEPT ![self] = 0]
+                                                 /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "DoUpdate",
+                                                                                          pc        |->  "LD4",
+                                                                                          dlo       |->  dlo[self],
+                                                                                          dera      |->  dera[self],
+                                                                                          ce        |->  ce[self],
+                                                                                          ix        |->  ix[self],
+                                                                                          dt        |->  dt[self] ] >>
+                                                                                      \o stack[self]]
+                                              /\ dlo' = [dlo EXCEPT ![self] = 0]
+                                              /\ dera' = [dera EXCEPT ![self] = 0]
+                                              /\ pc' = [pc EXCEPT ![self] = "DU1"]
+                                              /\ UNCHANGED << sep, cep >>
+                                         ELSE /\ IF MutCacheAhead
+                                                    THEN /\ /\ cep' = [cep EXCEPT ![self] = le[self]]
+                                                            /\ la' = [la EXCEPT ![self] = la[self] - 1]
+                                                         /\ sep' = sep
+                                                    ELSE /\ /\ cep' = [cep EXCEPT ![self] = le[self]]
+                                                            /\ la' = [la EXCEPT ![self] = la[self] - 1]
+                                                            /\ sep' = [sep EXCEPT ![tid[self]][0].lo = le[self]]
+                                              /\ pc' = [pc EXCEPT ![self] = "LD4"]
+                                              /\ UNCHANGED << stack, ce, ix, 
+                                                              dt, dlo, dera >>
+                        /\ UNCHANGED << rv, lc, lg, lp, lpi, le >>
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, res, nst, nnx, nbl, 
                              nro, nbe, fil, inlist, sub, cell, nalloc, pool, 
                              ninc, plk, tid, pinc, bfst, blst, bcnt, acnt, plc, 
-                             flst, lcnt, cbe, inr, held, lvl, rv, rok, opi, 
-                             afr, acl, detaching, adv, errs, ah, aseen, rt, tf, 
-                             tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, fci, 
-                             tt, tdo, twas, tloc, tlc, dwas, dl, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             flst, lcnt, cbe, inr, late, exd, held, gds, lvl, 
+                             rok, opi, afr, acl, detaching, adv, errs, ah, 
+                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
+                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
+                             sk, tg, kl, kt, swas, spe, ssq, sfi, spr, sce, 
+                             sex, sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
+                             hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, 
+                             rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, 
+                             ecnt, ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, 
+                             ug, ul, ue, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, 
+                             xx, xr, xe >>
 
 LD4(self) == /\ pc[self] = "LD4"
              /\ /\ lp' = [lp EXCEPT ![self] = cell[lc[self]]]
@@ -6007,92 +6682,96 @@ LD4(self) == /\ pc[self] = "LD4"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, le, la, uc, wc, 
-                             wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, le, la, uc, wc, wn, nn, fsv, ff, 
+                             fl2, xf, xl, xx, xr, xe >>
 
 LD5(self) == /\ pc[self] = "LD5"
              /\ IF ep = le[self]
-                   THEN /\ held' = [held EXCEPT ![self] = held[self] \cup Held(self, lp[self], "p", lpi[self])]
+                   THEN /\ held' = [held EXCEPT ![self] = held[self] \cup Held(self, lp[self], "p", lpi[self], lg[self])]
                         /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
                         /\ lp' = [lp EXCEPT ![self] = Head(stack[self]).lp]
                         /\ lpi' = [lpi EXCEPT ![self] = Head(stack[self]).lpi]
                         /\ le' = [le EXCEPT ![self] = Head(stack[self]).le]
                         /\ la' = [la EXCEPT ![self] = Head(stack[self]).la]
                         /\ lc' = [lc EXCEPT ![self] = Head(stack[self]).lc]
+                        /\ lg' = [lg EXCEPT ![self] = Head(stack[self]).lg]
                         /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
                    ELSE /\ le' = [le EXCEPT ![self] = ep]
                         /\ pc' = [pc EXCEPT ![self] = "LD3"]
-                        /\ UNCHANGED << held, stack, lc, lp, lpi, la >>
+                        /\ UNCHANGED << held, stack, lc, lg, lp, lpi, la >>
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, lvl, rv, 
-                             rok, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, uc, wc, wn, nn, fsv, ff, 
-                             fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             gds, lvl, rv, rok, opi, afr, acl, detaching, adv, 
+                             errs, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
+                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, uc, wc, 
+                             wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 LD6(self) == /\ pc[self] = "LD6"
-             /\ held' = [held EXCEPT ![self] = held[self] \cup Held(self, cell[lc[self]], "p", Inc(cell[lc[self]]))]
+             /\ held' = [held EXCEPT ![self] = held[self] \cup Held(self, cell[lc[self]], "p", Inc(cell[lc[self]]), lg[self])]
              /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
              /\ lp' = [lp EXCEPT ![self] = Head(stack[self]).lp]
              /\ lpi' = [lpi EXCEPT ![self] = Head(stack[self]).lpi]
              /\ le' = [le EXCEPT ![self] = Head(stack[self]).le]
              /\ la' = [la EXCEPT ![self] = Head(stack[self]).la]
              /\ lc' = [lc EXCEPT ![self] = Head(stack[self]).lc]
+             /\ lg' = [lg EXCEPT ![self] = Head(stack[self]).lg]
              /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, lvl, rv, 
-                             rok, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, uc, wc, wn, nn, fsv, ff, 
-                             fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             gds, lvl, rv, rok, opi, afr, acl, detaching, adv, 
+                             errs, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
+                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, uc, wc, 
+                             wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 Load(self) == LD1(self) \/ LD2(self) \/ LD3(self) \/ LD4(self) \/ LD5(self)
                  \/ LD6(self)
 
 LU1(self) == /\ pc[self] = "LU1"
-             /\ held' = [held EXCEPT ![self] = held[self] \cup Held(self, cell[uc[self]], "u", Inc(cell[uc[self]]))]
+             /\ held' = [held EXCEPT ![self] = held[self] \cup Held(self, cell[uc[self]], "u", Inc(cell[uc[self]]), 0)]
              /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
              /\ uc' = [uc EXCEPT ![self] = Head(stack[self]).uc]
              /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, lvl, rv, 
-                             rok, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, wc, 
-                             wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             gds, lvl, rv, rok, opi, afr, acl, detaching, adv, 
+                             errs, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
+                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, 
+                             lp, lpi, le, la, wc, wn, nn, fsv, ff, fl2, xf, xl, 
+                             xx, xr, xe >>
 
 LoadU(self) == LU1(self)
 
@@ -6112,7 +6791,7 @@ WR1(self) == /\ pc[self] = "WR1"
                                         held, rv, errs, stack, rn, ecnt, ef, 
                                         el, ewas, eout, wc >>
                    ELSE /\ Assert(nalloc < MaxNodes, 
-                                  "Failure of assertion at line 351, column 5 of macro called at line 1350, column 9.")
+                                  "Failure of assertion at line 413, column 5 of macro called at line 1520, column 9.")
                         /\ /\ nalloc' = nalloc + 1
                            /\ nst' = [nst EXCEPT ![nalloc + 1] = "live"]
                         /\ /\ cbe' = [cbe EXCEPT ![self] = Stamp(self)]
@@ -6152,16 +6831,16 @@ WR1(self) == /\ pc[self] = "WR1"
                         /\ UNCHANGED << inlist, sub, pool, ninc, plk >>
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, fil, tid, 
                              pinc, bfst, blst, bcnt, acnt, plc, flst, lcnt, 
-                             cep, inr, lvl, rok, opi, afr, acl, detaching, adv, 
-                             ah, aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, 
-                             fl, fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, 
-                             dl, ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, 
-                             spe, ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, 
-                             hx, he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, 
-                             rr, rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, pce, pa, pl, pe, ul, ue, lc, lp, 
-                             lpi, le, la, uc, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             cep, inr, late, exd, gds, lvl, rok, opi, afr, acl, 
+                             detaching, adv, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, pt, pg, 
+                             pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, le, 
+                             la, uc, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 WR2(self) == /\ pc[self] = "WR2"
              /\ IF ~MutStaleReuse
@@ -6218,16 +6897,16 @@ WR2(self) == /\ pc[self] = "WR2"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, fil, 
                              inlist, sub, nalloc, pool, ninc, plk, tid, pinc, 
                              bfst, blst, bcnt, acnt, plc, flst, lcnt, cep, inr, 
-                             lvl, rok, opi, afr, acl, detaching, adv, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, pce, pa, pl, pe, ul, ue, lc, lp, 
-                             lpi, le, la, uc, wc, nn, fsv, ff, fl2, xf, xl, xx, 
-                             xr, xe >>
+                             late, exd, gds, lvl, rok, opi, afr, acl, 
+                             detaching, adv, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, pt, pg, 
+                             pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, le, 
+                             la, uc, wc, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 WR3(self) == /\ pc[self] = "WR3"
              /\ plk' = IF MutPoolLock THEN 0 ELSE plk
@@ -6238,17 +6917,18 @@ WR3(self) == /\ pc[self] = "WR3"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, tid, pinc, bfst, blst, bcnt, acnt, 
-                             plc, flst, lcnt, cep, cbe, inr, held, lvl, rv, 
-                             rok, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             plc, flst, lcnt, cep, cbe, inr, late, exd, held, 
+                             gds, lvl, rv, rok, opi, afr, acl, detaching, adv, 
+                             errs, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
+                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, 
+                             lp, lpi, le, la, uc, nn, fsv, ff, fl2, xf, xl, xx, 
+                             xr, xe >>
 
 Write(self) == WR1(self) \/ WR2(self) \/ WR3(self)
 
@@ -6267,7 +6947,7 @@ RN1(self) == /\ pc[self] = "RN1"
                         /\ UNCHANGED << nnx, nbl, nro, nbe, nalloc, cbe, errs, 
                                         stack, rn, ecnt, ef, el, ewas, eout >>
                    ELSE /\ Assert(nalloc < MaxNodes, 
-                                  "Failure of assertion at line 351, column 5 of macro called at line 1392, column 9.")
+                                  "Failure of assertion at line 413, column 5 of macro called at line 1562, column 9.")
                         /\ /\ nalloc' = nalloc + 1
                            /\ nst' = [nst EXCEPT ![nalloc + 1] = "live"]
                         /\ /\ cbe' = [cbe EXCEPT ![self] = Stamp(self)]
@@ -6302,16 +6982,17 @@ RN1(self) == /\ pc[self] = "RN1"
                         /\ UNCHANGED << inlist, sub, pool, ninc, plk >>
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, fil, 
                              cell, tid, pinc, bfst, blst, bcnt, acnt, plc, 
-                             flst, lcnt, cep, inr, held, lvl, rv, rok, opi, 
-                             afr, acl, detaching, adv, ah, aseen, rt, tf, tacc, 
-                             tcache, tnx, trf, dn, di, fl, fc, fnx, fci, tt, 
-                             tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, 
-                             dera, sk, tg, kl, kt, swas, spe, ssq, sfi, spr, 
-                             sce, sex, sre, sps, hm, hmx, hx, he, hme, hh, hsq, 
-                             hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
-                             rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             flst, lcnt, cep, inr, late, exd, held, gds, lvl, 
+                             rv, rok, opi, afr, acl, detaching, adv, ah, aseen, 
+                             rt, tf, tacc, tcache, tnx, trf, dn, di, fl, fc, 
+                             fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, ce, 
+                             ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, ssq, 
+                             sfi, spr, sce, sex, sre, sps, hm, hmx, hx, he, 
+                             hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
+                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
+                             rlate, rf0, rbh, pt, pg, pce, pa, pl, pe, ug, ul, 
+                             ue, lc, lg, lp, lpi, le, la, uc, wc, wn, fsv, ff, 
+                             fl2, xf, xl, xx, xr, xe >>
 
 RN2(self) == /\ pc[self] = "RN2"
              /\ IF ~MutStaleReuse
@@ -6348,21 +7029,22 @@ RN2(self) == /\ pc[self] = "RN2"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, fil, 
                              inlist, sub, cell, nalloc, pool, ninc, plk, tid, 
                              pinc, bfst, blst, bcnt, acnt, plc, flst, lcnt, 
-                             cep, inr, held, lvl, rv, rok, opi, afr, acl, 
-                             detaching, adv, ah, aseen, rt, tf, tacc, tcache, 
-                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
-                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
-                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
-                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
-                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
-                             radj, rprv, rsi, rsj, rlate, rf0, rbh, pce, pa, 
-                             pl, pe, ul, ue, lc, lp, lpi, le, la, uc, wc, wn, 
-                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             cep, inr, late, exd, held, gds, lvl, rv, rok, opi, 
+                             afr, acl, detaching, adv, ah, aseen, rt, tf, tacc, 
+                             tcache, tnx, trf, dn, di, fl, fc, fnx, fci, tt, 
+                             tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, 
+                             dera, sk, tg, kl, kt, swas, spe, ssq, sfi, spr, 
+                             sce, sex, sre, sps, hm, hmx, hx, he, hme, hh, hsq, 
+                             hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
+                             rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, 
+                             pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, 
+                             lpi, le, la, uc, wc, wn, fsv, ff, fl2, xf, xl, xx, 
+                             xr, xe >>
 
 RetireNew(self) == RN1(self) \/ RN2(self)
 
 FL1(self) == /\ pc[self] = "FL1"
-             /\ IF (tid[self] = NoTid /\ bfst[self] = NULL) \/ inr[self]
+             /\ IF (tid[self] = NoTid /\ (bfst[self] = NULL \/ exd[self])) \/ inr[self]
                    THEN /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
                         /\ fsv' = [fsv EXCEPT ![self] = Head(stack[self]).fsv]
                         /\ ff' = [ff EXCEPT ![self] = Head(stack[self]).ff]
@@ -6387,103 +7069,124 @@ FL1(self) == /\ pc[self] = "FL1"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, bfst, blst, bcnt, acnt, plc, 
-                             flst, lcnt, cep, cbe, held, lvl, rv, rok, opi, 
-                             afr, acl, detaching, adv, errs, rt, tf, tacc, 
-                             tcache, tnx, trf, dn, di, fl, fc, fnx, fci, tt, 
-                             tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, 
-                             dera, sk, tg, kl, kt, swas, spe, ssq, sfi, spr, 
-                             sce, sex, sre, sps, hm, hmx, hx, he, hme, hh, hsq, 
-                             hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
-                             rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, 
-                             rn, ecnt, ef, el, ewas, eout, pce, pa, pl, pe, ul, 
-                             ue, lc, lp, lpi, le, la, uc, wc, wn, nn, xf, xl, 
-                             xx, xr, xe >>
+                             flst, lcnt, cep, cbe, late, exd, held, gds, lvl, 
+                             rv, rok, opi, afr, acl, detaching, adv, errs, rt, 
+                             tf, tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, 
+                             fci, tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, 
+                             dt, dlo, dera, sk, tg, kl, kt, swas, spe, ssq, 
+                             sfi, spr, sce, sex, sre, sps, hm, hmx, hx, he, 
+                             hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
+                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
+                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, pt, 
+                             pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, 
+                             le, la, uc, wc, wn, nn, xf, xl, xx, xr, xe >>
 
 FL4(self) == /\ pc[self] = "FL4"
-             /\ IF bfst[self] = NULL
-                   THEN /\ ff' = [ff EXCEPT ![self] = NULL]
-                        /\ pc' = [pc EXCEPT ![self] = "FL8"]
-                        /\ UNCHANGED << nbl, bfst, blst, bcnt, stack, rf, rr, 
-                                        rpad, rmx, ri, rl, rmin, radj, rprv, 
-                                        rsi, rsj, rlate, rf0, rbh, fl2 >>
-                   ELSE /\ /\ bcnt' = [bcnt EXCEPT ![self] = 0]
-                           /\ bfst' = [bfst EXCEPT ![self] = NULL]
-                           /\ blst' = [blst EXCEPT ![self] = NULL]
-                           /\ ff' = [ff EXCEPT ![self] = bfst[self]]
-                           /\ fl2' = [fl2 EXCEPT ![self] = blst[self]]
-                           /\ nbl' = [nbl EXCEPT ![blst[self]] = RNODE(bfst[self])]
-                        /\ /\ rf' = [rf EXCEPT ![self] = ff'[self]]
-                           /\ rpad' = [rpad EXCEPT ![self] = TRUE]
-                           /\ rr' = [rr EXCEPT ![self] = fl2'[self]]
-                           /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "TryRetire",
-                                                                    pc        |->  "FL6",
-                                                                    rmx       |->  rmx[self],
-                                                                    ri        |->  ri[self],
-                                                                    rl        |->  rl[self],
-                                                                    rmin      |->  rmin[self],
-                                                                    radj      |->  radj[self],
-                                                                    rprv      |->  rprv[self],
-                                                                    rsi       |->  rsi[self],
-                                                                    rsj       |->  rsj[self],
-                                                                    rlate     |->  rlate[self],
-                                                                    rf0       |->  rf0[self],
-                                                                    rbh       |->  rbh[self],
-                                                                    rf        |->  rf[self],
-                                                                    rr        |->  rr[self],
-                                                                    rpad      |->  rpad[self] ] >>
-                                                                \o stack[self]]
-                        /\ rmx' = [rmx EXCEPT ![self] = 0]
-                        /\ ri' = [ri EXCEPT ![self] = 0]
-                        /\ rl' = [rl EXCEPT ![self] = NULL]
-                        /\ rmin' = [rmin EXCEPT ![self] = 0]
-                        /\ radj' = [radj EXCEPT ![self] = 0]
-                        /\ rprv' = [rprv EXCEPT ![self] = NULL]
-                        /\ rsi' = [rsi EXCEPT ![self] = 0]
-                        /\ rsj' = [rsj EXCEPT ![self] = 0]
-                        /\ rlate' = [rlate EXCEPT ![self] = {}]
-                        /\ rf0' = [rf0 EXCEPT ![self] = NULL]
-                        /\ rbh' = [rbh EXCEPT ![self] = NULL]
-                        /\ pc' = [pc EXCEPT ![self] = "TR1"]
+             /\ IF rv[self] = NOID /\ MutNoIdFlushFlag
+                   THEN /\ rv' = [rv EXCEPT ![self] = 0]
+                        /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
+                        /\ fsv' = [fsv EXCEPT ![self] = Head(stack[self]).fsv]
+                        /\ ff' = [ff EXCEPT ![self] = Head(stack[self]).ff]
+                        /\ fl2' = [fl2 EXCEPT ![self] = Head(stack[self]).fl2]
+                        /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                        /\ UNCHANGED << nbl, bfst, blst, bcnt, rf, rr, rpad, 
+                                        rmx, ri, rl, rmin, radj, rprv, rsi, 
+                                        rsj, rlate, rf0, rbh >>
+                   ELSE /\ IF bfst[self] = NULL
+                              THEN /\ ff' = [ff EXCEPT ![self] = NULL]
+                                   /\ pc' = [pc EXCEPT ![self] = "FL8"]
+                                   /\ UNCHANGED << nbl, bfst, blst, bcnt, rv, 
+                                                   stack, rf, rr, rpad, rmx, 
+                                                   ri, rl, rmin, radj, rprv, 
+                                                   rsi, rsj, rlate, rf0, rbh, 
+                                                   fsv, fl2 >>
+                              ELSE /\ /\ fsv' = [fsv EXCEPT ![self] = (IF rv[self] = NOID THEN NOID ELSE fsv[self])]
+                                      /\ rv' = [rv EXCEPT ![self] = (IF rv[self] = NOID THEN 0 ELSE rv[self])]
+                                   /\ /\ bcnt' = [bcnt EXCEPT ![self] = 0]
+                                      /\ bfst' = [bfst EXCEPT ![self] = NULL]
+                                      /\ blst' = [blst EXCEPT ![self] = NULL]
+                                      /\ ff' = [ff EXCEPT ![self] = bfst[self]]
+                                      /\ fl2' = [fl2 EXCEPT ![self] = blst[self]]
+                                      /\ nbl' = [nbl EXCEPT ![blst[self]] = RNODE(bfst[self])]
+                                   /\ /\ rf' = [rf EXCEPT ![self] = ff'[self]]
+                                      /\ rpad' = [rpad EXCEPT ![self] = TRUE]
+                                      /\ rr' = [rr EXCEPT ![self] = fl2'[self]]
+                                      /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "TryRetire",
+                                                                               pc        |->  "FL6",
+                                                                               rmx       |->  rmx[self],
+                                                                               ri        |->  ri[self],
+                                                                               rl        |->  rl[self],
+                                                                               rmin      |->  rmin[self],
+                                                                               radj      |->  radj[self],
+                                                                               rprv      |->  rprv[self],
+                                                                               rsi       |->  rsi[self],
+                                                                               rsj       |->  rsj[self],
+                                                                               rlate     |->  rlate[self],
+                                                                               rf0       |->  rf0[self],
+                                                                               rbh       |->  rbh[self],
+                                                                               rf        |->  rf[self],
+                                                                               rr        |->  rr[self],
+                                                                               rpad      |->  rpad[self] ] >>
+                                                                           \o stack[self]]
+                                   /\ rmx' = [rmx EXCEPT ![self] = 0]
+                                   /\ ri' = [ri EXCEPT ![self] = 0]
+                                   /\ rl' = [rl EXCEPT ![self] = NULL]
+                                   /\ rmin' = [rmin EXCEPT ![self] = 0]
+                                   /\ radj' = [radj EXCEPT ![self] = 0]
+                                   /\ rprv' = [rprv EXCEPT ![self] = NULL]
+                                   /\ rsi' = [rsi EXCEPT ![self] = 0]
+                                   /\ rsj' = [rsj EXCEPT ![self] = 0]
+                                   /\ rlate' = [rlate EXCEPT ![self] = {}]
+                                   /\ rf0' = [rf0 EXCEPT ![self] = NULL]
+                                   /\ rbh' = [rbh EXCEPT ![self] = NULL]
+                                   /\ pc' = [pc EXCEPT ![self] = "TR1"]
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nro, nbe, fil, inlist, sub, cell, nalloc, pool, 
                              ninc, plk, tid, pinc, acnt, plc, flst, lcnt, cep, 
-                             cbe, inr, held, lvl, rv, rok, opi, afr, acl, 
-                             detaching, adv, errs, ah, aseen, rt, tf, tacc, 
-                             tcache, tnx, trf, dn, di, fl, fc, fnx, fci, tt, 
-                             tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, 
-                             dera, sk, tg, kl, kt, swas, spe, ssq, sfi, spr, 
-                             sce, sex, sre, sps, hm, hmx, hx, he, hme, hh, hsq, 
-                             hce, hol, hoh, hps, hep, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, xf, xl, xx, xr, xe >>
+                             cbe, inr, late, exd, held, gds, lvl, rok, opi, 
+                             afr, acl, detaching, adv, errs, ah, aseen, rt, tf, 
+                             tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, fci, 
+                             tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, 
+                             dlo, dera, sk, tg, kl, kt, swas, spe, ssq, sfi, 
+                             spr, sce, sex, sre, sps, hm, hmx, hx, he, hme, hh, 
+                             hsq, hce, hol, hoh, hps, hep, rn, ecnt, ef, el, 
+                             ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, 
+                             lc, lg, lp, lpi, le, la, uc, wc, wn, nn, xf, xl, 
+                             xx, xr, xe >>
 
 FL6(self) == /\ pc[self] = "FL6"
              /\ Assert(rok[self], 
-                       "Failure of assertion at line 1439, column 5.")
-             /\ /\ hm' = [hm EXCEPT ![self] = tid[self]]
-                /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "HelpRead",
-                                                         pc        |->  "FL7",
-                                                         hmx       |->  hmx[self],
-                                                         hx        |->  hx[self],
-                                                         hm        |->  hm[self] ] >>
-                                                     \o stack[self]]
-             /\ hmx' = [hmx EXCEPT ![self] = 0]
-             /\ hx' = [hx EXCEPT ![self] = 0]
-             /\ pc' = [pc EXCEPT ![self] = "HR1"]
+                       "Failure of assertion at line 1617, column 5.")
+             /\ IF fsv[self] = NOID
+                   THEN /\ cbe' = [cbe EXCEPT ![self] = IF MutNoIdStaleBirth THEN cbe[self] ELSE ep]
+                        /\ pc' = [pc EXCEPT ![self] = "FL8"]
+                        /\ UNCHANGED << stack, hm, hmx, hx >>
+                   ELSE /\ /\ hm' = [hm EXCEPT ![self] = tid[self]]
+                           /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "HelpRead",
+                                                                    pc        |->  "FL7",
+                                                                    hmx       |->  hmx[self],
+                                                                    hx        |->  hx[self],
+                                                                    hm        |->  hm[self] ] >>
+                                                                \o stack[self]]
+                        /\ hmx' = [hmx EXCEPT ![self] = 0]
+                        /\ hx' = [hx EXCEPT ![self] = 0]
+                        /\ pc' = [pc EXCEPT ![self] = "HR1"]
+                        /\ cbe' = cbe
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, he, hme, hh, 
-                             hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, 
-                             ri, rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
-                             rbh, rn, ecnt, ef, el, ewas, eout, pce, pa, pl, 
-                             pe, ul, ue, lc, lp, lpi, le, la, uc, wc, wn, nn, 
-                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, inr, late, exd, held, 
+                             gds, lvl, rv, rok, opi, afr, acl, detaching, adv, 
+                             errs, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
+                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
+                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
+                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, pt, 
+                             pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, 
+                             le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, 
+                             xr, xe >>
 
 FL7(self) == /\ pc[self] = "FL7"
              /\ /\ adv' = [adv EXCEPT ![self] = ep + 1]
@@ -6493,17 +7196,18 @@ FL7(self) == /\ pc[self] = "FL7"
              /\ UNCHANGED << slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, inr, held, lvl, rv, 
-                             rok, opi, afr, acl, detaching, errs, stack, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, inr, late, exd, held, 
+                             gds, lvl, rv, rok, opi, afr, acl, detaching, errs, 
+                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
+                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, 
+                             lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
+                             xl, xx, xr, xe >>
 
 FL8(self) == /\ pc[self] = "FL8"
              /\ IF flst[self] # NULL
@@ -6520,17 +7224,18 @@ FL8(self) == /\ pc[self] = "FL8"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, ce, ix, 
-                             dt, dlo, dera, sk, tg, kl, kt, swas, spe, ssq, 
-                             sfi, spr, sce, sex, sre, sps, hm, hmx, hx, he, 
-                             hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                             wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, ah, aseen, rt, tf, tacc, tcache, tnx, 
+                             trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, ce, ix, dt, dlo, dera, sk, tg, kl, kt, 
+                             swas, spe, ssq, sfi, spr, sce, sex, sre, sps, hm, 
+                             hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, 
+                             lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, 
+                             xl, xx, xr, xe >>
 
 FL8b(self) == /\ pc[self] = "FL8b"
               /\ IF bfst[self] # NULL
@@ -6539,85 +7244,160 @@ FL8b(self) == /\ pc[self] = "FL8b"
               /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, 
                               nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                               nalloc, pool, ninc, plk, tid, pinc, bfst, blst, 
-                              bcnt, acnt, plc, flst, lcnt, cep, cbe, inr, held, 
-                              lvl, rv, rok, opi, afr, acl, detaching, adv, 
-                              errs, stack, ah, aseen, rt, tf, tacc, tcache, 
-                              tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, 
-                              twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, 
-                              sk, tg, kl, kt, swas, spe, ssq, sfi, spr, sce, 
-                              sex, sre, sps, hm, hmx, hx, he, hme, hh, hsq, 
-                              hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
-                              rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, 
-                              rn, ecnt, ef, el, ewas, eout, pce, pa, pl, pe, 
-                              ul, ue, lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, 
-                              ff, fl2, xf, xl, xx, xr, xe >>
+                              bcnt, acnt, plc, flst, lcnt, cep, cbe, inr, late, 
+                              exd, held, gds, lvl, rv, rok, opi, afr, acl, 
+                              detaching, adv, errs, stack, ah, aseen, rt, tf, 
+                              tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, fci, 
+                              tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, 
+                              dlo, dera, sk, tg, kl, kt, swas, spe, ssq, sfi, 
+                              spr, sce, sex, sre, sps, hm, hmx, hx, he, hme, 
+                              hh, hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, 
+                              rmx, ri, rl, rmin, radj, rprv, rsi, rsj, rlate, 
+                              rf0, rbh, rn, ecnt, ef, el, ewas, eout, pt, pg, 
+                              pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, le, 
+                              la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
+                              xe >>
 
 FL9(self) == /\ pc[self] = "FL9"
              /\ /\ inr' = [inr EXCEPT ![self] = FALSE]
-                /\ pinc' = [pinc EXCEPT ![self] = fsv[self]]
+                /\ pinc' = [pinc EXCEPT ![self] = (IF MutNestedDtors /\ fsv[self] # NOID THEN fsv[self] ELSE pinc[self])]
                 /\ rv' = [rv EXCEPT ![self] = 0]
-             /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
-             /\ fsv' = [fsv EXCEPT ![self] = Head(stack[self]).fsv]
-             /\ ff' = [ff EXCEPT ![self] = Head(stack[self]).ff]
-             /\ fl2' = [fl2 EXCEPT ![self] = Head(stack[self]).fl2]
-             /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+             /\ IF late[self] /\ pinc'[self] = 0 /\ ~MutOwedExitLost
+                   THEN /\ /\ ff' = [ff EXCEPT ![self] = Head(stack[self]).ff]
+                           /\ fl2' = [fl2 EXCEPT ![self] = Head(stack[self]).fl2]
+                           /\ fsv' = [fsv EXCEPT ![self] = Head(stack[self]).fsv]
+                           /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Exit",
+                                                                    pc        |->  Head(stack[self]).pc,
+                                                                    xf        |->  xf[self],
+                                                                    xl        |->  xl[self],
+                                                                    xx        |->  xx[self],
+                                                                    xr        |->  xr[self],
+                                                                    xe        |->  xe[self] ] >>
+                                                                \o Tail(stack[self])]
+                        /\ xf' = [xf EXCEPT ![self] = NULL]
+                        /\ xl' = [xl EXCEPT ![self] = NULL]
+                        /\ xx' = [xx EXCEPT ![self] = NULL]
+                        /\ xr' = [xr EXCEPT ![self] = 0]
+                        /\ xe' = [xe EXCEPT ![self] = 0]
+                        /\ pc' = [pc EXCEPT ![self] = "EX1"]
+                   ELSE /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
+                        /\ fsv' = [fsv EXCEPT ![self] = Head(stack[self]).fsv]
+                        /\ ff' = [ff EXCEPT ![self] = Head(stack[self]).ff]
+                        /\ fl2' = [fl2 EXCEPT ![self] = Head(stack[self]).fl2]
+                        /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                        /\ UNCHANGED << xf, xl, xx, xr, xe >>
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, bfst, blst, bcnt, acnt, plc, 
-                             flst, lcnt, cep, cbe, held, lvl, rok, opi, afr, 
-                             acl, detaching, adv, errs, ah, aseen, rt, tf, 
-                             tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, fci, 
-                             tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, 
-                             dlo, dera, sk, tg, kl, kt, swas, spe, ssq, sfi, 
-                             spr, sce, sex, sre, sps, hm, hmx, hx, he, hme, hh, 
-                             hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, 
-                             ri, rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
-                             rbh, rn, ecnt, ef, el, ewas, eout, pce, pa, pl, 
-                             pe, ul, ue, lc, lp, lpi, le, la, uc, wc, wn, nn, 
-                             xf, xl, xx, xr, xe >>
+                             flst, lcnt, cep, cbe, late, exd, held, gds, lvl, 
+                             rok, opi, afr, acl, detaching, adv, errs, ah, 
+                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
+                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
+                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
+                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
+                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
+                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
+                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, pt, 
+                             pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, 
+                             le, la, uc, wc, wn, nn >>
 
 Flush(self) == FL1(self) \/ FL4(self) \/ FL6(self) \/ FL7(self)
                   \/ FL8(self) \/ FL8b(self) \/ FL9(self)
 
 EX1(self) == /\ pc[self] = "EX1"
-             /\ IF tid[self] = NoTid /\ (bfst[self] = NULL \/ MutExitSkipsBatch)
-                   THEN /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
-                        /\ xf' = [xf EXCEPT ![self] = Head(stack[self]).xf]
-                        /\ xl' = [xl EXCEPT ![self] = Head(stack[self]).xl]
-                        /\ xx' = [xx EXCEPT ![self] = Head(stack[self]).xx]
-                        /\ xr' = [xr EXCEPT ![self] = Head(stack[self]).xr]
-                        /\ xe' = [xe EXCEPT ![self] = Head(stack[self]).xe]
-                        /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
-                        /\ UNCHANGED << pinc, inr, ah, aseen >>
-                   ELSE /\ IF tid[self] = NoTid
-                              THEN /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "AllocTid",
-                                                                            pc        |->  "EX1",
-                                                                            ah        |->  ah[self],
-                                                                            aseen     |->  aseen[self] ] >>
-                                                                        \o stack[self]]
-                                   /\ ah' = [ah EXCEPT ![self] = 0]
-                                   /\ aseen' = [aseen EXCEPT ![self] = {}]
-                                   /\ pc' = [pc EXCEPT ![self] = "AT0"]
-                                   /\ UNCHANGED << pinc, inr >>
-                              ELSE /\ /\ inr' = [inr EXCEPT ![self] = TRUE]
-                                      /\ pinc' = [pinc EXCEPT ![self] = IF MutNestedDtors THEN pinc[self] + 1 ELSE 0]
-                                   /\ pc' = [pc EXCEPT ![self] = "ExitMark"]
-                                   /\ UNCHANGED << stack, ah, aseen >>
-                        /\ UNCHANGED << xf, xl, xx, xr, xe >>
+             /\ exd' = [exd EXCEPT ![self] = TRUE]
+             /\ IF pinc[self] > 0 /\ ~MutExitEndsSection
+                   THEN /\ late' = [late EXCEPT ![self] = TRUE]
+                        /\ IF MutHeldNoFlush
+                              THEN /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
+                                   /\ xf' = [xf EXCEPT ![self] = Head(stack[self]).xf]
+                                   /\ xl' = [xl EXCEPT ![self] = Head(stack[self]).xl]
+                                   /\ xx' = [xx EXCEPT ![self] = Head(stack[self]).xx]
+                                   /\ xr' = [xr EXCEPT ![self] = Head(stack[self]).xr]
+                                   /\ xe' = [xe EXCEPT ![self] = Head(stack[self]).xe]
+                                   /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                                   /\ UNCHANGED << fsv, ff, fl2 >>
+                              ELSE /\ /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Flush",
+                                                                               pc        |->  Head(stack[self]).pc,
+                                                                               fsv       |->  fsv[self],
+                                                                               ff        |->  ff[self],
+                                                                               fl2       |->  fl2[self] ] >>
+                                                                           \o Tail(stack[self])]
+                                      /\ xe' = [xe EXCEPT ![self] = Head(stack[self]).xe]
+                                      /\ xf' = [xf EXCEPT ![self] = Head(stack[self]).xf]
+                                      /\ xl' = [xl EXCEPT ![self] = Head(stack[self]).xl]
+                                      /\ xr' = [xr EXCEPT ![self] = Head(stack[self]).xr]
+                                      /\ xx' = [xx EXCEPT ![self] = Head(stack[self]).xx]
+                                   /\ fsv' = [fsv EXCEPT ![self] = 0]
+                                   /\ ff' = [ff EXCEPT ![self] = NULL]
+                                   /\ fl2' = [fl2 EXCEPT ![self] = NULL]
+                                   /\ pc' = [pc EXCEPT ![self] = "FL1"]
+                        /\ UNCHANGED << pinc, inr, rv, errs, ah, aseen >>
+                   ELSE /\ IF tid[self] = NoTid /\ (bfst[self] = NULL \/ MutExitSkipsBatch)
+                              THEN /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
+                                   /\ xf' = [xf EXCEPT ![self] = Head(stack[self]).xf]
+                                   /\ xl' = [xl EXCEPT ![self] = Head(stack[self]).xl]
+                                   /\ xx' = [xx EXCEPT ![self] = Head(stack[self]).xx]
+                                   /\ xr' = [xr EXCEPT ![self] = Head(stack[self]).xr]
+                                   /\ xe' = [xe EXCEPT ![self] = Head(stack[self]).xe]
+                                   /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                                   /\ UNCHANGED << pinc, inr, rv, errs, ah, 
+                                                   aseen >>
+                              ELSE /\ IF tid[self] = NoTid /\ rv[self] = NOID
+                                         THEN /\ rv' = [rv EXCEPT ![self] = 0]
+                                              /\ IF MutNoIdExitAborts
+                                                    THEN /\ errs' = (errs \cup {"abort"})
+                                                         /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
+                                                         /\ xf' = [xf EXCEPT ![self] = Head(stack[self]).xf]
+                                                         /\ xl' = [xl EXCEPT ![self] = Head(stack[self]).xl]
+                                                         /\ xx' = [xx EXCEPT ![self] = Head(stack[self]).xx]
+                                                         /\ xr' = [xr EXCEPT ![self] = Head(stack[self]).xr]
+                                                         /\ xe' = [xe EXCEPT ![self] = Head(stack[self]).xe]
+                                                         /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                                                         /\ inr' = inr
+                                                    ELSE /\ /\ inr' = [inr EXCEPT ![self] = TRUE]
+                                                            /\ xx' = [xx EXCEPT ![self] = NOID]
+                                                         /\ pc' = [pc EXCEPT ![self] = "ExitPlace"]
+                                                         /\ UNCHANGED << errs, 
+                                                                         stack, 
+                                                                         xf, 
+                                                                         xl, 
+                                                                         xr, 
+                                                                         xe >>
+                                              /\ UNCHANGED << pinc, ah, aseen >>
+                                         ELSE /\ IF tid[self] = NoTid
+                                                    THEN /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "AllocTid",
+                                                                                                  pc        |->  "EX1",
+                                                                                                  ah        |->  ah[self],
+                                                                                                  aseen     |->  aseen[self] ] >>
+                                                                                              \o stack[self]]
+                                                         /\ ah' = [ah EXCEPT ![self] = 0]
+                                                         /\ aseen' = [aseen EXCEPT ![self] = {}]
+                                                         /\ pc' = [pc EXCEPT ![self] = "AT0"]
+                                                         /\ UNCHANGED << pinc, 
+                                                                         inr >>
+                                                    ELSE /\ /\ inr' = [inr EXCEPT ![self] = TRUE]
+                                                            /\ pinc' = [pinc EXCEPT ![self] = IF MutNestedDtors THEN pinc[self] + 1 ELSE 0]
+                                                         /\ pc' = [pc EXCEPT ![self] = "ExitMark"]
+                                                         /\ UNCHANGED << stack, 
+                                                                         ah, 
+                                                                         aseen >>
+                                              /\ UNCHANGED << rv, errs, xf, xl, 
+                                                              xx, xr, xe >>
+                        /\ UNCHANGED << late, fsv, ff, fl2 >>
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, bfst, blst, bcnt, acnt, plc, 
-                             flst, lcnt, cep, cbe, held, lvl, rv, rok, opi, 
-                             afr, acl, detaching, adv, errs, rt, tf, tacc, 
-                             tcache, tnx, trf, dn, di, fl, fc, fnx, fci, tt, 
-                             tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, 
-                             dera, sk, tg, kl, kt, swas, spe, ssq, sfi, spr, 
-                             sce, sex, sre, sps, hm, hmx, hx, he, hme, hh, hsq, 
-                             hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
-                             rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, 
-                             rn, ecnt, ef, el, ewas, eout, pce, pa, pl, pe, ul, 
-                             ue, lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
-                             fl2 >>
+                             flst, lcnt, cep, cbe, held, gds, lvl, rok, opi, 
+                             afr, acl, detaching, adv, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn >>
 
 ExitMark(self) == /\ pc[self] = "ExitMark"
                   /\ xe' = [xe EXCEPT ![self] = sep[tid[self]][0].lo]
@@ -6626,18 +7406,19 @@ ExitMark(self) == /\ pc[self] = "ExitMark"
                                   nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                                   nalloc, pool, ninc, plk, tid, pinc, bfst, 
                                   blst, bcnt, acnt, plc, flst, lcnt, cep, cbe, 
-                                  inr, held, lvl, rv, rok, opi, afr, acl, 
-                                  detaching, adv, errs, stack, ah, aseen, rt, 
-                                  tf, tacc, tcache, tnx, trf, dn, di, fl, fc, 
-                                  fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                                  ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, 
-                                  spe, ssq, sfi, spr, sce, sex, sre, sps, hm, 
-                                  hmx, hx, he, hme, hh, hsq, hce, hol, hoh, 
-                                  hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
-                                  radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, 
-                                  ecnt, ef, el, ewas, eout, pce, pa, pl, pe, 
-                                  ul, ue, lc, lp, lpi, le, la, uc, wc, wn, nn, 
-                                  fsv, ff, fl2, xf, xl, xx, xr >>
+                                  inr, late, exd, held, gds, lvl, rv, rok, opi, 
+                                  afr, acl, detaching, adv, errs, stack, ah, 
+                                  aseen, rt, tf, tacc, tcache, tnx, trf, dn, 
+                                  di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                                  tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, 
+                                  kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                                  sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
+                                  hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
+                                  rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
+                                  rbh, rn, ecnt, ef, el, ewas, eout, pt, pg, 
+                                  pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, 
+                                  le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, 
+                                  xx, xr >>
 
 ExitMarkS(self) == /\ pc[self] = "ExitMarkS"
                    /\ sep' = [sep EXCEPT ![tid[self]][0].lo = TagV(IF UntagV(xe[self]) = UNC THEN 0 ELSE UntagV(xe[self]))]
@@ -6646,18 +7427,19 @@ ExitMarkS(self) == /\ pc[self] = "ExitMarkS"
                                    nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                                    nalloc, pool, ninc, plk, tid, pinc, bfst, 
                                    blst, bcnt, acnt, plc, flst, lcnt, cep, cbe, 
-                                   inr, held, lvl, rv, rok, opi, afr, acl, 
-                                   detaching, adv, errs, stack, ah, aseen, rt, 
-                                   tf, tacc, tcache, tnx, trf, dn, di, fl, fc, 
-                                   fnx, fci, tt, tdo, twas, tloc, tlc, dwas, 
-                                   dl, ce, ix, dt, dlo, dera, sk, tg, kl, kt, 
-                                   swas, spe, ssq, sfi, spr, sce, sex, sre, 
-                                   sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
-                                   hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
-                                   rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
-                                   rbh, rn, ecnt, ef, el, ewas, eout, pce, pa, 
-                                   pl, pe, ul, ue, lc, lp, lpi, le, la, uc, wc, 
-                                   wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                                   inr, late, exd, held, gds, lvl, rv, rok, 
+                                   opi, afr, acl, detaching, adv, errs, stack, 
+                                   ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                                   dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                                   tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, 
+                                   sk, tg, kl, kt, swas, spe, ssq, sfi, spr, 
+                                   sce, sex, sre, sps, hm, hmx, hx, he, hme, 
+                                   hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
+                                   rpad, rmx, ri, rl, rmin, radj, rprv, rsi, 
+                                   rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
+                                   ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, 
+                                   ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                                   fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 ExitLeave(self) == /\ pc[self] = "ExitLeave"
                    /\ cep' = [cep EXCEPT ![self] = IF cep[self] = UNC THEN 0 ELSE cep[self]]
@@ -6685,17 +7467,18 @@ ExitLeave(self) == /\ pc[self] = "ExitLeave"
                                    nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                                    nalloc, pool, ninc, plk, tid, pinc, bfst, 
                                    blst, bcnt, acnt, plc, flst, lcnt, cbe, inr, 
-                                   held, lvl, rv, rok, opi, afr, acl, 
-                                   detaching, adv, errs, ah, aseen, rt, dn, di, 
-                                   fl, fc, fnx, fci, tt, tdo, twas, tloc, tlc, 
-                                   dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                                   kt, swas, spe, ssq, sfi, spr, sce, sex, sre, 
-                                   sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
-                                   hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
-                                   rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
-                                   rbh, rn, ecnt, ef, el, ewas, eout, pce, pa, 
-                                   pl, pe, ul, ue, lc, lp, lpi, le, la, uc, wc, 
-                                   wn, nn, fsv, ff, fl2, xf, xl, xr, xe >>
+                                   late, exd, held, gds, lvl, rv, rok, opi, 
+                                   afr, acl, detaching, adv, errs, ah, aseen, 
+                                   rt, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                                   tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, 
+                                   sk, tg, kl, kt, swas, spe, ssq, sfi, spr, 
+                                   sce, sex, sre, sps, hm, hmx, hx, he, hme, 
+                                   hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
+                                   rpad, rmx, ri, rl, rmin, radj, rprv, rsi, 
+                                   rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
+                                   ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, 
+                                   ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                                   fsv, ff, fl2, xf, xl, xr, xe >>
 
 ExitLeave2(self) == /\ pc[self] = "ExitLeave2"
                     /\ xx' = [xx EXCEPT ![self] = NULL]
@@ -6712,17 +7495,18 @@ ExitLeave2(self) == /\ pc[self] = "ExitLeave2"
                                     nst, nnx, nbl, nro, nbe, fil, inlist, sub, 
                                     cell, nalloc, pool, ninc, plk, tid, pinc, 
                                     bfst, blst, bcnt, acnt, plc, flst, lcnt, 
-                                    cep, cbe, inr, held, lvl, rv, rok, opi, 
-                                    afr, acl, detaching, adv, errs, ah, aseen, 
-                                    tf, tacc, tcache, tnx, trf, dn, di, fl, fc, 
-                                    fnx, fci, tt, tdo, twas, tloc, tlc, dwas, 
-                                    dl, ce, ix, dt, dlo, dera, sk, tg, kl, kt, 
-                                    swas, spe, ssq, sfi, spr, sce, sex, sre, 
-                                    sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
-                                    hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
-                                    rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
-                                    rbh, rn, ecnt, ef, el, ewas, eout, pce, pa, 
-                                    pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
+                                    cep, cbe, inr, late, exd, held, gds, lvl, 
+                                    rv, rok, opi, afr, acl, detaching, adv, 
+                                    errs, ah, aseen, tf, tacc, tcache, tnx, 
+                                    trf, dn, di, fl, fc, fnx, fci, tt, tdo, 
+                                    twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, 
+                                    dera, sk, tg, kl, kt, swas, spe, ssq, sfi, 
+                                    spr, sce, sex, sre, sps, hm, hmx, hx, he, 
+                                    hme, hh, hsq, hce, hol, hoh, hps, hep, rf, 
+                                    rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                                    rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, 
+                                    el, ewas, eout, pt, pg, pce, pa, pl, pe, 
+                                    ug, ul, ue, lc, lg, lp, lpi, le, la, uc, 
                                     wc, wn, nn, fsv, ff, fl2, xf, xl, xr, xe >>
 
 ExitPlace(self) == /\ pc[self] = "ExitPlace"
@@ -6774,37 +7558,43 @@ ExitPlace(self) == /\ pc[self] = "ExitPlace"
                    /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, 
                                    nst, nnx, nro, nbe, fil, inlist, sub, cell, 
                                    nalloc, pool, ninc, plk, tid, pinc, acnt, 
-                                   plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                                   rv, rok, opi, afr, acl, detaching, adv, 
-                                   errs, ah, aseen, rt, tf, tacc, tcache, tnx, 
-                                   trf, dn, di, fl, fc, fnx, fci, tt, tdo, 
-                                   twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, 
-                                   dera, sk, tg, kl, kt, swas, spe, ssq, sfi, 
-                                   spr, sce, sex, sre, sps, hm, hmx, hx, he, 
-                                   hme, hh, hsq, hce, hol, hoh, hps, hep, rn, 
-                                   ecnt, ef, el, ewas, eout, pce, pa, pl, pe, 
-                                   ul, ue, lc, lp, lpi, le, la, uc, wc, wn, nn, 
-                                   fsv, ff, fl2, xx, xe >>
+                                   plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                                   held, gds, lvl, rv, rok, opi, afr, acl, 
+                                   detaching, adv, errs, ah, aseen, rt, tf, 
+                                   tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, 
+                                   fci, tt, tdo, twas, tloc, tlc, dwas, dl, ce, 
+                                   ix, dt, dlo, dera, sk, tg, kl, kt, swas, 
+                                   spe, ssq, sfi, spr, sce, sex, sre, sps, hm, 
+                                   hmx, hx, he, hme, hh, hsq, hce, hol, hoh, 
+                                   hps, hep, rn, ecnt, ef, el, ewas, eout, pt, 
+                                   pg, pce, pa, pl, pe, ug, ul, ue, lc, lg, lp, 
+                                   lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, 
+                                   xx, xe >>
 
 ExitHelp(self) == /\ pc[self] = "ExitHelp"
                   /\ Assert(rok[self], 
-                            "Failure of assertion at line 1494, column 5.")
-                  /\ /\ hm' = [hm EXCEPT ![self] = tid[self]]
-                     /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "HelpRead",
-                                                              pc        |->  "ExitAdvance",
-                                                              hmx       |->  hmx[self],
-                                                              hx        |->  hx[self],
-                                                              hm        |->  hm[self] ] >>
-                                                          \o stack[self]]
-                  /\ hmx' = [hmx EXCEPT ![self] = 0]
-                  /\ hx' = [hx EXCEPT ![self] = 0]
-                  /\ pc' = [pc EXCEPT ![self] = "HR1"]
+                            "Failure of assertion at line 1712, column 5.")
+                  /\ IF xx[self] = NOID
+                        THEN /\ cbe' = [cbe EXCEPT ![self] = IF MutNoIdStaleBirth THEN cbe[self] ELSE ep]
+                             /\ pc' = [pc EXCEPT ![self] = "ExitFree"]
+                             /\ UNCHANGED << stack, hm, hmx, hx >>
+                        ELSE /\ /\ hm' = [hm EXCEPT ![self] = tid[self]]
+                                /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "HelpRead",
+                                                                         pc        |->  "ExitAdvance",
+                                                                         hmx       |->  hmx[self],
+                                                                         hx        |->  hx[self],
+                                                                         hm        |->  hm[self] ] >>
+                                                                     \o stack[self]]
+                             /\ hmx' = [hmx EXCEPT ![self] = 0]
+                             /\ hx' = [hx EXCEPT ![self] = 0]
+                             /\ pc' = [pc EXCEPT ![self] = "HR1"]
+                             /\ cbe' = cbe
                   /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, 
                                   nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                                   nalloc, pool, ninc, plk, tid, pinc, bfst, 
-                                  blst, bcnt, acnt, plc, flst, lcnt, cep, cbe, 
-                                  inr, held, lvl, rv, rok, opi, afr, acl, 
-                                  detaching, adv, errs, ah, aseen, rt, tf, 
+                                  blst, bcnt, acnt, plc, flst, lcnt, cep, inr, 
+                                  late, exd, held, gds, lvl, rv, rok, opi, afr, 
+                                  acl, detaching, adv, errs, ah, aseen, rt, tf, 
                                   tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, 
                                   fci, tt, tdo, twas, tloc, tlc, dwas, dl, ce, 
                                   ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
@@ -6812,9 +7602,9 @@ ExitHelp(self) == /\ pc[self] = "ExitHelp"
                                   hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
                                   rpad, rmx, ri, rl, rmin, radj, rprv, rsi, 
                                   rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                                  eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, 
-                                  le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, 
-                                  xx, xr, xe >>
+                                  eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, 
+                                  lc, lg, lp, lpi, le, la, uc, wc, wn, nn, fsv, 
+                                  ff, fl2, xf, xl, xx, xr, xe >>
 
 ExitAdvance(self) == /\ pc[self] = "ExitAdvance"
                      /\ /\ adv' = [adv EXCEPT ![self] = ep + 1]
@@ -6825,19 +7615,20 @@ ExitAdvance(self) == /\ pc[self] = "ExitAdvance"
                                      nnx, nbl, nro, nbe, fil, inlist, sub, 
                                      cell, nalloc, pool, ninc, plk, tid, pinc, 
                                      bfst, blst, bcnt, acnt, plc, flst, lcnt, 
-                                     cep, inr, held, lvl, rv, rok, opi, afr, 
-                                     acl, detaching, errs, stack, ah, aseen, 
-                                     rt, tf, tacc, tcache, tnx, trf, dn, di, 
-                                     fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                                     tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
-                                     tg, kl, kt, swas, spe, ssq, sfi, spr, sce, 
-                                     sex, sre, sps, hm, hmx, hx, he, hme, hh, 
-                                     hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                                     rpad, rmx, ri, rl, rmin, radj, rprv, rsi, 
-                                     rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
-                                     ewas, eout, pce, pa, pl, pe, ul, ue, lc, 
-                                     lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
-                                     fl2, xf, xl, xx, xr, xe >>
+                                     cep, inr, late, exd, held, gds, lvl, rv, 
+                                     rok, opi, afr, acl, detaching, errs, 
+                                     stack, ah, aseen, rt, tf, tacc, tcache, 
+                                     tnx, trf, dn, di, fl, fc, fnx, fci, tt, 
+                                     tdo, twas, tloc, tlc, dwas, dl, ce, ix, 
+                                     dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
+                                     ssq, sfi, spr, sce, sex, sre, sps, hm, 
+                                     hmx, hx, he, hme, hh, hsq, hce, hol, hoh, 
+                                     hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                                     radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, 
+                                     ecnt, ef, el, ewas, eout, pt, pg, pce, pa, 
+                                     pl, pe, ug, ul, ue, lc, lg, lp, lpi, le, 
+                                     la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, 
+                                     xx, xr, xe >>
 
 ExitFree(self) == /\ pc[self] = "ExitFree"
                   /\ IF flst[self] # NULL
@@ -6855,70 +7646,103 @@ ExitFree(self) == /\ pc[self] = "ExitFree"
                                   nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                                   nalloc, pool, ninc, plk, tid, pinc, bfst, 
                                   blst, bcnt, acnt, plc, flst, lcnt, cep, cbe, 
-                                  inr, held, lvl, rv, rok, opi, afr, acl, 
-                                  detaching, adv, errs, ah, aseen, rt, tf, 
-                                  tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, 
-                                  fci, tt, tdo, twas, tloc, tlc, ce, ix, dt, 
-                                  dlo, dera, sk, tg, kl, kt, swas, spe, ssq, 
-                                  sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                                  he, hme, hh, hsq, hce, hol, hoh, hps, hep, 
-                                  rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                                  rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
-                                  ewas, eout, pce, pa, pl, pe, ul, ue, lc, lp, 
-                                  lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, 
-                                  xf, xl, xx, xr, xe >>
+                                  inr, late, exd, held, gds, lvl, rv, rok, opi, 
+                                  afr, acl, detaching, adv, errs, ah, aseen, 
+                                  rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
+                                  fc, fnx, fci, tt, tdo, twas, tloc, tlc, ce, 
+                                  ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
+                                  ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, 
+                                  hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                                  hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, 
+                                  rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                                  ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, 
+                                  ug, ul, ue, lc, lg, lp, lpi, le, la, uc, wc, 
+                                  wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 ExitRound(self) == /\ pc[self] = "ExitRound"
                    /\ IF bfst[self] # NULL
                          THEN /\ pc' = [pc EXCEPT ![self] = "ExitPlace"]
-                         ELSE /\ pc' = [pc EXCEPT ![self] = "EX12b"]
+                              /\ UNCHANGED << inr, stack, xf, xl, xx, xr, xe >>
+                         ELSE /\ IF xx[self] = NOID
+                                    THEN /\ inr' = [inr EXCEPT ![self] = FALSE]
+                                         /\ IF tid[self] # NoTid /\ ~MutNoIdExitOnce
+                                               THEN /\ /\ xr' = [xr EXCEPT ![self] = 0]
+                                                       /\ xx' = [xx EXCEPT ![self] = NULL]
+                                                    /\ pc' = [pc EXCEPT ![self] = "EX1"]
+                                                    /\ UNCHANGED << stack, xf, 
+                                                                    xl, xe >>
+                                               ELSE /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
+                                                    /\ xf' = [xf EXCEPT ![self] = Head(stack[self]).xf]
+                                                    /\ xl' = [xl EXCEPT ![self] = Head(stack[self]).xl]
+                                                    /\ xx' = [xx EXCEPT ![self] = Head(stack[self]).xx]
+                                                    /\ xr' = [xr EXCEPT ![self] = Head(stack[self]).xr]
+                                                    /\ xe' = [xe EXCEPT ![self] = Head(stack[self]).xe]
+                                                    /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                                    ELSE /\ pc' = [pc EXCEPT ![self] = "EX12b"]
+                                         /\ UNCHANGED << inr, stack, xf, xl, 
+                                                         xx, xr, xe >>
                    /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, 
                                    nst, nnx, nbl, nro, nbe, fil, inlist, sub, 
                                    cell, nalloc, pool, ninc, plk, tid, pinc, 
                                    bfst, blst, bcnt, acnt, plc, flst, lcnt, 
-                                   cep, cbe, inr, held, lvl, rv, rok, opi, afr, 
-                                   acl, detaching, adv, errs, stack, ah, aseen, 
-                                   rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                                   fc, fnx, fci, tt, tdo, twas, tloc, tlc, 
-                                   dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                                   kt, swas, spe, ssq, sfi, spr, sce, sex, sre, 
-                                   sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
-                                   hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, 
-                                   rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
-                                   rbh, rn, ecnt, ef, el, ewas, eout, pce, pa, 
-                                   pl, pe, ul, ue, lc, lp, lpi, le, la, uc, wc, 
-                                   wn, nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                                   cep, cbe, late, exd, held, gds, lvl, rv, 
+                                   rok, opi, afr, acl, detaching, adv, errs, 
+                                   ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                                   dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                                   tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, 
+                                   sk, tg, kl, kt, swas, spe, ssq, sfi, spr, 
+                                   sce, sex, sre, sps, hm, hmx, hx, he, hme, 
+                                   hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
+                                   rpad, rmx, ri, rl, rmin, radj, rprv, rsi, 
+                                   rsj, rlate, rf0, rbh, rn, ecnt, ef, el, 
+                                   ewas, eout, pt, pg, pce, pa, pl, pe, ug, ul, 
+                                   ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                                   fsv, ff, fl2 >>
 
 EX12b(self) == /\ pc[self] = "EX12b"
-               /\ IF ~MutTidEarly
-                     THEN /\ /\ rt' = [rt EXCEPT ![self] = tid[self]]
-                             /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "ReleaseTid",
-                                                                      pc        |->  "EX13",
-                                                                      rt        |->  rt[self] ] >>
-                                                                  \o stack[self]]
-                          /\ pc' = [pc EXCEPT ![self] = "RL0"]
-                     ELSE /\ pc' = [pc EXCEPT ![self] = "EX13"]
-                          /\ UNCHANGED << stack, rt >>
+               /\ IF pinc[self] > 0 /\ ~MutNestedDtors /\ ~MutExitGivesKeptId
+                     THEN /\ /\ inr' = [inr EXCEPT ![self] = FALSE]
+                             /\ late' = [late EXCEPT ![self] = TRUE]
+                          /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
+                          /\ xf' = [xf EXCEPT ![self] = Head(stack[self]).xf]
+                          /\ xl' = [xl EXCEPT ![self] = Head(stack[self]).xl]
+                          /\ xx' = [xx EXCEPT ![self] = Head(stack[self]).xx]
+                          /\ xr' = [xr EXCEPT ![self] = Head(stack[self]).xr]
+                          /\ xe' = [xe EXCEPT ![self] = Head(stack[self]).xe]
+                          /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                          /\ rt' = rt
+                     ELSE /\ IF ~MutTidEarly
+                                THEN /\ /\ rt' = [rt EXCEPT ![self] = tid[self]]
+                                        /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "ReleaseTid",
+                                                                                 pc        |->  "EX13",
+                                                                                 rt        |->  rt[self] ] >>
+                                                                             \o stack[self]]
+                                     /\ pc' = [pc EXCEPT ![self] = "RL0"]
+                                ELSE /\ pc' = [pc EXCEPT ![self] = "EX13"]
+                                     /\ UNCHANGED << stack, rt >>
+                          /\ UNCHANGED << inr, late, xf, xl, xx, xr, xe >>
                /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, 
                                nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                                nalloc, pool, ninc, plk, tid, pinc, bfst, blst, 
-                               bcnt, acnt, plc, flst, lcnt, cep, cbe, inr, 
-                               held, lvl, rv, rok, opi, afr, acl, detaching, 
-                               adv, errs, ah, aseen, tf, tacc, tcache, tnx, 
-                               trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
-                               tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
-                               tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
-                               sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, 
-                               hol, hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, 
-                               rmin, radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, 
-                               ecnt, ef, el, ewas, eout, pce, pa, pl, pe, ul, 
-                               ue, lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, 
-                               ff, fl2, xf, xl, xx, xr, xe >>
+                               bcnt, acnt, plc, flst, lcnt, cep, cbe, exd, 
+                               held, gds, lvl, rv, rok, opi, afr, acl, 
+                               detaching, adv, errs, ah, aseen, tf, tacc, 
+                               tcache, tnx, trf, dn, di, fl, fc, fnx, fci, tt, 
+                               tdo, twas, tloc, tlc, dwas, dl, ce, ix, dt, dlo, 
+                               dera, sk, tg, kl, kt, swas, spe, ssq, sfi, spr, 
+                               sce, sex, sre, sps, hm, hmx, hx, he, hme, hh, 
+                               hsq, hce, hol, hoh, hps, hep, rf, rr, rpad, rmx, 
+                               ri, rl, rmin, radj, rprv, rsi, rsj, rlate, rf0, 
+                               rbh, rn, ecnt, ef, el, ewas, eout, pt, pg, pce, 
+                               pa, pl, pe, ug, ul, ue, lc, lg, lp, lpi, le, la, 
+                               uc, wc, wn, nn, fsv, ff, fl2 >>
 
 EX13(self) == /\ pc[self] = "EX13"
               /\ /\ cep' = [cep EXCEPT ![self] = 0]
                  /\ inr' = [inr EXCEPT ![self] = FALSE]
-                 /\ pinc' = [pinc EXCEPT ![self] = IF MutNestedDtors THEN pinc[self] - 1 ELSE 0]
+                 /\ late' = [late EXCEPT ![self] = (IF MutExitKeepsLate THEN late[self] ELSE FALSE)]
+                 /\ pinc' = [pinc EXCEPT ![self] = IF MutNestedDtors THEN pinc[self] - 1
+                                                   ELSE IF MutExitGivesKeptId THEN pinc[self] ELSE 0]
                  /\ tid' = [tid EXCEPT ![self] = NoTid]
               /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
               /\ xf' = [xf EXCEPT ![self] = Head(stack[self]).xf]
@@ -6930,17 +7754,18 @@ EX13(self) == /\ pc[self] = "EX13"
               /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, 
                               nnx, nbl, nro, nbe, fil, inlist, sub, cell, 
                               nalloc, pool, ninc, plk, bfst, blst, bcnt, acnt, 
-                              plc, flst, lcnt, cbe, held, lvl, rv, rok, opi, 
-                              afr, acl, detaching, adv, errs, ah, aseen, rt, 
-                              tf, tacc, tcache, tnx, trf, dn, di, fl, fc, fnx, 
-                              fci, tt, tdo, twas, tloc, tlc, dwas, dl, ce, ix, 
-                              dt, dlo, dera, sk, tg, kl, kt, swas, spe, ssq, 
-                              sfi, spr, sce, sex, sre, sps, hm, hmx, hx, he, 
-                              hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                              rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                              rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                              pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, la, uc, 
-                              wc, wn, nn, fsv, ff, fl2 >>
+                              plc, flst, lcnt, cbe, exd, held, gds, lvl, rv, 
+                              rok, opi, afr, acl, detaching, adv, errs, ah, 
+                              aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, 
+                              fl, fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, 
+                              dl, ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, 
+                              spe, ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, 
+                              hx, he, hme, hh, hsq, hce, hol, hoh, hps, hep, 
+                              rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, rsi, 
+                              rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                              eout, pt, pg, pce, pa, pl, pe, ug, ul, ue, lc, 
+                              lg, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
+                              fl2 >>
 
 Exit(self) == EX1(self) \/ ExitMark(self) \/ ExitMarkS(self)
                  \/ ExitLeave(self) \/ ExitLeave2(self) \/ ExitPlace(self)
@@ -6948,56 +7773,79 @@ Exit(self) == EX1(self) \/ ExitMark(self) \/ ExitMarkS(self)
                  \/ ExitRound(self) \/ EX12b(self) \/ EX13(self)
 
 TH2(self) == /\ pc[self] = "TH2"
-             /\ opi' = [opi EXCEPT ![self] = opi[self] + 1]
+             /\ /\ opi' = [opi EXCEPT ![self] = (IF rv[self] = NOID THEN Prog[self][opi[self]].n ELSE opi[self] + 1)]
+                /\ rv' = [rv EXCEPT ![self] = (IF rv[self] = NOID THEN 0 ELSE rv[self])]
              /\ IF opi'[self] > Len(Prog[self])
                    THEN /\ pc' = [pc EXCEPT ![self] = "Done"]
-                        /\ UNCHANGED << stack, pce, pa, pl, pe, ul, ue, lc, lp, 
-                                        lpi, le, la, uc, wc, wn, nn, fsv, ff, 
-                                        fl2, xf, xl, xx, xr, xe >>
+                        /\ UNCHANGED << stack, pt, pg, pce, pa, pl, pe, ug, ul, 
+                                        ue, lc, lg, lp, lpi, le, la, uc, wc, 
+                                        wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
+                                        xe >>
                    ELSE /\ IF Prog[self][opi'[self]].k = "idle"
-                              THEN /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Pin",
-                                                                            pc        |->  "TI2",
-                                                                            pce       |->  pce[self],
-                                                                            pa        |->  pa[self],
-                                                                            pl        |->  pl[self],
-                                                                            pe        |->  pe[self] ] >>
-                                                                        \o stack[self]]
+                              THEN /\ /\ pg' = [pg EXCEPT ![self] = 0]
+                                      /\ pt' = [pt EXCEPT ![self] = 0]
+                                      /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Pin",
+                                                                               pc        |->  "TI2",
+                                                                               pce       |->  pce[self],
+                                                                               pa        |->  pa[self],
+                                                                               pl        |->  pl[self],
+                                                                               pe        |->  pe[self],
+                                                                               pt        |->  pt[self],
+                                                                               pg        |->  pg[self] ] >>
+                                                                           \o stack[self]]
                                    /\ pce' = [pce EXCEPT ![self] = 0]
                                    /\ pa' = [pa EXCEPT ![self] = 0]
                                    /\ pl' = [pl EXCEPT ![self] = NULL]
                                    /\ pe' = [pe EXCEPT ![self] = 0]
                                    /\ pc' = [pc EXCEPT ![self] = "PN1"]
-                                   /\ UNCHANGED << ul, ue, lc, lp, lpi, le, la, 
-                                                   uc, wc, wn, nn, fsv, ff, 
-                                                   fl2, xf, xl, xx, xr, xe >>
+                                   /\ UNCHANGED << ug, ul, ue, lc, lg, lp, lpi, 
+                                                   le, la, uc, wc, wn, nn, fsv, 
+                                                   ff, fl2, xf, xl, xx, xr, xe >>
                               ELSE /\ IF Prog[self][opi'[self]].k = "pin"
-                                         THEN /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Pin",
-                                                                                       pc        |->  "TH2",
-                                                                                       pce       |->  pce[self],
-                                                                                       pa        |->  pa[self],
-                                                                                       pl        |->  pl[self],
-                                                                                       pe        |->  pe[self] ] >>
-                                                                                   \o stack[self]]
+                                         THEN /\ /\ pg' = [pg EXCEPT ![self] = Prog[self][opi'[self]].g]
+                                                 /\ pt' = [pt EXCEPT ![self] = 0]
+                                                 /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Pin",
+                                                                                          pc        |->  "TH2",
+                                                                                          pce       |->  pce[self],
+                                                                                          pa        |->  pa[self],
+                                                                                          pl        |->  pl[self],
+                                                                                          pe        |->  pe[self],
+                                                                                          pt        |->  pt[self],
+                                                                                          pg        |->  pg[self] ] >>
+                                                                                      \o stack[self]]
                                               /\ pce' = [pce EXCEPT ![self] = 0]
                                               /\ pa' = [pa EXCEPT ![self] = 0]
                                               /\ pl' = [pl EXCEPT ![self] = NULL]
                                               /\ pe' = [pe EXCEPT ![self] = 0]
                                               /\ pc' = [pc EXCEPT ![self] = "PN1"]
-                                              /\ UNCHANGED << ul, ue, lc, lp, 
-                                                              lpi, le, la, uc, 
-                                                              wc, wn, nn, fsv, 
-                                                              ff, fl2, xf, xl, 
-                                                              xx, xr, xe >>
-                                         ELSE /\ IF Prog[self][opi'[self]].k = "unpin"
-                                                    THEN /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Unpin",
-                                                                                                  pc        |->  "TH2",
-                                                                                                  ul        |->  ul[self],
-                                                                                                  ue        |->  ue[self] ] >>
-                                                                                              \o stack[self]]
-                                                         /\ ul' = [ul EXCEPT ![self] = NULL]
-                                                         /\ ue' = [ue EXCEPT ![self] = 0]
-                                                         /\ pc' = [pc EXCEPT ![self] = "UP1"]
-                                                         /\ UNCHANGED << lc, 
+                                              /\ UNCHANGED << ug, ul, ue, lc, 
+                                                              lg, lp, lpi, le, 
+                                                              la, uc, wc, wn, 
+                                                              nn, fsv, ff, fl2, 
+                                                              xf, xl, xx, xr, 
+                                                              xe >>
+                                         ELSE /\ IF Prog[self][opi'[self]].k = "trypin"
+                                                    THEN /\ /\ pg' = [pg EXCEPT ![self] = Prog[self][opi'[self]].g]
+                                                            /\ pt' = [pt EXCEPT ![self] = 1]
+                                                            /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Pin",
+                                                                                                     pc        |->  "TH2",
+                                                                                                     pce       |->  pce[self],
+                                                                                                     pa        |->  pa[self],
+                                                                                                     pl        |->  pl[self],
+                                                                                                     pe        |->  pe[self],
+                                                                                                     pt        |->  pt[self],
+                                                                                                     pg        |->  pg[self] ] >>
+                                                                                                 \o stack[self]]
+                                                         /\ pce' = [pce EXCEPT ![self] = 0]
+                                                         /\ pa' = [pa EXCEPT ![self] = 0]
+                                                         /\ pl' = [pl EXCEPT ![self] = NULL]
+                                                         /\ pe' = [pe EXCEPT ![self] = 0]
+                                                         /\ pc' = [pc EXCEPT ![self] = "PN1"]
+                                                         /\ UNCHANGED << ug, 
+                                                                         ul, 
+                                                                         ue, 
+                                                                         lc, 
+                                                                         lg, 
                                                                          lp, 
                                                                          lpi, 
                                                                          le, 
@@ -7014,22 +7862,19 @@ TH2(self) == /\ pc[self] = "TH2"
                                                                          xx, 
                                                                          xr, 
                                                                          xe >>
-                                                    ELSE /\ IF Prog[self][opi'[self]].k = "ld"
-                                                               THEN /\ /\ lc' = [lc EXCEPT ![self] = Prog[self][opi'[self]].c]
-                                                                       /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Load",
-                                                                                                                pc        |->  "TH2",
-                                                                                                                lp        |->  lp[self],
-                                                                                                                lpi       |->  lpi[self],
-                                                                                                                le        |->  le[self],
-                                                                                                                la        |->  la[self],
-                                                                                                                lc        |->  lc[self] ] >>
-                                                                                                            \o stack[self]]
-                                                                    /\ lp' = [lp EXCEPT ![self] = NULL]
-                                                                    /\ lpi' = [lpi EXCEPT ![self] = 0]
-                                                                    /\ le' = [le EXCEPT ![self] = 0]
-                                                                    /\ la' = [la EXCEPT ![self] = 0]
-                                                                    /\ pc' = [pc EXCEPT ![self] = "LD1"]
-                                                                    /\ UNCHANGED << uc, 
+                                                    ELSE /\ IF Prog[self][opi'[self]].k \in {"unpin", "ld"} /\ ~HasGuard(self, Prog[self][opi'[self]].g)
+                                                               THEN /\ pc' = [pc EXCEPT ![self] = "TH2"]
+                                                                    /\ UNCHANGED << stack, 
+                                                                                    ug, 
+                                                                                    ul, 
+                                                                                    ue, 
+                                                                                    lc, 
+                                                                                    lg, 
+                                                                                    lp, 
+                                                                                    lpi, 
+                                                                                    le, 
+                                                                                    la, 
+                                                                                    uc, 
                                                                                     wc, 
                                                                                     wn, 
                                                                                     nn, 
@@ -7041,14 +7886,25 @@ TH2(self) == /\ pc[self] = "TH2"
                                                                                     xx, 
                                                                                     xr, 
                                                                                     xe >>
-                                                               ELSE /\ IF Prog[self][opi'[self]].k = "lu"
-                                                                          THEN /\ /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "LoadU",
+                                                               ELSE /\ IF Prog[self][opi'[self]].k = "unpin"
+                                                                          THEN /\ /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Unpin",
                                                                                                                            pc        |->  "TH2",
-                                                                                                                           uc        |->  uc[self] ] >>
+                                                                                                                           ul        |->  ul[self],
+                                                                                                                           ue        |->  ue[self],
+                                                                                                                           ug        |->  ug[self] ] >>
                                                                                                                        \o stack[self]]
-                                                                                  /\ uc' = [uc EXCEPT ![self] = Prog[self][opi'[self]].c]
-                                                                               /\ pc' = [pc EXCEPT ![self] = "LU1"]
-                                                                               /\ UNCHANGED << wc, 
+                                                                                  /\ ug' = [ug EXCEPT ![self] = Prog[self][opi'[self]].g]
+                                                                               /\ ul' = [ul EXCEPT ![self] = NULL]
+                                                                               /\ ue' = [ue EXCEPT ![self] = 0]
+                                                                               /\ pc' = [pc EXCEPT ![self] = "UP1"]
+                                                                               /\ UNCHANGED << lc, 
+                                                                                               lg, 
+                                                                                               lp, 
+                                                                                               lpi, 
+                                                                                               le, 
+                                                                                               la, 
+                                                                                               uc, 
+                                                                                               wc, 
                                                                                                wn, 
                                                                                                nn, 
                                                                                                fsv, 
@@ -7059,16 +7915,27 @@ TH2(self) == /\ pc[self] = "TH2"
                                                                                                xx, 
                                                                                                xr, 
                                                                                                xe >>
-                                                                          ELSE /\ IF Prog[self][opi'[self]].k = "wr"
-                                                                                     THEN /\ /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Write",
+                                                                          ELSE /\ IF Prog[self][opi'[self]].k = "ld"
+                                                                                     THEN /\ /\ lc' = [lc EXCEPT ![self] = Prog[self][opi'[self]].c]
+                                                                                             /\ lg' = [lg EXCEPT ![self] = Prog[self][opi'[self]].g]
+                                                                                             /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Load",
                                                                                                                                       pc        |->  "TH2",
-                                                                                                                                      wn        |->  wn[self],
-                                                                                                                                      wc        |->  wc[self] ] >>
+                                                                                                                                      lp        |->  lp[self],
+                                                                                                                                      lpi       |->  lpi[self],
+                                                                                                                                      le        |->  le[self],
+                                                                                                                                      la        |->  la[self],
+                                                                                                                                      lc        |->  lc[self],
+                                                                                                                                      lg        |->  lg[self] ] >>
                                                                                                                                   \o stack[self]]
-                                                                                             /\ wc' = [wc EXCEPT ![self] = Prog[self][opi'[self]].c]
-                                                                                          /\ wn' = [wn EXCEPT ![self] = NULL]
-                                                                                          /\ pc' = [pc EXCEPT ![self] = "WR1"]
-                                                                                          /\ UNCHANGED << nn, 
+                                                                                          /\ lp' = [lp EXCEPT ![self] = NULL]
+                                                                                          /\ lpi' = [lpi EXCEPT ![self] = 0]
+                                                                                          /\ le' = [le EXCEPT ![self] = 0]
+                                                                                          /\ la' = [la EXCEPT ![self] = 0]
+                                                                                          /\ pc' = [pc EXCEPT ![self] = "LD1"]
+                                                                                          /\ UNCHANGED << uc, 
+                                                                                                          wc, 
+                                                                                                          wn, 
+                                                                                                          nn, 
                                                                                                           fsv, 
                                                                                                           ff, 
                                                                                                           fl2, 
@@ -7077,14 +7944,17 @@ TH2(self) == /\ pc[self] = "TH2"
                                                                                                           xx, 
                                                                                                           xr, 
                                                                                                           xe >>
-                                                                                     ELSE /\ IF Prog[self][opi'[self]].k = "rt"
-                                                                                                THEN /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "RetireNew",
-                                                                                                                                              pc        |->  "TH2",
-                                                                                                                                              nn        |->  nn[self] ] >>
-                                                                                                                                          \o stack[self]]
-                                                                                                     /\ nn' = [nn EXCEPT ![self] = NULL]
-                                                                                                     /\ pc' = [pc EXCEPT ![self] = "RN1"]
-                                                                                                     /\ UNCHANGED << fsv, 
+                                                                                     ELSE /\ IF Prog[self][opi'[self]].k = "lu"
+                                                                                                THEN /\ /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "LoadU",
+                                                                                                                                                 pc        |->  "TH2",
+                                                                                                                                                 uc        |->  uc[self] ] >>
+                                                                                                                                             \o stack[self]]
+                                                                                                        /\ uc' = [uc EXCEPT ![self] = Prog[self][opi'[self]].c]
+                                                                                                     /\ pc' = [pc EXCEPT ![self] = "LU1"]
+                                                                                                     /\ UNCHANGED << wc, 
+                                                                                                                     wn, 
+                                                                                                                     nn, 
+                                                                                                                     fsv, 
                                                                                                                      ff, 
                                                                                                                      fl2, 
                                                                                                                      xf, 
@@ -7092,77 +7962,118 @@ TH2(self) == /\ pc[self] = "TH2"
                                                                                                                      xx, 
                                                                                                                      xr, 
                                                                                                                      xe >>
-                                                                                                ELSE /\ IF Prog[self][opi'[self]].k = "fl"
-                                                                                                           THEN /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Flush",
-                                                                                                                                                         pc        |->  "TH2",
-                                                                                                                                                         fsv       |->  fsv[self],
-                                                                                                                                                         ff        |->  ff[self],
-                                                                                                                                                         fl2       |->  fl2[self] ] >>
-                                                                                                                                                     \o stack[self]]
-                                                                                                                /\ fsv' = [fsv EXCEPT ![self] = 0]
-                                                                                                                /\ ff' = [ff EXCEPT ![self] = NULL]
-                                                                                                                /\ fl2' = [fl2 EXCEPT ![self] = NULL]
-                                                                                                                /\ pc' = [pc EXCEPT ![self] = "FL1"]
-                                                                                                                /\ UNCHANGED << xf, 
+                                                                                                ELSE /\ IF Prog[self][opi'[self]].k = "wr"
+                                                                                                           THEN /\ /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Write",
+                                                                                                                                                            pc        |->  "TH2",
+                                                                                                                                                            wn        |->  wn[self],
+                                                                                                                                                            wc        |->  wc[self] ] >>
+                                                                                                                                                        \o stack[self]]
+                                                                                                                   /\ wc' = [wc EXCEPT ![self] = Prog[self][opi'[self]].c]
+                                                                                                                /\ wn' = [wn EXCEPT ![self] = NULL]
+                                                                                                                /\ pc' = [pc EXCEPT ![self] = "WR1"]
+                                                                                                                /\ UNCHANGED << nn, 
+                                                                                                                                fsv, 
+                                                                                                                                ff, 
+                                                                                                                                fl2, 
+                                                                                                                                xf, 
                                                                                                                                 xl, 
                                                                                                                                 xx, 
                                                                                                                                 xr, 
                                                                                                                                 xe >>
-                                                                                                           ELSE /\ IF Prog[self][opi'[self]].k = "ex"
-                                                                                                                      THEN /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Exit",
+                                                                                                           ELSE /\ IF Prog[self][opi'[self]].k = "rt"
+                                                                                                                      THEN /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "RetireNew",
                                                                                                                                                                     pc        |->  "TH2",
-                                                                                                                                                                    xf        |->  xf[self],
-                                                                                                                                                                    xl        |->  xl[self],
-                                                                                                                                                                    xx        |->  xx[self],
-                                                                                                                                                                    xr        |->  xr[self],
-                                                                                                                                                                    xe        |->  xe[self] ] >>
+                                                                                                                                                                    nn        |->  nn[self] ] >>
                                                                                                                                                                 \o stack[self]]
-                                                                                                                           /\ xf' = [xf EXCEPT ![self] = NULL]
-                                                                                                                           /\ xl' = [xl EXCEPT ![self] = NULL]
-                                                                                                                           /\ xx' = [xx EXCEPT ![self] = NULL]
-                                                                                                                           /\ xr' = [xr EXCEPT ![self] = 0]
-                                                                                                                           /\ xe' = [xe EXCEPT ![self] = 0]
-                                                                                                                           /\ pc' = [pc EXCEPT ![self] = "EX1"]
-                                                                                                                      ELSE /\ IF Prog[self][opi'[self]].k = "join"
-                                                                                                                                 THEN /\ pc' = [pc EXCEPT ![self] = "THJ"]
-                                                                                                                                 ELSE /\ IF Prog[self][opi'[self]].k = "awaitrel"
-                                                                                                                                            THEN /\ pc' = [pc EXCEPT ![self] = "THR"]
-                                                                                                                                            ELSE /\ IF Prog[self][opi'[self]].k = "after"
-                                                                                                                                                       THEN /\ pc' = [pc EXCEPT ![self] = "THA"]
-                                                                                                                                                       ELSE /\ pc' = [pc EXCEPT ![self] = "THJ"]
-                                                                                                                           /\ UNCHANGED << stack, 
+                                                                                                                           /\ nn' = [nn EXCEPT ![self] = NULL]
+                                                                                                                           /\ pc' = [pc EXCEPT ![self] = "RN1"]
+                                                                                                                           /\ UNCHANGED << fsv, 
+                                                                                                                                           ff, 
+                                                                                                                                           fl2, 
                                                                                                                                            xf, 
                                                                                                                                            xl, 
                                                                                                                                            xx, 
                                                                                                                                            xr, 
                                                                                                                                            xe >>
-                                                                                                                /\ UNCHANGED << fsv, 
-                                                                                                                                ff, 
-                                                                                                                                fl2 >>
-                                                                                                     /\ nn' = nn
-                                                                                          /\ UNCHANGED << wc, 
-                                                                                                          wn >>
-                                                                               /\ uc' = uc
-                                                                    /\ UNCHANGED << lc, 
-                                                                                    lp, 
-                                                                                    lpi, 
-                                                                                    le, 
-                                                                                    la >>
-                                                         /\ UNCHANGED << ul, 
-                                                                         ue >>
-                                              /\ UNCHANGED << pce, pa, pl, pe >>
+                                                                                                                      ELSE /\ IF Prog[self][opi'[self]].k = "fl"
+                                                                                                                                 THEN /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Flush",
+                                                                                                                                                                               pc        |->  "TH2",
+                                                                                                                                                                               fsv       |->  fsv[self],
+                                                                                                                                                                               ff        |->  ff[self],
+                                                                                                                                                                               fl2       |->  fl2[self] ] >>
+                                                                                                                                                                           \o stack[self]]
+                                                                                                                                      /\ fsv' = [fsv EXCEPT ![self] = 0]
+                                                                                                                                      /\ ff' = [ff EXCEPT ![self] = NULL]
+                                                                                                                                      /\ fl2' = [fl2 EXCEPT ![self] = NULL]
+                                                                                                                                      /\ pc' = [pc EXCEPT ![self] = "FL1"]
+                                                                                                                                      /\ UNCHANGED << xf, 
+                                                                                                                                                      xl, 
+                                                                                                                                                      xx, 
+                                                                                                                                                      xr, 
+                                                                                                                                                      xe >>
+                                                                                                                                 ELSE /\ IF Prog[self][opi'[self]].k = "ex"
+                                                                                                                                            THEN /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Exit",
+                                                                                                                                                                                          pc        |->  "TH2",
+                                                                                                                                                                                          xf        |->  xf[self],
+                                                                                                                                                                                          xl        |->  xl[self],
+                                                                                                                                                                                          xx        |->  xx[self],
+                                                                                                                                                                                          xr        |->  xr[self],
+                                                                                                                                                                                          xe        |->  xe[self] ] >>
+                                                                                                                                                                                      \o stack[self]]
+                                                                                                                                                 /\ xf' = [xf EXCEPT ![self] = NULL]
+                                                                                                                                                 /\ xl' = [xl EXCEPT ![self] = NULL]
+                                                                                                                                                 /\ xx' = [xx EXCEPT ![self] = NULL]
+                                                                                                                                                 /\ xr' = [xr EXCEPT ![self] = 0]
+                                                                                                                                                 /\ xe' = [xe EXCEPT ![self] = 0]
+                                                                                                                                                 /\ pc' = [pc EXCEPT ![self] = "EX1"]
+                                                                                                                                            ELSE /\ IF Prog[self][opi'[self]].k = "join"
+                                                                                                                                                       THEN /\ pc' = [pc EXCEPT ![self] = "THJ"]
+                                                                                                                                                       ELSE /\ IF Prog[self][opi'[self]].k = "awaitrel"
+                                                                                                                                                                  THEN /\ pc' = [pc EXCEPT ![self] = "THR"]
+                                                                                                                                                                  ELSE /\ IF Prog[self][opi'[self]].k = "after"
+                                                                                                                                                                             THEN /\ pc' = [pc EXCEPT ![self] = "THA"]
+                                                                                                                                                                             ELSE /\ pc' = [pc EXCEPT ![self] = "THJ"]
+                                                                                                                                                 /\ UNCHANGED << stack, 
+                                                                                                                                                                 xf, 
+                                                                                                                                                                 xl, 
+                                                                                                                                                                 xx, 
+                                                                                                                                                                 xr, 
+                                                                                                                                                                 xe >>
+                                                                                                                                      /\ UNCHANGED << fsv, 
+                                                                                                                                                      ff, 
+                                                                                                                                                      fl2 >>
+                                                                                                                           /\ nn' = nn
+                                                                                                                /\ UNCHANGED << wc, 
+                                                                                                                                wn >>
+                                                                                                     /\ uc' = uc
+                                                                                          /\ UNCHANGED << lc, 
+                                                                                                          lg, 
+                                                                                                          lp, 
+                                                                                                          lpi, 
+                                                                                                          le, 
+                                                                                                          la >>
+                                                                               /\ UNCHANGED << ug, 
+                                                                                               ul, 
+                                                                                               ue >>
+                                                         /\ UNCHANGED << pt, 
+                                                                         pg, 
+                                                                         pce, 
+                                                                         pa, 
+                                                                         pl, 
+                                                                         pe >>
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rok, afr, acl, detaching, adv, 
+                             errs, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
+                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
+                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
+                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
+                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
+                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
+                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
+                             eout >>
 
 THJ(self) == /\ pc[self] = "THJ"
              /\ pc[Prog[self][opi[self]].c] = "Done"
@@ -7170,18 +8081,18 @@ THJ(self) == /\ pc[self] = "THJ"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 THR(self) == /\ pc[self] = "THR"
              /\ rel # {}
@@ -7189,18 +8100,18 @@ THR(self) == /\ pc[self] = "THR"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 THA(self) == /\ pc[self] = "THA"
              /\ opi[Prog[self][opi[self]].c] > Prog[self][opi[self]].n \/ pc[Prog[self][opi[self]].c] = "Done"
@@ -7208,51 +8119,58 @@ THA(self) == /\ pc[self] = "THA"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, 
-                             stack, ah, aseen, rt, tf, tacc, tcache, tnx, trf, 
-                             dn, di, fl, fc, fnx, fci, tt, tdo, twas, tloc, 
-                             tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, tg, kl, 
-                             kt, swas, spe, ssq, sfi, spr, sce, sex, sre, sps, 
-                             hm, hmx, hx, he, hme, hh, hsq, hce, hol, hoh, hps, 
-                             hep, rf, rr, rpad, rmx, ri, rl, rmin, radj, rprv, 
-                             rsi, rsj, rlate, rf0, rbh, rn, ecnt, ef, el, ewas, 
-                             eout, pce, pa, pl, pe, ul, ue, lc, lp, lpi, le, 
-                             la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, xr, 
-                             xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, stack, ah, aseen, rt, tf, tacc, tcache, 
+                             tnx, trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, ug, 
+                             ul, ue, lc, lg, lp, lpi, le, la, uc, wc, wn, nn, 
+                             fsv, ff, fl2, xf, xl, xx, xr, xe >>
 
 TI2(self) == /\ pc[self] = "TI2"
-             /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Unpin",
-                                                      pc        |->  "TI3",
-                                                      ul        |->  ul[self],
-                                                      ue        |->  ue[self] ] >>
-                                                  \o stack[self]]
+             /\ /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Unpin",
+                                                         pc        |->  "TI3",
+                                                         ul        |->  ul[self],
+                                                         ue        |->  ue[self],
+                                                         ug        |->  ug[self] ] >>
+                                                     \o stack[self]]
+                /\ ug' = [ug EXCEPT ![self] = 0]
              /\ ul' = [ul EXCEPT ![self] = NULL]
              /\ ue' = [ue EXCEPT ![self] = 0]
              /\ pc' = [pc EXCEPT ![self] = "UP1"]
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, 
-                             pce, pa, pl, pe, lc, lp, lpi, le, la, uc, wc, wn, 
-                             nn, fsv, ff, fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, ah, aseen, rt, tf, tacc, tcache, tnx, 
+                             trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, pt, pg, pce, pa, pl, pe, lc, 
+                             lg, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, fl2, 
+                             xf, xl, xx, xr, xe >>
 
 TI3(self) == /\ pc[self] = "TI3"
-             /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Pin",
-                                                      pc        |->  "TI2",
-                                                      pce       |->  pce[self],
-                                                      pa        |->  pa[self],
-                                                      pl        |->  pl[self],
-                                                      pe        |->  pe[self] ] >>
-                                                  \o stack[self]]
+             /\ /\ pg' = [pg EXCEPT ![self] = 0]
+                /\ pt' = [pt EXCEPT ![self] = 0]
+                /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Pin",
+                                                         pc        |->  "TI2",
+                                                         pce       |->  pce[self],
+                                                         pa        |->  pa[self],
+                                                         pl        |->  pl[self],
+                                                         pe        |->  pe[self],
+                                                         pt        |->  pt[self],
+                                                         pg        |->  pg[self] ] >>
+                                                     \o stack[self]]
              /\ pce' = [pce EXCEPT ![self] = 0]
              /\ pa' = [pa EXCEPT ![self] = 0]
              /\ pl' = [pl EXCEPT ![self] = NULL]
@@ -7261,17 +8179,18 @@ TI3(self) == /\ pc[self] = "TI3"
              /\ UNCHANGED << ep, slow, ntid, rel, lkT, fst, sep, res, nst, nnx, 
                              nbl, nro, nbe, fil, inlist, sub, cell, nalloc, 
                              pool, ninc, plk, tid, pinc, bfst, blst, bcnt, 
-                             acnt, plc, flst, lcnt, cep, cbe, inr, held, lvl, 
-                             rv, rok, opi, afr, acl, detaching, adv, errs, ah, 
-                             aseen, rt, tf, tacc, tcache, tnx, trf, dn, di, fl, 
-                             fc, fnx, fci, tt, tdo, twas, tloc, tlc, dwas, dl, 
-                             ce, ix, dt, dlo, dera, sk, tg, kl, kt, swas, spe, 
-                             ssq, sfi, spr, sce, sex, sre, sps, hm, hmx, hx, 
-                             he, hme, hh, hsq, hce, hol, hoh, hps, hep, rf, rr, 
-                             rpad, rmx, ri, rl, rmin, radj, rprv, rsi, rsj, 
-                             rlate, rf0, rbh, rn, ecnt, ef, el, ewas, eout, ul, 
-                             ue, lc, lp, lpi, le, la, uc, wc, wn, nn, fsv, ff, 
-                             fl2, xf, xl, xx, xr, xe >>
+                             acnt, plc, flst, lcnt, cep, cbe, inr, late, exd, 
+                             held, gds, lvl, rv, rok, opi, afr, acl, detaching, 
+                             adv, errs, ah, aseen, rt, tf, tacc, tcache, tnx, 
+                             trf, dn, di, fl, fc, fnx, fci, tt, tdo, twas, 
+                             tloc, tlc, dwas, dl, ce, ix, dt, dlo, dera, sk, 
+                             tg, kl, kt, swas, spe, ssq, sfi, spr, sce, sex, 
+                             sre, sps, hm, hmx, hx, he, hme, hh, hsq, hce, hol, 
+                             hoh, hps, hep, rf, rr, rpad, rmx, ri, rl, rmin, 
+                             radj, rprv, rsi, rsj, rlate, rf0, rbh, rn, ecnt, 
+                             ef, el, ewas, eout, ug, ul, ue, lc, lg, lp, lpi, 
+                             le, la, uc, wc, wn, nn, fsv, ff, fl2, xf, xl, xx, 
+                             xr, xe >>
 
 Th(self) == TH2(self) \/ THJ(self) \/ THR(self) \/ THA(self) \/ TI2(self)
                \/ TI3(self)
@@ -7311,10 +8230,12 @@ allvars == <<vars, wf>>
 LoopLabels == {"TH2", "TI2", "TI3", "DS2"}
 OpAt == [PN1 |-> "pin", UP1 |-> "unpin", LD1 |-> "ld", LU1 |-> "lu", WR1 |-> "wr",
          RN1 |-> "rt", FL1 |-> "fl", EX1 |-> "ex"]
+\* The operation thread t begins: an exit that finds a guard live is one of its own kind.
+OpOf(t) == IF pc'[t] = "EX1" /\ pinc[t] > 0 THEN "exheld" ELSE OpAt[pc'[t]]
 Tick(t) ==
     IF ~CountSteps THEN wf[t]
     ELSE IF pc[t] \in LoopLabels /\ Len(stack'[t]) > Len(stack[t])
-    THEN Append(wf[t], [op |-> OpAt[pc'[t]], n |-> 1])
+    THEN Append(wf[t], [op |-> OpOf(t), n |-> 1])
     ELSE IF pc'[t] \in LoopLabels /\ Len(stack'[t]) < Len(stack[t])
     THEN SubSeq(wf[t], 1, Len(wf[t]) - 1)
     ELSE IF wf[t] = <<>> THEN wf[t]
@@ -7343,8 +8264,9 @@ EpochBound == ep <= MaxEpoch
 \* at most T + 2 times and a help_thread as many (slow_path, help_thread), the hand-over epoch
 \* loop at most twice, a detach retries only for the try_retires past their scan
 \* when the era closed, one per thread and nesting level of its destructors (detach_nodes),
-\* alloc_tid claims at most one bit per released id and retries its compare_exchange at most once
-\* per id another thread took (slot.rs), and an exit (or a flush) places its batch once and then
+\* a pass of try_alloc_tid claims at most one bit per released id and the claim retries its
+\* compare_exchange at most once per id another thread took (slot.rs), and an exit (or a flush)
+\* places its batch once and then
 \* once more per destructor run that retired, its slot being inactive meanwhile so no other
 \* thread's retire lands in it: at most 1 + DtorRuns rounds, DtorRuns the destructor programs
 \* that can run (one per id with a program, per life of that id).
@@ -7410,9 +8332,17 @@ DoUpdCtl == 6 + TICCtl
 DoUpdOwnCtl == 6 + TravCtl
 \* UP1, LeaveMark, LeaveMarkS, Leave with its traversal, LeaveDrain with its drain.
 LeaveCtl == 5 + TravCtl + DrainCtl
-\* alloc_tid: AT0, TidClaim, TidClaim2, one TidClaim3 per released bit, and TidFresh with
-\* TidFresh2 once per try (one more than the compare-exchanges other threads made fail).
-TidCtl == 3 + MaxTid + 2 * (MaxTid + 1)
+\* try_alloc_tid: AT0, TidClaim, TidClaim2, one TidClaim3 per released bit, and TidFresh with
+\* TidFresh2 once per try (one more than the compare-exchanges other threads made fail). Where
+\* the tids can run out, also the passes of TidRescan, a load and one TidRescan2 per released bit
+\* each. That part of the claim is lock-free, not wait-free: a pass is made again only when other
+\* threads claimed every id it saw, so the claims the other threads can make pay for the passes,
+\* and in these finite programs those are at most the operations written in them (Claims).
+Claims == SumOver([t \in Threads |-> Len(Prog[t])], Threads)
+              + SumOver([n \in Nodes |-> Len(Dtor[n])], Nodes)
+TidsRunOut == Cardinality(Threads) > MaxTid
+RescanCtl == IF TidsRunOut THEN (1 + Claims) * (1 + MaxTid) ELSE 0
+TidCtl == 3 + MaxTid + 2 * (MaxTid + 1) + RescanCtl
 DetachCtl == 1 + 3 * DetachBound
 \* SP1-SP5; per pass SL1-SL7 with SL5b and a traversal (the last pass of the self-completion
 \* costs the same); the end (DN1, a detach, Produced-Produced4, DN9-DN12, a traversal, a drain).
@@ -7442,23 +8372,33 @@ FlushCtl == 2 + TidCtl + Rounds * RoundCtl
 \* once more; then the leave (ExitMark, ExitMarkS, ExitLeave with its traversal, ExitLeave2), the
 \* rounds, EX12b with the release (RL0, TidRelease) and EX13.
 ExitCtl == 10 + TidCtl + TravCtl + Rounds * RoundCtl
+\* An exit that finds no tid: EX1, the claim, EX1 again and the rounds without one, and then, when
+\* a destructor claimed one, the exit of a thread with a tid.
+ExitNoIdCtl == IF TidsRunOut THEN 2 + TidCtl + Rounds * RoundCtl ELSE 0
+\* The exit a handle owes, run at the end of the drop, the retire or the flush of its thread that
+\* leaves it with no guard, and the retire's check for it after its drain (RE8): 0 on a thread
+\* whose exit has not begun.
+OwedCtl(t) == (IF exd[t] THEN 1 ELSE 0) + (IF late[t] THEN ExitCtl ELSE 0)
 \* The per-object work: an insert (nine steps at most, the displaced list's traversal end
 \* included), the traversal that takes the node (three), its free (three) and the two steps
 \* of the drain round that frees its batch.
 PerObject == 9 + 3 + 3 + 2
-OpBound(op) ==
+OpBound(t, op) ==
     CASE op = "ld" -> 3 * LoadAttempts + 1
       [] op = "lu" -> 1
-      [] op = "unpin" -> LeaveCtl + PerObject * Hist
+      [] op = "unpin" -> LeaveCtl + OwedCtl(t) + PerObject * Hist
       [] op = "pin" -> PinCtl + PerObject * Hist
       \* a write or a retire of a fresh node: its first step, the take from the pool (with
       \* Recycle), the retire's own steps, and the per-object work of the whole history
-      [] op \in {"wr", "rt"} -> 1 + TakeCtl + RetireCtl + PerObject * Hist
-      [] op = "fl" -> FlushCtl + PerObject * Hist
-      [] op = "ex" -> ExitCtl + PerObject * Hist
+      [] op \in {"wr", "rt"} -> 1 + TakeCtl + RetireCtl + OwedCtl(t) + PerObject * Hist
+      [] op = "fl" -> FlushCtl + OwedCtl(t) + PerObject * Hist
+      [] op = "ex" -> ExitNoIdCtl + ExitCtl + PerObject * Hist
+      \* an exit that finds a guard live: EX1, the flush, and the owed exit when a destructor of
+      \* that flush drops the guard
+      [] op = "exheld" -> 1 + FlushCtl + ExitCtl + PerObject * Hist
 \* No operation in progress has taken more steps than its bound. Hist is evaluated in the state
 \* checked, so with Recycle it counts the objects made so far, whose number only grows.
-WaitFree == \A t \in Threads : \A i \in DOMAIN wf[t] : wf[t][i].n <= OpBound(wf[t][i].op)
+WaitFree == \A t \in Threads : \A i \in DOMAIN wf[t] : wf[t][i].n <= OpBound(t, wf[t][i].op)
 
 \* ---------------------------------------------------------------- properties
 
@@ -7500,7 +8440,8 @@ AtRest(t) == pc[t] \in {"TH2", "Done"} /\ stack[t] = <<>> /\ pinc[t] = 0
 
 \* S3, the activity invariant. A reservation slot is active (its list word is not INVPTR) only
 \* while its owner holds a guard, or is between the outermost drop's lowering of the count and
-\* its exchange (the label Leave; ExitLeave for the exit, whose EX1 set the count to 0), or
+\* its exchange (the label Leave; ExitLeave for the exit, EX1 included when it is the owed one
+\* the outermost drop runs in place of its leave), or
 \* holds a node an insert exchanged into the left slot and has not rolled back yet (the insert
 \* at InsertRollback, whose compare-exchange takes it out or counts it): a slot nobody owns
 \* (its tid released, or never handed out) is inactive. So a thread with no live guard is
@@ -7516,6 +8457,7 @@ ActiveOnlyPinned ==
     \A i \in Tids :
         fst[i][0].lo # INV /\ ~PendingInsert(i, 0)
         => \E t \in Owner(i) : pinc[t] > 0 \/ pc[t] \in {"LeaveMark", "LeaveMarkS", "Leave", "ExitMark", "ExitMarkS", "ExitLeave"}
+                                 \/ (pc[t] = "EX1" /\ late[t])
 
 \* No batch lands on a left slot and stays: whenever a slot's era word carries the left tag and
 \* its list word is not INVPTR, its owner is between the tag store and the exchange of its leave
@@ -7583,14 +8525,41 @@ CountExact ==
         => nro[r] = Cardinality({n \in Members(r) : inlist[n]})
 
 \* L2 as a state property: flush and the exit return holding no retired node, the batch and
-\* the cache both empty at their last step.
+\* the cache both empty at their last step (EX12b for an exit that keeps its tid).
 FlushEmpty ==
-    \A t \in Threads : pc[t] \in {"FL9", "EX13"} => bfst[t] = NULL /\ flst[t] = NULL
+    \A t \in Threads : pc[t] \in {"FL9", "EX12b", "EX13"} => bfst[t] = NULL /\ flst[t] = NULL
 
 \* When every thread has exited, every retired node is freed: no batch is lost, and none is
 \* kept anywhere (a flush or an exit places its batch, padded, every time).
 Exited == \A t \in Threads : pc[t] = "Done" /\ tid[t] = NoTid
 NoLoss == Exited => \A n \in Nodes : nst[n] # "retired"
+
+\* ---------------------------------------------------------------- thread IDs and the owed exit
+
+\* A handle that owes its exit holds the tid that exit gives back (guard.rs, `late`).
+LateHoldsId == \A t \in Threads : late[t] => tid[t] # NoTid
+\* The exit never runs inside a reclamation of its own handle, whose frames go on in the slots of
+\* the tid it gives back.
+ExitOutside == \A t \in Threads : pc[t] = "EX1" => ~inr[t]
+\* Between two operations of a thread whose exit has begun, with no guard of it live, nothing is
+\* left behind: no tid, no exit owed, no in_reclaim, an empty cache.
+ExitSettled ==
+    \A t \in Threads :
+        AtRest(t) /\ exd[t] => tid[t] = NoTid /\ ~late[t] /\ ~inr[t] /\ flst[t] = NULL
+\* A thread with a guard holds a tid, from the end of its pin's claim on.
+GuardHasId == \A t \in Threads : pinc[t] > 0 /\ ~Entering(t) => tid[t] # NoTid
+\* A tid is one thread's: no other holds it, and it is not among the released ones (EX13: just
+\* released, the handle's cell not yet cleared).
+IdsExclusive ==
+    \A t \in Threads :
+        tid[t] # NoTid /\ pc[t] # "EX13"
+        => /\ tid[t] \notin rel
+           /\ \A u \in Threads \ {t} : tid[u] = tid[t] => pc[u] = "EX13"
+\* A claim that gives up does so with no tid free. (Exact here, where the released tids share one
+\* word; README.md says what holds across words.)
+ClaimExact == "id_free" \notin errs
+\* No exit panics: it runs in a thread-local destructor, where a panic ends the process.
+NoAbort == "abort" \notin errs
 
 
 \* ---------------------------------------------------------------- witnesses
@@ -7627,6 +8596,17 @@ NoCacheFreeW == \A t \in Threads : ~(pc[t] = "TC2" /\ tdo[t])
 NoReentrantTransitionW == \A t \in Threads : ~(lvl[t] > 0 /\ pc[t] = "PNC")
 NoClosedSkipW == \A t \in Threads : ~(pc[t] = "TS5" /\ \E tk \in detaching[ri[t]] : tk[2] + 1 = sep[ri[t]][0].hi)
 NoSecondRoundW == \A t \in Threads : ~(pc[t] = "ExitPlace" /\ xr[t] = 1 /\ bfst[t] # NULL)
+\* "No claim makes a second pass over the released tids": other threads took every one it saw.
+NoSecondRescanW ==
+    \A t \in Threads :
+        ~(pc[t] = "TidRescan2" /\ MinOf(aseen[t]) \notin rel /\ aseen[t] = {MinOf(aseen[t])})
+\* "No retire runs an owed exit after its drain": a destructor of the drain dropped the thread's
+\* last guard.
+NoOwedRetireExitW == \A t \in Threads : ~(pc[t] = "RE8" /\ Owed(t))
+\* "No exit with no tid places a batch that a guard still holds": the batch goes into a slot's
+\* list, and its values are freed by that slot's owner after the exit.
+NoHeldNoIdExitW ==
+    \A t \in Threads : ~(pc[t] = "ExitHelp" /\ xx[t] = NOID /\ \E n \in Nodes : inlist[n])
 \* (Recycle) a section holds a node in a later incarnation than its first: shows the
 \* configurations do reuse nodes while readers load them.
 NoHeldReusedW == \A t \in Threads : \A h \in held[t] : h[4] = 0

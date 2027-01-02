@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "id": "D-10",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "origin_run": "kovan-mvcc-db65b61",
+  "source_revision": "a1aa601c2fa44ac73de4c68e1274a179233c03f0",
+  "reusable": true,
+  "title": "Three sentences of the documents say what the code does not do",
+  "cause": "The sentences were kept when the code beside them changed.",
+  "trigger": "A reader relies on them.",
+  "consequence": "mark_txn_applied is documented as a no-op without external apply and unregisters in either mode; safe_read_ts is documented to return after one is_empty check and makes none; the crate's document says that it uses LockTable, which nothing in it does.",
+  "sites": [
+    "kovan-mvcc/src/percolator.rs:KovanMVCC::mark_txn_applied",
+    "kovan-mvcc/src/percolator.rs:KovanMVCC::safe_read_ts",
+    "kovan-mvcc/src/lib.rs:crate document"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "The three sentences are in the crate's public documents, which a caller has to go by."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    /// Signal that write txn `txn_id`'s external physical effects are now",
+      "end": "    pub fn safe_read_ts(&self, oracle_now: u64) -> u64 {",
+      "sha256": "1f880d8ceff4b5987b88ac32b7752ee2be3a7ad44d66d0d0df69db4a5ef42dfb"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/lib.rs",
+      "start": "//! The system uses a `LockTable` to manage active transactions and a `Storage` layer to persist versioned data.",
+      "end": "//! - **GC**: `Storage::gc_writes` and `Storage::gc_data` collect versions below `KovanMVCC::gc_watermark()`.",
+      "sha256": "cb564df392dc4355b4b9c835c8714c655def754c6c523c9b7700c5a3f135408b"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmed-bugs.md",
+      "path": "spec/persistent-findings/evidence/D-10/confirmed-bugs.md",
+      "sha256": "c58bb937a41c0e5e511244b96eb8db522f89fadb874eac325663881663b2b471"
+    },
+    {
+      "original": "repro/src/lib.rs",
+      "path": "spec/persistent-findings/evidence/D-10/repro/src/lib.rs",
+      "sha256": "fceb0ee941751af833fad074df9ee536c1ffc35b6cb5a9a5922b34076fdcaf95"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-10/repro/tests/common/mod.rs",
+      "sha256": "c740851dd985df86af93dccc15ef83db57dbd4b35d71b227c746a924241e7945"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-10/repro/results/tally.txt",
+      "sha256": "bc36c61a8b58e84b8332a7c3a5db7ffc3c8ad06453479319214ce10f909b42f5"
+    },
+    {
+      "original": "repro/tests/test_bug10_documents.rs",
+      "path": "spec/persistent-findings/evidence/D-10/repro/tests/test_bug10_documents.rs",
+      "sha256": "0a6159617e0dfa95160aa899506479a094898524b9654324ec3e52cb1cc96be6"
+    },
+    {
+      "original": "repro/tests/controls.rs",
+      "path": "spec/persistent-findings/evidence/D-10/repro/tests/controls.rs",
+      "sha256": "6629337f5da59d6d9b28a684f7f804b8407d9ed31811174e69fc60af8c65aab6"
+    }
+  ]
+}

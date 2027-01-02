@@ -1,0 +1,19 @@
+Invariant InOrderOnce is violated
+  1  init
+  2  p1:      idle -> pn_claim
+  3  p1:  pn_claim -> pn_list   claim=0
+  4  c1:  ws_alert -> ws_cursor
+  5  p1:   pn_list -> pn_gate
+  6  p1:   pn_gate -> pn_gate   k:=2; min:=-1
+  7  p1:   pn_gate -> pn_write  k:=1; min:=1000
+  8  p1:  pn_write -> pn_pub    slot[0]=0
+  9  p1:    pn_pub -> idle      cursor=0; published={0}
+ 10  p1:      idle -> pn_claim
+ 11  p1:  pn_claim -> pn_list   claim=1; seq:=1
+ 12  p1:   pn_list -> pn_gate
+ 13  p1:   pn_gate -> pn_gate   k:=2; min:=-1
+ 14  p1:   pn_gate -> pn_write  k:=1; min:=1000
+ 15  p1:  pn_write -> pn_pub    slot[1]=1
+ 16  p1:    pn_pub -> idle      cursor=1; published={0, 1}
+ 17  c1: ws_cursor -> cr_read   a:=1
+ 18  c1:   cr_read -> cr_set    bad={order}; handled[c1]=1; next:=2

@@ -1,0 +1,28 @@
+Action property GuardExclusive is violated
+  1  start: [cap: <4>, ctl: <[0: [hop: {0}, g: FALSE, s: 0], 1: [hop: {0}, g: FALSE, s: 0], 2: [hop: {}, g: FALSE, s: 0], 3: [hop: {}, g: FALSE, s: 0]]>, slt: <[0: 1, 1: 2, 2: 0, 3: 0, 4: 0, 5: 0]>, nd: <[k: 4, v: <"init", 4>, t: 1], [k: 1, v: <"init", 1>, t: 1], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0]>, st: <"link", "link", "free", "free", "free", "free", "free", "free">, shk: <0>, tst: <"live">, cnt: 2, cur: 1, latch: FALSE]
+  2  w1:       idle -> w_wait     gh.saw.w1=[8: {NONE}]; op.o="insert"; op.k=8; op.v=<w1, 1>
+  3  w1:     w_wait -> h_table
+  4  w1:    h_table -> h_latch    t=1
+  5  w1:    h_latch -> h_ctl
+  6  o1:       idle -> w_wait     gh.saw.o1=<{<"init", 1>}>; op.o="insert"; op.k=1; op.v=<o1, 1>
+  7  w1:      h_ctl -> h_cas      cw.hop={0}
+  8  w1:      h_cas -> h_scan     mem.ctl.1.0.g=TRUE; cw.hop={}; hw.hop={0}; hw.g=TRUE
+  9  w1:     h_scan -> pl_look    mem.nd.3.k=8; mem.nd.3.v=<w1, 1>; mem.nd.3.t=1; mem.st.3="priv"; new=3
+ 10  w1:    pl_look -> pl_look    i=1
+ 11  o1:     w_wait -> h_table
+ 12  o1:    h_table -> h_latch    t=1; h=1
+ 13  w1:    pl_look -> d_probe    i=2
+ 14  o1:    h_latch -> h_ctl
+ 15  o1:      h_ctl -> h_cas      cw.hop={0}
+ 16  o1:      h_cas -> h_scan     mem.ctl.1.1.g=TRUE; cw.hop={}; hw.hop={0}; hw.g=TRUE
+ 17  o1:     h_scan -> held       e=2
+ 18  w1:    d_probe -> m_load     free=2; from=1
+ 19  w1:     m_load -> m_same     mw=2
+ 20  w1:     m_same -> m_link     ow.hop={0}; ow.g=TRUE
+ 21  w1:     m_link -> m_stamp    mem.slt.1.2=2
+ 22  w1:    m_stamp -> m_free     mem.ctl.1.1.hop={0, 1}; mem.ctl.1.1.s=1; ow.hop={0, 1}; ow.s=1; then="moved"
+ 23  w1:     m_free -> m_rel      mem.slt.1.1=0; ow.hop={1}
+ 24  w1:      m_rel -> pl_bit     mem.ctl.1.1.hop={1}; mem.ctl.1.1.g=FALSE; i=1; free=1; mw=0; ow.hop={}; ow.g=FALSE; ow.s=0; then=""
+ 25  w1:     pl_bit -> pl_cas     mem.ctl.1.0.hop={0, 1}; hw.hop={0, 1}
+ 26  w1:     pl_cas -> count_in   mem.slt.1.1=3; mem.st.3="link"; gh.saw.w1.8={<w1, 1>, NONE}; gh.abs.8=<w1, 1>; gh.did.w1=TRUE; e=3; new=0
+ 27  o1:       held -> p_retire   mem.slt.1.1=4; mem.nd.4.k=1; mem.nd.4.v=<o1, 1>; mem.nd.4.t=1; mem.st.2="unl"; mem.st.4="link"; gh.saw.o1=<{<"init", 1>, <o1, 1>}>; gh.abs.1=<o1, 1>; gh.did.o1=TRUE; ans=<"init", 1>

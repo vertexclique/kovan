@@ -36,10 +36,21 @@ echo "Discovered shuttle test targets:"
 echo "$MAP" | sed 's/^/  /'
 echo
 
+# One process a test. A shuttle build with `recycle` keeps what every execution
+# leaves in its depots (`DEPOTS` in kovan/src/recycle.rs), tens of kilobytes an
+# execution, so a process holds the sum over the tests it runs: kovan-channel's
+# target in one process passed 20 GB, more than a CI runner has. A test alone
+# stays under 5 GB.
 FAILED=0
 while IFS=$'\t' read -r p t; do
   echo "==> $p --test $t"
-  cargo test -p "$p" --features "shuttle${SHUTTLE_FEATURES:+,$SHUTTLE_FEATURES}" --release --test "$t" < /dev/null || FAILED=1
+  run=(cargo test -p "$p" --features "shuttle${SHUTTLE_FEATURES:+,$SHUTTLE_FEATURES}" --release --test "$t")
+  names="$("${run[@]}" -- --list --format terse < /dev/null | sed -n 's/: test$//p')" || { FAILED=1; continue; }
+  # A target whose tests need a feature this run lacks lists none.
+  [ -n "$names" ] || { echo "no test with these features"; continue; }
+  while IFS= read -r name; do
+    "${run[@]}" -- --exact "$name" < /dev/null || FAILED=1
+  done <<< "$names"
 done <<< "$MAP"
 
 exit "$FAILED"

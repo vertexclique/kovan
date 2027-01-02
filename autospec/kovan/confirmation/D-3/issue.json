@@ -1,0 +1,80 @@
+{
+  "id": "D-3",
+  "title": "Dropping a guard from before the thread's exit ends a section started after it, under its live guard",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "The exit sets the pin count to 0 with a guard live; a late section's pin raises it to 1; the old guard's drop reads 1 and ends the late section as an exit does.",
+  "trigger": "A guard from before the exit is still held when kovan's exit runs; a later destructor pins and loads; the old guard is dropped while the new one is live; another thread retires the value and flushes.",
+  "consequence": "The value is freed while the late section's guard is live.",
+  "sites": [
+    "kovan/src/guard.rs:Handle::unpin",
+    "kovan/src/guard.rs:Handle::leave",
+    "kovan/src/guard.rs:Handle::cleanup"
+  ],
+  "actions": [
+    "OpDrop",
+    "CleanupLeave",
+    "CleanupRelease"
+  ],
+  "invariants": [
+    "PostExitGuardActive",
+    "NoFreeUnderPostExitGuard"
+  ],
+  "premises": [
+    "A pin after the thread's exit is documented as protected.",
+    "Thread-locals are destroyed in the reverse order of their registration."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan/src/guard.rs",
+      "start": "    fn unpin(&self) {",
+      "end": "    fn leave_cold(&self, first: u64) {"
+    },
+    {
+      "root": "source",
+      "path": "kovan/src/guard.rs",
+      "start": "    fn cleanup(&self) {",
+      "end": "struct HandleCleanupSentinel;"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_firstuse.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_guard.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_retire.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_guard_exit_late.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_guard_exit_late_free.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt",
+    "repro/tests/test_bug3_old_guard_drop_ends_late_section.rs",
+    "repro/tests/control_a_guard_holds_its_value.rs"
+  ]
+}

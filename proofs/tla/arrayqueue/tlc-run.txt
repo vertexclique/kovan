@@ -1,0 +1,29 @@
+TLC run of every configuration in proofs/tla/arrayqueue, 2026-12-24 21:14 UTC.
+Written by proofs/tla/run_tlc.sh, not by hand. Version 2.19 of 08 August 2024.
+Java -Xmx8g; -workers 8, or 1 worker where a violation is expected. Limit: 3600 s each.
+
+configuration                         generated   distinct    sec  result                     expected                   match
+AQ_cap1                                10277752    3313286     40  pass                       pass                       yes
+AQ_cap2                                13183462    4294720     45  pass                       pass                       yes
+AQ_cap4                                 4359908    1501307     16  pass                       pass                       yes
+AQ_four                                49009448   12198618    213  pass                       pass                       yes
+AQ_weak                                 4614608    1251464     17  pass                       pass                       yes
+AQ_is_empty                              249207      84446      3  pass                       pass                       yes
+AQ_is_full                               256998      87278      2  pass                       pass                       yes
+AQ_live                                 1556279     510532     30  pass                       pass                       yes
+AQ_mut_is_full_head_first                 12327       5019      2  violated:IsFullTruthful    violated:IsFullTruthful    yes
+AQ_mut_old_lap                              942        397      1  violated:NeverOverFull     violated:NeverOverFull     yes
+AQ_mut_full_no_recheck                    15216       6149      2  violated:FullTruthful      violated:FullTruthful      yes
+AQ_mut_empty_no_recheck                     267        119      1  violated:EmptyTruthful     violated:EmptyTruthful     yes
+AQ_mut_tail_store                           450        192      1  violated:SlotExclusive     violated:SlotExclusive     yes
+AQ_mut_head_store                          5621       2295      2  violated:SlotExclusive     violated:SlotExclusive     yes
+AQ_mut_stamp_first                          667        293      1  violated:SlotExclusive     violated:SlotExclusive     yes
+AQ_mut_stamp_first_value                   1077        468      1  violated:ValueOfPosition   violated:ValueOfPosition   yes
+AQ_mut_free_first                         28269      11224      2  violated:SlotExclusive     violated:SlotExclusive     yes
+AQ_mut_free_first_lost                   100385      38268      4  violated:NothingLost       violated:NothingLost       yes
+AQ_mut_no_jump                              410        180      1  violated:PositionsInOrder  violated:PositionsInOrder  yes
+AQ_mut_is_empty_order                     17754       7318      1  violated:IsEmptyTruthful   violated:IsEmptyTruthful   yes
+AQ_mut_drop_one                          740222     246464     12  violated:DropTakesAll      violated:DropTakesAll      yes
+AQ_mut_free_same_lap                     127397      41604      9  violated:OpsFinish         violated:OpsFinish         yes
+
+results matching EXPECTED.txt: 22 of 22

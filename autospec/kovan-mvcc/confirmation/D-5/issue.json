@@ -1,0 +1,73 @@
+{
+  "id": "D-5",
+  "title": "A commit with nothing buffered keeps the transaction in the in-flight registry",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "commit_registered returns early when nothing is buffered, before the lines that unregister the writer.",
+  "trigger": "Standalone mode; a program registers a transaction in the in-flight registry at its first intent to write, and commits it without a write.",
+  "consequence": "safe_read_ts pins every later reader below that transaction for good, after 40 looks each.",
+  "sites": [
+    "kovan-mvcc/src/percolator.rs:Txn::commit_registered"
+  ],
+  "actions": [
+    "OpRegister",
+    "OpCommit",
+    "CmUnreg"
+  ],
+  "invariants": [
+    "NoOrphanInflight"
+  ],
+  "premises": [
+    "The document says that commit unregisters the writer in standalone mode."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    pub fn commit(mut self) -> Result<u64, MvccError> {",
+      "end": "    fn prewrite(&mut self, primary_key: &[u8]) -> Result<(), MvccError> {"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "impl InflightWriteRegistry {",
+      "end": "impl Default for InflightWriteRegistry {"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_txn.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_env.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_empty_commit.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/counterexamples/MC_hunt_empty_commit.txt"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt",
+    "repro/tests/test_bug5_empty_commit_stays_in_flight.rs",
+    "repro/tests/controls.rs"
+  ]
+}

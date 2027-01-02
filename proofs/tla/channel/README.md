@@ -23,6 +23,14 @@ slots in use, and the two flavors' receives are the same code.
   compare-and-swap and sends into the list. `send_async` is the same as a future its executor
   polls. A receive takes from the list, then gives the slot back with `fetch_sub` and notifies
   one sender.
+- The rendezvous (`Rdv`, a channel of capacity 0): a bounded channel of one slot whose send, its
+  value in, has a ticket (the count of values sent, taken with the slot) and waits on a third wait
+  list, the acks, until the count of values taken has passed its ticket or every receiver is gone.
+  A receive gives the slot back, counts the value taken (two steps, as in the code: another send
+  can take the slot between them), and, after the fence, wakes the send of the ticket it counted,
+  the count before (`notify_ticket`: a send registers on the acks under its ticket), then one
+  sender waiting for room. A `send_async` whose value is in waits the same way as a future
+  (`poll_taken`), at the poll that put it in and at every later one.
 - The waits (`recv`, `recv_deadline` and `recv_async` of both flavors, the bounded sends):
   register a fresh signal on a wait list, (the fence) re-check, and either resolve, abandoning
   the own entry, or park, or answer Pending; once woken, re-check; disconnected, drain once more.
@@ -37,19 +45,27 @@ slots in use, and the two flavors' receives are the same code.
   cell written, its compare-and-swap back, or the waker taken back and woken by the registration
   itself) and `take` (its `fetch_or`, the cell, its `fetch_and`, the wake). The executor polls a
   pending future again once its task is woken, a wake its task may have left itself in the poll
-  before; in the configurations that say so it also polls it spuriously or drops it.
+  before; in the configurations that say so it also polls it spuriously or drops it, or polls it
+  once with another waker (`NewWaker`): a wake then counts for the task only when it went to the
+  waker of its last poll, and a poll that finds its entry queued stores its waker and looks at
+  the signal once more: woken, it takes what the cell holds and wakes it, the waker it stored.
 - The wait lists (`waitlist.rs`): `register` puts the entry in a slot, a free one or one whose
   entry no longer waits (taken over); `notify_one` takes the oldest entry out and then its
   `try_notify` (a compare-and-swap from waiting to notified) unparks or wakes it, or, lost, it
   takes the next; `abandon` takes the owner's entry back out if it is still in its slot, then the
   owner's `cancel` (a compare-and-swap from waiting to cancelled) and, when that loses because a
   notifier took the entry and woke it first, a `notify_one` that passes the wakeup on;
-  `notify_all` takes and notifies every entry. A list is a sequence in the order of
-  registration.
+  `notify_all` takes and notifies every entry. `notify_ticket` takes the entry registered under
+  one ticket, if one is, and notifies it. A list is a sequence in the order of registration,
+  which is the order of the tickets on every list but the acks: there a ticket is the send's own,
+  so a wakeup passed on (`abandon`'s `notify_one`) takes any entry of the acks.
 - The disconnect: a sender's drop fetch-subs the sender count, and the last one stores the
   disconnected flag and (after the fence) notifies every receiver. The bounded flavor's receivers
   are counted the same way: the last receiver's drop stores `receivers_gone` and (after the
-  fence) notifies every sender.
+  fence) notifies every sender. The last receiver of either flavor then drains what is queued
+  with `try_recv` while a sender still holds the channel (the bounded one when a slot is taken),
+  so nothing sent is kept for no one; a send that read the flag before its store may still link
+  one value, which goes with the channel.
 - `select!` (`select.rs`): with a default arm, try every arm in order, then the default; without
   one, try every arm; if every channel is disconnected, try every arm once more, then take the
   `disconnected` arm (or panic without one); else register one fresh `Signal` on every channel
@@ -123,7 +139,8 @@ What is left out or folded, and why it changes nothing:
   `cancel` check, then notify, the rule `CH_mut_check_then_notify` shows losing a wakeup when an
   owner cancels while a notifier pops its entry; the crate's own signals override both with one
   compare-and-swap.
-- `after`, `tick` and `never` are programs over these channels; `Sender::is_full` is one load
+- `after` and `tick` have no sender and no list: their clock and the receives that read it are
+  the [clock family](../clock/README.md). `never` is a channel no one sends on; `Sender::is_full` is one load
   nothing in the crate uses; the bounded `Sender::register_signal` is the push `select!` would use
   for senders, and `select!` only receives.
 
@@ -153,6 +170,10 @@ state; each invariant says one kind of check never failed.
 - `RecvNoneSound`: a receive answers that the channel is disconnected (`recv`'s None,
   `recv_deadline`'s `Disconnected`, `recv_async`'s None) only when every sender is gone and
   nothing is left, so a receive after the last sender's drop drains what is left first.
+- `NoneKeptForNoReceiver`: once every receiver of a channel is gone and the last one's drain is
+  done, the channel holds at most one value for each sender (one whose send read the flag before
+  it was set), not every value sent since or queued then.
+- `RdvSound`: a rendezvous send returns only once its value was taken or every receiver is gone.
 - `NoLostWakeup`: when every thread is done or waits with no step it can take (parked without its
   unpark token, or a future pending that is not woken and that its executor neither polls
   spuriously nor drops), no waiting thread waits for something it has: a receiver whose channel
@@ -249,6 +270,40 @@ Two more, found in 0.2.1's review by a measurement and by reading, and pinned he
    pass that takes an arm wakes one waiter on every channel that holds a value.
    `CH_select_pass`; `CH_mut_select_no_pass_on`; shuttle (l), which deadlocks without the fix.
 
+One more was found outside this model, by the Specular check of the crate
+(`autospec/kovan-channel`, CH-2), in a place the model then folded: the receive's `fetch_sub` of
+the slot and its count of the value taken were one step, and no configuration had two sends of a
+rendezvous under way.
+
+11. A rendezvous receive woke one send on the acks, the oldest entry. Each of those sends waits
+   for its own ticket: a second send can take the slot, and wait, before the first one's value is
+   counted as taken, and the wakeup for the first one's value then goes to it; it waits again and
+   passes nothing on, and the first send stays parked until another receive or a disconnect. Fix:
+   a send registers on the acks under its ticket, and the receive wakes the send of the ticket it
+   counted, and no other (`WaitList::notify_ticket`). `CH_rdv_two`, `CH_rdv_two_try`,
+   `CH_rdv_two_async`; `CH_mut_rdv_ack_one`, `CH_mut_rdv_ack_one_async`, `CH_mut_rdv_ack_next`;
+   shuttle (n), (o) and (p), which deadlock without the fix. The wake at its slots is
+   `proofs/tla/waitslots` (`WS_ticket`).
+12. Found by the same check (CH-3), where the model had one waker for a task: a pending
+   `recv_async` or `send_async` polled with another waker lost its wakeup. The poll looked at its
+   signal at its start, and stored the new waker afterwards without looking again: a notifier in
+   between took the entry and woke the waker of the earlier poll, and the wait went on believing
+   its entry queued, with nobody left to wake the new waker. Fix: `AsyncWait` looks at the signal
+   again once the waker is stored; a wakeup it finds went to an earlier waker, and the waker just
+   stored is woken in its place, so the task is polled again and that poll begins with the
+   wakeup. `CH_async_new_waker`, `CH_bounded_async_new_waker`,
+   `CH_rdv_async_new_waker`; `CH_mut_waker_no_recheck`, `CH_mut_waker_no_recheck_send`; shuttle
+   (q), which deadlocks without the fix.
+
+13. Found by the same check (CH-8): a bounded channel kept what was queued when its last
+   receiver went, until its last sender went too; the unbounded flavor dropped it with the
+   receiver. A request among those values that holds the sender of its answer kept its client
+   waiting. Fix: the bounded flavor's last receiver drains the channel as the unbounded one
+   does. `CH_bounded_send_gone`; `CH_mut_bounded_no_drain`;
+   `a_bounded_channel_drops_what_is_queued_with_its_last_receiver`,
+   `a_rendezvous_drops_a_parked_value_with_its_last_receiver`,
+   `a_client_whose_server_is_gone_is_not_left_waiting`.
+
 ## Mutations and witnesses
 
 Each mutation puts back one wrong rule on the program of a passing configuration and lists its
@@ -288,6 +343,7 @@ order broken. `CH_mut_retire_next` leaves it out too: the retired node is still 
 | `CH_mut_select_asserts_fresh` | `register_signal` asserts that its signal is not notified (finding 3) | `RegisterFresh` broken |
 | `CH_mut_future_keeps_entry` | an async operation keeps its entry queued when it completes, and queues another at every poll (finding 4) | `NoLostWakeup` broken |
 | `CH_mut_future_keeps_entry_cancel` | the same, the future dropped while pending | `NoLostWakeup` broken |
+| `CH_mut_async_send_gives_up` | a `send_async` that loses the exchange of `len` twice, before and after it registers, answers Pending although room is left, and no receive comes to wake it (the code before the fix) | `NoLostWakeup` broken |
 | `CH_mut_select_registers_dead` | `select!` registers on every channel, a disconnected one too, and re-checks for a value only (finding 5) | `NoBound` broken |
 | `CH_mut_select_never_disconnects` | `select!` has no check that every channel is disconnected (finding 6); with the rest of the fix it registers on none and goes round for good | `NoBound` broken |
 | `CH_mut_no_receiver_count` | a bounded send waits for room whether or not a receiver is left (finding 7) | `NoLostWakeup` broken |
@@ -295,6 +351,15 @@ order broken. `CH_mut_retire_next` leaves it out too: the retired node is still 
 | `CH_mut_abandon_keeps_entry` | a wait that ends without a wakeup leaves its entry in the list (finding 9) | `OneEntryPerWaiter` broken |
 | `CH_mut_select_keeps_entries` | a `select!` that stops waiting leaves its signal registered (finding 9) | `OneEntryPerWaiter` broken |
 | `CH_mut_select_no_pass_on` | a woken `select!` takes another arm's value and passes nothing on (finding 10) | `NoLostWakeup` broken |
+| `CH_mut_rdv_no_wait` | a rendezvous send returns as soon as its value is in | `RdvSound` broken |
+| `CH_mut_rdv_no_ack_notify` | a rendezvous receive counts the value taken and wakes no send waiting for it | `NoLostWakeup` broken |
+| `CH_mut_rdv_ack_one` | a rendezvous receive wakes one send waiting for its value, the oldest entry (finding 11) | `NoLostWakeup` broken |
+| `CH_mut_rdv_ack_one_async` | the same on two `send_async` | `NoLostWakeup` broken |
+| `CH_mut_rdv_ack_next` | a rendezvous receive wakes the send of the ticket after the one it counted | `NoLostWakeup` broken |
+| `CH_mut_waker_no_recheck` | a poll that finds its entry queued stores its waker and does not look at the signal again (finding 12) | `NoLostWakeup` broken |
+| `CH_mut_waker_no_recheck_send` | the same on a `send_async` | `NoLostWakeup` broken |
+| `CH_mut_unbounded_no_receiver_count` | the unbounded flavor has no receiver count: sends after the last receiver queue their values for no one | `NoneKeptForNoReceiver` broken |
+| `CH_mut_bounded_no_drain` | the last receiver of a bounded channel leaves what is queued (finding 13) | `NoneKeptForNoReceiver` broken |
 
 The witnesses each claim a case never happens on the program of a passing configuration, so
 their counterexamples show the passing configurations reach it: `try_recv` finds the tail lagging
@@ -314,8 +379,9 @@ waits for room (`CH_wit_full_wait`), the channel's drop drops a value still insi
 woken and polled again (`CH_wit_repoll`), `select!`'s re-check finds a value and loops
 (`CH_wit_select_continue`), `select!` with default answers its default arm (`CH_wit_default`),
 kovan frees a node (`CH_wit_free`), a send is still under way once every receiver is done, its
-value then dropped with the channel (`CH_wit_orphan_send`), and, with two signals only, a wait
-meets the bound `NoBound` checks (`CH_wit_bound`).
+value then dropped with the channel (`CH_wit_orphan_send`), a notifier wakes the waker of an
+earlier poll of a task since polled with another (`CH_wit_old_waker`), and, with two signals
+only, a wait meets the bound `NoBound` checks (`CH_wit_bound`).
 
 ## Configurations
 
@@ -340,6 +406,7 @@ meets the bound `NoBound` checks (`CH_wit_bound`).
 | `CH_live_async` | unbounded, fair | one sender (a send, the drop), one task (two `recv_async`s); `Termination` |
 | `CH_live_bounded` | bounded, capacity one, fair | one sender (two sends, a `send_async`, the drop), one receiver (`recv`, `recv_async`, two `recv`s); `Termination` |
 | `CH_live_select` | unbounded, two channels, fair | a sender on each keeping its handle (a send), one thread of one `select!`; `Termination` |
+| `CH_live_async_room` | bounded, capacity three, fair | three threads, each a sender and a receiver (a `send_async`, then `is_empty`), no receive: room for all three, and one that loses the exchange of `len` twice still sends; `Termination` |
 | `CH_recv_stale` | unbounded | one sender keeping its handle (two sends), two receivers (a `recv` each) |
 | `CH_send_stale` | bounded, capacity one | two senders keeping their handles (two sends, one), one receiver (two `recv`s) |
 | `CH_select_stale` | unbounded | one sender keeping its handle (two sends), one thread of two `select!`s |
@@ -352,6 +419,17 @@ meets the bound `NoBound` checks (`CH_wit_bound`).
 | `CH_select_pass` | unbounded, two channels | one thread of one `select!`, a receiver of one `recv` on the second channel, a sender on each keeping its handle (a send) |
 | `CH_select_twice` | unbounded, two channels | one thread of two `select!`s, a sender on each keeping its handle (a send) |
 | `CH_deadline_twice` | unbounded | one sender keeping its handle (a send), one receiver (two `recv_deadline`s) |
+| `CH_rdv` | rendezvous | one sender (two sends, the drop), one receiver (two `recv`s) |
+| `CH_rdv_gone` | rendezvous | one sender keeping its handle (two sends), one receiver (a `try_recv`), whose thread then ends |
+| `CH_rdv_async` | rendezvous | one task (two `send_async`s, the sender's drop), one receiver (two `recv`s) |
+| `CH_rdv_two` | rendezvous | two threads, each a sender and a receiver (a send, then `is_empty`), keeping their sender handles; one receiver (two `try_recv`s) |
+| `CH_rdv_two_try` | rendezvous | the same with one `try_recv`: one value is taken, and the send it was returns |
+| `CH_rdv_two_async` | rendezvous | the same with two tasks of one `send_async` each |
+| `CH_async_new_waker` | unbounded | one sender (two sends), a task of one `recv_async` polled once more with another waker, a receiver of one `try_recv` |
+| `CH_bounded_async_new_waker` | one slot | a task of two `send_async`s polled once more with another waker, a sender of one value, a receiver of three `try_recv`s |
+| `CH_rdv_async_new_waker` | rendezvous | `CH_rdv_two_async` with each task polled once more with another waker |
+| `CH_send_gone` | unbounded | a sender keeping its handle (three sends), a receiver of one `try_recv`, whose thread then ends |
+| `CH_bounded_send_gone` | two slots | the same |
 
 Every passing configuration checks every invariant above. A configuration whose last receive waits for good ends in a deadlock
 by design and sets `CHECK_DEADLOCK FALSE`; `NoLostWakeup` is what it checks there. The signals
@@ -364,51 +442,63 @@ for the unbounded flavor, and the bounded flavor's same code is at the lines aft
 
 | label | function | code | step |
 |---|---|---|---|
-| `SE1`, `SE1r` | `unbounded::Sender::send` | `unbounded.rs:162-166` | `Node::new`, the pin, `tail.load` |
-| `SE2` | `send` | `unbounded.rs:167` | the tail's `next.load` |
-| `SE3` | `send` | `unbounded.rs:169-181`, `unbounded.rs:200-209` | `next`'s compare-and-swap; or the lagging tail moved on |
-| `SE4` | `send` | `unbounded.rs:182-196` | `tail.compare_exchange`, the guard dropped, the fence, `notify_one` |
-| `T1` (send), `LinkAtomic` | `send` | `unbounded.rs:161-196` | the list's part in one step (not `Stepped`), then `notify_one` |
-| `TR1`, `TR1r` | `unbounded::Receiver::try_recv` | `unbounded.rs:222-225` | the pin, `head.load` |
-| `TR2` | `try_recv` | `unbounded.rs:226` | `tail.load` |
-| `TR3` | `try_recv` | `unbounded.rs:227-246` | the head's `next.load`: None, a lagging tail, or the take |
-| `TR4t` | `try_recv` | `unbounded.rs:233-240` | `tail.compare_exchange`, the loop again |
-| `TR4h` | `try_recv` | `unbounded.rs:249-277` | `head.compare_exchange`; its winner's `retire_node`, `ptr::replace` |
-| `TakeAtomic` | `try_recv` | `unbounded.rs:221-280` | the whole `try_recv` in one step (not `Stepped`) |
-| `RL1` | `bounded::Receiver::try_recv` | `bounded.rs:401-408` | `len.fetch_sub(1)`, the fence, the senders' `notify_one` |
-| `IE1`-`IE3`, `EmptyAtomic` | `is_empty` | `unbounded.rs:428-434`, `bounded.rs:332-346` | the pin and the three loads |
-| `BS0`, `BS1` | `bounded::Sender::send` | `bounded.rs:147-150` | `is_disconnected` (every receiver gone: the value dropped); `len.load` |
-| `BS2`, `BS3` | `send` | `bounded.rs:151-169` | a fresh `Signal` registered; the fence, `len.load`, `is_disconnected`, the own entry abandoned or `wait` |
-| `BS5`, `BS6` | `send` | `bounded.rs:173-187` | `len.compare_exchange`; the send into the list, the fence, `notify_one` |
-| `AS0`-`AS8`, `AS2l`, `AS2a`, `AS7l`, `AS7n` | `send_async`'s `poll`, `try_send`, its drop | `bounded.rs:263-318` | `begin_poll`; `is_disconnected`; `len.load` and its compare-and-swap; `AsyncWait::register`; the re-check; `finish`; Pending |
-| `T1` (sdrop), `DC1` | `Sender`'s drop, `wake_all_receivers` | `unbounded.rs:120-126`, `unbounded.rs:64-69`, `bounded.rs:64-72` | `sender_count.fetch_sub(1)`; the last: `disconnected.store`, the fence, `notify_all` |
-| `TX` | bounded `Receiver`'s drop | `bounded.rs:93-101` | `receiver_count.fetch_sub(1)`; the last: `receivers_gone.store`, the fence, the senders' `notify_all` |
-| `RV1`-`RV8` | `Receiver::recv` | `unbounded.rs:286-339`, `bounded.rs:432-484` | `try_recv`, `is_disconnected`; a fresh `Signal` registered, the fence, the re-check, the own entry abandoned; `wait`; the drain |
-| `RD1`-`RD9` | `recv_deadline` | `unbounded.rs:352-425`, `bounded.rs:497-582` | as `recv`, with `wait_deadline` and the timed-out path |
-| `AR0`-`AR9`, `ARf` | `recv_async`'s `poll`, its drop | `unbounded.rs:506-549`, `bounded.rs:602-661` | `begin_poll`; `try_recv`, `is_disconnected`, `AsyncWait::register`, the re-check, `finish`; Pending |
-| `SL1`-`SL7`, `SLd`, `SLa`, `SLf`, `SLx`, `SLy` | `select!` without default | `select.rs:93-197` | the arms' `try_recv`; every channel disconnected: the drain and the `disconnected` arm; a fresh `Signal`; `is_disconnected`, `register_signal`; the fence, `is_empty`, `is_disconnected`; `cancel` and `wake_one_waiter`, or `wait` |
-| `SD_1`, `SD_2` | `select!` with default | `select.rs:39-57` | the arms' `try_recv`, the default |
-| `NT1`, `NT2` | `Signal::notify`, `AsyncSignal::notify`, the rest of `try_notify` | `signal.rs:148-151`, `signal.rs:473-476`, `signal.rs:157-166`, `signal.rs:482-491` | `state.store(NOTIFIED)` (none after a won `try_notify`); `unpark`, or the waker's wake |
-| `TK1`-`TK4` | `AtomicWaker::take`, `wake` | `signal.rs:404-430` | `fetch_or(WAKING)`, the cell, `fetch_and(!WAKING)`, `waker.wake()` |
-| `RG1`-`RG6` | `AtomicWaker::register` | `signal.rs:342-401` | the compare-and-swap in (or `wake_by_ref`), the cell, the compare-and-swap back, or the waker taken back, `swap`, `wake` |
-| `WT1`, `WT2` | `Signal::wait` | `signal.rs:199-203` | `state.load`, `thread::park` |
-| `WD1`, `WD2` | `Signal::wait_deadline` | `signal.rs:219-230` | `state.load`, the clock, `park_timeout` |
-| `NO1`, `NO2` | `WaitList::notify_one`, `take` | `waitlist.rs:287-336`, `waitlist.rs:231-239` | the oldest entry taken out of its slot; `try_notify`'s compare-and-swap |
-| `AB0`, `AB1` | `WaitList::abandon`, `cancel` | `waitlist.rs:341-353`, `signal.rs:168-172`, `signal.rs:493-497` | the own entry taken back; `cancel`'s compare-and-swap; lost, `notify_one` |
-| `NA1`, `NA2` | `WaitList::notify_all` | `waitlist.rs:381-399` | each slot swapped empty, `notify` |
-| `Register`, `NewSig` | `WaitList::register`, `Arc::new(Signal::new())` | `waitlist.rs:244-282` | a fresh signal in a free slot, or one taken over |
-| `SLa`, `SLw` | `select!`, `unregister_signal`, `WaitList::unregister` | `select.rs:164-167`, `select.rs:193-195`, `waitlist.rs:359-377` | the signal taken back from every channel |
-| `SLb`, `SLc`, `SLq` | `select!` | `select.rs:168-174`, `select.rs:196`, `select.rs:84-99` | `cancel`; the pass woken; `wake_one_waiter` on every channel that holds a value |
-| `TD1`-`TD4` | `unbounded::Channel`'s drop | `unbounded.rs:73-102` | the pin, `head.load`; each node's `next.load` and `retire_node`; the guard dropped, `flush` |
+| `SE1`, `SE1r` | `unbounded::Sender::send` | `unbounded.rs:212-229` | the pin, `Node::new`, `tail.load` |
+| `SE2` | `send` | `unbounded.rs:230` | the tail's `next.load` |
+| `SE3` | `send` | `unbounded.rs:232-244`, `unbounded.rs:263-272` | `next`'s compare-and-swap; or the lagging tail moved on |
+| `SE4` | `send` | `unbounded.rs:245-260` | `tail.compare_exchange`, the guard dropped, the fence, `notify_one` |
+| `T1` (send), `LinkAtomic` | `send` | `unbounded.rs:212-274` | the list's part in one step (not `Stepped`), then `notify_one` |
+| `TR1`, `TR1r` | `unbounded::Receiver::try_recv` | `unbounded.rs:292-296` | the pin, `head.load` |
+| `TR2` | `try_recv` | `unbounded.rs:297` | `tail.load` |
+| `TR3` | `try_recv` | `unbounded.rs:298-320` | the head's `next.load`: None, a lagging tail, or the take |
+| `TR4t` | `try_recv` | `unbounded.rs:305-311` | `tail.compare_exchange`, the loop again |
+| `TR4h` | `try_recv` | `unbounded.rs:322-350` | `head.compare_exchange`; its winner's `retire_node`, `ptr::replace` |
+| `TakeAtomic` | `try_recv` | `unbounded.rs:292-351` | the whole `try_recv` in one step (not `Stepped`) |
+| `RL1`, `RL1t`, `RL2` | `bounded::Receiver::try_recv` | `bounded.rs:563-581` | `len.fetch_sub(1)`; a rendezvous: `taken.fetch_add(1)`, the fence, the acks' `notify_ticket`; the senders' `notify_one` |
+| `IE1`-`IE3`, `EmptyAtomic` | `is_empty` | `unbounded.rs:499-505`, `bounded.rs:491-497` | the pin and the three loads |
+| `BS0`, `BS1` | `bounded::Sender::send` | `bounded.rs:207-210` | `is_disconnected` (every receiver gone: the value dropped); `len.load` |
+| `BS2`, `BS3` | `send` | `bounded.rs:211-228` | a fresh `Signal` registered; the fence, `len.load`, `is_disconnected`, the own entry abandoned or `wait` |
+| `BS5`, `BS6` | `send` | `bounded.rs:236-266` | the pin, kept over the reservations a send loses (the model pins after the exchange, in the send into the list, so kovan may free more in the model than in the code); `len.compare_exchange`; the send into the list, the fence, `notify_one` |
+| `BS7`-`BS9` | `send`, `wait_taken` | `bounded.rs:275-280`, `bounded.rs:285-298` | (rendezvous) the ticket, taken with the slot; taken, or every receiver gone: done; a fresh `Signal` on the acks under the ticket, the fence, the re-check, the own entry abandoned or `wait` |
+| `AK`, `AK0`-`AK5` | `send_async`'s `poll_taken` | `bounded.rs:410-427` | (rendezvous) `begin_poll`; taken, or every receiver gone: `finish`, Ready; `AsyncWait::register_ticketed` on the acks, the fence, the re-check; Pending |
+| `AS0`-`AS8`, `AS2l`, `AS2a`, `AS7l`, `AS7n` | `send_async`'s `poll`, `try_send`, its drop | `bounded.rs:374-404`, `bounded.rs:432-463`, `bounded.rs:471-476` | `begin_poll`; `is_disconnected`; `len.load` and its compare-and-swap, tried again while room is left; `AsyncWait::register`; the re-check; `finish`; Pending |
+| `T1` (sdrop), `DC1` | `Sender`'s drop, `wake_all_receivers` | `unbounded.rs:138-144`, `unbounded.rs:72-77`, `bounded.rs:104-112` | `sender_count.fetch_sub(1)`; the last: `disconnected.store`, the fence, `notify_all` |
+| `TX`, `TXa`, `TXc`-`TXe` | `Receiver`'s drop, both flavors | `bounded.rs:134-160`, `unbounded.rs:166-185` | `receiver_count.fetch_sub(1)`; the last: `receivers_gone.store`, (bounded) the fence, the senders' and the acks' `notify_all`, `len.load`; the drain, `try_recv` until None |
+| `RV1`-`RV8` | `Receiver::recv` | `unbounded.rs:357-410`, `bounded.rs:605-657` | `try_recv`, `is_disconnected`; a fresh `Signal` registered, the fence, the re-check, the own entry abandoned; `wait`; the drain |
+| `RD1`-`RD9` | `recv_deadline` | `unbounded.rs:423-496`, `bounded.rs:670-755` | as `recv`, with `wait_deadline` and the timed-out path |
+| `AR0`-`AR9`, `ARf` | `recv_async`'s `poll`, its drop | `unbounded.rs:577-620`, `bounded.rs:782-858` | `begin_poll`; `try_recv`, `is_disconnected`, `AsyncWait::register`, the re-check, `finish`; Pending |
+| `AR4`, `AS4`, `AK2r` | `AsyncWait::store`, `AsyncSignal::rewake` | `waitlist.rs:563-580`, `signal.rs:481-483` | (its entry queued) the waker stored in the entry's signal, then `was_woken` once more: woken, `AtomicWaker::wake` on the cell (`TK1`-`TK4`), which wakes the waker just stored |
+| `SL1`-`SL7`, `SLd`, `SLa`, `SLf`, `SLx`, `SLy` | `select!` without default | `select.rs:100-209` | the arms' `try_recv`; every channel disconnected: the drain and the `disconnected` arm; a fresh `Signal`; `is_disconnected`, `register_signal`; the fence, `is_empty`, `is_disconnected`; `cancel` and `wake_one_waiter`, or `wait` |
+| `SD_1`, `SD_2` | `select!` with default | `select.rs:43-61` | the arms' `try_recv`, the default |
+| `NT1`, `NT2` | `Signal::notify`, `AsyncSignal::notify`, the rest of `try_notify` | `signal.rs:155-158`, `signal.rs:487-490`, `signal.rs:164-173`, `signal.rs:496-505` | `state.store(NOTIFIED)` (none after a won `try_notify`); `unpark`, or the waker's wake |
+| `TK1`-`TK4` | `AtomicWaker::take`, `wake` | `signal.rs:411-437` | `fetch_or(WAKING)`, the cell, `fetch_and(!WAKING)`, `waker.wake()` |
+| `RG1`-`RG6` | `AtomicWaker::register` | `signal.rs:349-408` | the compare-and-swap in (or `wake_by_ref`), the cell, the compare-and-swap back, or the waker taken back, `swap`, `wake` |
+| `WT1`, `WT2` | `Signal::wait` | `signal.rs:206-210` | `state.load`, `thread::park` |
+| `WD1`, `WD2` | `Signal::wait_deadline` | `signal.rs:226-237` | `state.load`, the clock, `park_timeout` |
+| `NO1`, `NO2` | `WaitList::notify_one`, `take` | `waitlist.rs:328-377`, `waitlist.rs:252-260` | the oldest entry taken out of its slot; `try_notify`'s compare-and-swap |
+| `AB0`, `AB1` | `WaitList::abandon`, `cancel` | `waitlist.rs:415-427`, `signal.rs:175-179`, `signal.rs:507-511` | the own entry taken back; `cancel`'s compare-and-swap; lost, `notify_one` |
+| `NA1`, `NA2` | `WaitList::notify_all` | `waitlist.rs:455-470` | each slot swapped empty, `notify` |
+| `NK1`, `NK2` | `WaitList::notify_ticket`, `wake_ticket`, `take` | `waitlist.rs:382-410`, `waitlist.rs:252-260` | the scan for the entry of the ticket and the compare-and-swap that takes it; `try_notify` |
+| `Register`, `NewSig` | `WaitList::register`, `register_ticketed`, `place`, `Arc::new(Signal::new())` | `waitlist.rs:265-323` | a fresh signal in a free slot, or one taken over |
+| `SLa`, `SLw` | `select!`, `unregister_signal`, `WaitList::unregister` | `select.rs:183-186`, `select.rs:205-207`, `waitlist.rs:433-448` | the signal taken back from every channel |
+| `SLb`, `SLc`, `SLq` | `select!` | `select.rs:187-193`, `select.rs:208`, `select.rs:91-106` | `cancel`; the pass woken; `wake_one_waiter` on every channel that holds a value |
+| `TD1`-`TD4` | `unbounded::Channel`'s drop | `unbounded.rs:98-118` | `head` read through `&mut self`, with no pin; each node's `next` read, the node dropped and freed; `flush_pending` |
 | (each unpin) | kovan | `retire_node`, the guard's drop | a retired node freed, with its value, once its holders' operations ended |
 
 ## TLC results
 
-The run recorded in `tlc-run.txt` (4 workers for a passing configuration, one for a violation, at
-the lowest priority on a 36-core machine shared with other heavy work): 83 of 83 configurations
-match `EXPECTED.txt`, in 1324 s of TLC time. The largest passing ones are `CH_send_stale`
-(14,798,865 distinct states, 516 s), `CH_live_bounded` (1,916,676, 294 s, with `Termination`),
-`CH_deadline` (1,765,129, 60 s), `CH_live_recv` (408,910, 87 s, with `Termination`) and
-`CH_async_repoll` (753,000, 30 s). The longest runs that break a property, on one worker, are
-`CH_mut_future_keeps_entry` (164,890 distinct states, 24 s) and `CH_mut_select_registers_dead`
-(123,863, 18 s).
+The run recorded in `tlc-run.txt` (8 workers for a passing configuration, one for a violation, at
+low priority on a 16-core machine shared with other heavy work): 112 of 112 configurations match
+`EXPECTED.txt`, in 4214 s of TLC time. The largest passing ones are `CH_send_stale` (28,962,880
+distinct states, 1112 s), `CH_live_bounded` (2,343,714, 390 s, with `Termination`),
+`CH_bounded_async_new_waker` (5,571,696, 223 s), `CH_list` (3,862,310, 210 s), `CH_deadline`
+(4,786,120, 177 s), `CH_live_recv` (518,106, 109 s, with `Termination`) and `CH_rdv_async_new_waker`
+(2,945,440, 102 s). The longest runs that break a property, on one worker, are
+`CH_mut_waker_no_recheck_send` (1,592,644 distinct states, 324 s), `CH_mut_no_stale_skip` (813,358,
+269 s) and `CH_mut_async_send_gives_up` (156,464, 163 s). The rendezvous configurations:
+`CH_rdv_two` (1,327,028, 55 s), `CH_rdv_two_async` (209,626, 11 s), `CH_rdv_async` (171,449, 9 s),
+`CH_rdv` (143,425, 7 s), `CH_rdv_two_try` (127,454, 8 s), `CH_rdv_gone` (4,163, 3 s); of its
+mutations `CH_mut_rdv_ack_one_async` takes longest (169,213, 35 s). The configurations of a poll
+with another waker: `CH_bounded_async_new_waker` (5,571,696, 223 s), `CH_rdv_async_new_waker`
+(2,945,440, 102 s), `CH_async_new_waker` (41,534, 6 s). The configurations of a channel whose last
+receiver goes: `CH_bounded_send_gone` (2,565, 4 s), `CH_send_gone` (1,433, 3 s), `CH_rdv_gone`
+(4,163, 3 s).

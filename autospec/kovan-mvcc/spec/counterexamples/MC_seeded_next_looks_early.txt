@@ -1,0 +1,55 @@
+Invariant SerialOrder is violated
+  1  init
+  2  a1:   off -> bg_reg1           tx.a1.lvl=RC
+  3  a1:   bg_reg1 -> bg_ts         active.a1=0
+  4  a1:   bg_ts -> bg_max          oracle=1; tx.a1.start=1
+  5  a1:   bg_max -> bg_reg2        issued=1
+  6  a1:   bg_reg2 -> run           active.a1=1
+  7  a1:   run -> run               tx.a1.prim=1; tx.a1.buf.1=put
+  8  a1:   run -> pw_lock           tx.a1.flag=TRUE
+  9  b1:   off -> bg_reg1           tx.b1.lvl=SER; tx.b1.tmp=1
+ 10  b1:   bg_reg1 -> bg_ts         active.b1=1
+ 11  b1:   bg_ts -> bg_max          oracle=2; tx.b1.start=2; tx.b1.tmp=0
+ 12  b1:   bg_max -> bg_reg2        issued=2
+ 13  b1:   bg_reg2 -> run           active.b1=2
+ 14  b1:   run -> rd_lock           tx.b1.k=1; tx.b1.tmp=2
+ 15  b1:   rd_lock -> rd_rec
+ 16  b1:   rd_rec -> run            reads.b1={[k=1 ts=2 val=0 ver=0]}; tx.b1.k=0; tx.b1.tmp=0
+ 17  b1:   run -> run               tx.b1.prim=2; tx.b1.buf.2=put
+ 18  b1:   run -> pw_lock           tx.b1.flag=TRUE
+ 19  b1:   pw_lock -> pw_check      locks.2.t=b1; locks.2.kind=put; locks.2.start=2
+ 20  b1:   pw_check -> pw_data
+ 21  b1:   pw_data -> nx_lock       data.2={2}
+ 22  b1:   nx_lock -> nx_rec        tx.b1.k=1
+ 23  a1:   pw_lock -> pw_check      locks.1.t=a1; locks.1.kind=put; locks.1.start=1
+ 24  a1:   pw_check -> pw_data
+ 25  a1:   pw_data -> cm_ts         data.1={1}
+ 26  a1:   cm_ts -> cm_max          oracle=3; tx.a1.commit=3
+ 27  a1:   cm_max -> cp_get         issued=3
+ 28  a1:   cp_get -> cp_put
+ 29  b1:   nx_rec -> cm_ts          tx.b1.k=0
+ 30  a1:   cp_put -> cp_del         recs.1={[kind=put ts=3 start=1]}; tx.a1.pt=TRUE
+ 31  c1:   off -> bg_reg1           tx.c1.lvl=SER; tx.c1.tmp=3
+ 32  c1:   bg_reg1 -> bg_ts         active.c1=3
+ 33  c1:   bg_ts -> bg_max          oracle=4; tx.c1.start=4; tx.c1.tmp=0
+ 34  c1:   bg_max -> bg_reg2        issued=4
+ 35  c1:   bg_reg2 -> run           active.c1=4
+ 36  c1:   run -> rd_lock           tx.c1.k=1; tx.c1.tmp=4
+ 37  a1:   cp_del -> cm_inflight    locks.1.t=NULL; locks.1.kind=none; locks.1.start=0
+ 38  a1:   cm_inflight -> cm_unreg
+ 39  a1:   cm_unreg -> done         active.a1=-1
+ 40  b1:   cm_ts -> cm_max          oracle=5; tx.b1.commit=5
+ 41  b1:   cm_max -> cp_get         issued=5
+ 42  b1:   cp_get -> cp_put
+ 43  c1:   rd_lock -> rd_rec
+ 44  c1:   rd_rec -> rd_data        tx.c1.rec.kind=put; tx.c1.rec.ts=3; tx.c1.rec.start=1
+ 45  c1:   rd_data -> run           reads.c1={[k=1 ts=4 val=1 ver=3]}; tx.c1.k=0; tx.c1.tmp=0; tx.c1.rec.kind=none; tx.c1.rec.ts=0; tx.c1.rec.start=0
+ 46  c1:   run -> rd_lock           tx.c1.k=2; tx.c1.tmp=4
+ 47  b1:   cp_put -> cp_del         recs.2={[kind=put ts=5 start=2]}; tx.b1.pt=TRUE
+ 48  b1:   cp_del -> cm_inflight    locks.2.t=NULL; locks.2.kind=none; locks.2.start=0
+ 49  b1:   cm_inflight -> cm_unreg
+ 50  b1:   cm_unreg -> done         active.b1=-1
+ 51  c1:   rd_lock -> rd_rec
+ 52  c1:   rd_rec -> run            reads.c1={[k=1 ts=4 val=1 ver=3], [k=2 ts=4 val=0 ver=0]}; tx.c1.k=0; tx.c1.tmp=0
+ 53  c1:   run -> cm_unreg          tx.c1.flag=TRUE
+ 54  c1:   cm_unreg -> done         active.c1=-1

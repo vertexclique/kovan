@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "id": "D-1",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-map-pr54-db65b61",
+  "source_revision": "5f215e7745063ca178f1e88e0cda2191dc59163e",
+  "reusable": true,
+  "title": "HashMap::get_or_insert clones the value of the node it linked while its guard may not protect that node",
+  "cause": "The walk of get_or_insert retires a node it unlinked. A retire that advances the epoch makes the thread's next allocation a node of the new epoch, and when the unlinked node was the last of its chain nothing is loaded through the guard before the new node is linked, so the guard still publishes the older epoch and does not cover the node whose value the call then clones.",
+  "trigger": "get_or_insert of an absent key on the chained map; its walk unlinks a deleted node at the end of the chain, and that retire advances the epoch (a thread's first retire does, and every 128th); while V::clone runs another thread removes the new key and what it retired is reclaimed.",
+  "consequence": "The value is dropped and its memory freed while V::clone reads it.",
+  "sites": [
+    "kovan-map/src/hashmap.rs:HashMap::claim",
+    "kovan-map/src/hashmap/walk.rs:HashMap::find"
+  ],
+  "actions": [
+    "FindRetire",
+    "Link",
+    "ReadOwn",
+    "UnlinkRetire"
+  ],
+  "invariants": [
+    "NoUnprotectedRead"
+  ],
+  "premises": [
+    "A guard covers a node whose birth epoch is no later than the epoch the guard's thread last published; a protected load publishes the current one, a retire and an allocation do not.",
+    "V::clone may take any length of time, and other threads may remove the key while it runs."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-map/src/hashmap.rs",
+      "start": "    fn claim<R>(&self, key: K, value: V, on_insert: impl FnOnce(&V) -> R) -> Claim<R, V> {",
+      "end": "    fn landed(&self, table: TableRef<K, V>, guard: Guard) {",
+      "sha256": "69dc913ad4fcf89d85f3b37926759a90e7434921a04145a0da57f7c23011e20d"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hashmap/walk.rs",
+      "start": "    pub(super) fn find<'g, Q>(",
+      "end": "    pub(super) fn cleanup<Q>(&self, hash: u64, key: &Q, guard: &Guard)",
+      "sha256": "9ed68f154fdb8a4852457ae4c3b0bb9bf781d8401e6650d7083e06184668c035"
+    },
+    {
+      "root": "source",
+      "path": "kovan/src/guard.rs",
+      "start": "    fn increment_era(&self, tid: usize) {",
+      "end": "    unsafe fn retire_with(&self, node_ptr: *mut RetiredNode, destructor: DestructorFn) {",
+      "sha256": "b9ac609f33181f11ad4d858e03bc897de00694541af966a7206ccd826da6ca58"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/chained_state.tla",
+      "sha256": "bd21935140e8deea0e18e468c9d26d3ffdd943bac92154d6b163476eff556072"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/chained_write.tla",
+      "sha256": "cb74e4ecacc16f28c830942d3f8f5d826839eeee76d3484ef760fd243a9c5abe"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/chained_read.tla",
+      "sha256": "4f43c4e2902dd2eafdec67eb647a461bbd6b8a936acd8cdfc1120680c7459775"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/chained_table.tla",
+      "sha256": "ff40392af9ed37e37215bf2956f96edbca142891a78b743889887f275fe56f35"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/base.tla",
+      "sha256": "f1dc99b7f36b5279c25599cb79f5c88cf2e055b231a1b2024fea8cbf9a98b1c9"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/MC.tla",
+      "sha256": "e335534dac384500abe798f8eb4184f2b38ad01ff68b9ac3ed6dd0a66dea95ab"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/MC_hunt_own_node.cfg",
+      "sha256": "b1fb33b1178a9da8e23c16ce82fe7910d60402ea2a9690c2d7b32fe1830685e7"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/MC_hunt_own_node_still.cfg",
+      "sha256": "4157ca1e656082418cc1eea46457d234fed80ecdda38fe1c9ac2c01201d32cc4"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/MC_fix_own_node.cfg",
+      "sha256": "97d188b976e69ac6aef2f687bdd7b797dc264aaf6512f2f77cd41dd635cf5fdd"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmation/D-1/investigation.md",
+      "path": "spec/persistent-findings/evidence/D-1/confirmation/D-1/investigation.md",
+      "sha256": "60fc240218864213058043021b92a589db783a1e9ad992a5402ded121bbba8ec"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-1/repro/results/tally.txt",
+      "sha256": "3d2d23178a358a770674552076da173324e0d3d986daab6c5369a7f40bdac92b"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-1/repro/tests/common/mod.rs",
+      "sha256": "f7cf45ab1b378ba9d8654210749ec78d30f1633b4b4d2ed4ea068b8e826fe907"
+    },
+    {
+      "original": "repro/tests/test_bug1_get_or_insert_reads_a_freed_node.rs",
+      "path": "spec/persistent-findings/evidence/D-1/repro/tests/test_bug1_get_or_insert_reads_a_freed_node.rs",
+      "sha256": "1883d5e6bfd2dc13a3539207cbd359c3bbc30d847e8a804415c15ca071189686"
+    },
+    {
+      "original": "spec/counterexamples/chained-MC_hunt_own_node.txt",
+      "path": "spec/persistent-findings/evidence/D-1/spec/counterexamples/chained-MC_hunt_own_node.txt",
+      "sha256": "67638c62eafda1c3018de01f3ee81ebee61988d7015cd2ce989a5cac6365d111"
+    }
+  ]
+}

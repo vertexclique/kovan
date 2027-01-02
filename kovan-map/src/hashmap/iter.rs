@@ -17,7 +17,7 @@ use super::node::{Node, is_marked, ptr};
 use super::table::TableRef;
 use super::walk::still_links;
 use super::{HashMap, MIN_CAPACITY};
-use crate::MaybeSend;
+use crate::{MaybeSend, drain_then};
 use alloc::vec::Vec;
 use core::hash::{BuildHasher, Hash};
 use core::sync::atomic::Ordering;
@@ -244,7 +244,6 @@ pub struct IntoIter<K: 'static, V: 'static> {
     table: TableRef<K, V>,
     bucket_idx: usize,
     current: *mut Node<K, V>,
-    guard: kovan::Guard,
 }
 
 impl<K, V> Iterator for IntoIter<K, V> {
@@ -254,7 +253,8 @@ impl<K, V> Iterator for IntoIter<K, V> {
         loop {
             if !self.current.is_null() {
                 let node = self.current;
-                let next = unsafe { (*node).next.load(Ordering::Acquire, &self.guard).as_raw() };
+                // SAFETY: the iterator owns the table, so no other thread reaches its links.
+                let next = unsafe { (*node).next.load_mut() };
                 self.current = ptr(next);
                 if is_marked(next) {
                     // SAFETY: exclusive access; the table owns a deleted node still in a chain.
@@ -270,17 +270,18 @@ impl<K, V> Iterator for IntoIter<K, V> {
             if self.bucket_idx >= self.table.capacity() {
                 return None;
             }
-            let bucket = self.table.bucket(self.bucket_idx);
+            // SAFETY: as above, and the index is below the capacity.
+            self.current = ptr(unsafe { (*self.table.bucket_mut(self.bucket_idx)).load_mut() });
             self.bucket_idx += 1;
-            self.current = ptr(bucket.load(Ordering::Acquire, &self.guard).as_raw());
         }
     }
 }
 
 impl<K, V> Drop for IntoIter<K, V> {
     fn drop(&mut self) {
-        while self.next().is_some() {} // drop remaining live K/V + free shells
-        unsafe { self.table.free_array_only() };
+        // Drops the remaining keys and values and frees their nodes, then the table.
+        // SAFETY: every chain is drained by then.
+        drain_then(self, |iter| unsafe { iter.table.free_array_only() });
     }
 }
 
@@ -294,8 +295,7 @@ where
 
     fn into_iter(self) -> IntoIter<K, V> {
         let mut me = core::mem::ManuallyDrop::new(self);
-        let guard = pin();
-        let table = TableRef::<K, V>::from_raw(me.table.load(Ordering::Relaxed, &guard).as_raw());
+        let table = TableRef::<K, V>::from_raw(me.table.load_mut());
         // Suppress HashMap::drop (we own the table now); drop the hasher and the
         // latch (a no-op but under shuttle) - the rest is a pointer, a usize and a marker.
         unsafe {
@@ -306,7 +306,6 @@ where
             table,
             bucket_idx: 0,
             current: core::ptr::null_mut(),
-            guard,
         }
     }
 }

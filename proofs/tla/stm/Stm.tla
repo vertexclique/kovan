@@ -105,6 +105,12 @@ MutRereadShortcut == Mutation = "reread_unvalidated"
 \* (SoloEnds catches it).
 MutStaleRv == Mutation = "stale_read_version"
 
+\* retire_in_publish: the code up to 0.2.6: `Write::commit` retires the node it replaced before it
+\* stores the version, and its entry is dropped there, so kovan runs the destructors of retired
+\* values, which may run a transaction, while the commit holds this variable's lock and those of
+\* the variables after it (RetireUnlocked catches it).
+MutRetireFirst == Mutation = "retire_in_publish"
+
 \* The event a witness configuration records (the others record none, at no cost in states).
 Ev(e) == IF e = Witness THEN {e} ELSE {}
 EvIf(e, c) == IF c /\ e = Witness THEN {e} ELSE {}
@@ -178,17 +184,19 @@ variables
     \* the handles each thread holds; a variable whose last reference went is gone (freed)
     hold = [t \in Threads |-> VarsOf(t)],
     gone = [x \in Vars |-> FALSE],
-    \* each value's node ("none" until published, "live", "retired", "freed"), its drops, the
-    \* threads pinned when it was retired and not unpinned since, the values made so far
+    \* each value's node ("none" until published, "live", "unlinked" from the swap that replaces
+    \* it to its retirement, "retired", "freed"), its drops, the threads pinned when it was
+    \* retired and not unpinned since, the values made so far
     nst = [v \in Values |-> IF v \in InitVals THEN "live" ELSE "none"],
     drops = [v \in Values |-> 0],
     holders = [v \in Values |-> {}],
     made = {},
     \* each thread: its transaction and operation, the retries that fired, whether this is the
     \* transaction's first attempt, its pin, its read version, read set (version read) and
-    \* write set (value), the reads its attempt made, a load's first version and node, the
-    \* commit's variable in hand, its loaded lock word, its locks, the locks it is releasing, its
-    \* write version, and whether its commit was decided
+    \* write set (value) and the node each published entry replaced and holds, the reads its
+    \* attempt made, a load's first version and node, the commit's variable in hand, its loaded
+    \* lock word, its locks, the locks it is releasing, its write version, and whether its commit
+    \* was decided
     tj = [t \in Threads |-> 1],
     ti = [t \in Threads |-> 1],
     fired = [t \in Threads |-> {}],
@@ -197,6 +205,7 @@ variables
     rv = [t \in Threads |-> 0],
     rset = [t \in Threads |-> [x \in Vars |-> NONE]],
     wset = [t \in Threads |-> [x \in Vars |-> 0]],
+    wold = [t \in Threads |-> [x \in Vars |-> 0]],
     seen = [t \in Threads |-> {}],
     lv = [t \in Threads |-> 0],
     ln = [t \in Threads |-> 0],
@@ -307,24 +316,55 @@ begin
     end with;
 end macro;
 
-\* Write::commit's swap: a fresh node holding the value in, the node it replaces retired (or,
-\* mutated, freed at once, its value dropped).
+\* Write::publish's swap: a fresh node holding the value in; the entry keeps the node it replaces,
+\* which no load reaches any more.
 macro Swap()
 begin
     data[cx[self]] := wset[self][cx[self]]
-        || nst := [nst EXCEPT ![wset[self][cx[self]]] = "live",
-                              ![data[cx[self]]] = IF MutFreeNow THEN "freed" ELSE "retired"]
-        || holders[data[cx[self]]] := Pinned
-        || drops[data[cx[self]]] := IF MutFreeNow THEN Min2(drops[data[cx[self]]] + 1, 2)
-                                    ELSE drops[data[cx[self]]];
+        || wold[self][cx[self]] := data[cx[self]]
+        || nst := [nst EXCEPT ![wset[self][cx[self]]] = "live", ![data[cx[self]]] = "unlinked"];
+end macro;
+
+\* A write entry dropped: the node its swap replaced retired (or, mutated, freed at once, its
+\* value dropped), then its reference to the variable dropped (the last one drops the variable).
+\* A retire with a lock of this commit still held is recorded. `unlocking`: (retire_in_publish)
+\* the version is stored, which releases the lock, in the same step, after the retire.
+macro DropEntry(unlocking)
+begin
+    with x = cx[self],
+         old = wold[self][x],
+         new = wset[self][x],
+         nw = [wset EXCEPT ![self][x] = 0],
+         d = Dying(hold, rset, nw),
+         rn = RetireSet(d, data) do
+        wset := nw || wold[self][x] := 0
+            || ver[x] := IF unlocking THEN wv[self] ELSE ver[x]
+            || lk[x] := IF unlocking THEN FALSE ELSE lk[x]
+            || lkd[self] := IF unlocking THEN lkd[self] \ {x} ELSE lkd[self]
+            || nst := [v \in Values |->
+                          IF v \in rn THEN "retired"
+                          ELSE IF v = old THEN (IF MutFreeNow THEN "freed" ELSE "retired")
+                          ELSE nst[v]]
+            || holders := [v \in Values |-> IF v \in rn \/ v = old THEN Pinned ELSE holders[v]]
+            || gone := [y \in Vars |-> gone[y] \/ y \in d]
+            \* (free_now) the replaced node's value dropped with it; (commit_copies_value) the
+            \* write entry drops the value the node holds a copy of
+            || drops := [v \in Values |->
+                            IF (v = old /\ MutFreeNow) \/ (v = new /\ MutCopy)
+                            THEN Min2(drops[v] + 1, 2) ELSE drops[v]]
+            || errs := errs
+                \cup (IF \E v \in rn : nst[v] # "live" THEN {"double_drop"} ELSE {})
+                \cup (IF lkd[self] # {} THEN {"retire_locked"} ELSE {})
+            || ev := ev \cup EvIf("commit_var_drop", d # {});
+    end with;
 end macro;
 
 process Thread \in Threads
 begin
 TX:
     if tj[self] > Len(Prog[self]) then
-        \* the thread ends: it drops the handles it still holds (a variable's drop pins a guard
-        \* of its own around retiring the node)
+        \* the thread ends: it drops the handles it still holds (a variable's drop reads its
+        \* node through `&mut self`, with no pin, and retires it)
         with nh = [hold EXCEPT ![self] = {}], d = Dying(nh, rset, wset), rn = RetireSet(d, data) do
             hold := nh || gone := [x \in Vars |-> gone[x] \/ x \in d]
                 || nst := [v \in Values |-> IF v \in rn THEN "retired" ELSE nst[v]]
@@ -496,43 +536,38 @@ VA: \* validation: the next read entry's lock word; locked, or newer than read: 
         Decide(TouchVar(cx[self]));
         cx[self] := SetMin(WVars(self));
     end if;
-PB1: \* Write::commit: the swap (or, mutated, the version store first)
+PB1: \* Write::publish: the swap (or, mutated, the version store first)
     if MutVerFirst then
         ver[cx[self]] := wv[self] || lk[cx[self]] := FALSE || lkd[self] := lkd[self] \ {cx[self]};
     else
         Swap();
     end if;
-PB2: \* the version stored, which releases the lock (or, mutated, the swap); then the write
-     \* entry's reference to the variable dropped (the last one drops the variable)
-    with nw = [wset EXCEPT ![self][cx[self]] = 0],
-         old = data[cx[self]],
-         new = wset[self][cx[self]],
-         dat = IF MutVerFirst THEN [data EXCEPT ![cx[self]] = wset[self][cx[self]]] ELSE data,
-         d = Dying(hold, rset, nw),
-         rn = RetireSet(d, dat) do
-        wset := nw || data := dat
-            || ver[cx[self]] := IF MutVerFirst THEN ver[cx[self]] ELSE wv[self]
-            || lk[cx[self]] := IF MutVerFirst THEN lk[cx[self]] ELSE FALSE
-            || lkd[self] := lkd[self] \ {cx[self]}
-            || nst := [v \in Values |->
-                          IF v \in rn THEN "retired"
-                          ELSE IF MutVerFirst /\ v = new THEN "live"
-                          ELSE IF MutVerFirst /\ v = old THEN "retired" ELSE nst[v]]
-            || holders := [v \in Values |->
-                              IF v \in rn \/ (MutVerFirst /\ v = old) THEN Pinned ELSE holders[v]]
-            || gone := [y \in Vars |-> gone[y] \/ y \in d]
-            \* (commit_copies_value) the write entry drops the value the node holds a copy of
-            || drops := [drops EXCEPT ![new] = IF MutCopy THEN Min2(@ + 1, 2) ELSE @]
-            || errs := errs
-                \cup (IF \E v \in rn : nst[v] # "live" /\ v # new THEN {"double_drop"} ELSE {})
-            || ev := ev \cup EvIf("commit_var_drop", d # {});
-    end with;
+PB2: \* the version stored, which releases the lock (or, mutated, the swap); then the next
+     \* variable of the write set
+    if MutRetireFirst then
+        DropEntry(TRUE);
+    elsif MutVerFirst then
+        Swap();
+    else
+        ver[cx[self]] := wv[self] || lk[cx[self]] := FALSE || lkd[self] := lkd[self] \ {cx[self]};
+    end if;
     if \E y \in WVars(self) : y > cx[self] then
         cx[self] := SetMin({y \in WVars(self) : y > cx[self]});
         goto PB1;
+    elsif MutRetireFirst then
+        goto FIN;
+    else
+        cx[self] := SetMin(WVars(self));
     end if;
-FIN: \* the commit returns true: marked committed, the commit hooks (every lock released by now),
-     \* the transaction dropped, the guard dropped
+RT: \* every variable published and unlocked, the transaction marked committed: the write set
+    \* dropped, an entry at a time
+    DropEntry(FALSE);
+    if \E y \in WVars(self) : y > cx[self] then
+        cx[self] := SetMin({y \in WVars(self) : y > cx[self]});
+        goto RT;
+    end if;
+FIN: \* the commit hooks (every lock released by now), the commit returns true, the transaction
+     \* dropped, the guard dropped
     done := done \cup {<<self, tj[self]>>} || tj[self] := tj[self] + 1 || first[self] := TRUE
         || fired[self] := {} || rv[self] := 0;
     Teardown(TRUE, TRUE, IF \E y \in Vars : lk[y] /\ y \in lkd[self] THEN {"hooks"} ELSE {}, {});
@@ -562,10 +597,11 @@ RC1:
     end while;
 end process;
 end algorithm; *)
-\* BEGIN TRANSLATION (chksum(pcal) = "6886c9c9" /\ chksum(tla) = "4ce92581")
+\* BEGIN TRANSLATION (chksum(pcal) = "95cae29b" /\ chksum(tla) = "759419f")
 VARIABLES clock, lk, ver, data, hold, gone, nst, drops, holders, made, tj, ti, 
-          fired, first, pinned, rv, rset, wset, seen, lv, ln, cx, cur, lkd, 
-          ul, wv, dec, pos, pubs, commits, tc, done, before, errs, ev, pc
+          fired, first, pinned, rv, rset, wset, wold, seen, lv, ln, cx, cur, 
+          lkd, ul, wv, dec, pos, pubs, commits, tc, done, before, errs, ev, 
+          pc
 
 (* define statement *)
 Op(t) == Prog[t][tj[t]][ti[t]]
@@ -594,9 +630,9 @@ AllDone == \A t \in Threads : pc[t] = "Done"
 
 
 vars == << clock, lk, ver, data, hold, gone, nst, drops, holders, made, tj, 
-           ti, fired, first, pinned, rv, rset, wset, seen, lv, ln, cx, cur, 
-           lkd, ul, wv, dec, pos, pubs, commits, tc, done, before, errs, ev, 
-           pc >>
+           ti, fired, first, pinned, rv, rset, wset, wold, seen, lv, ln, cx, 
+           cur, lkd, ul, wv, dec, pos, pubs, commits, tc, done, before, errs, 
+           ev, pc >>
 
 ProcSet == (Threads) \cup {0}
 
@@ -619,6 +655,7 @@ Init == (* Global variables *)
         /\ rv = [t \in Threads |-> 0]
         /\ rset = [t \in Threads |-> [x \in Vars |-> NONE]]
         /\ wset = [t \in Threads |-> [x \in Vars |-> 0]]
+        /\ wold = [t \in Threads |-> [x \in Vars |-> 0]]
         /\ seen = [t \in Threads |-> {}]
         /\ lv = [t \in Threads |-> 0]
         /\ ln = [t \in Threads |-> 0]
@@ -669,9 +706,9 @@ TX(self) == /\ pc[self] = "TX"
                             /\ wset' = [wset EXCEPT ![self] = r.w]
                        /\ pc' = [pc EXCEPT ![self] = "OP"]
                        /\ UNCHANGED << hold, gone, nst, holders >>
-            /\ UNCHANGED << clock, lk, ver, data, tj, fired, first, rset, seen, 
-                            lv, ln, cx, cur, lkd, ul, wv, pos, pubs, commits, 
-                            tc, done, ev >>
+            /\ UNCHANGED << clock, lk, ver, data, tj, fired, first, rset, wold, 
+                            seen, lv, ln, cx, cur, lkd, ul, wv, pos, pubs, 
+                            commits, tc, done, ev >>
 
 OP(self) == /\ pc[self] = "OP"
             /\ IF ti[self] > Len(Prog[self][tj[self]])
@@ -872,15 +909,16 @@ OP(self) == /\ pc[self] = "OP"
                                                              cur, lkd, ul, wv, 
                                                              ev >>
                        /\ UNCHANGED << tj, rv, commits, tc, done >>
-            /\ UNCHANGED << clock, lk, ver, data, dec, pos, pubs, before >>
+            /\ UNCHANGED << clock, lk, ver, data, wold, dec, pos, pubs, before >>
 
 RD2(self) == /\ pc[self] = "RD2"
              /\ ln' = [ln EXCEPT ![self] = data[OpVar(self)]]
              /\ pc' = [pc EXCEPT ![self] = "RD3"]
              /\ UNCHANGED << clock, lk, ver, data, hold, gone, nst, drops, 
                              holders, made, tj, ti, fired, first, pinned, rv, 
-                             rset, wset, seen, lv, cx, cur, lkd, ul, wv, dec, 
-                             pos, pubs, commits, tc, done, before, errs, ev >>
+                             rset, wset, wold, seen, lv, cx, cur, lkd, ul, wv, 
+                             dec, pos, pubs, commits, tc, done, before, errs, 
+                             ev >>
 
 RD3(self) == /\ pc[self] = "RD3"
              /\ IF \/ lk[OpVar(self)] \/ ver[OpVar(self)] # lv[self]
@@ -922,7 +960,8 @@ RD3(self) == /\ pc[self] = "RD3"
                                         pinned, wset, seen, ln, cx, cur, lkd, 
                                         ul, wv, errs >>
              /\ UNCHANGED << clock, lk, ver, data, hold, made, tj, ti, fired, 
-                             rv, dec, pos, pubs, commits, tc, done, before >>
+                             rv, wold, dec, pos, pubs, commits, tc, done, 
+                             before >>
 
 RD4(self) == /\ pc[self] = "RD4"
              /\ LET x == OpVar(self) IN
@@ -942,9 +981,9 @@ RD4(self) == /\ pc[self] = "RD4"
                            /\ wset' = [wset EXCEPT ![self] = r.w]
              /\ pc' = [pc EXCEPT ![self] = "OP"]
              /\ UNCHANGED << clock, lk, ver, data, hold, gone, nst, holders, 
-                             tj, fired, first, pinned, rv, rset, lv, cx, cur, 
-                             lkd, ul, wv, dec, pos, pubs, commits, tc, done, 
-                             before, ev >>
+                             tj, fired, first, pinned, rv, rset, wold, lv, cx, 
+                             cur, lkd, ul, wv, dec, pos, pubs, commits, tc, 
+                             done, before, ev >>
 
 LK1(self) == /\ pc[self] = "LK1"
              /\ IF lk[cx[self]]
@@ -990,7 +1029,8 @@ LK1(self) == /\ pc[self] = "LK1"
                                         pinned, rset, wset, seen, lv, ln, cx, 
                                         lkd, ul, wv, errs, ev >>
              /\ UNCHANGED << clock, lk, ver, data, hold, made, tj, ti, fired, 
-                             rv, dec, pos, pubs, commits, tc, done, before >>
+                             rv, wold, dec, pos, pubs, commits, tc, done, 
+                             before >>
 
 LK2(self) == /\ pc[self] = "LK2"
              /\ IF ~lk[cx[self]] /\ ver[cx[self]] = cur[self]
@@ -1057,7 +1097,7 @@ LK2(self) == /\ pc[self] = "LK2"
                                                    wv, errs, ev >>
                         /\ lk' = lk
              /\ UNCHANGED << clock, ver, data, hold, made, tj, ti, fired, rv, 
-                             dec, pos, pubs, commits, tc, done, before >>
+                             wold, dec, pos, pubs, commits, tc, done, before >>
 
 CK(self) == /\ pc[self] = "CK"
             /\ /\ clock' = Rank(clock + 1)
@@ -1090,8 +1130,8 @@ CK(self) == /\ pc[self] = "CK"
                        /\ pc' = [pc EXCEPT ![self] = "VA"]
                        /\ UNCHANGED << dec, pos, pubs, commits, tc, errs >>
             /\ UNCHANGED << lk, data, hold, gone, nst, drops, holders, made, 
-                            tj, ti, fired, first, pinned, wset, seen, ln, lkd, 
-                            ul, done, before, ev >>
+                            tj, ti, fired, first, pinned, wset, wold, seen, ln, 
+                            lkd, ul, done, before, ev >>
 
 VA(self) == /\ pc[self] = "VA"
             /\ IF lk[cx[self]] \/ ver[cx[self]] > rset[self][cx[self]]
@@ -1125,7 +1165,7 @@ VA(self) == /\ pc[self] = "VA"
                        /\ UNCHANGED << ul, ev >>
             /\ UNCHANGED << clock, lk, ver, data, hold, gone, nst, drops, 
                             holders, made, tj, ti, fired, first, pinned, rv, 
-                            rset, wset, seen, lv, ln, cur, lkd, wv, done, 
+                            rset, wset, wold, seen, lv, ln, cur, lkd, wv, done, 
                             before >>
 
 PB1(self) == /\ pc[self] = "PB1"
@@ -1133,51 +1173,99 @@ PB1(self) == /\ pc[self] = "PB1"
                    THEN /\ /\ lk' = [lk EXCEPT ![cx[self]] = FALSE]
                            /\ lkd' = [lkd EXCEPT ![self] = lkd[self] \ {cx[self]}]
                            /\ ver' = [ver EXCEPT ![cx[self]] = wv[self]]
-                        /\ UNCHANGED << data, nst, drops, holders >>
+                        /\ UNCHANGED << data, nst, wold >>
                    ELSE /\ /\ data' = [data EXCEPT ![cx[self]] = wset[self][cx[self]]]
-                           /\ drops' = [drops EXCEPT ![data[cx[self]]] = IF MutFreeNow THEN Min2(drops[data[cx[self]]] + 1, 2)
-                                                                         ELSE drops[data[cx[self]]]]
-                           /\ holders' = [holders EXCEPT ![data[cx[self]]] = Pinned]
-                           /\ nst' = [nst EXCEPT ![wset[self][cx[self]]] = "live",
-                                                 ![data[cx[self]]] = IF MutFreeNow THEN "freed" ELSE "retired"]
+                           /\ nst' = [nst EXCEPT ![wset[self][cx[self]]] = "live", ![data[cx[self]]] = "unlinked"]
+                           /\ wold' = [wold EXCEPT ![self][cx[self]] = data[cx[self]]]
                         /\ UNCHANGED << lk, ver, lkd >>
              /\ pc' = [pc EXCEPT ![self] = "PB2"]
-             /\ UNCHANGED << clock, hold, gone, made, tj, ti, fired, first, 
-                             pinned, rv, rset, wset, seen, lv, ln, cx, cur, ul, 
-                             wv, dec, pos, pubs, commits, tc, done, before, 
-                             errs, ev >>
+             /\ UNCHANGED << clock, hold, gone, drops, holders, made, tj, ti, 
+                             fired, first, pinned, rv, rset, wset, seen, lv, 
+                             ln, cx, cur, ul, wv, dec, pos, pubs, commits, tc, 
+                             done, before, errs, ev >>
 
 PB2(self) == /\ pc[self] = "PB2"
-             /\ LET nw == [wset EXCEPT ![self][cx[self]] = 0] IN
-                  LET old == data[cx[self]] IN
-                    LET new == wset[self][cx[self]] IN
-                      LET dat == IF MutVerFirst THEN [data EXCEPT ![cx[self]] = wset[self][cx[self]]] ELSE data IN
-                        LET d == Dying(hold, rset, nw) IN
-                          LET rn == RetireSet(d, dat) IN
-                            /\ data' = dat
-                            /\ drops' = [drops EXCEPT ![new] = IF MutCopy THEN Min2(@ + 1, 2) ELSE @]
-                            /\ errs' =        errs
-                                       \cup (IF \E v \in rn : nst[v] # "live" /\ v # new THEN {"double_drop"} ELSE {})
-                            /\ ev' = (ev \cup EvIf("commit_var_drop", d # {}))
-                            /\ gone' = [y \in Vars |-> gone[y] \/ y \in d]
-                            /\ holders' = [v \in Values |->
-                                              IF v \in rn \/ (MutVerFirst /\ v = old) THEN Pinned ELSE holders[v]]
-                            /\ lk' = [lk EXCEPT ![cx[self]] = IF MutVerFirst THEN lk[cx[self]] ELSE FALSE]
-                            /\ lkd' = [lkd EXCEPT ![self] = lkd[self] \ {cx[self]}]
-                            /\ nst' = [v \in Values |->
-                                          IF v \in rn THEN "retired"
-                                          ELSE IF MutVerFirst /\ v = new THEN "live"
-                                          ELSE IF MutVerFirst /\ v = old THEN "retired" ELSE nst[v]]
-                            /\ ver' = [ver EXCEPT ![cx[self]] = IF MutVerFirst THEN ver[cx[self]] ELSE wv[self]]
-                            /\ wset' = nw
+             /\ IF MutRetireFirst
+                   THEN /\ LET x == cx[self] IN
+                             LET old == wold[self][x] IN
+                               LET new == wset[self][x] IN
+                                 LET nw == [wset EXCEPT ![self][x] = 0] IN
+                                   LET d == Dying(hold, rset, nw) IN
+                                     LET rn == RetireSet(d, data) IN
+                                       /\ drops' = [v \in Values |->
+                                                       IF (v = old /\ MutFreeNow) \/ (v = new /\ MutCopy)
+                                                       THEN Min2(drops[v] + 1, 2) ELSE drops[v]]
+                                       /\ errs' =        errs
+                                                  \cup (IF \E v \in rn : nst[v] # "live" THEN {"double_drop"} ELSE {})
+                                                  \cup (IF lkd[self] # {} THEN {"retire_locked"} ELSE {})
+                                       /\ ev' = (ev \cup EvIf("commit_var_drop", d # {}))
+                                       /\ gone' = [y \in Vars |-> gone[y] \/ y \in d]
+                                       /\ holders' = [v \in Values |-> IF v \in rn \/ v = old THEN Pinned ELSE holders[v]]
+                                       /\ lk' = [lk EXCEPT ![x] = IF TRUE THEN FALSE ELSE lk[x]]
+                                       /\ lkd' = [lkd EXCEPT ![self] = IF TRUE THEN lkd[self] \ {x} ELSE lkd[self]]
+                                       /\ nst' = [v \in Values |->
+                                                     IF v \in rn THEN "retired"
+                                                     ELSE IF v = old THEN (IF MutFreeNow THEN "freed" ELSE "retired")
+                                                     ELSE nst[v]]
+                                       /\ ver' = [ver EXCEPT ![x] = IF TRUE THEN wv[self] ELSE ver[x]]
+                                       /\ wold' = [wold EXCEPT ![self][x] = 0]
+                                       /\ wset' = nw
+                        /\ data' = data
+                   ELSE /\ IF MutVerFirst
+                              THEN /\ /\ data' = [data EXCEPT ![cx[self]] = wset[self][cx[self]]]
+                                      /\ nst' = [nst EXCEPT ![wset[self][cx[self]]] = "live", ![data[cx[self]]] = "unlinked"]
+                                      /\ wold' = [wold EXCEPT ![self][cx[self]] = data[cx[self]]]
+                                   /\ UNCHANGED << lk, ver, lkd >>
+                              ELSE /\ /\ lk' = [lk EXCEPT ![cx[self]] = FALSE]
+                                      /\ lkd' = [lkd EXCEPT ![self] = lkd[self] \ {cx[self]}]
+                                      /\ ver' = [ver EXCEPT ![cx[self]] = wv[self]]
+                                   /\ UNCHANGED << data, nst, wold >>
+                        /\ UNCHANGED << gone, drops, holders, wset, errs, ev >>
              /\ IF \E y \in WVars(self) : y > cx[self]
                    THEN /\ cx' = [cx EXCEPT ![self] = SetMin({y \in WVars(self) : y > cx[self]})]
                         /\ pc' = [pc EXCEPT ![self] = "PB1"]
-                   ELSE /\ pc' = [pc EXCEPT ![self] = "FIN"]
-                        /\ cx' = cx
+                   ELSE /\ IF MutRetireFirst
+                              THEN /\ pc' = [pc EXCEPT ![self] = "FIN"]
+                                   /\ cx' = cx
+                              ELSE /\ cx' = [cx EXCEPT ![self] = SetMin(WVars(self))]
+                                   /\ pc' = [pc EXCEPT ![self] = "RT"]
              /\ UNCHANGED << clock, hold, made, tj, ti, fired, first, pinned, 
                              rv, rset, seen, lv, ln, cur, ul, wv, dec, pos, 
                              pubs, commits, tc, done, before >>
+
+RT(self) == /\ pc[self] = "RT"
+            /\ LET x == cx[self] IN
+                 LET old == wold[self][x] IN
+                   LET new == wset[self][x] IN
+                     LET nw == [wset EXCEPT ![self][x] = 0] IN
+                       LET d == Dying(hold, rset, nw) IN
+                         LET rn == RetireSet(d, data) IN
+                           /\ drops' = [v \in Values |->
+                                           IF (v = old /\ MutFreeNow) \/ (v = new /\ MutCopy)
+                                           THEN Min2(drops[v] + 1, 2) ELSE drops[v]]
+                           /\ errs' =        errs
+                                      \cup (IF \E v \in rn : nst[v] # "live" THEN {"double_drop"} ELSE {})
+                                      \cup (IF lkd[self] # {} THEN {"retire_locked"} ELSE {})
+                           /\ ev' = (ev \cup EvIf("commit_var_drop", d # {}))
+                           /\ gone' = [y \in Vars |-> gone[y] \/ y \in d]
+                           /\ holders' = [v \in Values |-> IF v \in rn \/ v = old THEN Pinned ELSE holders[v]]
+                           /\ lk' = [lk EXCEPT ![x] = IF FALSE THEN FALSE ELSE lk[x]]
+                           /\ lkd' = [lkd EXCEPT ![self] = IF FALSE THEN lkd[self] \ {x} ELSE lkd[self]]
+                           /\ nst' = [v \in Values |->
+                                         IF v \in rn THEN "retired"
+                                         ELSE IF v = old THEN (IF MutFreeNow THEN "freed" ELSE "retired")
+                                         ELSE nst[v]]
+                           /\ ver' = [ver EXCEPT ![x] = IF FALSE THEN wv[self] ELSE ver[x]]
+                           /\ wold' = [wold EXCEPT ![self][x] = 0]
+                           /\ wset' = nw
+            /\ IF \E y \in WVars(self) : y > cx[self]
+                  THEN /\ cx' = [cx EXCEPT ![self] = SetMin({y \in WVars(self) : y > cx[self]})]
+                       /\ pc' = [pc EXCEPT ![self] = "RT"]
+                  ELSE /\ pc' = [pc EXCEPT ![self] = "FIN"]
+                       /\ cx' = cx
+            /\ UNCHANGED << clock, data, hold, made, tj, ti, fired, first, 
+                            pinned, rv, rset, seen, lv, ln, cur, ul, wv, dec, 
+                            pos, pubs, commits, tc, done, before >>
 
 FIN(self) == /\ pc[self] = "FIN"
              /\ /\ done' = (done \cup {<<self, tj[self]>>})
@@ -1212,8 +1300,8 @@ FIN(self) == /\ pc[self] = "FIN"
                           /\ wset' = nw
                           /\ wv' = [wv EXCEPT ![self] = 0]
              /\ pc' = [pc EXCEPT ![self] = "TX"]
-             /\ UNCHANGED << clock, lk, ver, data, hold, made, ti, dec, pos, 
-                             pubs, commits, tc, before >>
+             /\ UNCHANGED << clock, lk, ver, data, hold, made, ti, wold, dec, 
+                             pos, pubs, commits, tc, before >>
 
 UL(self) == /\ pc[self] = "UL"
             /\ lk' = [lk EXCEPT ![SetMin(ul[self])] = FALSE]
@@ -1253,11 +1341,12 @@ UL(self) == /\ pc[self] = "UL"
                                        pinned, rset, wset, seen, lv, ln, cx, 
                                        cur, wv, errs, ev >>
             /\ UNCHANGED << clock, ver, data, hold, made, tj, ti, fired, rv, 
-                            dec, pos, pubs, commits, tc, done, before >>
+                            wold, dec, pos, pubs, commits, tc, done, before >>
 
 Thread(self) == TX(self) \/ OP(self) \/ RD2(self) \/ RD3(self) \/ RD4(self)
                    \/ LK1(self) \/ LK2(self) \/ CK(self) \/ VA(self)
-                   \/ PB1(self) \/ PB2(self) \/ FIN(self) \/ UL(self)
+                   \/ PB1(self) \/ PB2(self) \/ RT(self) \/ FIN(self)
+                   \/ UL(self)
 
 RC1 == /\ pc[0] = "RC1"
        /\ IF ~(AllDone /\ \A v \in Values : nst[v] # "retired")
@@ -1269,9 +1358,9 @@ RC1 == /\ pc[0] = "RC1"
              ELSE /\ pc' = [pc EXCEPT ![0] = "Done"]
                   /\ UNCHANGED << nst, drops, errs >>
        /\ UNCHANGED << clock, lk, ver, data, hold, gone, holders, made, tj, ti, 
-                       fired, first, pinned, rv, rset, wset, seen, lv, ln, cx, 
-                       cur, lkd, ul, wv, dec, pos, pubs, commits, tc, done, 
-                       before, ev >>
+                       fired, first, pinned, rv, rset, wset, wold, seen, lv, 
+                       ln, cx, cur, lkd, ul, wv, dec, pos, pubs, commits, tc, 
+                       done, before, ev >>
 
 Reclaimer == RC1
 

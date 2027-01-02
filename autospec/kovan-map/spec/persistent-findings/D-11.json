@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "id": "D-11",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "origin_run": "kovan-map-pr54-db65b61",
+  "source_revision": "5f215e7745063ca178f1e88e0cda2191dc59163e",
+  "reusable": true,
+  "title": "A HopscotchMap lookup may miss a present key after a compute reused the slot the key moved out of",
+  "cause": "The compare-exchange that claims a slot releases and does not acquire, and a compute fills its slot with a plain store, so a lookup that reads the compute's entry learns nothing of the move that emptied the slot: the move stamp it reads next may be the old one, and it takes its miss for final.",
+  "trigger": "An entry comes to a slot and moves out of it again between a compute's look at the slot and its claim; a lookup of that entry's key began before the move and reads the slot after the compute filled it.",
+  "consequence": "get answers None for a key that was in the map from before the call to after it.",
+  "sites": [
+    "kovan-map/src/hopscotch/displace.rs:HopscotchMap::link_in",
+    "kovan-map/src/hopscotch/conditional.rs:Reservation::fill",
+    "kovan-map/src/hopscotch/table.rs:Table::lookup"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "The rules of the language decide which value an atomic load may return.",
+    "x86-64, ARMv8, RISC-V and POWER forbid the outcome for the instructions these orders compile to (by reasoning on their memory models, not by a run)."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/displace.rs",
+      "start": "    fn link_in(",
+      "end": "    fn displace(table: &Table<K, V>, home: usize, guard: &kovan::Guard) -> Freed {",
+      "sha256": "78f7d47dc0c1a7f7d5178b2d250e7b89a65dae9f428b71240c57572a1241d8c3"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/conditional.rs",
+      "start": "    fn fill(self, entry: NodeBox<Entry<K, V>>) {",
+      "end": "impl<K, V> Drop for Reservation<'_, '_, K, V> {",
+      "sha256": "b305c42d48258cb61d9140d3caf5c3433b818a0d2d2e032429ece32d8febb2ab"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/table.rs",
+      "start": "    pub(super) fn lookup<'g, Q>(",
+      "end": "    pub(super) fn find<'g, Q>(",
+      "sha256": "640e562b4e95b90e3a9aa31bb2cf4b63919181ae301e92af4e154f7febe7510d"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmation/D-11/investigation.md",
+      "path": "spec/persistent-findings/evidence/D-11/confirmation/D-11/investigation.md",
+      "sha256": "ca2e33e826f60cfd6cc48d948404d385a1b619bece8df4b2a1133b4c43031911"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-11/repro/results/tally.txt",
+      "sha256": "3d2d23178a358a770674552076da173324e0d3d986daab6c5369a7f40bdac92b"
+    },
+    {
+      "original": "repro/gated/patch.py",
+      "path": "spec/persistent-findings/evidence/D-11/repro/gated/patch.py",
+      "sha256": "f683a27407334033055436004cba87afae06a22ad3ea90698842c7f0f6fb31b6"
+    },
+    {
+      "original": "repro/gated/run.sh",
+      "path": "spec/persistent-findings/evidence/D-11/repro/gated/run.sh",
+      "sha256": "4353eff12957f29f0ab6252edd4d62e43effb3cf9d1ff805629de97b9a345be2"
+    },
+    {
+      "original": "repro/gated/tests/test_bug11_claim_does_not_learn_of_the_move.rs",
+      "path": "spec/persistent-findings/evidence/D-11/repro/gated/tests/test_bug11_claim_does_not_learn_of_the_move.rs",
+      "sha256": "10fa81c9b6b0ee533d2d8df0919c91ea6409147fa5e61aba5b8629a16b4b0b1b"
+    }
+  ]
+}

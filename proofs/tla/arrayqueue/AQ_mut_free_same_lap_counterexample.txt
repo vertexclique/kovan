@@ -1,0 +1,440 @@
+Error: Temporal properties were violated.
+
+Error: The following behavior constitutes a counter-example:
+
+State 1: <Initial predicate>
+/\ bad = {}
+/\ tail = 30
+/\ np = 0
+/\ nq = 0
+/\ val = (0 :> -1)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 0] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 0] )
+/\ pc = (t1 :> "idle" @@ t2 :> "idle" @@ t3 :> "idle")
+/\ cnt = (t1 :> 0 @@ t2 :> 0 @@ t3 :> 0)
+/\ saw = (t1 :> {} @@ t2 :> {} @@ t3 :> {})
+/\ stamp = (0 :> 30)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 30
+
+State 2: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 30
+/\ np = 0
+/\ nq = 0
+/\ val = (0 :> -1)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 0] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 0] )
+/\ pc = (t1 :> "po_head" @@ t2 :> "idle" @@ t3 :> "idle")
+/\ cnt = (t1 :> 1 @@ t2 :> 0 @@ t3 :> 0)
+/\ saw = (t1 :> {"empty"} @@ t2 :> {} @@ t3 :> {})
+/\ stamp = (0 :> 30)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 30
+
+State 3: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 30
+/\ np = 0
+/\ nq = 0
+/\ val = (0 :> -1)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 0] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 0] )
+/\ pc = (t1 :> "po_head" @@ t2 :> "idle" @@ t3 :> "po_head")
+/\ cnt = (t1 :> 1 @@ t2 :> 0 @@ t3 :> 1)
+/\ saw = (t1 :> {"empty"} @@ t2 :> {} @@ t3 :> {"empty"})
+/\ stamp = (0 :> 30)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 30
+
+State 4: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 30
+/\ np = 0
+/\ nq = 0
+/\ val = (0 :> -1)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 30] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 0] )
+/\ pc = (t1 :> "po_stamp" @@ t2 :> "idle" @@ t3 :> "po_head")
+/\ cnt = (t1 :> 1 @@ t2 :> 0 @@ t3 :> 1)
+/\ saw = (t1 :> {"empty"} @@ t2 :> {} @@ t3 :> {"empty"})
+/\ stamp = (0 :> 30)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 30
+
+State 5: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 30
+/\ np = 0
+/\ nq = 0
+/\ val = (0 :> -1)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 30] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 30] )
+/\ pc = (t1 :> "po_stamp" @@ t2 :> "idle" @@ t3 :> "po_stamp")
+/\ cnt = (t1 :> 1 @@ t2 :> 0 @@ t3 :> 1)
+/\ saw = (t1 :> {"empty"} @@ t2 :> {} @@ t3 :> {"empty"})
+/\ stamp = (0 :> 30)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 30
+
+State 6: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 30
+/\ np = 0
+/\ nq = 0
+/\ val = (0 :> -1)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 30] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 30] )
+/\ pc = (t1 :> "po_stamp" @@ t2 :> "idle" @@ t3 :> "po_tail")
+/\ cnt = (t1 :> 1 @@ t2 :> 0 @@ t3 :> 1)
+/\ saw = (t1 :> {"empty"} @@ t2 :> {} @@ t3 :> {"empty"})
+/\ stamp = (0 :> 30)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 30
+
+State 7: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 30
+/\ np = 0
+/\ nq = 0
+/\ val = (0 :> -1)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 30] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 30] )
+/\ pc = (t1 :> "po_tail" @@ t2 :> "idle" @@ t3 :> "po_tail")
+/\ cnt = (t1 :> 1 @@ t2 :> 0 @@ t3 :> 1)
+/\ saw = (t1 :> {"empty"} @@ t2 :> {} @@ t3 :> {"empty"})
+/\ stamp = (0 :> 30)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 30
+
+State 8: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 30
+/\ np = 0
+/\ nq = 0
+/\ val = (0 :> -1)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 30] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 0] )
+/\ pc = (t1 :> "po_tail" @@ t2 :> "idle" @@ t3 :> "idle")
+/\ cnt = (t1 :> 1 @@ t2 :> 0 @@ t3 :> 1)
+/\ saw = (t1 :> {"empty"} @@ t2 :> {} @@ t3 :> {})
+/\ stamp = (0 :> 30)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 30
+
+State 9: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 30
+/\ np = 0
+/\ nq = 0
+/\ val = (0 :> -1)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 30] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 0] )
+/\ pc = (t1 :> "po_tail" @@ t2 :> "idle" @@ t3 :> "pu_tail")
+/\ cnt = (t1 :> 1 @@ t2 :> 0 @@ t3 :> 2)
+/\ saw = (t1 :> {"empty"} @@ t2 :> {} @@ t3 :> {})
+/\ stamp = (0 :> 30)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 30
+
+State 10: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 30
+/\ np = 0
+/\ nq = 0
+/\ val = (0 :> -1)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 0] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 0] )
+/\ pc = (t1 :> "idle" @@ t2 :> "idle" @@ t3 :> "pu_tail")
+/\ cnt = (t1 :> 1 @@ t2 :> 0 @@ t3 :> 2)
+/\ saw = (t1 :> {} @@ t2 :> {} @@ t3 :> {})
+/\ stamp = (0 :> 30)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 30
+
+State 11: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 30
+/\ np = 0
+/\ nq = 0
+/\ val = (0 :> -1)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 0] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 30] )
+/\ pc = (t1 :> "idle" @@ t2 :> "idle" @@ t3 :> "pu_stamp")
+/\ cnt = (t1 :> 1 @@ t2 :> 0 @@ t3 :> 2)
+/\ saw = (t1 :> {} @@ t2 :> {} @@ t3 :> {})
+/\ stamp = (0 :> 30)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 30
+
+State 12: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 30
+/\ np = 0
+/\ nq = 0
+/\ val = (0 :> -1)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 0] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 30] )
+/\ pc = (t1 :> "po_head" @@ t2 :> "idle" @@ t3 :> "pu_stamp")
+/\ cnt = (t1 :> 2 @@ t2 :> 0 @@ t3 :> 2)
+/\ saw = (t1 :> {"empty"} @@ t2 :> {} @@ t3 :> {})
+/\ stamp = (0 :> 30)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 30
+
+State 13: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 30
+/\ np = 0
+/\ nq = 0
+/\ val = (0 :> -1)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 0] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 30] )
+/\ pc = (t1 :> "po_head" @@ t2 :> "po_head" @@ t3 :> "pu_stamp")
+/\ cnt = (t1 :> 2 @@ t2 :> 1 @@ t3 :> 2)
+/\ saw = (t1 :> {"empty"} @@ t2 :> {"empty"} @@ t3 :> {})
+/\ stamp = (0 :> 30)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 30
+
+State 14: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 30
+/\ np = 0
+/\ nq = 0
+/\ val = (0 :> -1)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 30] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 30] )
+/\ pc = (t1 :> "po_stamp" @@ t2 :> "po_head" @@ t3 :> "pu_stamp")
+/\ cnt = (t1 :> 2 @@ t2 :> 1 @@ t3 :> 2)
+/\ saw = (t1 :> {"empty"} @@ t2 :> {"empty"} @@ t3 :> {})
+/\ stamp = (0 :> 30)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 30
+
+State 15: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 30
+/\ np = 0
+/\ nq = 0
+/\ val = (0 :> -1)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 30] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 30] )
+/\ pc = (t1 :> "po_stamp" @@ t2 :> "po_head" @@ t3 :> "pu_cas")
+/\ cnt = (t1 :> 2 @@ t2 :> 1 @@ t3 :> 2)
+/\ saw = (t1 :> {"empty"} @@ t2 :> {"empty"} @@ t3 :> {})
+/\ stamp = (0 :> 30)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 30
+
+State 16: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 30
+/\ np = 0
+/\ nq = 0
+/\ val = (0 :> -1)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 30] @@
+  t2 :> [n |-> 0, pos |-> 30] @@
+  t3 :> [n |-> 0, pos |-> 30] )
+/\ pc = (t1 :> "po_stamp" @@ t2 :> "po_stamp" @@ t3 :> "pu_cas")
+/\ cnt = (t1 :> 2 @@ t2 :> 1 @@ t3 :> 2)
+/\ saw = (t1 :> {"empty"} @@ t2 :> {"empty"} @@ t3 :> {})
+/\ stamp = (0 :> 30)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 30
+
+State 17: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 30
+/\ np = 0
+/\ nq = 0
+/\ val = (0 :> -1)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 30] @@
+  t2 :> [n |-> 0, pos |-> 30] @@
+  t3 :> [n |-> 0, pos |-> 30] )
+/\ pc = (t1 :> "po_stamp" @@ t2 :> "po_tail" @@ t3 :> "pu_cas")
+/\ cnt = (t1 :> 2 @@ t2 :> 1 @@ t3 :> 2)
+/\ saw = (t1 :> {"empty"} @@ t2 :> {"empty"} @@ t3 :> {})
+/\ stamp = (0 :> 30)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 30
+
+State 18: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 30
+/\ np = 0
+/\ nq = 0
+/\ val = (0 :> -1)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 30] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 30] )
+/\ pc = (t1 :> "po_stamp" @@ t2 :> "idle" @@ t3 :> "pu_cas")
+/\ cnt = (t1 :> 2 @@ t2 :> 1 @@ t3 :> 2)
+/\ saw = (t1 :> {"empty"} @@ t2 :> {} @@ t3 :> {})
+/\ stamp = (0 :> 30)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 30
+
+State 19: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 30
+/\ np = 0
+/\ nq = 0
+/\ val = (0 :> -1)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 30] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 30] )
+/\ pc = (t1 :> "po_stamp" @@ t2 :> "po_head" @@ t3 :> "pu_cas")
+/\ cnt = (t1 :> 2 @@ t2 :> 2 @@ t3 :> 2)
+/\ saw = (t1 :> {"empty"} @@ t2 :> {"empty"} @@ t3 :> {})
+/\ stamp = (0 :> 30)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 30
+
+State 20: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 0
+/\ np = 1
+/\ nq = 0
+/\ val = (0 :> -1)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 30] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 30] )
+/\ pc = (t1 :> "po_stamp" @@ t2 :> "po_head" @@ t3 :> "pu_val")
+/\ cnt = (t1 :> 2 @@ t2 :> 2 @@ t3 :> 2)
+/\ saw = (t1 :> {"empty"} @@ t2 :> {"empty"} @@ t3 :> {"full"})
+/\ stamp = (0 :> 30)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 30
+
+State 21: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 0
+/\ np = 1
+/\ nq = 0
+/\ val = (0 :> 0)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 30] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 30] )
+/\ pc = (t1 :> "po_stamp" @@ t2 :> "po_head" @@ t3 :> "pu_set")
+/\ cnt = (t1 :> 2 @@ t2 :> 2 @@ t3 :> 2)
+/\ saw = (t1 :> {"empty"} @@ t2 :> {"empty"} @@ t3 :> {"full"})
+/\ stamp = (0 :> 30)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 30
+
+State 22: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 0
+/\ np = 1
+/\ nq = 0
+/\ val = (0 :> 0)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 30] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 0] )
+/\ pc = (t1 :> "po_stamp" @@ t2 :> "po_head" @@ t3 :> "idle")
+/\ cnt = (t1 :> 2 @@ t2 :> 2 @@ t3 :> 2)
+/\ saw = (t1 :> {"empty"} @@ t2 :> {"empty"} @@ t3 :> {})
+/\ stamp = (0 :> 31)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 30
+
+State 23: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 0
+/\ np = 1
+/\ nq = 0
+/\ val = (0 :> 0)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 30] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 0] )
+/\ pc = (t1 :> "po_cas" @@ t2 :> "po_head" @@ t3 :> "idle")
+/\ cnt = (t1 :> 2 @@ t2 :> 2 @@ t3 :> 2)
+/\ saw = (t1 :> {"empty"} @@ t2 :> {"empty"} @@ t3 :> {})
+/\ stamp = (0 :> 31)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 30
+
+State 24: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 0
+/\ np = 1
+/\ nq = 1
+/\ val = (0 :> 0)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 30] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 0] )
+/\ pc = (t1 :> "po_val" @@ t2 :> "po_head" @@ t3 :> "idle")
+/\ cnt = (t1 :> 2 @@ t2 :> 2 @@ t3 :> 2)
+/\ saw = (t1 :> {"empty"} @@ t2 :> {"empty"} @@ t3 :> {})
+/\ stamp = (0 :> 31)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 0
+
+State 25: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 0
+/\ np = 1
+/\ nq = 1
+/\ val = (0 :> -1)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 30] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 0] )
+/\ pc = (t1 :> "po_set" @@ t2 :> "po_head" @@ t3 :> "idle")
+/\ cnt = (t1 :> 2 @@ t2 :> 2 @@ t3 :> 2)
+/\ saw = (t1 :> {"empty"} @@ t2 :> {"empty"} @@ t3 :> {})
+/\ stamp = (0 :> 31)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 0
+
+State 26: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 0
+/\ np = 1
+/\ nq = 1
+/\ val = (0 :> -1)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 0] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 0] )
+/\ pc = (t1 :> "idle" @@ t2 :> "po_head" @@ t3 :> "idle")
+/\ cnt = (t1 :> 2 @@ t2 :> 2 @@ t3 :> 2)
+/\ saw = (t1 :> {} @@ t2 :> {"empty"} @@ t3 :> {})
+/\ stamp = (0 :> 30)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 0
+
+State 27: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+/\ bad = {}
+/\ tail = 0
+/\ np = 1
+/\ nq = 1
+/\ val = (0 :> -1)
+/\ loc = ( t1 :> [n |-> 0, pos |-> 0] @@
+  t2 :> [n |-> 0, pos |-> 0] @@
+  t3 :> [n |-> 0, pos |-> 0] )
+/\ pc = (t1 :> "idle" @@ t2 :> "po_stamp" @@ t3 :> "idle")
+/\ cnt = (t1 :> 2 @@ t2 :> 2 @@ t3 :> 2)
+/\ saw = (t1 :> {} @@ t2 :> {"empty"} @@ t3 :> {})
+/\ stamp = (0 :> 30)
+/\ dropping = [st |-> "no", q |-> 0]
+/\ head = 0
+
+Back to state 26: <MCNext line 58, col 8 to line 59, col 27 of module MC_ArrayQueue>
+
+Finished checking temporal properties in 00s at 2026-12-24 21:14:27
+127397 states generated, 41604 distinct states found, 0 states left on queue.

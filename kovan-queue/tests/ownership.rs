@@ -4,6 +4,10 @@
 //! counted by id outside their memory (see kovan's
 //! `tests/support/thread_exit.rs`).
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 #[path = "../../kovan/tests/support/thread_exit.rs"]
 mod thread_exit;
 

@@ -42,6 +42,19 @@ S_one == <<<<0, 1>>, <<>>, <<>>, <<>>>>
 \* Keys 0 and 1 in four buckets, for a shrink back to two.
 S_four == <<<<0, 1>>, <<1, 1>>, <<>>, <<>>, <<>>, <<>>>>
 
+\* Four buckets and a neighborhood of three: key 0 in slot 0, key 2 in slot 2 (each in its home),
+\* slots 1 and 3 to 6 free. A compute of key 1 (home 1) reserves slot 1; an insert of key 4
+\* (home 0) then finds its neighborhood full, and slot 3 the first free one past it.
+S_wide == <<<<0, 1>>, <<>>, <<2, 1>>, <<>>, <<>>, <<>>, <<>>>>
+\* A compute of an absent key of home 1 and an insert of a key of home 0.
+P_beside_compute == [w \in {1, 2} |-> IF w = 1 THEN <<Cmp(1, Flip)>> ELSE <<Ins(4, 1)>>]
+\* Two buckets, both slots of each neighborhood taken (keys 0, 1 and 3): an insert of key 2
+\* finds no room and asks for four buckets.
+S_full == <<<<0, 1>>, <<1, 1>>, <<3, 1>>, <<>>>>
+P_no_room == [w \in {1} |-> <<Ins(2, 1)>>]
+\* Two grows, to four buckets and to eight.
+GrowTwice == <<[kind |-> "resize", cap |-> 4], [kind |-> "resize", cap |-> 8]>>
+
 \* A move (the insert of key 2 moves key 1) racing lookups of both keys.
 P_disp_get == [w \in {1, 2} |-> IF w = 1 THEN <<Ins(2, 1)>> ELSE <<Get(1), Get(2)>>]
 \* A move racing a remove of the moved key.

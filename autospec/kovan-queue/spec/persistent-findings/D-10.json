@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "D-10",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "origin_run": "kovan-pr54-db65b61",
+  "source_revision": "db65b61517116346f1f7228f3c3d55dd06b8d04f",
+  "reusable": true,
+  "title": "Dropping a SegQueue on a thread that gets no thread ID panics and leaks what is left in it",
+  "cause": "The drop pins to read two pointers that nobody else can reach any more.",
+  "trigger": "A SegQueue is dropped on a thread without a thread ID while all 65,536 IDs are in use.",
+  "consequence": "The drop panics; the values left in the queue are never dropped and its segments never freed.",
+  "sites": [
+    "kovan-queue/src/seg_queue.rs:SegQueue::drop"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "pin panics when no thread ID is left.",
+    "kovan's Atomic has no read without a guard in its public API."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-queue/src/seg_queue.rs",
+      "start": "impl<T> Drop for SegQueue<T> {",
+      "end": "            unsafe { free_segment::<T>(seg.cast()) };",
+      "sha256": "9fc72a27d698cd3398a89f8ea8da5c0d4bf3c249361a44c780493be926f9d014"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmation/D-10/investigation.md",
+      "path": "spec/persistent-findings/evidence/D-10/confirmation/D-10/investigation.md",
+      "sha256": "2fc9abe4a5865ac7cead0c1feea95aac5d527230a58860c908f90fb6496989c5"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-10/repro/results/tally.txt",
+      "sha256": "af9144b5c95fb78d0198f6792b8d6d7e98604db7d97fa848ba211d66cb6777c6"
+    },
+    {
+      "original": "repro/tests/test_bug10_drop_without_an_id.rs",
+      "path": "spec/persistent-findings/evidence/D-10/repro/tests/test_bug10_drop_without_an_id.rs",
+      "sha256": "d6899de3dc66b999ed1b0c96c48a1cb95b2beb9a69ab0396f2f672fc885f229e"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-10/repro/tests/common/mod.rs",
+      "sha256": "f2c8d0a9f1164c63ceab30ad729d2f0f3f9f565c0fde67535eaa111f802905c2"
+    }
+  ]
+}

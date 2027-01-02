@@ -1,0 +1,15 @@
+workload,counter,before,nostd
+none,cycles:u,1040921,880384
+none,instructions:u,627778,627775
+mvcc,cycles:u,48477010,46116796
+mvcc,instructions:u,158074948,158074916
+mvcc-read,cycles:u,186122057,185478036
+mvcc-read,instructions:u,693076422,693076456
+mvcc-serializable,cycles:u,73207520,69595361
+mvcc-serializable,instructions:u,236628962,236629037
+mvcc-keys,cycles:u,211999874,242705006
+mvcc-keys,instructions:u,356785572,356785603
+mvcc-fill,cycles:u,29626633,29980993
+mvcc-fill,instructions:u,108709786,108709783
+mvcc-collect,cycles:u,50159177,56360696
+mvcc-collect,instructions:u,162413659,162413597

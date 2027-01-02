@@ -795,6 +795,16 @@ T9(p) ==
 
 Rz(p) == RzProg[ts[p].j]
 
+\* The capacity a resize request was worked out from (`Resize::from`): a write works it out from
+\* the table it wrote to, and asks once its guard is released. The resizer's program gives it
+\* (`from`) for a request made late; without one the request is of the table as it is.
+RzFrom(p, old) == IF "from" \in DOMAIN Rz(p) THEN Rz(p).from ELSE tb.cap[old]
+\* Mutation "late_resize" (the code before the fix): a request worked out from a table that has
+\* been replaced since is carried out on the current one, so a late request for twice the
+\* buckets a write saw replaces a table that has grown past that by a smaller one
+\* (NoResizeBackward catches it).
+LateResize == Mutation = "late_resize"
+
 Z0(p) ==
     /\ ts[p].pc = "next"
     /\ IF ts[p].j > Len(RzProg)
@@ -810,7 +820,10 @@ Z1(p) ==
     /\ LET old == ts[p].old
            cap == IF Rz(p).kind = "clear" THEN tb.cap[old] ELSE Rz(p).cap
            unused == {t \in TIds : tb.st[t] = "unused"}
-       IN IF Rz(p).kind = "resize" /\ cap = tb.cap[old]
+       \* Under the latch: a request for the capacity the table has, or for a table replaced
+       \* since, is given up.
+       IN IF Rz(p).kind = "resize"
+             /\ (cap = tb.cap[old] \/ (RzFrom(p, old) # tb.cap[old] /\ ~LateResize))
           THEN /\ latch' = FALSE
                /\ ts' = [ts EXCEPT ![p].j = @ + 1, ![p].pc = "next"]
                /\ UNCHANGED <<tb, err>>
@@ -881,6 +894,11 @@ Z5(p) ==
     /\ LET old == ts[p].old
            nt == ts[p].nt
            clr == Rz(p).kind = "clear"
+           \* A request for more buckets than its table had publishes no smaller table than
+           \* the one it replaces, and a request for fewer no larger one.
+           from == RzFrom(p, old)
+           backward == ~clr /\ \/ Rz(p).cap > from /\ tb.cap[nt] < tb.cap[old]
+                               \/ Rz(p).cap < from /\ tb.cap[nt] > tb.cap[old]
            gone == [i \in 1..Cardinality({k \in Keys : abs[k] # None}) |->
                       <<CHOOSE k \in Keys : abs[k] # None /\
                            Cardinality({k2 \in Keys : abs[k2] # None /\ k2 < k}) = i - 1, None>>]
@@ -889,8 +907,9 @@ Z5(p) ==
           /\ abs' = IF clr THEN [k \in Keys |-> None] ELSE abs
           /\ hist' = IF clr THEN hist \o gone ELSE hist
           /\ gcnt' = IF clr THEN 0 ELSE gcnt
+          /\ err' = IF backward THEN Fail("backward") ELSE err
           /\ ts' = Go(p, "Z6")
-    /\ UNCHANGED <<mem, latch, err, prot>>
+    /\ UNCHANGED <<mem, latch, prot>>
 
 Z6(p) ==
     /\ ts[p].pc = "Z6"
@@ -973,6 +992,11 @@ NoLeak ==
                    \E t \in TIds : tb.st[t] \in {"current", "old"} /\ n \in Reach(t)
 
 Termination == <>AllDone
+
+\* No resize publishes a table against the direction it was asked for: a request to grow never
+\* makes the table smaller, a request to shrink never larger (a request is given up when the
+\* table it was worked out from has been replaced).
+NoResizeBackward == err # "backward"
 
 \* ---------------------------------------------------------------- witnesses
 \* Each is broken by a behaviour that reaches the case it names, so the passing

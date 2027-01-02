@@ -1,3 +1,7 @@
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 use kovan_queue::seg_queue::SegQueue;
 use std::sync::Arc;
 use std::thread;

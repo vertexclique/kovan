@@ -1,0 +1,7 @@
+workload,counter,before,split,ended
+mvcc,cycles:u,45134729,46016821,45790929
+mvcc,instructions:u,158074939,158074949,158074916
+mvcc-read,cycles:u,183003966,183228703,184704187
+mvcc-read,instructions:u,693076442,693076454,693076422
+mvcc-serializable,cycles:u,71963684,68150694,69198755
+mvcc-serializable,instructions:u,236628983,236628988,236609300

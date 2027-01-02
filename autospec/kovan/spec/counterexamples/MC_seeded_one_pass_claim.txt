@@ -1,0 +1,100 @@
+Invariant NoPanic is violated
+  1  init
+  2  t1:     "idle" -> "ct_start" h[t1].pin=1
+  3  t1: "ct_start" -> "gl_load"  
+  4  t1:  "gl_load" -> "at_handed" h[t1].global="before"
+  5  t2:     "idle" -> "ct_start" h[t2].pin=1
+  6  t2: "ct_start" -> "gl_load"  
+  7  t2:  "gl_load" -> "at_handed" h[t2].global="before"
+  8  t1: "at_handed" -> "at_word"  
+  9  t1:  "at_word" -> "at_fresh" 
+ 10  t1: "at_fresh" -> "pg_load"  
+ 11  t1:  "pg_load" -> "at_cas"   
+ 12  t1:   "at_cas" -> "ct_done"  nextTid=1
+ 13  t1:  "ct_done" -> "en_act"   h[t1].tid=0; h[t1].sentinel="registered"
+ 14  t1:   "en_act" -> "ac_tag"   
+ 15  t1:   "ac_tag" -> "ac_xchg"  tagged=(0 :> FALSE @@ 1 :> TRUE)
+ 16  t1:  "ac_xchg" -> "en_epoch" first=(0 :> EMPTY @@ 1 :> INV)
+ 17  t1: "en_epoch" -> "en_cold"  
+ 18  t1:  "en_cold" -> "en_cold2" 
+ 19  t1: "en_cold2" -> "up_first" 
+ 20  t1: "up_first" -> "up_store" 
+ 21  t1: "up_store" -> "tn_epoch" era=(0 :> 1 @@ 1 :> 0); h[t1].cBirth=1; h[t1].cEpoch=1
+ 22  t1: "tn_epoch" -> "en_done"  
+ 23  t1:  "en_done" -> "idle"     guards=(t1 :> {1} @@ t2 :> {})
+ 24  t2: "at_handed" -> "at_word"  
+ 25  t1:     "idle" -> "lv_mark"  guards=(t1 :> {} @@ t2 :> {}); h[t1].pin=0
+ 26  t1:  "lv_mark" -> "lv_xchg"  tagged=(0 :> TRUE @@ 1 :> TRUE)
+ 27  t1:  "lv_xchg" -> "dp_left"  first=(0 :> INV @@ 1 :> INV)
+ 28  t1:  "dp_left" -> "dp_drain" 
+ 29  t1: "dp_drain" -> "idle"     
+ 30  t2:  "at_word" -> "at_claim" 
+ 31  t2: "at_claim" -> "at_word"  
+ 32  t2:  "at_word" -> "at_fresh" 
+ 33  t1:     "idle" -> "cu_start" phase=(t1 :> "post" @@ t2 :> "run"); h[t1].sentinel="gone"; h[t1].exitTok=1
+ 34  t1: "cu_start" -> "cu_claimed" h[t1].exited=TRUE; h[t1].recl=TRUE
+ 35  t1: "cu_claimed" -> "lv_mark"  
+ 36  t1:  "lv_mark" -> "lv_xchg"  
+ 37  t1:  "lv_xchg" -> "cu_left"  
+ 38  t1:  "cu_left" -> "cu_place" 
+ 39  t1: "cu_place" -> "pa_loop"  
+ 40  t1:  "pa_loop" -> "pa_drain" 
+ 41  t1: "pa_drain" -> "pa_check" 
+ 42  t1: "pa_check" -> "cu_settle" 
+ 43  t1: "cu_settle" -> "ex_done"  released={0}; h[t1].tid=NULL; h[t1].recl=FALSE; h[t1].cEpoch=0
+ 44  t1:  "ex_done" -> "idle"     
+ 45  t1:     "idle" -> "ct_start" h[t1].pin=1
+ 46  t1: "ct_start" -> "at_handed" 
+ 47  t2: "at_fresh" -> "pg_load"  
+ 48  t2:  "pg_load" -> "at_cas"   
+ 49  t2:   "at_cas" -> "ct_done"  nextTid=2
+ 50  t2:  "ct_done" -> "en_act"   h[t2].tid=1; h[t2].sentinel="registered"
+ 51  t2:   "en_act" -> "ac_tag"   
+ 52  t2:   "ac_tag" -> "ac_xchg"  tagged=(0 :> TRUE @@ 1 :> FALSE)
+ 53  t2:  "ac_xchg" -> "en_epoch" first=(0 :> INV @@ 1 :> EMPTY)
+ 54  t2: "en_epoch" -> "en_cold"  
+ 55  t2:  "en_cold" -> "en_cold2" 
+ 56  t2: "en_cold2" -> "up_first" 
+ 57  t2: "up_first" -> "up_store" 
+ 58  t2: "up_store" -> "tn_epoch" era=(0 :> 1 @@ 1 :> 1); h[t2].cBirth=1; h[t2].cEpoch=1
+ 59  t2: "tn_epoch" -> "en_done"  
+ 60  t2:  "en_done" -> "idle"     guards=(t1 :> {} @@ t2 :> {1})
+ 61  t2:     "idle" -> "lv_mark"  guards=(t1 :> {} @@ t2 :> {}); h[t2].pin=0
+ 62  t2:  "lv_mark" -> "lv_xchg"  tagged=(0 :> TRUE @@ 1 :> TRUE)
+ 63  t2:  "lv_xchg" -> "dp_left"  first=(0 :> INV @@ 1 :> INV)
+ 64  t2:  "dp_left" -> "dp_drain" 
+ 65  t2: "dp_drain" -> "idle"     
+ 66  t2:     "idle" -> "cu_start" phase=(t1 :> "post" @@ t2 :> "post"); h[t2].sentinel="gone"; h[t2].exitTok=1
+ 67  t2: "cu_start" -> "cu_claimed" h[t2].exited=TRUE; h[t2].recl=TRUE
+ 68  t2: "cu_claimed" -> "lv_mark"  
+ 69  t2:  "lv_mark" -> "lv_xchg"  
+ 70  t2:  "lv_xchg" -> "cu_left"  
+ 71  t2:  "cu_left" -> "cu_place" 
+ 72  t2: "cu_place" -> "pa_loop"  
+ 73  t2:  "pa_loop" -> "pa_drain" 
+ 74  t2: "pa_drain" -> "pa_check" 
+ 75  t2: "pa_check" -> "cu_settle" 
+ 76  t1: "at_handed" -> "at_word"  
+ 77  t1:  "at_word" -> "at_claim" 
+ 78  t2: "cu_settle" -> "ex_done"  released={0, 1}; h[t2].tid=NULL; h[t2].recl=FALSE; h[t2].cEpoch=0
+ 79  t2:  "ex_done" -> "idle"     
+ 80  t2:     "idle" -> "ct_start" h[t2].pin=1
+ 81  t2: "ct_start" -> "at_handed" 
+ 82  t2: "at_handed" -> "at_word"  
+ 83  t2:  "at_word" -> "at_claim" 
+ 84  t2: "at_claim" -> "ct_done"  released={1}
+ 85  t2:  "ct_done" -> "en_act"   h[t2].tid=0; h[t2].late=TRUE
+ 86  t2:   "en_act" -> "ac_tag"   
+ 87  t2:   "ac_tag" -> "ac_xchg"  tagged=(0 :> FALSE @@ 1 :> TRUE)
+ 88  t2:  "ac_xchg" -> "en_epoch" first=(0 :> EMPTY @@ 1 :> INV)
+ 89  t2: "en_epoch" -> "en_cold"  
+ 90  t2:  "en_cold" -> "en_cold2" 
+ 91  t2: "en_cold2" -> "up_first" 
+ 92  t2: "up_first" -> "up_store" 
+ 93  t2: "up_store" -> "tn_epoch" h[t2].cEpoch=1
+ 94  t2: "tn_epoch" -> "en_done"  
+ 95  t2:  "en_done" -> "idle"     guards=(t1 :> {} @@ t2 :> {2})
+ 96  t1: "at_claim" -> "at_claim" loc[t1].seen={}
+ 97  t1: "at_claim" -> "at_word"  
+ 98  t1:  "at_word" -> "at_fresh" 
+ 99  t1: "at_fresh" -> "idle"     h[t1].pin=0; h[t1].missed=TRUE; h[t1].panicked="pin"

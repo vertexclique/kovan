@@ -1,0 +1,41 @@
+{
+  "id": "D-10",
+  "title": "Three sentences of the documents say what the code does not do",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "cause": "The sentences were kept when the code beside them changed.",
+  "trigger": "A reader relies on them.",
+  "consequence": "mark_txn_applied is documented as a no-op without external apply and unregisters in either mode; safe_read_ts is documented to return after one is_empty check and makes none; the crate's document says that it uses LockTable, which nothing in it does.",
+  "sites": [
+    "kovan-mvcc/src/percolator.rs:KovanMVCC::mark_txn_applied",
+    "kovan-mvcc/src/percolator.rs:KovanMVCC::safe_read_ts",
+    "kovan-mvcc/src/lib.rs:crate document"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "The three sentences are in the crate's public documents, which a caller has to go by."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    /// Signal that write txn `txn_id`'s external physical effects are now",
+      "end": "    pub fn safe_read_ts(&self, oracle_now: u64) -> u64 {"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/lib.rs",
+      "start": "//! The system uses a `LockTable` to manage active transactions and a `Storage` layer to persist versioned data.",
+      "end": "//! - **GC**: `Storage::gc_writes` and `Storage::gc_data` collect versions below `KovanMVCC::gc_watermark()`."
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt",
+    "repro/tests/test_bug10_documents.rs",
+    "repro/tests/controls.rs"
+  ]
+}

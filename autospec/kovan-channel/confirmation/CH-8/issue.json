@@ -1,0 +1,77 @@
+{
+  "id": "CH-8",
+  "title": "A bounded channel keeps queued values after its last receiver, until its last sender goes",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "The last Receiver's drop sets receivers_gone and wakes the senders, and does not take what is queued.",
+  "trigger": "The last receiver of a bounded channel goes while values are queued and a sender lives",
+  "consequence": "Queued values, and what they own, live on while a sender does; a queued request that holds the sender of its answer keeps its client waiting.",
+  "sites": [
+    "kovan-channel/src/flavors/bounded.rs:122-135"
+  ],
+  "actions": [],
+  "invariants": [
+    "NothingKept"
+  ],
+  "premises": [
+    "unbounded.rs:153-164 drains; docs/REGRESSIONS.md R12: both flavors of a structure share one contract"
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-channel/src/flavors/bounded.rs"
+    },
+    {
+      "root": "work",
+      "path": "spec/chan_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chan_queue.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chan_wait.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chan_block.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chan_async.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chan_select.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_cases.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_kept_values.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_fix_kept_values.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/tests/test_bug8_bounded_keeps_values_no_receiver_can_take.rs",
+    "spec/counterexamples/MC_hunt_kept_values.txt",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt"
+  ]
+}

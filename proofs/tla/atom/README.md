@@ -16,26 +16,32 @@ the global epoch.
   keeps the pin and the pointer until the program drops it. On a null word `AtomOption::load`
   answers `None` and drops its guard. `load_clone`, `peek` and `Debug` are a load and the guard's
   drop; `AtomMap::load` keeps the guard in its `AtomMapGuard`.
-- `store` (and `store_some`) allocates the node, stamped with the thread's cached birth epoch, and
-  pins; swaps the word; retires the old node with the value's destructor and drops the guard.
+  `Atom::load_with` is that load under a guard the caller holds: the load of a thread whose
+  earlier `AtomGuard` is still live, which pins nested.
+- `store` (and `store_some`) pins, then allocates the node, stamped with the birth epoch the pin
+  cached (the pin comes first: one that panics for want of a thread ID drops the value, and no
+  node is made); swaps the word; retires the old node with the value's destructor and drops the
+  guard.
   `store_none` swaps the word to null and retires what it held.
-- `swap` (and `take`) allocates and pins (`take` only pins), swaps the word, and hands back a
+- `swap` (and `take`) pins and allocates (`take` only pins), swaps the word, and hands back a
   `Removed` of the old node, left as it is, then drops the guard: the `Removed` reads the value in
   the node, the object the readers that loaded it read. Dropping the `Removed` retires the node
   with the value's destructor and the node's own birth epoch. `into_inner_unchecked` (unsafe)
   moves the value out to the caller, who drops it, and frees the node; the caller's guarantee,
   that no reader can still reach the value, is an await.
-- `compare_and_swap(current, new)` allocates and pins, nested under `current`'s guard; loads the
-  word (protected) and compares it with `current`'s node; compare-and-swaps. On success it retires
-  the old node and returns an `AtomGuard` of the new node that keeps the nested pin; on failure it
-  frees the new node at once and gives the value back (`AtomNode::into_val`), and the caller drops
-  it.
+- `compare_and_swap(current, new)` pins, nested under `current`'s guard; loads the word
+  (protected) and compares it with `current`'s node, and when they differ gives `new` back, which
+  never got a node; else it allocates the node and compare-and-swaps. On success it retires the
+  old node and returns an `AtomGuard` of the new node that keeps the nested pin; on failure it
+  frees the new node at once and gives the value back (`AtomNode::into_val`). The caller drops a
+  value it gets back.
 - `rcu` pins, loads (its closure reads the value), allocates and compare-and-swaps; a failure drops
   the new value and the guard and starts again; success retires the old node.
 - `into_inner` and the atom's `Drop` run once no other thread borrows the atom (an await, standing
   for the borrow checker: a thread's remaining operations may only drop or take apart a `Removed`,
-  which outlives the atom). `into_inner` pins, loads, frees the node at once and hands the value
-  to the caller; `Drop` drops the last node's value and frees it, then `flush`es, which advances the
+  which outlives the atom). `into_inner` reads the word with no pin (`Atomic::load_mut`: the atom
+  is consumed), frees the node at once and hands the value to the caller; `Drop` reads it the same
+  way, drops the last node's value and frees it, then `flush`es, which advances the
   epoch. `Atom::new`, `AtomOption::some`, `none`, `Default` and `From` are the initial state: one
   node of birth epoch 1, or a null word.
 - kovan's reclamation is what [the reclamation family](../reclaim/README.md) proves of it, at the
@@ -67,11 +73,14 @@ What is left out or folded, and why it changes nothing:
   batch, more than the raise, so the step keeps the less protective outcome. A pin's transition
   (`do_update`, the slow path, the helping) is one step that publishes the global epoch, as the
   reclamation family shows it does.
-- An operation's allocation and the pin after it are one step, as are a write's retire and the
-  guard's drop after it, and `rcu`'s load and its closure's read. Each
-  folded part is the thread's own (the new node is unpublished, the old one unlinked and retired
-  by no one else); the guard dropped at the operation's last step ends its section earlier than
-  the code does, which only frees more. A pin is a step of its own before every load, so a load
+- A write's retire and the guard's drop after it are one step, as are `rcu`'s load and its
+  closure's read, and `rcu`'s allocation and its compare-and-swap. Each folded part is the
+  thread's own (the new node is unpublished, the old one unlinked and retired by no one else);
+  the guard dropped at the operation's last step ends its section earlier than the code does,
+  which only frees more. The allocation of a `store`, a `swap` and a `compare_and_swap` is a step
+  of its own, after the pin (and, for `compare_and_swap`, after the comparison): the node is
+  stamped with the birth epoch that pin cached, and takes an address free at that moment. A pin
+  is a step of its own before every load, so a load
   can run on a published epoch the global one has passed.
 - The epoch stops at `MaxEpoch` (3): an advance past it is not taken, so a run that needs a fourth
   epoch is not explored. Epochs are only compared, and three give a reader's epoch, a later birth
@@ -194,42 +203,44 @@ at once in it.
 | label | function | code | step |
 |---|---|---|---|
 | `OP` | every operation | | the operation's first step, as below |
-| `OP` (`load`) | `Atom::load`, `AtomOption::load`, `AtomMap::load` | `atom.rs:341`, `709`, `857`; `guard.rs:542-558` | `guard::pin()` |
-| `LD2` | `Atomic::load`, `protect_load`, `protect_load_cold` | `atom.rs:342`, `710-719`; `atomic.rs:101-107`; `guard.rs:295-360` | the word loaded, the published epoch raised; `None` on a null word |
-| `OP` (`drop`, `dropc`) | `Guard::drop`, `unpin` | `guard.rs:73-89`, `382-394` | the pin count lowered, saturating; the section ends at 0 |
-| `OP` (`store`, `swap`) | `Atom::store`, `Atom::swap`, `AtomOption::store_some` | `atom.rs:411-412`, `445-446`, `738-739`; `node.rs:78-83`; `retired.rs:113-121` | `AtomNode::boxed`, stamped with `current_birth_epoch`, then `guard::pin()` |
-| `ST2` | `Atomic::swap` | `atom.rs:415`, `741`; `atomic.rs:246-252` | the word swapped to the new node |
-| `SN2` | `AtomOption::store_none` | `atom.rs:752-754` | the word swapped to null |
-| `ST3` | `retire_node`, `enqueue_node`, the guard's drop | `atom.rs:416-421`, `742-746`, `755-759`; `node.rs:149-159`; `guard.rs:1003-1104` | the old node retired with the value's destructor (any retire may advance the epoch), the guard dropped |
-| `OP` (`take`) | `AtomOption::take` | `atom.rs:768` | `guard::pin()` |
-| `SW2` | `Atomic::swap` | `atom.rs:449`, `770` | the word swapped |
-| `SW3` | `swap`, `take` | `atom.rs:449-452`, `770-776` | the `Removed` made of the old node, left as it is, the guard dropped |
-| `OP` (`dropr`) | `Removed::drop` | `atom.rs:191-198`; `node.rs:149-159` | the node retired with the value's destructor and its own birth epoch |
+| `OP` (`load`) | `Atom::load`, `AtomOption::load`, `AtomMap::load` | `atom.rs:339`, `734`, `882`; `guard.rs:2132-2134` | `guard::pin()` |
+| `LD2` | `Atomic::load`, `protect_load`, `protect_load_cold`; `Atom::load_with` | `atom.rs:340`, `735-744`, `369-374`; `atomic.rs:150-156`; `guard.rs:404-475` | the word loaded, the published epoch raised; `None` on a null word |
+| `OP` (`drop`, `dropc`) | `Guard::drop`, `unpin` | `guard.rs:99-105`, `497-505` | the pin count lowered, saturating; the section ends at 0 |
+| `OP` (`store`, `swap`) | `Atom::store`, `Atom::swap`, `AtomOption::store_some` | `atom.rs:437`, `472`, `764` | `guard::pin()` |
+| `ST1` | `AtomNode::boxed`, `alloc_node`, `RetiredNode::new` | `atom.rs:438`, `473`, `765`; `node.rs:78-83`; `retired.rs:113-121` | the node made, stamped with `current_birth_epoch` |
+| `ST2` | `Atomic::swap` | `atom.rs:441`, `767`; `atomic.rs:295-301` | the word swapped to the new node |
+| `SN2` | `AtomOption::store_none` | `atom.rs:778-780` | the word swapped to null |
+| `ST3` | `retire_node`, `enqueue_node`, the guard's drop | `atom.rs:442-447`, `768-772`, `781-785`; `node.rs:163-173`; `guard.rs:1234-1366` | the old node retired with the value's destructor (any retire may advance the epoch), the guard dropped |
+| `OP` (`take`) | `AtomOption::take` | `atom.rs:794` | `guard::pin()` |
+| `SW2` | `Atomic::swap` | `atom.rs:476`, `796` | the word swapped |
+| `SW3` | `swap`, `take` | `atom.rs:476-479`, `796-802` | the `Removed` made of the old node, left as it is, the guard dropped |
+| `OP` (`dropr`) | `Removed::drop` | `atom.rs:191-198`; `node.rs:163-173` | the node retired with the value's destructor and its own birth epoch |
 | `OP` (`unchecked`) | `Removed::into_inner_unchecked`, `AtomNode::into_val` | `atom.rs:183-188`, `84-90` | the value moved out to the caller and the node freed, once no reader reaches it |
-| `OP` (`cas`) | `Atom::compare_and_swap` | `atom.rs:478-479` | `AtomNode::boxed`, the nested `guard::pin()` |
-| `CS2` | `compare_and_swap` | `atom.rs:480-490` | the word loaded (protected), compared with `current`; `Err(into_val(new))` |
-| `CS3` | `Atomic::compare_exchange` | `atom.rs:492-518`; `atomic.rs:192-213` | the compare-and-swap; `Ok(AtomGuard)` keeping the pin, or `Err(into_val(new))` |
-| `CS4` | `compare_and_swap` | `atom.rs:502-507` | the old node retired |
-| `OP` (`rcu`), `RU1` | `Atom::rcu` | `atom.rs:547` | `guard::pin()`, at each attempt |
-| `RU2` | `Atom::rcu` | `atom.rs:548-551` | the word loaded (protected), the closure reads the value |
-| `RU3` | `Atom::rcu` | `atom.rs:552-562`, `571-574` | `AtomNode::boxed`, the compare-and-swap; on failure `drop_node` and the guard's drop |
-| `RU4` | `Atom::rcu` | `atom.rs:563-569` | the old node retired, the guard dropped |
-| `OP` (`into_inner`) | `Atom::into_inner`, `AtomNode::into_val` | `atom.rs:304-313`, `84-90` | pin, load, the node freed now, the value to the caller |
-| `OP` (`dropatom`) | `Drop for Atom`, `Drop for AtomOption`, `flush` | `atom.rs:614-626`, `782-792`; `guard.rs:1567-1658` | the last node's value dropped and the node freed, the epoch advanced |
-| `OP` (`is_none`) | `AtomOption::is_none`, `is_some` | `atom.rs:724-733` | pin, load, the null check, the guard's drop |
-| `RC1` | kovan's reclamation | `guard.rs:1292-1378` (`try_retire`'s scan); `node.rs:167-171` (the destructors) | a retired node freed once its sections have ended; `drop_node` or `free_node` |
+| `OP` (`cas`) | `Atom::compare_and_swap` | `atom.rs:506` | the nested `guard::pin()` |
+| `CS2` | `compare_and_swap` | `atom.rs:507-515` | the word loaded (protected), compared with `current`; `Err(new)` |
+| `CS2a` | `AtomNode::boxed` | `atom.rs:516` | the node made, once the comparison passed |
+| `CS3` | `Atomic::compare_exchange` | `atom.rs:518-544`; `atomic.rs:241-262` | the compare-and-swap; `Ok(AtomGuard)` keeping the pin, or `Err(into_val(new))` |
+| `CS4` | `compare_and_swap` | `atom.rs:528-533` | the old node retired |
+| `OP` (`rcu`), `RU1` | `Atom::rcu` | `atom.rs:573` | `guard::pin()`, at each attempt |
+| `RU2` | `Atom::rcu` | `atom.rs:574-577` | the word loaded (protected), the closure reads the value |
+| `RU3` | `Atom::rcu` | `atom.rs:578-588`, `597-600` | `AtomNode::boxed`, the compare-and-swap; on failure `drop_node` and the guard's drop |
+| `RU4` | `Atom::rcu` | `atom.rs:589-595` | the old node retired, the guard dropped |
+| `OP` (`into_inner`) | `Atom::into_inner`, `AtomNode::into_val` | `atom.rs:304-311`, `84-90` | the word read with no pin, the node freed now, the value to the caller |
+| `OP` (`dropatom`) | `Drop for Atom`, `Drop for AtomOption`, `flush` | `atom.rs:640-651`, `808-817`; `guard.rs:1874-1926` | the last node's value dropped and the node freed, the epoch advanced |
+| `OP` (`is_none`) | `AtomOption::is_none`, `is_some` | `atom.rs:749-758` | pin, load, the null check, the guard's drop |
+| `RC1` | kovan's reclamation | `guard.rs:1536-1611` (`try_retire`'s scan); `node.rs:181-185` (the destructors) | a retired node freed once its sections have ended; `drop_node` or `free_node` |
 | `ST2r`, `ST2w`, `RU2b`, `II2`; `OP` (`send`, `recv`) | (mutations) | | the steps a wrong rule adds |
 
 ## TLC results
 
 The run recorded in `tlc-run.txt` (4 workers for a passing configuration, one for a violation,
-at the lowest priority on a 36-core machine shared with other heavy work): 41 of 41
-configurations match `EXPECTED.txt`, in 97 s of TLC time. The passing ones are `AT_rcu`
-(1,899,167 distinct states, 20 s), `AT_store` (203,053, 4 s), `AT_cas` (152,291, 3 s), `AT_cas2`
-(130,017, 4 s), `AT_opt` (92,554, 3 s), `AT_mix` (87,456, 3 s), `AT_end` (75,999, 3 s), `AT_live`
-(60,014, 9 s, with `Termination` and `Reclaimed`) and `AT_inner` (34,186, 2 s); the ones with a
-`swap` or a `take` reach fewer states than with the copy, which allocated a wrapper. The longest
-runs that break a property stop within 59,923 distinct states and 4 s. The trace of
+at the lowest priority on a 16-core machine that other jobs kept busy): 41 of 41
+configurations match `EXPECTED.txt`, in 296 s of TLC time. The passing ones are `AT_rcu`
+(1,899,167 distinct states, 46 s), `AT_store` (227,335, 10 s), `AT_cas` (161,075, 8 s), `AT_cas2`
+(135,971, 7 s), `AT_end` (103,764, 8 s), `AT_mix` (94,072, 7 s), `AT_opt` (89,767, 7 s),
+`AT_live` (74,437, 23 s, with `Termination` and `Reclaimed`) and `AT_inner` (38,575, 5 s); the
+ones with a `swap` or a `take` reach fewer states than with the copy, which allocated a wrapper.
+The longest runs that break a property stop within 82,765 distinct states and 32 s. The trace of
 `AT_mut_removed_copy` is the defect 15ae2c4 fixed: a reader loads the value; a swap hands back a
 `Removed` of it while the reader still holds its guard, and the `Removed` holds a copy, not the
 node the guard names. No configuration finds a violation in the code as built.

@@ -1,0 +1,41 @@
+{
+  "id": "D-9",
+  "title": "A key once written is never forgotten",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "cause": "Nothing removes an entry of the two outer maps, and gc_writes keeps a key's latest commit also when it is a Delete below the watermark.",
+  "trigger": "Keys are written, deleted and collected, each once.",
+  "consequence": "844 bytes a key stay for good; memory grows with the number of keys ever used.",
+  "sites": [
+    "kovan-mvcc/src/storage.rs:InMemoryStorage::put_write",
+    "kovan-mvcc/src/storage.rs:InMemoryStorage::put_data",
+    "kovan-mvcc/src/storage.rs:InMemoryStorage::gc_writes"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "The trait's document says that the latest visible version is kept; it does not say that a deleted key keeps its entries."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/storage.rs",
+      "start": "    fn put_write(&self, key: &[u8], commit_ts: u64, info: WriteInfo) {",
+      "end": "    /// Find the latest write with commit_ts <= ts"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/storage.rs",
+      "start": "    fn gc_writes(&self, key: &[u8], watermark: u64) -> usize {",
+      "end": "        remove_below(&mut map_mutex.lock(), keep_start)"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt",
+    "repro/tests/test_bug9_deleted_keys_stay.rs",
+    "repro/tests/controls.rs"
+  ]
+}

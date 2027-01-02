@@ -1,0 +1,17 @@
+[package]
+name = "kovan-queue-autospec-shuttle"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99"
+license = "Apache-2.0"
+publish = false
+description = "The queries of kovan-queue's queues under every schedule of two threads (autospec/kovan-queue/confirmed-bugs.md, entry 1)"
+
+# A crate of its own: the feature swaps the atomics of the whole build, which the tests of the
+# crate above run on real threads.
+[dev-dependencies]
+kovan-queue = { path = "../../../../kovan-queue", features = ["shuttle"] }
+shuttle = "0.9.1"
+
+# Not a member of the kovan workspace.
+[workspace]

@@ -1,0 +1,44 @@
+{
+  "id": "D-4",
+  "title": "A HopscotchMap claim that loses drops its key and value under the home guard: a destructor that writes to the map waits for its own thread",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "cause": "try_insert drops the losing call's key and value where it finds the key present, before its caller releases the home guard.",
+  "trigger": "insert_if_absent or get_or_insert of the hopscotch map finds under its home guard that another call inserted the key since it looked; the destructor of its value (or key) writes to a key of the same home.",
+  "consequence": "The thread waits for the guard it holds, for good, and so does every later writer of the home and every resize and clear.",
+  "sites": [
+    "kovan-map/src/hopscotch/displace.rs:HopscotchMap::try_insert",
+    "kovan-map/src/hopscotch/table.rs:Table::replace_held"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "A destructor of a key or a value may call the map: nothing in its documentation forbids it."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/displace.rs",
+      "start": "    pub(super) fn try_insert(",
+      "end": "    pub(super) fn place("
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch.rs",
+      "start": "    fn insert_impl<R>(",
+      "end": "    pub fn get_or_insert(&self, key: K, value: V) -> V {"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/table.rs",
+      "start": "    pub(super) unsafe fn replace_held(",
+      "end": "    fn scan<'g, Q>("
+    }
+  ],
+  "evidence": [
+    "confirmation/D-4/investigation.md",
+    "repro/results/tally.txt",
+    "repro/tests/common/mod.rs",
+    "repro/tests/test_bug4_losing_claim_drops_its_value_under_the_home_guard.rs"
+  ]
+}

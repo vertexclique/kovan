@@ -19,7 +19,7 @@ use super::node::{HELD, MARK, Node, with, word};
 use super::table::TableRef;
 use super::walk::Found;
 use super::{Backoff, HashMap, Pending};
-use crate::MaybeSend;
+use crate::{MaybeSend, Resize};
 use core::borrow::Borrow;
 use core::hash::{BuildHasher, Hash};
 use core::sync::atomic::Ordering;
@@ -222,9 +222,9 @@ where
                         held.write(with(next, MARK));
                         let shrink_to = self.count_out(table);
                         self.unlink(prev, old, next, hash, &key, &guard);
-                        if let Some(capacity) = shrink_to {
+                        if let Some(request) = shrink_to {
                             drop(guard);
-                            self.try_resize(capacity);
+                            self.try_resize(request);
                         }
                         return None;
                     };
@@ -317,24 +317,23 @@ where
             };
             let shrink_to = self.count_out(table);
             self.unlink(prev, node, next, hash, key, &guard);
-            if let Some(capacity) = shrink_to {
+            if let Some(request) = shrink_to {
                 drop(guard);
-                self.try_resize(capacity);
+                self.try_resize(request);
             }
             return Some(value);
         }
     }
 
     /// A node this call marked deleted is counted out of `table`, the table it was deleted in:
-    /// the capacity to shrink the table to when it falls under a quarter full (never below the
-    /// map's floor).
+    /// the shrink to ask for when it falls under a quarter full (never below the map's floor).
     #[inline(always)]
-    fn count_out(&self, table: TableRef<K, V>) -> Option<usize> {
+    fn count_out(&self, table: TableRef<K, V>) -> Option<Resize> {
         let remaining = table.count().fetch_sub(1, Ordering::Relaxed) - 1;
         let capacity = table.capacity();
         // Integer load-factor check: count/cap < 1/4.
         (4 * (remaining.max(0) as usize) < capacity && capacity > self.floor)
-            .then_some(capacity / 2)
+            .then_some(Resize::shrink(capacity))
     }
 }
 

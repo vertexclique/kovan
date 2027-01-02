@@ -1,0 +1,25 @@
+Invariant FifoPerSender is violated
+  1  init
+  2  1:       "idle" -> "us_gone"    vst=[101 |-> "new"]; loc[1].op="send"; loc[1].v=101; loc[1].c=1
+  3  1:    "us_gone" -> "qs_tail"
+  4  1:    "qs_tail" -> "qs_next"    loc[1].tl=0
+  5  1:    "qs_next" -> "qs_link"
+  6  1:    "qs_link" -> "qs_swing"   vst[101]="in"; nxt[1][0]=101; nxt[1][101]=NULL
+  7  1:   "qs_swing" -> "us_sent"    tail[1]=101; loc[1].tl=NULL
+  8  1:    "us_sent" -> "no_count"   loc[1].l=<<1, "R">>
+  9  1:   "no_count" -> "op_end"     loc[1].l=NULL
+ 10  1:     "op_end" -> "idle"       loc[1].op="none"; loc[1].v=NULL; loc[1].c=NULL
+ 11  1:       "idle" -> "us_gone"    vst[102]="new"; loc[1].op="send"; loc[1].v=102; loc[1].c=1
+ 12  1:    "us_gone" -> "qs_tail"
+ 13  1:    "qs_tail" -> "qs_next"    loc[1].tl=101
+ 14  1:    "qs_next" -> "qs_link"
+ 15  1:    "qs_link" -> "qs_swing"   vst[102]="in"; nxt[1][0]=102; nxt[1][102]=101
+ 16  1:   "qs_swing" -> "us_sent"    tail[1]=102; loc[1].tl=NULL
+ 17  1:    "us_sent" -> "no_count"   loc[1].l=<<1, "R">>
+ 18  1:   "no_count" -> "op_end"     loc[1].l=NULL
+ 19  1:     "op_end" -> "idle"       loc[1].op="none"; loc[1].v=NULL; loc[1].c=NULL
+ 20  1:       "idle" -> "tr_head"    loc[1].op="try_recv"; loc[1].c=1
+ 21  1:    "tr_head" -> "tr_tail"    loc[1].h=0
+ 22  1:    "tr_tail" -> "tr_next"    loc[1].tl=102
+ 23  1:    "tr_next" -> "tr_take"    loc[1].n=102
+ 24  1:    "tr_take" -> "op_end"     head[1]=102; ret={<<1, 0>>}; vst[102]="out"; loc[1].h=NULL; loc[1].tl=NULL; loc[1].n=NULL; loc[1].msg=102; loc[1].got={102}

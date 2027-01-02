@@ -13,15 +13,14 @@
 //!   deadline.
 //! - A bounded channel holds its capacity and no more (`is_full`); `is_empty` says whether a
 //!   receive would find nothing.
-//! - `select!` with a `default` arm takes the head of a channel that has one and runs
-//!   `default` only when none has.
 //! - Every message sent is dropped exactly once, received or not.
 //! - On several threads, through a bounded channel of any capacity (`bounded(0)`, the
 //!   rendezvous channel, too) or an unbounded one, every message sent is received exactly
 //!   once and each receiver gets a sender's messages in the order they were sent.
 
 use ephyra::prelude::*;
-use kovan_channel::{RecvDeadline, bounded, select, unbounded};
+use kovan_channel::RecvDeadline;
+use kovan_pbt_ephyra::channels::{Rx, Tx, channel};
 use kovan_pbt_ephyra::{Ledger, Tracked, serial, together};
 use std::collections::VecDeque;
 use std::time::Instant;
@@ -30,95 +29,6 @@ type Value = (u64, u64);
 
 fn value(tracked: &Tracked) -> Value {
     (tracked.id(), tracked.tag())
-}
-
-/// A sender of either flavor.
-#[derive(Clone)]
-enum Tx {
-    Unbounded(unbounded::Sender<Tracked>),
-    Bounded(bounded::Sender<Tracked>),
-}
-
-/// A receiver of either flavor.
-#[derive(Clone)]
-enum Rx {
-    Unbounded(unbounded::Receiver<Tracked>),
-    Bounded(bounded::Receiver<Tracked>),
-}
-
-/// A channel of the capacity asked, unbounded for `None`.
-fn channel(capacity: Option<usize>) -> (Tx, Rx) {
-    match capacity {
-        None => {
-            let (tx, rx) = unbounded();
-            (Tx::Unbounded(tx), Rx::Unbounded(rx))
-        }
-        Some(capacity) => {
-            let (tx, rx) = bounded(capacity);
-            (Tx::Bounded(tx), Rx::Bounded(rx))
-        }
-    }
-}
-
-impl Tx {
-    fn send(&self, message: Tracked) {
-        match self {
-            Tx::Unbounded(tx) => tx.send(message),
-            Tx::Bounded(tx) => tx.send(message),
-        }
-    }
-
-    fn is_disconnected(&self) -> bool {
-        match self {
-            Tx::Unbounded(tx) => tx.is_disconnected(),
-            Tx::Bounded(tx) => tx.is_disconnected(),
-        }
-    }
-
-    /// Whether the channel is full, for the flavor that can be.
-    fn is_full(&self) -> Option<bool> {
-        match self {
-            Tx::Unbounded(_) => None,
-            Tx::Bounded(tx) => Some(tx.is_full()),
-        }
-    }
-}
-
-impl Rx {
-    fn try_recv(&self) -> Option<Tracked> {
-        match self {
-            Rx::Unbounded(rx) => rx.try_recv(),
-            Rx::Bounded(rx) => rx.try_recv(),
-        }
-    }
-
-    fn recv(&self) -> Option<Tracked> {
-        match self {
-            Rx::Unbounded(rx) => rx.recv(),
-            Rx::Bounded(rx) => rx.recv(),
-        }
-    }
-
-    fn recv_deadline(&self, deadline: Instant) -> RecvDeadline<Tracked> {
-        match self {
-            Rx::Unbounded(rx) => rx.recv_deadline(deadline),
-            Rx::Bounded(rx) => rx.recv_deadline(deadline),
-        }
-    }
-
-    fn is_empty(&self) -> bool {
-        match self {
-            Rx::Unbounded(rx) => rx.is_empty(),
-            Rx::Bounded(rx) => rx.is_empty(),
-        }
-    }
-
-    fn is_disconnected(&self) -> bool {
-        match self {
-            Rx::Unbounded(rx) => rx.is_disconnected(),
-            Rx::Bounded(rx) => rx.is_disconnected(),
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, Arbitrary)]
@@ -280,66 +190,6 @@ fn a_channel_is_a_fifo_that_tells_when_an_end_is_gone(
 }
 
 #[derive(Debug, Clone, Arbitrary)]
-enum Offer {
-    SendFirst,
-    SendSecond,
-    Select,
-}
-
-#[ephyra::test(config = kovan_pbt_ephyra::config(), tests = 10_000)]
-fn a_select_with_a_default_takes_the_head_of_a_channel_that_has_one(
-    #[ephyra(gen = gens::vec(any::<Offer>()).len(0..=48))] offers: Vec<Offer>,
-) {
-    let _serial = serial();
-    let ledger = Ledger::new();
-    let (first_tx, first) = unbounded::<Tracked>();
-    let (second_tx, second) = bounded::<Tracked>(4);
-    let mut first_queue: VecDeque<Value> = VecDeque::new();
-    let mut second_queue: VecDeque<Value> = VecDeque::new();
-    let mut tags = 0u64;
-
-    for (at, offer) in offers.iter().enumerate() {
-        tags += 1;
-        match offer {
-            Offer::SendFirst => {
-                let message = ledger.make(tags);
-                first_queue.push_back(value(&message));
-                first_tx.send(message);
-            }
-            Offer::SendSecond => {
-                if second_queue.len() < 4 {
-                    let message = ledger.make(tags);
-                    second_queue.push_back(value(&message));
-                    second_tx.send(message);
-                }
-            }
-            Offer::Select => {
-                let nothing_ready = first_queue.is_empty() && second_queue.is_empty();
-                let taken = select! {
-                    message = first => Some((value(&message), first_queue.pop_front())),
-                    message = second => Some((value(&message), second_queue.pop_front()));
-                    default => None,
-                };
-                match taken {
-                    Some((got, head)) => assert_eq!(
-                        Some(got),
-                        head,
-                        "step {at}: select took a message that is not its channel's head"
-                    ),
-                    None => assert!(
-                        nothing_ready,
-                        "step {at}: select ran default with a message ready"
-                    ),
-                }
-            }
-        }
-    }
-
-    drop((first_tx, first, second_tx, second));
-    ledger.settle(0, "after both channels dropped");
-}
-
-#[derive(Debug, Clone, Arbitrary)]
 struct Traffic {
     #[ephyra(gen = capacities(0))]
     capacity: Option<usize>,
@@ -353,8 +203,8 @@ struct Traffic {
 
 /// One thread's end of the channel.
 enum End {
-    Sends(u64, Tx),
-    Receives(Rx),
+    Sends(u64, Tx<Tracked>),
+    Receives(Rx<Tracked>),
 }
 
 #[ephyra::test(config = kovan_pbt_ephyra::config(), tests = 1000)]

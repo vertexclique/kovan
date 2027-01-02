@@ -1,0 +1,74 @@
+{
+  "id": "D-5",
+  "title": "A thread that retired a value while every thread ID was in use aborts the process when it exits",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "Handle::cleanup claims a thread ID for a thread that has a batch and no ID; the claim panics when no ID is left, inside a thread-local destructor.",
+  "trigger": "Every thread ID is in use; a thread with no ID retires a value (the retire panics, caught); the thread ends.",
+  "consequence": "The process aborts: thread local panicked on drop.",
+  "sites": [
+    "kovan/src/guard.rs:Handle::cleanup",
+    "kovan/src/slot.rs:ASMRState::alloc_tid"
+  ],
+  "actions": [
+    "OpRetireOwn",
+    "RetireCount",
+    "CleanupStart",
+    "Panic"
+  ],
+  "invariants": [
+    "NoAbort"
+  ],
+  "premises": [
+    "A panic in a thread-local destructor aborts the process.",
+    "A thread's first retire claims an ID for its epoch advance, after the value went into its batch."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan/src/guard.rs",
+      "start": "    fn cleanup(&self) {",
+      "end": "struct HandleCleanupSentinel;"
+    },
+    {
+      "root": "source",
+      "path": "kovan/src/slot.rs",
+      "start": "    pub(crate) fn alloc_tid(&self) -> usize {",
+      "end": "    pub(crate) fn release_tid(&self, tid: usize) {"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_firstuse.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_guard.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_retire.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_exit_exhaustion.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt",
+    "repro/tests/test_bug5_exit_aborts_at_id_exhaustion.rs"
+  ]
+}

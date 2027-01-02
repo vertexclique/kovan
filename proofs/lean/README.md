@@ -91,10 +91,11 @@ without a pin. B has no tid, and the values wait in its batch.
    a value, and places the batch, padded with fillers so that it is always placed; with nothing
    to do it still returns at once and claims nothing. B's exit, finding no tid and a value in
    its batch, claims a tid and runs the exit every thread runs: leave the slot, place what it
-   holds, release the tid. Both place again while the destructors they ran retired.
-3. So, whatever B does (retire, flush, pin, then exit) and whatever happens to each retire's
-   submission, every value B retired is submitted once B has exited, and every flush B makes
-   before its exit, and its exit, leaves its batch empty.
+   holds, release the tid. Both place again while the destructors they ran retired. When every
+   tid is in use the claim finds none, and both place the batch without one.
+3. So, whatever B does (retire, flush, pin, then exit) and whatever happens to each claim of a
+   tid and to each retire's submission, every value B retired is submitted once B has exited,
+   and every flush B makes before its exit, and its exit, leaves its batch empty.
 
 `Kovan/FlushExit.lean` proves steps 2 and 3 for the code as it is now, and shows step 1 for
 the old rules: with the old exit, a thread that retires one value and exits keeps it nowhere;
@@ -324,9 +325,11 @@ for each statement. Every theorem rests only on Lean's own axioms (`propext`, `Q
 `Kovan/FlushExit.lean`, a model of `kovan/src/guard.rs` (`Handle::flush`, `Handle::cleanup`,
 `Handle::place_all`, `retire`, `pin`): the start of each of flush and exit is a function of what
 the handle tells it (a tid or not, an empty batch or not, the exit still to run or not, inside a
-reclamation or not); a run is one thread's retires, flushes, pins and exit, each retire's
-submission placed or not as the run chooses, each flush and the exit placing everything (the
-padded placement, `Kovan/Leave.lean`) together with what their destructors retire.
+reclamation or not); a run is one thread's retires, flushes, pins and exit, each claim of a tid
+finding one or not and each retire's submission placed or not as the run chooses, each flush and
+the exit placing everything (the padded placement, `Kovan/Leave.lean`) together with what their
+destructors retire. Guards are not modelled: the exit is the one a thread runs with no guard
+live (`../tla/reclaim` checks an exit that finds one, `RC_exit_held` and the rows beside it).
 
 | theorem | what it says |
 |---------|--------------|
@@ -337,7 +340,7 @@ padded placement, `Kovan/Leave.lean`) together with what their destructors retir
 | `exit_returns_iff`, `exit_claims_iff`, `exit_runs_iff` | the exit returns at once exactly with no tid and an empty batch, claims a tid exactly with no tid and a value in its batch, and runs exactly with a tid |
 | `leak_free` | once the thread has exited, every value it retired, over any run, is submitted |
 | `retired_is_kept` | every value the thread retires before its exit is submitted once it has exited |
-| `flush_leaves_nothing` | a flush made before the exit leaves the batch empty, whatever the destructors it ran retired |
+| `flush_leaves_nothing` | a flush made before the exit leaves the batch empty, whatever the destructors it ran retired and whether or not it found a tid |
 | `exit_empties` | the exit leaves the batch empty, whatever the destructors it ran retired |
 | `old_exit_loses` | with the exit as it was before 0.2.1, a thread that retires one value and exits keeps it nowhere |
 | `old_flush_keeps` | with the placement as it was before 0.2.4, a flush whose batch could not be placed returned holding it |
@@ -466,20 +469,35 @@ sender count of both flavors.
 | `wins_from_set`, `one_winner`, `cancel_lost` | the signal's word: once it left waiting no `try_notify` or `cancel` wins; from a fresh signal the first wins and every later loses; a cancel that lost found it woken |
 
 `Kovan/Mvcc.lean`, a model of `kovan-mvcc/src/timestamp_oracle.rs` (`get_timestamp`),
-`backoff.rs` (`DefaultBackoff`), `percolator.rs` (`safe_read_ts`, prewrite's pass 2, the SSI
-validation) and `storage.rs` (the version chains, `gc_writes`, `gc_data`).
+`backoff.rs` (`DefaultBackoff`), `percolator/registry.rs` (`horizon`, the loop of `safe_read_ts`),
+`percolator.rs` (the word of `Txn::safe_read_ts`, `watermark_under_horizons`), `percolator/ids.rs` (the
+transaction ID of a build without `std`), `percolator/commit.rs`
+(prewrite's pass 2, the validation's looks at the records of a key that was read) and `storage.rs`
+with `versions.rs` (what a version chain answers, `gc_writes`, `gc_data`; the chain's steps under
+every interleaving are `proofs/tla/mvcc/Versions.tla`).
 
 | theorem | what it says |
 |---------|--------------|
 | `answer_eq`, `answer_increasing`, `answer_overflows`, `answer_repeats`, `years_to_wrap` | the oracle answers `c + k + 1`, increasing until the counter wraps after `2^64 - 1 - c` calls, 584 years at one a nanosecond |
+| `txnId_inj`, `txnId_fits` | without `std` a transaction's ID, a timestamp of the oracle and a count, equals another only when both halves do, and fits 128 bits |
 | `gives_up_at_ninth_look`, `sleep_before_giving_up`, `shifts_fit` | `DefaultBackoff` gives up at the ninth look, after 3.1 ms of sleep, and its shifts fit |
 | `turn_le_now`, `turn_below_writers`, `turn_at_cap`, `pauses_le`, `merge_le` | `safe_read_ts` answers at most `oracle_now` and below every registered writer's `commit_ts`, answers by its cap, and `min_ts`'s merge keeps the least value |
-| `latest_some`, `latest_none`, `latest_ge`, `latest_congr` | the search from the top of a version chain |
+| `holds_le_start`, `holds_le_answer`, `under_le_least`, `under_le_in_flight`, `under_le_held` | the word of a transaction that asks (`Txn::safe_read_ts`) is at or below its `start_ts` and every answer it was given; `gc_watermark`'s answer under horizons is at or below its first walk's, the oldest writer in flight it found and the least word its second walk found |
+| `latestCommit_below`, `gcWrites_at_writer`, `gcData_at_writer`, `gcWrites_keeps_read_below_writer`, `under_keeps_held_read`, `under_keeps_read_below_writer` | a collection at a writer's `start_ts`, where no commit is, is the collection one below it; a collection at the watermark under horizons changes no read at an answer a transaction holds, nor at the answer below a writer still in flight |
+| `latest_some`, `latest_none`, `latest_ge`, `latest_congr`, `latest_ext` | the search from the top of a version chain |
 | `prewriteRejects_iff` | prewrite's check on the latest record rejects exactly when some record lies at or after `start_ts` |
-| `isCommit_isSome`, `ssiFails_exact` | the SSI validation on the latest commit fails a key exactly when it was committed after `start_ts` |
+| `isCommit_isSome`, `committedBetween_iff`, `ssiConflict_iff`, `ssiFails_iff`, `ssiFails_exact` | the validation refuses a key that was read exactly when it was committed after `start_ts` and at or before `commit_ts`, or when it has commits and every one is above `commit_ts`; and which commit it names |
+| `ssi_refuses_new_key` | the second case with nothing collected, over a storage that names no floor: a key committed for the first time after `commit_ts` is refused, though that is no conflict |
 | `ssiFailsRecord_exact`, `ssi_masked` | the rule before the fix, on the latest record, was exact only without a Rollback record above, and a concrete key it passed |
 | `gcWrites_keeps_reads`, `gcWrites_keeps_prewrite`, `gcWrites_loses_under_rollback` | `gc_writes` changes no read and no prewrite check at or above the watermark; the old rule lost a commit under a Rollback record |
 | `gcData_keeps_reads`, `gcData_loses_under_prewrite` | `gc_data` keeps every read's data at or above the watermark; the old rule lost it under a prewrite |
+| `gcWrites_look`, `ssiFails_gcWrites` | after a collection at any watermark the validation refuses every key it refused before, and besides them exactly those with a commit above `commit_ts` and at or below the watermark |
+| `ssiFails_putWrite`, `ssi_looks_sound`, `ssi_none_under` | the validation's two looks miss no conflict, whatever is committed and collected before them and between them, and a concrete key whose conflict a collection took |
+| `later_look`, `ssi_looks_exact` | beside collections at or below `commit_ts` and commits above it, the two looks refuse a key with a commit at or below `commit_ts` exactly when there is a conflict |
+| `gcFloor_ge`, `gcFloor_pos` | a key's floor (`Chain::gc_writes` raises it to the commit it keeps where it takes a record under it) never falls, and a collection that takes a commit leaves it above zero |
+| `LaterFloor.later`, `LaterFloor.floor_le`, `LaterFloor.keeps` | whatever is committed and collected: a commit at or below a timestamp is still there, or the floor is above zero |
+| `ssiConflictFloor_none`, `ssiConflictFloor_exact`, `ssi_floor_passes_new_key` | the validation over a storage that names its floors (`Storage::gc_floor`): with none named it is the validation above; with a floor of zero it is exact on every chain, and the key committed for the first time after `commit_ts` is good |
+| `ssi_floor_sound`, `ssi_floor_none_under` | over floors too the two looks and the floor read after them miss no conflict, whatever is committed and collected before them and between them, and the concrete key whose conflict a collection took is refused under its floor |
 
 `Kovan/Stm.lean`, a model of `kovan-stm/src/var.rs` (the lock word), `transaction.rs` (locking,
 unlocking, the version checks) and `lib.rs` (the clock).
@@ -549,7 +567,7 @@ the count's `AcqRel` decrements.
 
 `Kovan/Ordering/ThreadCount.lean`, the thread count against a new thread's claim under the C11
 rules (`kovan/src/guard.rs` `try_retire`'s scan and its read of `max_threads`, `kovan/src/slot.rs`
-`ASMRState::alloc_tid`): the new thread's claim of its ID, activation, fence or not, and load of
+`ASMRState::try_alloc_tid`): the new thread's claim of its ID, activation, fence or not, and load of
 the pointer; the writer's swap, fence and read of the thread count, before or after the fence;
 "both miss" is the count reading a value older than the claim and the load reading the old
 pointer.

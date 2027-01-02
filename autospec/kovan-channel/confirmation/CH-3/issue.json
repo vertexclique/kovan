@@ -1,0 +1,78 @@
+{
+  "id": "CH-3",
+  "title": "A pending receive that is polled with another waker can lose its wakeup",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "begin_poll looks at the signal before register stores the waker, and nothing looks after.",
+  "trigger": "A pending recv_async or send_async is polled again with another waker while a notifier wakes it",
+  "consequence": "A wakeup between the two wakes the waker of an earlier poll and takes the entry; the poll answers Pending with no entry queued, and nothing wakes the new waker.",
+  "sites": [
+    "kovan-channel/src/waitlist.rs:442-454"
+  ],
+  "actions": [],
+  "invariants": [
+    "NoLostWakeup"
+  ],
+  "premises": [
+    "begin_poll looks at the signal before register stores the waker, and nothing looks after"
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-channel/src/waitlist.rs"
+    },
+    {
+      "root": "work",
+      "path": "spec/chan_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chan_queue.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chan_wait.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chan_block.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chan_async.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chan_select.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_cases.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_new_waker.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_fix_new_waker.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/tests/test_bug3_receive_polled_with_a_new_waker.rs",
+    "repro/shuttle/tests/test_bug3_receive_polled_with_a_new_waker.rs",
+    "spec/counterexamples/MC_hunt_new_waker.txt",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt"
+  ]
+}

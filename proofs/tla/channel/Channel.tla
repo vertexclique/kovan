@@ -44,8 +44,9 @@ CONSTANTS
     MaxSig,     \* signals that can be made (NoBound)
     Watch,      \* the one case a witness configuration records in `said` ("none": none)
     Mutation,   \* "none", or one wrong rule put back
-    Rdv         \* TRUE: every bounded channel is a rendezvous (bounded(0): Cap 1, a send waits
+    Rdv,        \* TRUE: every bounded channel is a rendezvous (bounded(0): Cap 1, a send waits
                 \* until its value is taken)
+    NewWaker    \* TRUE: the executor may poll a pending future with another waker, once a task
 
 NULL == 0
 Teardown == 0
@@ -192,11 +193,27 @@ MutNoPassOn == Mutation = "select_no_pass_on"
 \* receivers, so a send once every receiver is gone queues its value for no one, and the last
 \* receiver leaves what is queued (NoneKeptForNoReceiver).
 MutNoURcount == Mutation = "unbounded_no_receiver_count"
+\* bounded_no_drain: the code before the fix: the last receiver of a bounded channel leaves what
+\* is queued, until the last sender goes (NoneKeptForNoReceiver).
+MutBoundedNoDrain == Mutation = "bounded_no_drain"
 \* rdv_no_wait: a rendezvous send returns as soon as its value is in (RdvSound).
 MutRdvNoWait == Mutation = "rdv_no_wait"
 \* rdv_no_ack_notify: a rendezvous receive counts the value taken but wakes no send waiting for it
 \* (NoLostWakeup).
 MutRdvNoAck == Mutation = "rdv_no_ack_notify"
+\* rdv_ack_one: a rendezvous receive wakes one send waiting for its value, the oldest on the
+\* list, which need not be the send whose value it took (the code before the fix; NoLostWakeup).
+MutRdvAckOne == Mutation = "rdv_ack_one"
+\* rdv_ack_next: a rendezvous receive wakes the send of the ticket after the one it counted
+\* (NoLostWakeup).
+MutRdvAckNext == Mutation = "rdv_ack_next"
+\* waker_no_recheck: a poll that finds its entry queued stores its waker and looks no more: a
+\* notifier that woke the signal just before woke the waker of an earlier poll (the code before
+\* the fix; NoLostWakeup).
+MutNoWakerRecheck == Mutation = "waker_no_recheck"
+\* async_send_gives_up: a send_async that loses the exchange of len answers Pending although room
+\* is left, and only a later receive wakes it (the code before the fix; NoLostWakeup).
+MutAsyncGivesUp == Mutation = "async_send_gives_up"
 
 (* --algorithm Channel
 variables
@@ -222,7 +239,8 @@ variables
     disc = [c \in Chans |-> SendersOf(c) = {}],
     rcount = [c \in Chans |-> Cardinality(ReceiversOf(c))],
     rgone = [c \in Chans |-> ReceiversOf(c) = {} /\ (Cap > 0 \/ ~MutNoURcount)],
-    \* (unbounded) the channels whose receivers are all gone and whose last receiver drained them
+    \* the channels whose receivers are all gone and whose last receiver drained them (an
+    \* unbounded channel that never had a receiver counts as drained)
     drained = {c \in Chans : Cap = 0 /\ ReceiversOf(c) = {}},
     \* (rendezvous) the values sent into each channel and taken from it; each thread's ticket and
     \* whether it waits for its value to be taken
@@ -241,6 +259,10 @@ variables
     sown = [s \in Sigs |-> 0],
     aws = [s \in Sigs |-> 0],
     cell = [s \in Sigs |-> FALSE],
+    \* which of its owner's wakers the cell holds (0: the first, 1: the other one), and which one
+    \* each task is polled with now
+    cgen = [s \in Sigs |-> 0],
+    wgen = [t \in Threads |-> 0],
     incell = [s \in Sigs |-> {}],
     \* (for WakeNotLost) an async signal notified while its cell held a waker or a register was in
     \* flight, whose waker is not woken yet
@@ -273,6 +295,11 @@ define
     StaleAt(s) == {k \in DOMAIN s : sst[s[k]] # 0}
     RemoveAt(s, k) == [n \in 1 .. Len(s) - 1 |-> IF n < k THEN s[n] ELSE s[n + 1]]
     Reg(s, sig, k) == Append(IF k = 0 THEN s ELSE RemoveAt(s, k), sig)
+    \* WaitList::notify_ticket's entry: the one registered under ticket `tk` (0: none). An entry
+    \* on the acks is of its owner's send in progress, so its ticket is its owner's.
+    TicketAt(s, tk) ==
+        IF \E k \in DOMAIN s : btk[sown[s[k]]] = tk
+        THEN CHOOSE k \in DOMAIN s : btk[sown[s[k]]] = tk ELSE 0
     Touch(n) == IF n \in freed THEN {"uaf"} ELSE {}
     \* the threads pinned now, which hold a node retired now
     Holders == {u \in Pinners : busy[u]}
@@ -370,7 +397,7 @@ end macro;
 \* Notifier::notify: the state stored, then the owner unparked (Signal), or its waker woken
 \* (AsyncSignal: AtomicWaker::wake, a take of the waker first).
 procedure Notify(ns, nstore)
-variables wk = FALSE;
+variables wk = FALSE, wg = 0;
 begin
 NT1: \* state.store(1) (unpark_before_store: the unpark first); after try_notify's won
      \* compare-and-swap (nstore FALSE) the state is set already, and this step is the unpark, or
@@ -406,11 +433,15 @@ TK1: \* AtomicWaker::take: state.fetch_or(WAKING); the cell is its own only from
         return;
     end if;
 TK2: \* the waker taken out of the cell (none: an earlier take woke it)
-    wk := cell[ns] || cell[ns] := FALSE || owed[ns] := owed[ns] /\ cell[ns];
+    wk := cell[ns] || wg := cgen[ns] || cell[ns] := FALSE || owed[ns] := owed[ns] /\ cell[ns];
 TK3: \* state.fetch_and(!WAKING)
     aws[ns] := IF aws[ns] >= 2 THEN aws[ns] - 2 ELSE aws[ns] || incell[ns] := incell[ns] \ {self};
-TK4: \* waker.wake()
-    if wk then woken[sown[ns]] := TRUE || owed[ns] := FALSE; end if;
+TK4: \* waker.wake(): the task is polled again if the waker is the one of its last poll; the
+     \* waker of an earlier poll wakes nothing
+    if wk then
+        woken[sown[ns]] := woken[sown[ns]] \/ wg = wgen[sown[ns]] || owed[ns] := FALSE
+            || said := said \cup (IF wg = wgen[sown[ns]] THEN {} ELSE Say("old_waker"));
+    end if;
     return;
 end procedure;
 
@@ -431,7 +462,7 @@ RG1: \* state.compare_exchange(WAITING, REGISTERING)
         return;
     end if;
 RG2: \* *waker = Some(waker.clone())
-    cell[rs] := TRUE;
+    cell[rs] := TRUE || cgen[rs] := wgen[self];
 RG3: \* state.compare_exchange(REGISTERING, WAITING)
     if aws[rs] = 1 \/ MutNoRedeliver then
         aws[rs] := 0 || incell[rs] := incell[rs] \ {self};
@@ -477,10 +508,16 @@ end procedure;
 \* WaitList::notify_one: pop until a live entry, and notify it.
 procedure NotifyOne(nside, nc)
 begin
-NO1: \* SegQueue::pop
+NO1: \* the entry of the lowest ticket taken out of its slot: the oldest registration. On the
+     \* acks, where a ticket is the send's own and not the order of registration (and a scan that
+     \* stops at the count may pass over a lower one), any entry
     if wl[<<nside, nc>>] = <<>> then
         popd[self] := 0;
         return;
+    elsif nside = "A" /\ ~MutRdvAckOne then
+        with k \in DOMAIN wl[<<nside, nc>>] do
+            popd[self] := wl[<<nside, nc>>][k] || wl[<<nside, nc>>] := RemoveAt(wl[<<nside, nc>>], k);
+        end with;
     else
         popd[self] := Head(wl[<<nside, nc>>]) || wl[<<nside, nc>>] := Tail(wl[<<nside, nc>>]);
     end if;
@@ -540,15 +577,55 @@ NA2:
     goto NA1;
 end procedure;
 
+\* WaitList::notify_ticket on the acks of channel `kc`: the entry registered under `ktk`, if one
+\* is, taken out and notified; no other entry is touched.
+procedure NotifyTicket(kc, ktk)
+begin
+NK1: \* the scan, and the compare-and-swap that takes the entry of that ticket (none: nobody to
+     \* wake)
+    if TicketAt(wl[<<"A", kc>>], ktk) = 0 then
+        popd[self] := 0;
+        return;
+    else
+        popd[self] := wl[<<"A", kc>>][TicketAt(wl[<<"A", kc>>], ktk)]
+            || wl[<<"A", kc>>] := RemoveAt(wl[<<"A", kc>>], TicketAt(wl[<<"A", kc>>], ktk));
+    end if;
+NK2: \* try_notify(): the compare-and-swap from waiting to notified, then the unpark or the wake
+     \* (lost: its owner withdrew it, and has looked again)
+    if sst[popd[self]] # 0 then
+        popd[self] := 0;
+        return;
+    else
+        sst[popd[self]] := 1
+            || owed[popd[self]] := skind[popd[self]] = "async"
+                                   /\ (cell[popd[self]] \/ aws[popd[self]] \in {1, 3});
+        call Notify(popd[self], FALSE);
+        return;
+    end if;
+end procedure;
+
 \* ---------------------------------------------------------------- the list
 \* bounded::Receiver::try_recv once its list gave a value: len.fetch_sub(1), then (the fence) the
 \* senders' notify_one.
 procedure Release(rlc)
 begin
-RL1: \* (rendezvous: one more taken, then, after the fence, the acks' notify_one;
-     \* rdv_no_ack_notify: none)
-    len[rlc] := len[rlc] - 1 || rtaken[rlc] := rtaken[rlc] + (IF Rdv THEN 1 ELSE 0);
-    if Rdv /\ ~MutRdvNoAck then call NotifyOne("A", rlc); goto RL2; end if;
+RL1: \* len.fetch_sub(1): the slot given back
+    len[rlc] := len[rlc] - 1;
+    if ~Rdv then goto RL2; end if;
+RL1t: \* (rendezvous) taken.fetch_add(1): one more taken, and the ticket this counts, the count
+      \* before; then, after the fence, the acks' notify_ticket of it: the send of that ticket
+      \* (rdv_ack_one: notify_one, the oldest entry; rdv_ack_next: the ticket after;
+      \* rdv_no_ack_notify: none)
+    rtaken[rlc] := rtaken[rlc] + 1;
+    if MutRdvNoAck then
+        goto RL2;
+    elsif MutRdvAckOne then
+        call NotifyOne("A", rlc);
+        goto RL2;
+    else
+        call NotifyTicket(rlc, rtaken[rlc] - (IF MutRdvAckNext THEN 0 ELSE 1));
+        goto RL2;
+    end if;
 RL2:
     if MutReleaseNoNotify \/ ~SWaiters then return; else call NotifyOne("S", rlc); return; end if;
 end procedure;
@@ -768,7 +845,7 @@ BS7: \* (rendezvous) taken, or every receiver gone: done (rdv_no_wait: done at o
         acking[self] := FALSE;
         return;
     end if;
-BS8: \* a fresh Signal registered on the acks' wait list
+BS8: \* a fresh Signal registered on the acks' wait list, under its ticket
     Register(bsg, "A", bc);
     acking[self] := TRUE;
 BS9: \* the fence, the recheck: taken or every receiver gone, the own entry abandoned, done; else
@@ -787,7 +864,7 @@ end procedure;
 \* queued at a time (xq), a wakeup a notifier delivered the poll's own, the entry abandoned when
 \* the future completes or is dropped (future_keeps_entry: the code before the fix).
 procedure ASend(xc, xv)
-variables xl = 0, xsg = 0, xq = FALSE;
+variables xl = 0, xsg = 0, xq = FALSE, xin = FALSE;
 begin
 AS0: \* begin_poll: a signal a notifier woke lost its entry, and the wakeup is this poll's
     if xq /\ sst[xsg] = 1 /\ ~MutKeepEntry then xq := FALSE; end if;
@@ -799,10 +876,16 @@ AS0r: \* is_disconnected(): every receiver gone, the value dropped, Ready
 AS1: \* len.load(Acquire)
     xl := len[xc];
     if len[xc] >= Cap then goto AS3; end if;
-AS2: \* len.compare_exchange(len, len + 1): the value into the list, the entry abandoned, Ready
+AS2: \* len.compare_exchange(len, len + 1): the value into the list, the entry abandoned, Ready;
+     \* a failure that leaves room tries again with the length it lost to (async_send_gives_up:
+     \* any failure registers and waits); a rendezvous send takes its ticket with its slot
     if len[xc] = xl then
-        len[xc] := xl + 1;
+        len[xc] := xl + 1 || xin := TRUE
+            || btk[self] := rsent[xc] || rsent[xc] := rsent[xc] + (IF Rdv THEN 1 ELSE 0);
         if Stepped then call USend(xc, xv); goto AS2a; else goto AS2l; end if;
+    elsif len[xc] < Cap /\ ~MutAsyncGivesUp then
+        xl := len[xc];
+        goto AS2;
     else
         goto AS3;
     end if;
@@ -811,7 +894,7 @@ AS3: \* register: queued, only the waker updated; else a signal not waiting repl
      \* (future_keeps_entry: an entry queued at every poll)
     if xq /\ ~MutKeepEntry then
         call AwRegister(xsg);
-        goto AS6;
+        goto AS4;
     elsif xsg = 0 \/ sst[xsg] # 0 then
         NewSig(xsg, "async");
         call AwRegister(xsg);
@@ -819,6 +902,13 @@ AS3: \* register: queued, only the waker updated; else a signal not waiting repl
     else
         call AwRegister(xsg);
         goto AS5;
+    end if;
+AS4: \* (queued) was_woken() and rewake(), as AR4
+    if sst[xsg] = 1 /\ ~MutNoWakerRecheck then
+        call Notify(xsg, FALSE);
+        goto AS6;
+    else
+        goto AS6;
     end if;
 AS5: \* senders.register(signal)
     with k \in StaleAt(wl[<<"S", xc>>]) \cup {0} do
@@ -833,10 +923,15 @@ AS6: \* the fence, is_disconnected(), len.load(Acquire)
         xl := len[xc];
         if len[xc] >= Cap then goto AS8; end if;
     end if;
-AS7: \* len.compare_exchange: the value into the list, the entry abandoned, Ready
+AS7: \* len.compare_exchange: the value into the list, the entry abandoned, Ready; a failure
+     \* that leaves room tries again (async_send_gives_up: any failure is Pending)
     if len[xc] = xl then
-        len[xc] := xl + 1;
+        len[xc] := xl + 1 || xin := TRUE
+            || btk[self] := rsent[xc] || rsent[xc] := rsent[xc] + (IF Rdv THEN 1 ELSE 0);
         if Stepped then call USend(xc, xv); goto AS7n; else goto AS7l; end if;
+    elsif len[xc] < Cap /\ ~MutAsyncGivesUp then
+        xl := len[xc];
+        goto AS7;
     end if;
 AS8: \* Pending: polled again on a wake (its first load with it) or spuriously, or dropped with
      \* its value, the entry abandoned
@@ -848,6 +943,11 @@ AS8: \* Pending: polled again on a wake (its first load with it) or spuriously, 
         await Spurious;
         goto AS0;
     or
+        \* polled with another waker (once a task); a wake of the first one is used up with it
+        await NewWaker /\ wgen[self] = 0;
+        wgen[self] := 1 || woken[self] := FALSE || said := said \cup Say("new_waker");
+        goto AS0;
+    or
         await Cancel;
         drops[xv] := drops[xv] + 1 || said := said \cup Say("cancel");
         if xq /\ ~MutKeepEntry then call Abandon("S", xc, xsg); return; else return; end if;
@@ -856,14 +956,81 @@ AS2l: \* the link, then (the fence) the receivers' notify_one
     LinkAtomic(xc, xv);
     if RWaiters then call NotifyOne("R", xc); goto AS2a; end if;
 AS2a: \* finish: the entry abandoned (future_keeps_entry: left queued)
-    if xq /\ ~MutKeepEntry then call Abandon("S", xc, xsg); return; else return; end if;
+    if xq /\ ~MutKeepEntry then call Abandon("S", xc, xsg); goto AK; else goto AK; end if;
 AS7l: \* the link, then (the fence) the receivers' notify_one
     LinkAtomic(xc, xv);
     if RWaiters then call NotifyOne("R", xc); goto AS7n; end if;
 AS7n: \* finish (future_keeps_entry: the own entry notified, the code before the fix)
-    if MutKeepEntry then call Notify(xsg, TRUE); return;
-    else call Abandon("S", xc, xsg); return;
+    if MutKeepEntry then call Notify(xsg, TRUE); goto AK;
+    else call Abandon("S", xc, xsg); goto AK;
     end if;
+AK: \* Ready, unless a rendezvous send's value is in: then poll_taken, at this poll and every
+    \* later one, with no entry queued yet (rdv_no_wait: Ready at once)
+    if ~(Rdv /\ xin) then
+        return;
+    elsif MutRdvNoWait then
+        errs := errs \cup (IF rtaken[xc] <= btk[self] /\ ~rgone[xc] THEN {"rdv_early"} ELSE {});
+        return;
+    else
+        xq := FALSE;
+    end if;
+AK0: \* poll_taken's begin_poll: a signal a notifier woke lost its entry
+    if xq /\ sst[xsg] = 1 then xq := FALSE; end if;
+AK1: \* taken, or every receiver gone: the entry abandoned, Ready
+    if rtaken[xc] > btk[self] \/ rgone[xc] then
+        acking[self] := FALSE;
+        if xq then call Abandon("A", xc, xsg); return; else return; end if;
+    end if;
+AK2: \* register on the acks: queued, only the waker updated; else a signal not waiting replaced by
+     \* a fresh one, the waker registered, the entry queued
+    acking[self] := TRUE;
+    if xq then
+        call AwRegister(xsg);
+        goto AK2r;
+    elsif xsg = 0 \/ sst[xsg] # 0 then
+        NewSig(xsg, "async");
+        call AwRegister(xsg);
+        goto AK3;
+    else
+        call AwRegister(xsg);
+        goto AK3;
+    end if;
+AK2r: \* (queued) was_woken() and rewake(), as AR4
+    if sst[xsg] = 1 /\ ~MutNoWakerRecheck then
+        call Notify(xsg, FALSE);
+        goto AK4;
+    else
+        goto AK4;
+    end if;
+AK3: \* acks.register_ticketed(signal, ticket)
+    with k \in StaleAt(wl[<<"A", xc>>]) \cup {0} do
+        wl[<<"A", xc>>] := Reg(wl[<<"A", xc>>], xsg, k) || xq := TRUE;
+    end with;
+AK4: \* the fence, the recheck: taken or every receiver gone, the entry abandoned, Ready
+    if rtaken[xc] > btk[self] \/ rgone[xc] then
+        acking[self] := FALSE;
+        call Abandon("A", xc, xsg);
+        return;
+    end if;
+AK5: \* Pending: polled again on a wake or spuriously, or dropped, the entry abandoned and the
+     \* value left for a receiver to take
+    either
+        await woken[self];
+        woken[self] := FALSE || said := said \cup Say("repoll");
+        goto AK0;
+    or
+        await Spurious;
+        goto AK0;
+    or
+        \* polled with another waker (once a task); a wake of the first one is used up with it
+        await NewWaker /\ wgen[self] = 0;
+        wgen[self] := 1 || woken[self] := FALSE || said := said \cup Say("new_waker");
+        goto AK0;
+    or
+        await Cancel;
+        acking[self] := FALSE || said := said \cup Say("cancel");
+        if xq then call Abandon("A", xc, xsg); return; else return; end if;
+    end either;
 end procedure;
 
 \* The last Sender's drop: disconnected.store(true), then (the fence) the receivers' notify_all.
@@ -1073,7 +1240,7 @@ AR3: \* register: queued, only the waker updated; else a signal not waiting repl
      \* (future_keeps_entry: an entry queued at every poll)
     if yq /\ ~MutKeepEntry then
         call AwRegister(ysg);
-        goto AR5r;
+        goto AR4;
     elsif ysg = 0 \/ sst[ysg] # 0 then
         NewSig(ysg, "async");
         call AwRegister(ysg);
@@ -1081,6 +1248,15 @@ AR3: \* register: queued, only the waker updated; else a signal not waiting repl
     else
         call AwRegister(ysg);
         goto AR5;
+    end if;
+AR4: \* (queued) was_woken(): a notifier that woke the signal before this poll's waker was stored
+     \* woke an earlier poll's. rewake(): AtomicWaker::wake on the cell, which holds the waker just
+     \* stored; the poll that wake asks for begins with the wakeup (waker_no_recheck: not looked at)
+    if sst[ysg] = 1 /\ ~MutNoWakerRecheck then
+        call Notify(ysg, FALSE);
+        goto AR5r;
+    else
+        goto AR5r;
     end if;
 AR5: \* receivers.register(signal); the fence
     with k \in StaleAt(wl[<<"R", yc>>]) \cup {0} do
@@ -1106,6 +1282,11 @@ AR9: \* Pending: polled again on a wake (or spuriously), or dropped, the entry a
         goto AR0;
     or
         await Spurious;
+        goto AR0;
+    or
+        \* polled with another waker (once a task); a wake of the first one is used up with it
+        await NewWaker /\ wgen[self] = 0;
+        wgen[self] := 1 || woken[self] := FALSE || said := said \cup Say("new_waker");
         goto AR0;
     or
         await Cancel;
@@ -1369,8 +1550,8 @@ T1: \* the next operation (`i` names the one after it)
     \* the thread's last answer, deadline and select count let go
     rv[self] := 0 || late[self] := FALSE || stake[self] := 0;
 TX: \* the thread's receivers dropped with it: receiver_count.fetch_sub(1); the last one sets
-    \* receivers_gone and (bounded, the fence) notifies every sender, or (unbounded) drains what is
-    \* queued with try_recv (unbounded_no_receiver_count: no count, no drain)
+    \* receivers_gone, (bounded, the fence) notifies every sender, and drains what is queued with
+    \* try_recv (unbounded_no_receiver_count: no count, no drain)
     while \E c \in Chans : self \in ReceiversOf(c) /\ rcount[c] > 0 /\ ~(c \in rdone) do
         with c \in {x \in Chans : self \in ReceiversOf(x) /\ rcount[x] > 0 /\ ~(x \in rdone)} do
             rcount[c] := rcount[c] - 1 || rdone := rdone \cup {c} || dch := c;
@@ -1382,10 +1563,14 @@ TX: \* the thread's receivers dropped with it: receiver_count.fetch_sub(1); the 
 TXa:    \* (rendezvous) the last receiver's drop also wakes every send waiting for its value
         if Rdv /\ rcount[dch] = 0 then
             call NotifyAll("A", dch);
-            goto TXd;
+            goto TXc;
         end if;
-TXd:    \* (unbounded) the last receiver's drain, try_recv until None
-        if Cap = 0 /\ rcount[dch] = 0 /\ dch \notin drained then
+TXc:    \* (bounded) len.load: the drain is entered when a slot is taken (bounded_no_drain: never)
+        if Cap > 0 /\ rcount[dch] = 0 /\ dch \notin drained /\ (MutBoundedNoDrain \/ len[dch] = 0) then
+            drained := drained \cup {dch};
+        end if;
+TXd:    \* the last receiver's drain, try_recv until None (bounded: each value's slot given back)
+        if rcount[dch] = 0 /\ dch \notin drained then
             if MutNoURcount then
                 drained := drained \cup {dch};
             elsif Stepped then
@@ -1393,6 +1578,7 @@ TXd:    \* (unbounded) the last receiver's drain, try_recv until None
                 goto TXe;
             else
                 TakeAtomic(dch);
+                if Cap > 0 /\ rv[self] # 0 then call Release(dch); goto TXe; end if;
             end if;
 TXe:        if rv[self] # 0 then goto TXd; else drained := drained \cup {dch} || rv[self] := 0; end if;
         end if;
@@ -1409,8 +1595,8 @@ TD1:
 TD2:
     while dc <= NC do
         if scount[dc] = 0 then
-            \* Channel::drop: the pin, head.load
-            busy[Teardown] := TRUE || cur := head[dc] || dropped := dropped \cup {dc};
+            \* Channel::drop: the head read through `&mut self`, with no pin
+            cur := head[dc] || dropped := dropped \cup {dc};
 TD3:        \* next.load, drop_node(curr): no thread reaches the node, so it is freed, its value
             \* dropped, at once; (drop_no_drain) the head only
             while cur # NULL do
@@ -1419,13 +1605,11 @@ TD3:        \* next.load, drop_node(curr): no thread reaches the node, so it is 
                     || drops := Dropped(drops, ndata, {cur}) || said := said \cup NodeDrops(ndata, {cur})
                     || cur := IF MutNoDrain THEN NULL ELSE nnext[cur];
             end while;
-TD5:        \* the guard dropped, kovan::flush(): kovan frees what the operations retired
-            with hold = LetGo(Teardown, holders) do
-            with F = Unheld(retired, hold) do
-                busy[Teardown] := FALSE || holders := hold || freed := freed \cup F
+TD5:        \* kovan::flush_pending(): kovan frees what the operations retired and no guard holds
+            with F = Unheld(retired, holders) do
+                freed := freed \cup F
                     || ndata := Wiped(ndata, F) || drops := Dropped(drops, ndata, F)
                     || said := said \cup NodeDrops(ndata, F);
-            end with;
             end with;
         end if;
 TD4:
@@ -1434,15 +1618,15 @@ TD4:
 end process;
 
 end algorithm; *)
-\* BEGIN TRANSLATION (chksum(pcal) = "8da2a000" /\ chksum(tla) = "c6d51186")
-\* Process variable dc of process TheDrop at line 1405 col 11 changed to dc_
-\* Procedure variable wk of procedure Notify at line 373 col 11 changed to wk_
+\* BEGIN TRANSLATION
+\* Process variable dc of process TheDrop at line 1591 col 11 changed to dc_
+\* Procedure variable wk of procedure Notify at line 400 col 11 changed to wk_
 CONSTANT defaultInitValue
 VARIABLES head, tail, nnext, ndata, allocated, retired, freed, holders, busy, 
           aq, links, len, scount, disc, rcount, rgone, drained, rsent, rtaken, 
-          btk, acking, wl, nsig, sst, skind, sown, aws, cell, incell, owed, 
-          token, woken, late, stake, created, drops, took, dropped, said, 
-          errs, bound, rv, final, popd, pc, stack
+          btk, acking, wl, nsig, sst, skind, sown, aws, cell, cgen, wgen, 
+          incell, owed, token, woken, late, stake, created, drops, took, 
+          dropped, said, errs, bound, rv, final, popd, pc, stack
 
 (* define statement *)
 AllDone == \A t \in Threads : pc[t] = "Done"
@@ -1451,6 +1635,11 @@ AllDone == \A t \in Threads : pc[t] = "Done"
 StaleAt(s) == {k \in DOMAIN s : sst[s[k]] # 0}
 RemoveAt(s, k) == [n \in 1 .. Len(s) - 1 |-> IF n < k THEN s[n] ELSE s[n + 1]]
 Reg(s, sig, k) == Append(IF k = 0 THEN s ELSE RemoveAt(s, k), sig)
+
+
+TicketAt(s, tk) ==
+    IF \E k \in DOMAIN s : btk[sown[s[k]]] = tk
+    THEN CHOOSE k \in DOMAIN s : btk[sown[s[k]]] = tk ELSE 0
 Touch(n) == IF n \in freed THEN {"uaf"} ELSE {}
 
 Holders == {u \in Pinners : busy[u]}
@@ -1473,20 +1662,22 @@ TakeCheck(ch, v) == IF v = 0 \/ aq[ch] = <<>> \/ Head(aq[ch]) # v THEN {"order"}
 Consume(v) == IF v = 0 THEN drops ELSE [drops EXCEPT ![v] = @ + 1]
 Drained(t, v) == IF v # 0 /\ final[t] THEN Say("drain_value") ELSE {}
 
-VARIABLES ns, nstore, wk_, rs, ws, dws, nside, nc, bside, bch, bsig, aside, 
-          ac, apop, rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, st, 
-          sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, dsg, yc, 
-          ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, dch, dc_, cur
+VARIABLES ns, nstore, wk_, wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+          aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
+          elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, xin, 
+          dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, 
+          i, rdone, dch, dc_, cur
 
 vars == << head, tail, nnext, ndata, allocated, retired, freed, holders, busy, 
            aq, links, len, scount, disc, rcount, rgone, drained, rsent, 
-           rtaken, btk, acking, wl, nsig, sst, skind, sown, aws, cell, incell, 
-           owed, token, woken, late, stake, created, drops, took, dropped, 
-           said, errs, bound, rv, final, popd, pc, stack, ns, nstore, wk_, rs, 
-           ws, dws, nside, nc, bside, bch, bsig, aside, ac, apop, rlc, rc, lh, 
-           lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, 
-           xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, 
-           ready, regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
+           rtaken, btk, acking, wl, nsig, sst, skind, sown, aws, cell, cgen, 
+           wgen, incell, owed, token, woken, late, stake, created, drops, 
+           took, dropped, said, errs, bound, rv, final, popd, pc, stack, ns, 
+           nstore, wk_, wg, rs, ws, dws, nside, nc, bside, bch, bsig, aside, 
+           ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, 
+           sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, xin, dpc, zc, 
+           zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+           rdone, dch, dc_, cur >>
 
 ProcSet == (Threads) \cup {Teardown}
 
@@ -1519,6 +1710,8 @@ Init == (* Global variables *)
         /\ sown = [s \in Sigs |-> 0]
         /\ aws = [s \in Sigs |-> 0]
         /\ cell = [s \in Sigs |-> FALSE]
+        /\ cgen = [s \in Sigs |-> 0]
+        /\ wgen = [t \in Threads |-> 0]
         /\ incell = [s \in Sigs |-> {}]
         /\ owed = [s \in Sigs |-> FALSE]
         /\ token = [t \in Threads |-> FALSE]
@@ -1539,6 +1732,7 @@ Init == (* Global variables *)
         /\ ns = [ self \in ProcSet |-> defaultInitValue]
         /\ nstore = [ self \in ProcSet |-> defaultInitValue]
         /\ wk_ = [ self \in ProcSet |-> FALSE]
+        /\ wg = [ self \in ProcSet |-> 0]
         (* Procedure AwRegister *)
         /\ rs = [ self \in ProcSet |-> defaultInitValue]
         (* Procedure Wait *)
@@ -1556,6 +1750,9 @@ Init == (* Global variables *)
         /\ aside = [ self \in ProcSet |-> defaultInitValue]
         /\ ac = [ self \in ProcSet |-> defaultInitValue]
         /\ apop = [ self \in ProcSet |-> 0]
+        (* Procedure NotifyTicket *)
+        /\ kc = [ self \in ProcSet |-> defaultInitValue]
+        /\ ktk = [ self \in ProcSet |-> defaultInitValue]
         (* Procedure Release *)
         /\ rlc = [ self \in ProcSet |-> defaultInitValue]
         (* Procedure TryRecv *)
@@ -1585,6 +1782,7 @@ Init == (* Global variables *)
         /\ xl = [ self \in ProcSet |-> 0]
         /\ xsg = [ self \in ProcSet |-> 0]
         /\ xq = [ self \in ProcSet |-> FALSE]
+        /\ xin = [ self \in ProcSet |-> FALSE]
         (* Procedure Disconnect *)
         /\ dpc = [ self \in ProcSet |-> defaultInitValue]
         (* Procedure Recv *)
@@ -1624,6 +1822,7 @@ NT1(self) == /\ pc[self] = "NT1"
                               THEN /\ token' = [token EXCEPT ![sown[ns[self]]] = TRUE]
                                    /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
                                    /\ wk_' = [wk_ EXCEPT ![self] = Head(stack[self]).wk_]
+                                   /\ wg' = [wg EXCEPT ![self] = Head(stack[self]).wg]
                                    /\ ns' = [ns EXCEPT ![self] = Head(stack[self]).ns]
                                    /\ nstore' = [nstore EXCEPT ![self] = Head(stack[self]).nstore]
                                    /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
@@ -1633,10 +1832,11 @@ NT1(self) == /\ pc[self] = "NT1"
                                                  /\ incell' = [incell EXCEPT ![ns[self]] = incell[ns[self]] \cup {self}]
                                               /\ pc' = [pc EXCEPT ![self] = "TK2"]
                                               /\ UNCHANGED << stack, ns, 
-                                                              nstore, wk_ >>
+                                                              nstore, wk_, wg >>
                                          ELSE /\ aws' = [aws EXCEPT ![ns[self]] = IF aws[ns[self]] >= 2 THEN aws[ns[self]] ELSE aws[ns[self]] + 2]
                                               /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
                                               /\ wk_' = [wk_ EXCEPT ![self] = Head(stack[self]).wk_]
+                                              /\ wg' = [wg EXCEPT ![self] = Head(stack[self]).wg]
                                               /\ ns' = [ns EXCEPT ![self] = Head(stack[self]).ns]
                                               /\ nstore' = [nstore EXCEPT ![self] = Head(stack[self]).nstore]
                                               /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
@@ -1650,18 +1850,19 @@ NT1(self) == /\ pc[self] = "NT1"
                                       /\ sst' = [sst EXCEPT ![ns[self]] = 1]
                                    /\ token' = token
                         /\ pc' = [pc EXCEPT ![self] = "NT2"]
-                        /\ UNCHANGED << aws, incell, stack, ns, nstore, wk_ >>
+                        /\ UNCHANGED << aws, incell, stack, ns, nstore, wk_, 
+                                        wg >>
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, wl, nsig, skind, sown, cell, woken, late, 
-                             stake, created, drops, took, dropped, said, errs, 
-                             bound, rv, final, rs, ws, dws, nside, nc, bside, 
-                             bch, bsig, aside, ac, apop, rlc, rc, lh, lt, ln, 
-                             ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
-                             bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, 
-                             dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, 
-                             i, rdone, dch, dc_, cur >>
+                             acking, wl, nsig, skind, sown, cell, cgen, wgen, 
+                             woken, late, stake, created, drops, took, dropped, 
+                             said, errs, bound, rv, final, rs, ws, dws, nside, 
+                             nc, bside, bch, bsig, aside, ac, apop, kc, ktk, 
+                             rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, 
+                             sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, 
+                             xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, 
+                             ready, regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 NT2(self) == /\ pc[self] = "NT2"
              /\ IF skind[ns[self]] = "thread"
@@ -1672,33 +1873,35 @@ NT2(self) == /\ pc[self] = "NT2"
                                    /\ sst' = sst
                         /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
                         /\ wk_' = [wk_ EXCEPT ![self] = Head(stack[self]).wk_]
+                        /\ wg' = [wg EXCEPT ![self] = Head(stack[self]).wg]
                         /\ ns' = [ns EXCEPT ![self] = Head(stack[self]).ns]
                         /\ nstore' = [nstore EXCEPT ![self] = Head(stack[self]).nstore]
                         /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
                    ELSE /\ pc' = [pc EXCEPT ![self] = "TK1"]
-                        /\ UNCHANGED << sst, token, stack, ns, nstore, wk_ >>
+                        /\ UNCHANGED << sst, token, stack, ns, nstore, wk_, wg >>
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, wl, nsig, skind, sown, aws, cell, incell, 
-                             owed, woken, late, stake, created, drops, took, 
-                             dropped, said, errs, bound, rv, final, popd, rs, 
-                             ws, dws, nside, nc, bside, bch, bsig, aside, ac, 
-                             apop, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
-                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
-                             xl, xsg, xq, dpc, zc, zsg, dc, dsg, yc, ysg, yq, 
-                             j, qsg, ready, regd, fw, wk, dj, i, rdone, dch, 
-                             dc_, cur >>
+                             acking, wl, nsig, skind, sown, aws, cell, cgen, 
+                             wgen, incell, owed, woken, late, stake, created, 
+                             drops, took, dropped, said, errs, bound, rv, 
+                             final, popd, rs, ws, dws, nside, nc, bside, bch, 
+                             bsig, aside, ac, apop, kc, ktk, rlc, rc, lh, lt, 
+                             ln, ec, eh, et, ene, elinks, sc, sv, st, sn, bc, 
+                             bv, bl, bsg, xc, xv, xl, xsg, xq, xin, dpc, zc, 
+                             zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
+                             fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 TK1(self) == /\ pc[self] = "TK1"
              /\ IF aws[ns[self]] = 0 \/ MutTakeAny
                    THEN /\ /\ aws' = [aws EXCEPT ![ns[self]] = IF aws[ns[self]] >= 2 THEN aws[ns[self]] ELSE aws[ns[self]] + 2]
                            /\ incell' = [incell EXCEPT ![ns[self]] = incell[ns[self]] \cup {self}]
                         /\ pc' = [pc EXCEPT ![self] = "TK2"]
-                        /\ UNCHANGED << stack, ns, nstore, wk_ >>
+                        /\ UNCHANGED << stack, ns, nstore, wk_, wg >>
                    ELSE /\ aws' = [aws EXCEPT ![ns[self]] = IF aws[ns[self]] >= 2 THEN aws[ns[self]] ELSE aws[ns[self]] + 2]
                         /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
                         /\ wk_' = [wk_ EXCEPT ![self] = Head(stack[self]).wk_]
+                        /\ wg' = [wg EXCEPT ![self] = Head(stack[self]).wg]
                         /\ ns' = [ns EXCEPT ![self] = Head(stack[self]).ns]
                         /\ nstore' = [nstore EXCEPT ![self] = Head(stack[self]).nstore]
                         /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
@@ -1706,33 +1909,35 @@ TK1(self) == /\ pc[self] = "TK1"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, wl, nsig, sst, skind, sown, cell, owed, 
-                             token, woken, late, stake, created, drops, took, 
-                             dropped, said, errs, bound, rv, final, popd, rs, 
-                             ws, dws, nside, nc, bside, bch, bsig, aside, ac, 
-                             apop, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
-                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
-                             xl, xsg, xq, dpc, zc, zsg, dc, dsg, yc, ysg, yq, 
-                             j, qsg, ready, regd, fw, wk, dj, i, rdone, dch, 
-                             dc_, cur >>
+                             acking, wl, nsig, sst, skind, sown, cell, cgen, 
+                             wgen, owed, token, woken, late, stake, created, 
+                             drops, took, dropped, said, errs, bound, rv, 
+                             final, popd, rs, ws, dws, nside, nc, bside, bch, 
+                             bsig, aside, ac, apop, kc, ktk, rlc, rc, lh, lt, 
+                             ln, ec, eh, et, ene, elinks, sc, sv, st, sn, bc, 
+                             bv, bl, bsg, xc, xv, xl, xsg, xq, xin, dpc, zc, 
+                             zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
+                             fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 TK2(self) == /\ pc[self] = "TK2"
              /\ /\ cell' = [cell EXCEPT ![ns[self]] = FALSE]
                 /\ owed' = [owed EXCEPT ![ns[self]] = owed[ns[self]] /\ cell[ns[self]]]
+                /\ wg' = [wg EXCEPT ![self] = cgen[ns[self]]]
                 /\ wk_' = [wk_ EXCEPT ![self] = cell[ns[self]]]
              /\ pc' = [pc EXCEPT ![self] = "TK3"]
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, wl, nsig, sst, skind, sown, aws, incell, 
-                             token, woken, late, stake, created, drops, took, 
-                             dropped, said, errs, bound, rv, final, popd, 
-                             stack, ns, nstore, rs, ws, dws, nside, nc, bside, 
-                             bch, bsig, aside, ac, apop, rlc, rc, lh, lt, ln, 
-                             ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
-                             bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, 
-                             dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, 
-                             i, rdone, dch, dc_, cur >>
+                             acking, wl, nsig, sst, skind, sown, aws, cgen, 
+                             wgen, incell, token, woken, late, stake, created, 
+                             drops, took, dropped, said, errs, bound, rv, 
+                             final, popd, stack, ns, nstore, rs, ws, dws, 
+                             nside, nc, bside, bch, bsig, aside, ac, apop, kc, 
+                             ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, 
+                             sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, 
+                             xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, 
+                             qsg, ready, regd, fw, wk, dj, i, rdone, dch, dc_, 
+                             cur >>
 
 TK3(self) == /\ pc[self] = "TK3"
              /\ /\ aws' = [aws EXCEPT ![ns[self]] = IF aws[ns[self]] >= 2 THEN aws[ns[self]] - 2 ELSE aws[ns[self]]]
@@ -1741,24 +1946,27 @@ TK3(self) == /\ pc[self] = "TK3"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, wl, nsig, sst, skind, sown, cell, owed, 
-                             token, woken, late, stake, created, drops, took, 
-                             dropped, said, errs, bound, rv, final, popd, 
-                             stack, ns, nstore, wk_, rs, ws, dws, nside, nc, 
-                             bside, bch, bsig, aside, ac, apop, rlc, rc, lh, 
-                             lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
-                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                             zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
-                             fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             acking, wl, nsig, sst, skind, sown, cell, cgen, 
+                             wgen, owed, token, woken, late, stake, created, 
+                             drops, took, dropped, said, errs, bound, rv, 
+                             final, popd, stack, ns, nstore, wk_, wg, rs, ws, 
+                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
+                             kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
+                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
+                             xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, 
+                             yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
+                             dch, dc_, cur >>
 
 TK4(self) == /\ pc[self] = "TK4"
              /\ IF wk_[self]
                    THEN /\ /\ owed' = [owed EXCEPT ![ns[self]] = FALSE]
-                           /\ woken' = [woken EXCEPT ![sown[ns[self]]] = TRUE]
+                           /\ said' = (said \cup (IF wg[self] = wgen[sown[ns[self]]] THEN {} ELSE Say("old_waker")))
+                           /\ woken' = [woken EXCEPT ![sown[ns[self]]] = woken[sown[ns[self]]] \/ wg[self] = wgen[sown[ns[self]]]]
                    ELSE /\ TRUE
-                        /\ UNCHANGED << owed, woken >>
+                        /\ UNCHANGED << owed, woken, said >>
              /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
              /\ wk_' = [wk_ EXCEPT ![self] = Head(stack[self]).wk_]
+             /\ wg' = [wg EXCEPT ![self] = Head(stack[self]).wg]
              /\ ns' = [ns EXCEPT ![self] = Head(stack[self]).ns]
              /\ nstore' = [nstore EXCEPT ![self] = Head(stack[self]).nstore]
              /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
@@ -1766,14 +1974,14 @@ TK4(self) == /\ pc[self] = "TK4"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, token, late, stake, created, drops, took, 
-                             dropped, said, errs, bound, rv, final, popd, rs, 
-                             ws, dws, nside, nc, bside, bch, bsig, aside, ac, 
-                             apop, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
-                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
-                             xl, xsg, xq, dpc, zc, zsg, dc, dsg, yc, ysg, yq, 
-                             j, qsg, ready, regd, fw, wk, dj, i, rdone, dch, 
-                             dc_, cur >>
+                             cgen, wgen, incell, token, late, stake, created, 
+                             drops, took, dropped, errs, bound, rv, final, 
+                             popd, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, 
+                             eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
+                             bsg, xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, 
+                             dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, 
+                             i, rdone, dch, dc_, cur >>
 
 Notify(self) == NT1(self) \/ NT2(self) \/ TK1(self) \/ TK2(self)
                    \/ TK3(self) \/ TK4(self)
@@ -1801,30 +2009,33 @@ RG1(self) == /\ pc[self] = "RG1"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, wl, nsig, sst, skind, sown, cell, token, 
-                             late, stake, created, drops, took, dropped, bound, 
-                             rv, final, popd, ns, nstore, wk_, ws, dws, nside, 
-                             nc, bside, bch, bsig, aside, ac, apop, rlc, rc, 
-                             lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, st, 
-                             sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                             zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
-                             fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             acking, wl, nsig, sst, skind, sown, cell, cgen, 
+                             wgen, token, late, stake, created, drops, took, 
+                             dropped, bound, rv, final, popd, ns, nstore, wk_, 
+                             wg, ws, dws, nside, nc, bside, bch, bsig, aside, 
+                             ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, eh, 
+                             et, ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, 
+                             xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, 
+                             yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                             rdone, dch, dc_, cur >>
 
 RG2(self) == /\ pc[self] = "RG2"
-             /\ cell' = [cell EXCEPT ![rs[self]] = TRUE]
+             /\ /\ cell' = [cell EXCEPT ![rs[self]] = TRUE]
+                /\ cgen' = [cgen EXCEPT ![rs[self]] = wgen[self]]
              /\ pc' = [pc EXCEPT ![self] = "RG3"]
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, wl, nsig, sst, skind, sown, aws, incell, 
-                             owed, token, woken, late, stake, created, drops, 
-                             took, dropped, said, errs, bound, rv, final, popd, 
-                             stack, ns, nstore, wk_, rs, ws, dws, nside, nc, 
-                             bside, bch, bsig, aside, ac, apop, rlc, rc, lh, 
-                             lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
-                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                             zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
-                             fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             acking, wl, nsig, sst, skind, sown, aws, wgen, 
+                             incell, owed, token, woken, late, stake, created, 
+                             drops, took, dropped, said, errs, bound, rv, 
+                             final, popd, stack, ns, nstore, wk_, wg, rs, ws, 
+                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
+                             kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
+                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
+                             xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, 
+                             yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
+                             dch, dc_, cur >>
 
 RG3(self) == /\ pc[self] = "RG3"
              /\ IF aws[rs[self]] = 1 \/ MutNoRedeliver
@@ -1838,15 +2049,15 @@ RG3(self) == /\ pc[self] = "RG3"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, wl, nsig, sst, skind, sown, cell, owed, 
-                             token, woken, late, stake, created, drops, took, 
-                             dropped, said, errs, bound, rv, final, popd, ns, 
-                             nstore, wk_, ws, dws, nside, nc, bside, bch, bsig, 
-                             aside, ac, apop, rlc, rc, lh, lt, ln, ec, eh, et, 
-                             ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, 
-                             xv, xl, xsg, xq, dpc, zc, zsg, dc, dsg, yc, ysg, 
-                             yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
-                             dch, dc_, cur >>
+                             acking, wl, nsig, sst, skind, sown, cell, cgen, 
+                             wgen, owed, token, woken, late, stake, created, 
+                             drops, took, dropped, said, errs, bound, rv, 
+                             final, popd, ns, nstore, wk_, wg, ws, dws, nside, 
+                             nc, bside, bch, bsig, aside, ac, apop, kc, ktk, 
+                             rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, 
+                             sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, 
+                             xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, 
+                             ready, regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 RG4(self) == /\ pc[self] = "RG4"
              /\ /\ cell' = [cell EXCEPT ![rs[self]] = FALSE]
@@ -1855,15 +2066,16 @@ RG4(self) == /\ pc[self] = "RG4"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, wl, nsig, sst, skind, sown, aws, incell, 
-                             owed, token, woken, late, stake, created, drops, 
-                             took, dropped, errs, bound, rv, final, popd, 
-                             stack, ns, nstore, wk_, rs, ws, dws, nside, nc, 
-                             bside, bch, bsig, aside, ac, apop, rlc, rc, lh, 
-                             lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
-                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                             zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
-                             fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             acking, wl, nsig, sst, skind, sown, aws, cgen, 
+                             wgen, incell, owed, token, woken, late, stake, 
+                             created, drops, took, dropped, errs, bound, rv, 
+                             final, popd, stack, ns, nstore, wk_, wg, rs, ws, 
+                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
+                             kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
+                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
+                             xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, 
+                             yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
+                             dch, dc_, cur >>
 
 RG5(self) == /\ pc[self] = "RG5"
              /\ /\ aws' = [aws EXCEPT ![rs[self]] = 0]
@@ -1872,15 +2084,16 @@ RG5(self) == /\ pc[self] = "RG5"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, wl, nsig, sst, skind, sown, cell, owed, 
-                             token, woken, late, stake, created, drops, took, 
-                             dropped, said, errs, bound, rv, final, popd, 
-                             stack, ns, nstore, wk_, rs, ws, dws, nside, nc, 
-                             bside, bch, bsig, aside, ac, apop, rlc, rc, lh, 
-                             lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
-                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                             zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
-                             fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             acking, wl, nsig, sst, skind, sown, cell, cgen, 
+                             wgen, owed, token, woken, late, stake, created, 
+                             drops, took, dropped, said, errs, bound, rv, 
+                             final, popd, stack, ns, nstore, wk_, wg, rs, ws, 
+                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
+                             kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
+                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
+                             xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, 
+                             yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
+                             dch, dc_, cur >>
 
 RG6(self) == /\ pc[self] = "RG6"
              /\ /\ owed' = [owed EXCEPT ![rs[self]] = FALSE]
@@ -1892,14 +2105,14 @@ RG6(self) == /\ pc[self] = "RG6"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, token, late, stake, created, drops, took, 
-                             dropped, said, errs, bound, rv, final, popd, ns, 
-                             nstore, wk_, ws, dws, nside, nc, bside, bch, bsig, 
-                             aside, ac, apop, rlc, rc, lh, lt, ln, ec, eh, et, 
-                             ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, 
-                             xv, xl, xsg, xq, dpc, zc, zsg, dc, dsg, yc, ysg, 
-                             yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
-                             dch, dc_, cur >>
+                             cgen, wgen, incell, token, late, stake, created, 
+                             drops, took, dropped, said, errs, bound, rv, 
+                             final, popd, ns, nstore, wk_, wg, ws, dws, nside, 
+                             nc, bside, bch, bsig, aside, ac, apop, kc, ktk, 
+                             rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, 
+                             sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, 
+                             xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, 
+                             ready, regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 AwRegister(self) == RG1(self) \/ RG2(self) \/ RG3(self) \/ RG4(self)
                        \/ RG5(self) \/ RG6(self)
@@ -1915,14 +2128,15 @@ WT1(self) == /\ pc[self] = "WT1"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, rv, 
-                             final, popd, ns, nstore, wk_, rs, dws, nside, nc, 
-                             bside, bch, bsig, aside, ac, apop, rlc, rc, lh, 
-                             lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
-                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                             zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
-                             fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, final, popd, ns, nstore, wk_, wg, rs, 
+                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
+                             kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
+                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
+                             xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, 
+                             yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
+                             dch, dc_, cur >>
 
 WT2(self) == /\ pc[self] = "WT2"
              /\ token[self]
@@ -1933,14 +2147,15 @@ WT2(self) == /\ pc[self] = "WT2"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, woken, late, stake, created, drops, 
-                             took, dropped, errs, bound, rv, final, popd, 
-                             stack, ns, nstore, wk_, rs, ws, dws, nside, nc, 
-                             bside, bch, bsig, aside, ac, apop, rlc, rc, lh, 
-                             lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
-                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                             zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
-                             fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, woken, late, stake, 
+                             created, drops, took, dropped, errs, bound, rv, 
+                             final, popd, stack, ns, nstore, wk_, wg, rs, ws, 
+                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
+                             kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
+                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
+                             xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, 
+                             yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
+                             dch, dc_, cur >>
 
 Wait(self) == WT1(self) \/ WT2(self)
 
@@ -1961,14 +2176,15 @@ WD1(self) == /\ pc[self] = "WD1"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, final, 
-                             popd, ns, nstore, wk_, rs, ws, nside, nc, bside, 
-                             bch, bsig, aside, ac, apop, rlc, rc, lh, lt, ln, 
-                             ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
-                             bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, 
-                             dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, 
-                             i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, final, popd, ns, nstore, wk_, wg, rs, ws, 
+                             nside, nc, bside, bch, bsig, aside, ac, apop, kc, 
+                             ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, 
+                             sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, 
+                             xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, 
+                             qsg, ready, regd, fw, wk, dj, i, rdone, dch, dc_, 
+                             cur >>
 
 WD2(self) == /\ pc[self] = "WD2"
              /\ IF token[self]
@@ -1981,14 +2197,15 @@ WD2(self) == /\ pc[self] = "WD2"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, woken, stake, created, drops, took, 
-                             dropped, said, errs, bound, rv, final, popd, 
-                             stack, ns, nstore, wk_, rs, ws, dws, nside, nc, 
-                             bside, bch, bsig, aside, ac, apop, rlc, rc, lh, 
-                             lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
-                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                             zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
-                             fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, woken, stake, created, 
+                             drops, took, dropped, said, errs, bound, rv, 
+                             final, popd, stack, ns, nstore, wk_, wg, rs, ws, 
+                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
+                             kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
+                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
+                             xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, 
+                             yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
+                             dch, dc_, cur >>
 
 WaitDeadline(self) == WD1(self) \/ WD2(self)
 
@@ -2000,38 +2217,44 @@ NO1(self) == /\ pc[self] = "NO1"
                         /\ nc' = [nc EXCEPT ![self] = Head(stack[self]).nc]
                         /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
                         /\ wl' = wl
-                   ELSE /\ /\ popd' = [popd EXCEPT ![self] = Head(wl[<<nside[self], nc[self]>>])]
-                           /\ wl' = [wl EXCEPT ![<<nside[self], nc[self]>>] = Tail(wl[<<nside[self], nc[self]>>])]
+                   ELSE /\ IF nside[self] = "A" /\ ~MutRdvAckOne
+                              THEN /\ \E k \in DOMAIN wl[<<nside[self], nc[self]>>]:
+                                        /\ popd' = [popd EXCEPT ![self] = wl[<<nside[self], nc[self]>>][k]]
+                                        /\ wl' = [wl EXCEPT ![<<nside[self], nc[self]>>] = RemoveAt(wl[<<nside[self], nc[self]>>], k)]
+                              ELSE /\ /\ popd' = [popd EXCEPT ![self] = Head(wl[<<nside[self], nc[self]>>])]
+                                      /\ wl' = [wl EXCEPT ![<<nside[self], nc[self]>>] = Tail(wl[<<nside[self], nc[self]>>])]
                         /\ pc' = [pc EXCEPT ![self] = "NO2"]
                         /\ UNCHANGED << stack, nside, nc >>
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, nsig, sst, skind, sown, aws, cell, incell, 
-                             owed, token, woken, late, stake, created, drops, 
-                             took, dropped, said, errs, bound, rv, final, ns, 
-                             nstore, wk_, rs, ws, dws, bside, bch, bsig, aside, 
-                             ac, apop, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
-                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
-                             xl, xsg, xq, dpc, zc, zsg, dc, dsg, yc, ysg, yq, 
-                             j, qsg, ready, regd, fw, wk, dj, i, rdone, dch, 
-                             dc_, cur >>
+                             acking, nsig, sst, skind, sown, aws, cell, cgen, 
+                             wgen, incell, owed, token, woken, late, stake, 
+                             created, drops, took, dropped, said, errs, bound, 
+                             rv, final, ns, nstore, wk_, wg, rs, ws, dws, 
+                             bside, bch, bsig, aside, ac, apop, kc, ktk, rlc, 
+                             rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, 
+                             st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, xin, 
+                             dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
+                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 NO2(self) == /\ pc[self] = "NO2"
              /\ IF sst[popd[self]] # 0 /\ ~MutNoSkip
                    THEN /\ said' = (said \cup Say("skip"))
                         /\ pc' = [pc EXCEPT ![self] = "NO1"]
-                        /\ UNCHANGED << sst, owed, stack, ns, nstore, wk_ >>
+                        /\ UNCHANGED << sst, owed, stack, ns, nstore, wk_, wg >>
                    ELSE /\ IF MutCheckNotify \/ MutNoSkip \/ MutUnparkFirst
                               THEN /\ /\ ns' = [ns EXCEPT ![self] = popd[self]]
                                       /\ nstore' = [nstore EXCEPT ![self] = TRUE]
                                       /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Notify",
                                                                                pc        |->  Head(stack[self]).pc,
                                                                                wk_       |->  wk_[self],
+                                                                               wg        |->  wg[self],
                                                                                ns        |->  ns[self],
                                                                                nstore    |->  nstore[self] ] >>
                                                                            \o Tail(stack[self])]
                                    /\ wk_' = [wk_ EXCEPT ![self] = FALSE]
+                                   /\ wg' = [wg EXCEPT ![self] = 0]
                                    /\ pc' = [pc EXCEPT ![self] = "NT1"]
                                    /\ UNCHANGED << sst, owed >>
                               ELSE /\ /\ owed' = [owed EXCEPT ![popd[self]] = skind[popd[self]] = "async"
@@ -2042,23 +2265,26 @@ NO2(self) == /\ pc[self] = "NO2"
                                       /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Notify",
                                                                                pc        |->  Head(stack[self]).pc,
                                                                                wk_       |->  wk_[self],
+                                                                               wg        |->  wg[self],
                                                                                ns        |->  ns[self],
                                                                                nstore    |->  nstore[self] ] >>
                                                                            \o Tail(stack[self])]
                                    /\ wk_' = [wk_ EXCEPT ![self] = FALSE]
+                                   /\ wg' = [wg EXCEPT ![self] = 0]
                                    /\ pc' = [pc EXCEPT ![self] = "NT1"]
                         /\ said' = said
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, wl, nsig, skind, sown, aws, cell, incell, 
-                             token, woken, late, stake, created, drops, took, 
-                             dropped, errs, bound, rv, final, popd, rs, ws, 
-                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
-                             rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, 
-                             sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, 
-                             dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
-                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             acking, wl, nsig, skind, sown, aws, cell, cgen, 
+                             wgen, incell, token, woken, late, stake, created, 
+                             drops, took, dropped, errs, bound, rv, final, 
+                             popd, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, 
+                             eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
+                             bsg, xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, 
+                             dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, 
+                             i, rdone, dch, dc_, cur >>
 
 NotifyOne(self) == NO1(self) \/ NO2(self)
 
@@ -2071,15 +2297,16 @@ AB0(self) == /\ pc[self] = "AB0"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, nsig, sst, skind, sown, aws, cell, incell, 
-                             owed, token, woken, late, stake, created, drops, 
-                             took, dropped, said, errs, bound, rv, final, popd, 
-                             stack, ns, nstore, wk_, rs, ws, dws, nside, nc, 
-                             bside, bch, bsig, aside, ac, apop, rlc, rc, lh, 
-                             lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
-                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                             zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
-                             fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             acking, nsig, sst, skind, sown, aws, cell, cgen, 
+                             wgen, incell, owed, token, woken, late, stake, 
+                             created, drops, took, dropped, said, errs, bound, 
+                             rv, final, popd, stack, ns, nstore, wk_, wg, rs, 
+                             ws, dws, nside, nc, bside, bch, bsig, aside, ac, 
+                             apop, kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, 
+                             ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, 
+                             xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, 
+                             ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                             rdone, dch, dc_, cur >>
 
 AB1(self) == /\ pc[self] = "AB1"
              /\ IF MutSelfNotify
@@ -2088,10 +2315,12 @@ AB1(self) == /\ pc[self] = "AB1"
                            /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Notify",
                                                                     pc        |->  Head(stack[self]).pc,
                                                                     wk_       |->  wk_[self],
+                                                                    wg        |->  wg[self],
                                                                     ns        |->  ns[self],
                                                                     nstore    |->  nstore[self] ] >>
                                                                 \o Tail(stack[self])]
                         /\ wk_' = [wk_ EXCEPT ![self] = FALSE]
+                        /\ wg' = [wg EXCEPT ![self] = 0]
                         /\ pc' = [pc EXCEPT ![self] = "NT1"]
                         /\ UNCHANGED << sst, said, nside, nc, bside, bch, bsig >>
                    ELSE /\ IF sst[bsig[self]] = 0
@@ -2112,18 +2341,19 @@ AB1(self) == /\ pc[self] = "AB1"
                                                                            \o Tail(stack[self])]
                                    /\ pc' = [pc EXCEPT ![self] = "NO1"]
                                    /\ UNCHANGED << sst, bside, bch, bsig >>
-                        /\ UNCHANGED << ns, nstore, wk_ >>
+                        /\ UNCHANGED << ns, nstore, wk_, wg >>
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, wl, nsig, skind, sown, aws, cell, incell, 
-                             owed, token, woken, late, stake, created, drops, 
-                             took, dropped, errs, bound, rv, final, popd, rs, 
-                             ws, dws, aside, ac, apop, rlc, rc, lh, lt, ln, ec, 
-                             eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
-                             bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, dsg, 
-                             yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
-                             rdone, dch, dc_, cur >>
+                             acking, wl, nsig, skind, sown, aws, cell, cgen, 
+                             wgen, incell, owed, token, woken, late, stake, 
+                             created, drops, took, dropped, errs, bound, rv, 
+                             final, popd, rs, ws, dws, aside, ac, apop, kc, 
+                             ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, 
+                             sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, 
+                             xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, 
+                             qsg, ready, regd, fw, wk, dj, i, rdone, dch, dc_, 
+                             cur >>
 
 Abandon(self) == AB0(self) \/ AB1(self)
 
@@ -2142,15 +2372,15 @@ NA1(self) == /\ pc[self] = "NA1"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, nsig, sst, skind, sown, aws, cell, incell, 
-                             owed, token, woken, late, stake, created, drops, 
-                             took, dropped, said, errs, bound, rv, final, popd, 
-                             ns, nstore, wk_, rs, ws, dws, nside, nc, bside, 
-                             bch, bsig, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
-                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
-                             xl, xsg, xq, dpc, zc, zsg, dc, dsg, yc, ysg, yq, 
-                             j, qsg, ready, regd, fw, wk, dj, i, rdone, dch, 
-                             dc_, cur >>
+                             acking, nsig, sst, skind, sown, aws, cell, cgen, 
+                             wgen, incell, owed, token, woken, late, stake, 
+                             created, drops, took, dropped, said, errs, bound, 
+                             rv, final, popd, ns, nstore, wk_, wg, rs, ws, dws, 
+                             nside, nc, bside, bch, bsig, kc, ktk, rlc, rc, lh, 
+                             lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
+                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, xin, dpc, 
+                             zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
+                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 NA2(self) == /\ pc[self] = "NA2"
              /\ /\ ns' = [ns EXCEPT ![self] = apop[self]]
@@ -2158,52 +2388,147 @@ NA2(self) == /\ pc[self] = "NA2"
                 /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Notify",
                                                          pc        |->  "NA1",
                                                          wk_       |->  wk_[self],
+                                                         wg        |->  wg[self],
                                                          ns        |->  ns[self],
                                                          nstore    |->  nstore[self] ] >>
                                                      \o stack[self]]
              /\ wk_' = [wk_ EXCEPT ![self] = FALSE]
+             /\ wg' = [wg EXCEPT ![self] = 0]
              /\ pc' = [pc EXCEPT ![self] = "NT1"]
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, rv, 
-                             final, popd, rs, ws, dws, nside, nc, bside, bch, 
-                             bsig, aside, ac, apop, rlc, rc, lh, lt, ln, ec, 
-                             eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
-                             bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, dsg, 
-                             yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
-                             rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, final, popd, rs, ws, dws, nside, nc, 
+                             bside, bch, bsig, aside, ac, apop, kc, ktk, rlc, 
+                             rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, 
+                             st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, xin, 
+                             dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
+                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 NotifyAll(self) == NA1(self) \/ NA2(self)
 
+NK1(self) == /\ pc[self] = "NK1"
+             /\ IF TicketAt(wl[<<"A", kc[self]>>], ktk[self]) = 0
+                   THEN /\ popd' = [popd EXCEPT ![self] = 0]
+                        /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
+                        /\ kc' = [kc EXCEPT ![self] = Head(stack[self]).kc]
+                        /\ ktk' = [ktk EXCEPT ![self] = Head(stack[self]).ktk]
+                        /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                        /\ wl' = wl
+                   ELSE /\ /\ popd' = [popd EXCEPT ![self] = wl[<<"A", kc[self]>>][TicketAt(wl[<<"A", kc[self]>>], ktk[self])]]
+                           /\ wl' = [wl EXCEPT ![<<"A", kc[self]>>] = RemoveAt(wl[<<"A", kc[self]>>], TicketAt(wl[<<"A", kc[self]>>], ktk[self]))]
+                        /\ pc' = [pc EXCEPT ![self] = "NK2"]
+                        /\ UNCHANGED << stack, kc, ktk >>
+             /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
+                             freed, holders, busy, aq, links, len, scount, 
+                             disc, rcount, rgone, drained, rsent, rtaken, btk, 
+                             acking, nsig, sst, skind, sown, aws, cell, cgen, 
+                             wgen, incell, owed, token, woken, late, stake, 
+                             created, drops, took, dropped, said, errs, bound, 
+                             rv, final, ns, nstore, wk_, wg, rs, ws, dws, 
+                             nside, nc, bside, bch, bsig, aside, ac, apop, rlc, 
+                             rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, 
+                             st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, xin, 
+                             dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
+                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
+
+NK2(self) == /\ pc[self] = "NK2"
+             /\ IF sst[popd[self]] # 0
+                   THEN /\ popd' = [popd EXCEPT ![self] = 0]
+                        /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
+                        /\ kc' = [kc EXCEPT ![self] = Head(stack[self]).kc]
+                        /\ ktk' = [ktk EXCEPT ![self] = Head(stack[self]).ktk]
+                        /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                        /\ UNCHANGED << sst, owed, ns, nstore, wk_, wg >>
+                   ELSE /\ /\ owed' = [owed EXCEPT ![popd[self]] = skind[popd[self]] = "async"
+                                                                   /\ (cell[popd[self]] \/ aws[popd[self]] \in {1, 3})]
+                           /\ sst' = [sst EXCEPT ![popd[self]] = 1]
+                        /\ /\ ns' = [ns EXCEPT ![self] = popd[self]]
+                           /\ nstore' = [nstore EXCEPT ![self] = FALSE]
+                           /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Notify",
+                                                                    pc        |->  Head(stack[self]).pc,
+                                                                    wk_       |->  wk_[self],
+                                                                    wg        |->  wg[self],
+                                                                    ns        |->  ns[self],
+                                                                    nstore    |->  nstore[self] ] >>
+                                                                \o Tail(stack[self])]
+                        /\ wk_' = [wk_ EXCEPT ![self] = FALSE]
+                        /\ wg' = [wg EXCEPT ![self] = 0]
+                        /\ pc' = [pc EXCEPT ![self] = "NT1"]
+                        /\ UNCHANGED << popd, kc, ktk >>
+             /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
+                             freed, holders, busy, aq, links, len, scount, 
+                             disc, rcount, rgone, drained, rsent, rtaken, btk, 
+                             acking, wl, nsig, skind, sown, aws, cell, cgen, 
+                             wgen, incell, token, woken, late, stake, created, 
+                             drops, took, dropped, said, errs, bound, rv, 
+                             final, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, rlc, rc, lh, lt, ln, ec, eh, et, 
+                             ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, 
+                             xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, 
+                             ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                             rdone, dch, dc_, cur >>
+
+NotifyTicket(self) == NK1(self) \/ NK2(self)
+
 RL1(self) == /\ pc[self] = "RL1"
-             /\ /\ len' = [len EXCEPT ![rlc[self]] = len[rlc[self]] - 1]
-                /\ rtaken' = [rtaken EXCEPT ![rlc[self]] = rtaken[rlc[self]] + (IF Rdv THEN 1 ELSE 0)]
-             /\ IF Rdv /\ ~MutRdvNoAck
-                   THEN /\ /\ nc' = [nc EXCEPT ![self] = rlc[self]]
-                           /\ nside' = [nside EXCEPT ![self] = "A"]
-                           /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "NotifyOne",
-                                                                    pc        |->  "RL2",
-                                                                    nside     |->  nside[self],
-                                                                    nc        |->  nc[self] ] >>
-                                                                \o stack[self]]
-                        /\ pc' = [pc EXCEPT ![self] = "NO1"]
-                   ELSE /\ pc' = [pc EXCEPT ![self] = "RL2"]
-                        /\ UNCHANGED << stack, nside, nc >>
+             /\ len' = [len EXCEPT ![rlc[self]] = len[rlc[self]] - 1]
+             /\ IF ~Rdv
+                   THEN /\ pc' = [pc EXCEPT ![self] = "RL2"]
+                   ELSE /\ pc' = [pc EXCEPT ![self] = "RL1t"]
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, scount, disc, 
-                             rcount, rgone, drained, rsent, btk, acking, wl, 
-                             nsig, sst, skind, sown, aws, cell, incell, owed, 
-                             token, woken, late, stake, created, drops, took, 
-                             dropped, said, errs, bound, rv, final, popd, ns, 
-                             nstore, wk_, rs, ws, dws, bside, bch, bsig, aside, 
-                             ac, apop, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
-                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
-                             xl, xsg, xq, dpc, zc, zsg, dc, dsg, yc, ysg, yq, 
-                             j, qsg, ready, regd, fw, wk, dj, i, rdone, dch, 
-                             dc_, cur >>
+                             rcount, rgone, drained, rsent, rtaken, btk, 
+                             acking, wl, nsig, sst, skind, sown, aws, cell, 
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, final, popd, stack, ns, nstore, wk_, 
+                             wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, 
+                             eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
+                             bsg, xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, 
+                             dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, 
+                             i, rdone, dch, dc_, cur >>
+
+RL1t(self) == /\ pc[self] = "RL1t"
+              /\ rtaken' = [rtaken EXCEPT ![rlc[self]] = rtaken[rlc[self]] + 1]
+              /\ IF MutRdvNoAck
+                    THEN /\ pc' = [pc EXCEPT ![self] = "RL2"]
+                         /\ UNCHANGED << stack, nside, nc, kc, ktk >>
+                    ELSE /\ IF MutRdvAckOne
+                               THEN /\ /\ nc' = [nc EXCEPT ![self] = rlc[self]]
+                                       /\ nside' = [nside EXCEPT ![self] = "A"]
+                                       /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "NotifyOne",
+                                                                                pc        |->  "RL2",
+                                                                                nside     |->  nside[self],
+                                                                                nc        |->  nc[self] ] >>
+                                                                            \o stack[self]]
+                                    /\ pc' = [pc EXCEPT ![self] = "NO1"]
+                                    /\ UNCHANGED << kc, ktk >>
+                               ELSE /\ /\ kc' = [kc EXCEPT ![self] = rlc[self]]
+                                       /\ ktk' = [ktk EXCEPT ![self] = rtaken'[rlc[self]] - (IF MutRdvAckNext THEN 0 ELSE 1)]
+                                       /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "NotifyTicket",
+                                                                                pc        |->  "RL2",
+                                                                                kc        |->  kc[self],
+                                                                                ktk       |->  ktk[self] ] >>
+                                                                            \o stack[self]]
+                                    /\ pc' = [pc EXCEPT ![self] = "NK1"]
+                                    /\ UNCHANGED << nside, nc >>
+              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
+                              freed, holders, busy, aq, links, len, scount, 
+                              disc, rcount, rgone, drained, rsent, btk, acking, 
+                              wl, nsig, sst, skind, sown, aws, cell, cgen, 
+                              wgen, incell, owed, token, woken, late, stake, 
+                              created, drops, took, dropped, said, errs, bound, 
+                              rv, final, popd, ns, nstore, wk_, wg, rs, ws, 
+                              dws, bside, bch, bsig, aside, ac, apop, rlc, rc, 
+                              lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, st, 
+                              sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, xin, 
+                              dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, 
+                              ready, regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 RL2(self) == /\ pc[self] = "RL2"
              /\ IF MutReleaseNoNotify \/ ~SWaiters
@@ -2224,16 +2549,16 @@ RL2(self) == /\ pc[self] = "RL2"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, rv, 
-                             final, popd, ns, nstore, wk_, rs, ws, dws, bside, 
-                             bch, bsig, aside, ac, apop, rc, lh, lt, ln, ec, 
-                             eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
-                             bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, dsg, 
-                             yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
-                             rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, final, popd, ns, nstore, wk_, wg, rs, 
+                             ws, dws, bside, bch, bsig, aside, ac, apop, kc, 
+                             ktk, rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, 
+                             sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, 
+                             xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, 
+                             ready, regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
-Release(self) == RL1(self) \/ RL2(self)
+Release(self) == RL1(self) \/ RL1t(self) \/ RL2(self)
 
 TR1(self) == /\ pc[self] = "TR1"
              /\ IF MutTailFirst
@@ -2248,14 +2573,15 @@ TR1(self) == /\ pc[self] = "TR1"
                              freed, holders, aq, links, len, scount, disc, 
                              rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, rv, 
-                             final, popd, stack, ns, nstore, wk_, rs, ws, dws, 
-                             nside, nc, bside, bch, bsig, aside, ac, apop, rlc, 
-                             rc, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
-                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                             zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
-                             fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, final, popd, stack, ns, nstore, wk_, 
+                             wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, rlc, rc, ln, ec, eh, et, 
+                             ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, 
+                             xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, 
+                             ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                             rdone, dch, dc_, cur >>
 
 TR1r(self) == /\ pc[self] = "TR1r"
               /\ IF MutTailFirst
@@ -2268,14 +2594,15 @@ TR1r(self) == /\ pc[self] = "TR1r"
                               freed, holders, busy, aq, links, len, scount, 
                               disc, rcount, rgone, drained, rsent, rtaken, btk, 
                               acking, wl, nsig, sst, skind, sown, aws, cell, 
-                              incell, owed, token, woken, late, stake, created, 
-                              drops, took, dropped, said, errs, bound, rv, 
-                              final, popd, stack, ns, nstore, wk_, rs, ws, dws, 
-                              nside, nc, bside, bch, bsig, aside, ac, apop, 
-                              rlc, rc, ln, ec, eh, et, ene, elinks, sc, sv, st, 
-                              sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, 
-                              zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
-                              regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
+                              cgen, wgen, incell, owed, token, woken, late, 
+                              stake, created, drops, took, dropped, said, errs, 
+                              bound, rv, final, popd, stack, ns, nstore, wk_, 
+                              wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                              aside, ac, apop, kc, ktk, rlc, rc, ln, ec, eh, 
+                              et, ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, 
+                              xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, 
+                              yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                              rdone, dch, dc_, cur >>
 
 TR2(self) == /\ pc[self] = "TR2"
              /\ IF MutTailFirst
@@ -2310,14 +2637,14 @@ TR2(self) == /\ pc[self] = "TR2"
              /\ UNCHANGED << head, tail, nnext, allocated, retired, aq, links, 
                              len, scount, disc, rcount, rgone, drained, rsent, 
                              rtaken, btk, acking, wl, nsig, sst, skind, sown, 
-                             aws, cell, incell, owed, token, woken, late, 
-                             stake, created, took, dropped, bound, popd, ns, 
-                             nstore, wk_, rs, ws, dws, nside, nc, bside, bch, 
-                             bsig, aside, ac, apop, rlc, ec, eh, et, ene, 
-                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
-                             xl, xsg, xq, dpc, zc, zsg, dc, dsg, yc, ysg, yq, 
-                             j, qsg, ready, regd, fw, wk, dj, i, rdone, dch, 
-                             dc_, cur >>
+                             aws, cell, cgen, wgen, incell, owed, token, woken, 
+                             late, stake, created, took, dropped, bound, popd, 
+                             ns, nstore, wk_, wg, rs, ws, dws, nside, nc, 
+                             bside, bch, bsig, aside, ac, apop, kc, ktk, rlc, 
+                             ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
+                             bl, bsg, xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, 
+                             dc, dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, 
+                             dj, i, rdone, dch, dc_, cur >>
 
 TR3(self) == /\ pc[self] = "TR3"
              /\ IF lh[self] = lt[self] /\ nnext[lh[self]] = NULL
@@ -2355,14 +2682,14 @@ TR3(self) == /\ pc[self] = "TR3"
              /\ UNCHANGED << head, tail, nnext, allocated, retired, aq, links, 
                              len, scount, disc, rcount, rgone, drained, rsent, 
                              rtaken, btk, acking, wl, nsig, sst, skind, sown, 
-                             aws, cell, incell, owed, token, woken, late, 
-                             stake, created, took, dropped, bound, popd, ns, 
-                             nstore, wk_, rs, ws, dws, nside, nc, bside, bch, 
-                             bsig, aside, ac, apop, rlc, ec, eh, et, ene, 
-                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
-                             xl, xsg, xq, dpc, zc, zsg, dc, dsg, yc, ysg, yq, 
-                             j, qsg, ready, regd, fw, wk, dj, i, rdone, dch, 
-                             dc_, cur >>
+                             aws, cell, cgen, wgen, incell, owed, token, woken, 
+                             late, stake, created, took, dropped, bound, popd, 
+                             ns, nstore, wk_, wg, rs, ws, dws, nside, nc, 
+                             bside, bch, bsig, aside, ac, apop, kc, ktk, rlc, 
+                             ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
+                             bl, bsg, xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, 
+                             dc, dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, 
+                             dj, i, rdone, dch, dc_, cur >>
 
 TR4t(self) == /\ pc[self] = "TR4t"
               /\ IF tail[rc[self]] = lt[self]
@@ -2375,14 +2702,15 @@ TR4t(self) == /\ pc[self] = "TR4t"
                               holders, busy, aq, links, len, scount, disc, 
                               rcount, rgone, drained, rsent, rtaken, btk, 
                               acking, wl, nsig, sst, skind, sown, aws, cell, 
-                              incell, owed, token, woken, late, stake, created, 
-                              drops, took, dropped, errs, bound, rv, final, 
-                              popd, stack, ns, nstore, wk_, rs, ws, dws, nside, 
-                              nc, bside, bch, bsig, aside, ac, apop, rlc, rc, 
-                              lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, st, 
-                              sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, 
-                              zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
-                              regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
+                              cgen, wgen, incell, owed, token, woken, late, 
+                              stake, created, drops, took, dropped, errs, 
+                              bound, rv, final, popd, stack, ns, nstore, wk_, 
+                              wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                              aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, 
+                              ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
+                              bl, bsg, xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, 
+                              dc, dsg, yc, ysg, yq, j, qsg, ready, regd, fw, 
+                              wk, dj, i, rdone, dch, dc_, cur >>
 
 TR4h(self) == /\ pc[self] = "TR4h"
               /\ IF head[rc[self]] = lh[self]
@@ -2429,13 +2757,14 @@ TR4h(self) == /\ pc[self] = "TR4h"
               /\ UNCHANGED << tail, nnext, allocated, links, len, scount, disc, 
                               rcount, rgone, drained, rsent, rtaken, btk, 
                               acking, wl, nsig, sst, skind, sown, aws, cell, 
-                              incell, owed, token, woken, late, stake, created, 
-                              dropped, bound, popd, ns, nstore, wk_, rs, ws, 
-                              dws, nside, nc, bside, bch, bsig, aside, ac, 
-                              apop, ec, eh, et, ene, elinks, sc, sv, st, sn, 
-                              bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                              zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
-                              fw, wk, dj, i, rdone, dch, dc_, cur >>
+                              cgen, wgen, incell, owed, token, woken, late, 
+                              stake, created, dropped, bound, popd, ns, nstore, 
+                              wk_, wg, rs, ws, dws, nside, nc, bside, bch, 
+                              bsig, aside, ac, apop, kc, ktk, ec, eh, et, ene, 
+                              elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
+                              xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, 
+                              yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
+                              dch, dc_, cur >>
 
 TryRecv(self) == TR1(self) \/ TR1r(self) \/ TR2(self) \/ TR3(self)
                     \/ TR4t(self) \/ TR4h(self)
@@ -2450,14 +2779,15 @@ IE1(self) == /\ pc[self] = "IE1"
                              freed, holders, aq, links, len, scount, disc, 
                              rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, rv, 
-                             final, popd, stack, ns, nstore, wk_, rs, ws, dws, 
-                             nside, nc, bside, bch, bsig, aside, ac, apop, rlc, 
-                             rc, lh, lt, ln, ec, et, sc, sv, st, sn, bc, bv, 
-                             bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, 
-                             dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, 
-                             i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, final, popd, stack, ns, nstore, wk_, 
+                             wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, 
+                             et, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, 
+                             xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, 
+                             j, qsg, ready, regd, fw, wk, dj, i, rdone, dch, 
+                             dc_, cur >>
 
 IE2(self) == /\ pc[self] = "IE2"
              /\ et' = [et EXCEPT ![self] = tail[ec[self]]]
@@ -2466,14 +2796,15 @@ IE2(self) == /\ pc[self] = "IE2"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, rv, 
-                             final, popd, stack, ns, nstore, wk_, rs, ws, dws, 
-                             nside, nc, bside, bch, bsig, aside, ac, apop, rlc, 
-                             rc, lh, lt, ln, ec, eh, ene, elinks, sc, sv, st, 
-                             sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                             zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
-                             fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, final, popd, stack, ns, nstore, wk_, 
+                             wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, 
+                             eh, ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, 
+                             xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, 
+                             yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                             rdone, dch, dc_, cur >>
 
 IE3(self) == /\ pc[self] = "IE3"
              /\ LET hold == LetGo(self, holders) IN
@@ -2499,13 +2830,14 @@ IE3(self) == /\ pc[self] = "IE3"
              /\ UNCHANGED << head, tail, nnext, allocated, retired, aq, links, 
                              len, scount, disc, rcount, rgone, drained, rsent, 
                              rtaken, btk, acking, wl, nsig, sst, skind, sown, 
-                             aws, cell, incell, owed, token, woken, late, 
-                             stake, created, took, dropped, bound, final, popd, 
-                             ns, nstore, wk_, rs, ws, dws, nside, nc, bside, 
-                             bch, bsig, aside, ac, apop, rlc, rc, lh, lt, ln, 
-                             sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, 
-                             xq, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, 
-                             ready, regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             aws, cell, cgen, wgen, incell, owed, token, woken, 
+                             late, stake, created, took, dropped, bound, final, 
+                             popd, ns, nstore, wk_, wg, rs, ws, dws, nside, nc, 
+                             bside, bch, bsig, aside, ac, apop, kc, ktk, rlc, 
+                             rc, lh, lt, ln, sc, sv, st, sn, bc, bv, bl, bsg, 
+                             xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, 
+                             yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                             rdone, dch, dc_, cur >>
 
 IsEmpty(self) == IE1(self) \/ IE2(self) \/ IE3(self)
 
@@ -2550,14 +2882,14 @@ SE1(self) == /\ pc[self] = "SE1"
              /\ UNCHANGED << head, retired, freed, holders, len, scount, disc, 
                              rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, bound, rv, final, 
-                             popd, ns, nstore, wk_, rs, ws, dws, bside, bch, 
-                             bsig, aside, ac, apop, rlc, rc, lh, lt, ln, ec, 
-                             eh, et, ene, elinks, bc, bv, bl, bsg, xc, xv, xl, 
-                             xsg, xq, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, 
-                             qsg, ready, regd, fw, wk, dj, i, rdone, dch, dc_, 
-                             cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, bound, 
+                             rv, final, popd, ns, nstore, wk_, wg, rs, ws, dws, 
+                             bside, bch, bsig, aside, ac, apop, kc, ktk, rlc, 
+                             rc, lh, lt, ln, ec, eh, et, ene, elinks, bc, bv, 
+                             bl, bsg, xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, 
+                             dc, dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, 
+                             dj, i, rdone, dch, dc_, cur >>
 
 SE1r(self) == /\ pc[self] = "SE1r"
               /\ st' = [st EXCEPT ![self] = tail[sc[self]]]
@@ -2566,14 +2898,15 @@ SE1r(self) == /\ pc[self] = "SE1r"
                               freed, holders, busy, aq, links, len, scount, 
                               disc, rcount, rgone, drained, rsent, rtaken, btk, 
                               acking, wl, nsig, sst, skind, sown, aws, cell, 
-                              incell, owed, token, woken, late, stake, created, 
-                              drops, took, dropped, said, errs, bound, rv, 
-                              final, popd, stack, ns, nstore, wk_, rs, ws, dws, 
-                              nside, nc, bside, bch, bsig, aside, ac, apop, 
-                              rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, 
-                              sv, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, 
-                              dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, 
-                              ready, regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
+                              cgen, wgen, incell, owed, token, woken, late, 
+                              stake, created, drops, took, dropped, said, errs, 
+                              bound, rv, final, popd, stack, ns, nstore, wk_, 
+                              wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                              aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, 
+                              ec, eh, et, ene, elinks, sc, sv, sn, bc, bv, bl, 
+                              bsg, xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, 
+                              dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, 
+                              dj, i, rdone, dch, dc_, cur >>
 
 SE2(self) == /\ pc[self] = "SE2"
              /\ /\ errs' = (errs \cup Touch(st[self]))
@@ -2583,14 +2916,15 @@ SE2(self) == /\ pc[self] = "SE2"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, bound, rv, final, 
-                             popd, stack, ns, nstore, wk_, rs, ws, dws, nside, 
-                             nc, bside, bch, bsig, aside, ac, apop, rlc, rc, 
-                             lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, st, 
-                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                             zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
-                             fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, bound, 
+                             rv, final, popd, stack, ns, nstore, wk_, wg, rs, 
+                             ws, dws, nside, nc, bside, bch, bsig, aside, ac, 
+                             apop, kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, 
+                             ene, elinks, sc, sv, st, bc, bv, bl, bsg, xc, xv, 
+                             xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, 
+                             yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
+                             dch, dc_, cur >>
 
 SE3(self) == /\ pc[self] = "SE3"
              /\ IF sn[self] = NULL
@@ -2625,14 +2959,15 @@ SE3(self) == /\ pc[self] = "SE3"
              /\ UNCHANGED << head, ndata, allocated, retired, freed, holders, 
                              busy, len, scount, disc, rcount, rgone, drained, 
                              rsent, rtaken, btk, acking, wl, nsig, sst, skind, 
-                             sown, aws, cell, incell, owed, token, woken, late, 
-                             stake, created, drops, took, dropped, said, bound, 
-                             rv, final, popd, stack, ns, nstore, wk_, rs, ws, 
-                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
-                             rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, 
-                             sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, 
-                             dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
-                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             sown, aws, cell, cgen, wgen, incell, owed, token, 
+                             woken, late, stake, created, drops, took, dropped, 
+                             said, bound, rv, final, popd, stack, ns, nstore, 
+                             wk_, wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, 
+                             eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
+                             bsg, xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, 
+                             dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, 
+                             i, rdone, dch, dc_, cur >>
 
 SE4(self) == /\ pc[self] = "SE4"
              /\ IF tail[sc[self]] = st[self]
@@ -2661,14 +2996,14 @@ SE4(self) == /\ pc[self] = "SE4"
              /\ UNCHANGED << head, nnext, allocated, retired, aq, links, len, 
                              scount, disc, rcount, rgone, drained, rsent, 
                              rtaken, btk, acking, wl, nsig, sst, skind, sown, 
-                             aws, cell, incell, owed, token, woken, late, 
-                             stake, created, took, dropped, errs, bound, rv, 
-                             final, popd, ns, nstore, wk_, rs, ws, dws, bside, 
-                             bch, bsig, aside, ac, apop, rlc, rc, lh, lt, ln, 
-                             ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
-                             bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, 
-                             dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, 
-                             i, rdone, dch, dc_, cur >>
+                             aws, cell, cgen, wgen, incell, owed, token, woken, 
+                             late, stake, created, took, dropped, errs, bound, 
+                             rv, final, popd, ns, nstore, wk_, wg, rs, ws, dws, 
+                             bside, bch, bsig, aside, ac, apop, kc, ktk, rlc, 
+                             rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, 
+                             st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, xin, 
+                             dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
+                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 SE5(self) == /\ pc[self] = "SE5"
              /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
@@ -2681,14 +3016,14 @@ SE5(self) == /\ pc[self] = "SE5"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, rv, 
-                             final, popd, ns, nstore, wk_, rs, ws, dws, nside, 
-                             nc, bside, bch, bsig, aside, ac, apop, rlc, rc, 
-                             lh, lt, ln, ec, eh, et, ene, elinks, bc, bv, bl, 
-                             bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, dsg, 
-                             yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
-                             rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, final, popd, ns, nstore, wk_, wg, rs, 
+                             ws, dws, nside, nc, bside, bch, bsig, aside, ac, 
+                             apop, kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, 
+                             ene, elinks, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, 
+                             xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, 
+                             ready, regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 USend(self) == SE1(self) \/ SE1r(self) \/ SE2(self) \/ SE3(self)
                   \/ SE4(self) \/ SE5(self)
@@ -2709,14 +3044,14 @@ BS0(self) == /\ pc[self] = "BS0"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             took, dropped, errs, bound, rv, final, popd, ns, 
-                             nstore, wk_, rs, ws, dws, nside, nc, bside, bch, 
-                             bsig, aside, ac, apop, rlc, rc, lh, lt, ln, ec, 
-                             eh, et, ene, elinks, sc, sv, st, sn, xc, xv, xl, 
-                             xsg, xq, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, 
-                             qsg, ready, regd, fw, wk, dj, i, rdone, dch, dc_, 
-                             cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, took, dropped, errs, bound, rv, 
+                             final, popd, ns, nstore, wk_, wg, rs, ws, dws, 
+                             nside, nc, bside, bch, bsig, aside, ac, apop, kc, 
+                             ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, 
+                             sc, sv, st, sn, xc, xv, xl, xsg, xq, xin, dpc, zc, 
+                             zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
+                             fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 BS1(self) == /\ pc[self] = "BS1"
              /\ bl' = [bl EXCEPT ![self] = len[bc[self]]]
@@ -2727,14 +3062,15 @@ BS1(self) == /\ pc[self] = "BS1"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, rv, 
-                             final, popd, stack, ns, nstore, wk_, rs, ws, dws, 
-                             nside, nc, bside, bch, bsig, aside, ac, apop, rlc, 
-                             rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, 
-                             st, sn, bc, bv, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                             zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
-                             fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, final, popd, stack, ns, nstore, wk_, 
+                             wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, 
+                             eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bsg, 
+                             xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, 
+                             yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                             rdone, dch, dc_, cur >>
 
 BS2(self) == /\ pc[self] = "BS2"
              /\ IF nsig >= MaxSig
@@ -2759,14 +3095,15 @@ BS2(self) == /\ pc[self] = "BS2"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, sst, aws, cell, incell, owed, token, 
-                             woken, late, stake, created, drops, took, dropped, 
-                             said, errs, rv, final, popd, ns, nstore, wk_, rs, 
-                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
-                             rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, 
-                             sv, st, sn, bc, bv, bl, xc, xv, xl, xsg, xq, dpc, 
-                             zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
-                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             acking, sst, aws, cell, cgen, wgen, incell, owed, 
+                             token, woken, late, stake, created, drops, took, 
+                             dropped, said, errs, rv, final, popd, ns, nstore, 
+                             wk_, wg, rs, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, 
+                             eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
+                             xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, 
+                             yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                             rdone, dch, dc_, cur >>
 
 BS3(self) == /\ pc[self] = "BS3"
              /\ IF len[bc[self]] < Cap \/ (rgone[bc[self]] /\ ~MutNoRcount)
@@ -2793,14 +3130,14 @@ BS3(self) == /\ pc[self] = "BS3"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, errs, bound, rv, final, 
-                             popd, ns, nstore, wk_, rs, dws, nside, nc, aside, 
-                             ac, apop, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
-                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
-                             xl, xsg, xq, dpc, zc, zsg, dc, dsg, yc, ysg, yq, 
-                             j, qsg, ready, regd, fw, wk, dj, i, rdone, dch, 
-                             dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, errs, bound, 
+                             rv, final, popd, ns, nstore, wk_, wg, rs, dws, 
+                             nside, nc, aside, ac, apop, kc, ktk, rlc, rc, lh, 
+                             lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
+                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, xin, dpc, 
+                             zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
+                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 BS5(self) == /\ pc[self] = "BS5"
              /\ IF len[bc[self]] = bl[self]
@@ -2827,14 +3164,15 @@ BS5(self) == /\ pc[self] = "BS5"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, scount, disc, 
                              rcount, rgone, drained, rtaken, acking, wl, nsig, 
-                             sst, skind, sown, aws, cell, incell, owed, token, 
-                             woken, late, stake, created, drops, took, dropped, 
-                             said, errs, bound, rv, final, popd, ns, nstore, 
-                             wk_, rs, ws, dws, nside, nc, bside, bch, bsig, 
-                             aside, ac, apop, rlc, rc, lh, lt, ln, ec, eh, et, 
-                             ene, elinks, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, 
-                             dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
-                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             sst, skind, sown, aws, cell, cgen, wgen, incell, 
+                             owed, token, woken, late, stake, created, drops, 
+                             took, dropped, said, errs, bound, rv, final, popd, 
+                             ns, nstore, wk_, wg, rs, ws, dws, nside, nc, 
+                             bside, bch, bsig, aside, ac, apop, kc, ktk, rlc, 
+                             rc, lh, lt, ln, ec, eh, et, ene, elinks, bc, bv, 
+                             bl, bsg, xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, 
+                             dc, dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, 
+                             dj, i, rdone, dch, dc_, cur >>
 
 BS6(self) == /\ pc[self] = "BS6"
              /\ LET last == LastOf(bc[self]) IN
@@ -2859,14 +3197,14 @@ BS6(self) == /\ pc[self] = "BS6"
              /\ UNCHANGED << head, retired, freed, holders, busy, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, bound, rv, final, 
-                             popd, ns, nstore, wk_, rs, ws, dws, bside, bch, 
-                             bsig, aside, ac, apop, rlc, rc, lh, lt, ln, ec, 
-                             eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
-                             bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, dsg, 
-                             yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
-                             rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, bound, 
+                             rv, final, popd, ns, nstore, wk_, wg, rs, ws, dws, 
+                             bside, bch, bsig, aside, ac, apop, kc, ktk, rlc, 
+                             rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, 
+                             st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, xin, 
+                             dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
+                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 BS7(self) == /\ pc[self] = "BS7"
              /\ IF ~Rdv
@@ -2901,15 +3239,15 @@ BS7(self) == /\ pc[self] = "BS7"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             wl, nsig, sst, skind, sown, aws, cell, incell, 
-                             owed, token, woken, late, stake, created, drops, 
-                             took, dropped, said, bound, rv, final, popd, ns, 
-                             nstore, wk_, rs, ws, dws, nside, nc, bside, bch, 
-                             bsig, aside, ac, apop, rlc, rc, lh, lt, ln, ec, 
-                             eh, et, ene, elinks, sc, sv, st, sn, xc, xv, xl, 
-                             xsg, xq, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, 
-                             qsg, ready, regd, fw, wk, dj, i, rdone, dch, dc_, 
-                             cur >>
+                             wl, nsig, sst, skind, sown, aws, cell, cgen, wgen, 
+                             incell, owed, token, woken, late, stake, created, 
+                             drops, took, dropped, said, bound, rv, final, 
+                             popd, ns, nstore, wk_, wg, rs, ws, dws, nside, nc, 
+                             bside, bch, bsig, aside, ac, apop, kc, ktk, rlc, 
+                             rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, 
+                             st, sn, xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, 
+                             dc, dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, 
+                             dj, i, rdone, dch, dc_, cur >>
 
 BS8(self) == /\ pc[self] = "BS8"
              /\ IF nsig >= MaxSig
@@ -2927,14 +3265,15 @@ BS8(self) == /\ pc[self] = "BS8"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             sst, aws, cell, incell, owed, token, woken, late, 
-                             stake, created, drops, took, dropped, said, errs, 
-                             rv, final, popd, stack, ns, nstore, wk_, rs, ws, 
-                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
-                             rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, 
-                             sv, st, sn, bc, bv, bl, xc, xv, xl, xsg, xq, dpc, 
-                             zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
-                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             sst, aws, cell, cgen, wgen, incell, owed, token, 
+                             woken, late, stake, created, drops, took, dropped, 
+                             said, errs, rv, final, popd, stack, ns, nstore, 
+                             wk_, wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, 
+                             eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
+                             xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, 
+                             yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                             rdone, dch, dc_, cur >>
 
 BS9(self) == /\ pc[self] = "BS9"
              /\ IF rtaken[bc[self]] > btk[self] \/ rgone[bc[self]]
@@ -2962,14 +3301,15 @@ BS9(self) == /\ pc[self] = "BS9"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             wl, nsig, sst, skind, sown, aws, cell, incell, 
-                             owed, token, woken, late, stake, created, drops, 
-                             took, dropped, said, errs, bound, rv, final, popd, 
-                             ns, nstore, wk_, rs, dws, nside, nc, aside, ac, 
-                             apop, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
-                             elinks, sc, sv, st, sn, bc, bv, xc, xv, xl, xsg, 
-                             xq, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, 
-                             ready, regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             wl, nsig, sst, skind, sown, aws, cell, cgen, wgen, 
+                             incell, owed, token, woken, late, stake, created, 
+                             drops, took, dropped, said, errs, bound, rv, 
+                             final, popd, ns, nstore, wk_, wg, rs, dws, nside, 
+                             nc, aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, 
+                             ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
+                             xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, 
+                             yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                             rdone, dch, dc_, cur >>
 
 BSend(self) == BS0(self) \/ BS1(self) \/ BS2(self) \/ BS3(self)
                   \/ BS5(self) \/ BS6(self) \/ BS7(self) \/ BS8(self)
@@ -2985,14 +3325,15 @@ AS0(self) == /\ pc[self] = "AS0"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, rv, 
-                             final, popd, stack, ns, nstore, wk_, rs, ws, dws, 
-                             nside, nc, bside, bch, bsig, aside, ac, apop, rlc, 
-                             rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, 
-                             st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, dpc, zc, 
-                             zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
-                             fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, final, popd, stack, ns, nstore, wk_, 
+                             wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, 
+                             eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
+                             bsg, xc, xv, xl, xsg, xin, dpc, zc, zsg, dc, dsg, 
+                             yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                             rdone, dch, dc_, cur >>
 
 AS0r(self) == /\ pc[self] = "AS0r"
               /\ IF rgone[xc[self]] /\ ~MutNoRcount
@@ -3008,6 +3349,7 @@ AS0r(self) == /\ pc[self] = "AS0r"
                                                                                 bch       |->  bch[self],
                                                                                 bsig      |->  bsig[self] ] >>
                                                                             \o Tail(stack[self])]
+                                       /\ xin' = [xin EXCEPT ![self] = Head(stack[self]).xin]
                                        /\ xl' = [xl EXCEPT ![self] = Head(stack[self]).xl]
                                        /\ xq' = [xq EXCEPT ![self] = Head(stack[self]).xq]
                                        /\ xsg' = [xsg EXCEPT ![self] = Head(stack[self]).xsg]
@@ -3017,24 +3359,26 @@ AS0r(self) == /\ pc[self] = "AS0r"
                                     /\ xl' = [xl EXCEPT ![self] = Head(stack[self]).xl]
                                     /\ xsg' = [xsg EXCEPT ![self] = Head(stack[self]).xsg]
                                     /\ xq' = [xq EXCEPT ![self] = Head(stack[self]).xq]
+                                    /\ xin' = [xin EXCEPT ![self] = Head(stack[self]).xin]
                                     /\ xc' = [xc EXCEPT ![self] = Head(stack[self]).xc]
                                     /\ xv' = [xv EXCEPT ![self] = Head(stack[self]).xv]
                                     /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
                                     /\ UNCHANGED << bside, bch, bsig >>
                     ELSE /\ pc' = [pc EXCEPT ![self] = "AS1"]
                          /\ UNCHANGED << drops, said, stack, bside, bch, bsig, 
-                                         xc, xv, xl, xsg, xq >>
+                                         xc, xv, xl, xsg, xq, xin >>
               /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                               freed, holders, busy, aq, links, len, scount, 
                               disc, rcount, rgone, drained, rsent, rtaken, btk, 
                               acking, wl, nsig, sst, skind, sown, aws, cell, 
-                              incell, owed, token, woken, late, stake, created, 
-                              took, dropped, errs, bound, rv, final, popd, ns, 
-                              nstore, wk_, rs, ws, dws, nside, nc, aside, ac, 
-                              apop, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
-                              elinks, sc, sv, st, sn, bc, bv, bl, bsg, dpc, zc, 
-                              zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
-                              fw, wk, dj, i, rdone, dch, dc_, cur >>
+                              cgen, wgen, incell, owed, token, woken, late, 
+                              stake, created, took, dropped, errs, bound, rv, 
+                              final, popd, ns, nstore, wk_, wg, rs, ws, dws, 
+                              nside, nc, aside, ac, apop, kc, ktk, rlc, rc, lh, 
+                              lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
+                              bc, bv, bl, bsg, dpc, zc, zsg, dc, dsg, yc, ysg, 
+                              yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
+                              dch, dc_, cur >>
 
 AS1(self) == /\ pc[self] = "AS1"
              /\ xl' = [xl EXCEPT ![self] = len[xc[self]]]
@@ -3045,18 +3389,22 @@ AS1(self) == /\ pc[self] = "AS1"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, rv, 
-                             final, popd, stack, ns, nstore, wk_, rs, ws, dws, 
-                             nside, nc, bside, bch, bsig, aside, ac, apop, rlc, 
-                             rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, 
-                             st, sn, bc, bv, bl, bsg, xc, xv, xsg, xq, dpc, zc, 
-                             zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
-                             fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, final, popd, stack, ns, nstore, wk_, 
+                             wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, 
+                             eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
+                             bsg, xc, xv, xsg, xq, xin, dpc, zc, zsg, dc, dsg, 
+                             yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                             rdone, dch, dc_, cur >>
 
 AS2(self) == /\ pc[self] = "AS2"
              /\ IF len[xc[self]] = xl[self]
-                   THEN /\ len' = [len EXCEPT ![xc[self]] = xl[self] + 1]
+                   THEN /\ /\ btk' = [btk EXCEPT ![self] = rsent[xc[self]]]
+                           /\ len' = [len EXCEPT ![xc[self]] = xl[self] + 1]
+                           /\ rsent' = [rsent EXCEPT ![xc[self]] = rsent[xc[self]] + (IF Rdv THEN 1 ELSE 0)]
+                           /\ xin' = [xin EXCEPT ![self] = TRUE]
                         /\ IF Stepped
                               THEN /\ /\ sc' = [sc EXCEPT ![self] = xc[self]]
                                       /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "USend",
@@ -3072,18 +3420,24 @@ AS2(self) == /\ pc[self] = "AS2"
                                    /\ pc' = [pc EXCEPT ![self] = "SE1"]
                               ELSE /\ pc' = [pc EXCEPT ![self] = "AS2l"]
                                    /\ UNCHANGED << stack, sc, sv, st, sn >>
-                   ELSE /\ pc' = [pc EXCEPT ![self] = "AS3"]
-                        /\ UNCHANGED << len, stack, sc, sv, st, sn >>
+                        /\ xl' = xl
+                   ELSE /\ IF len[xc[self]] < Cap /\ ~MutAsyncGivesUp
+                              THEN /\ xl' = [xl EXCEPT ![self] = len[xc[self]]]
+                                   /\ pc' = [pc EXCEPT ![self] = "AS2"]
+                              ELSE /\ pc' = [pc EXCEPT ![self] = "AS3"]
+                                   /\ xl' = xl
+                        /\ UNCHANGED << len, rsent, btk, stack, sc, sv, st, sn, 
+                                        xin >>
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, scount, disc, 
-                             rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, rv, 
-                             final, popd, ns, nstore, wk_, rs, ws, dws, nside, 
-                             nc, bside, bch, bsig, aside, ac, apop, rlc, rc, 
-                             lh, lt, ln, ec, eh, et, ene, elinks, bc, bv, bl, 
-                             bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, dsg, 
+                             rcount, rgone, drained, rtaken, acking, wl, nsig, 
+                             sst, skind, sown, aws, cell, cgen, wgen, incell, 
+                             owed, token, woken, late, stake, created, drops, 
+                             took, dropped, said, errs, bound, rv, final, popd, 
+                             ns, nstore, wk_, wg, rs, ws, dws, nside, nc, 
+                             bside, bch, bsig, aside, ac, apop, kc, ktk, rlc, 
+                             rc, lh, lt, ln, ec, eh, et, ene, elinks, bc, bv, 
+                             bl, bsg, xc, xv, xsg, xq, dpc, zc, zsg, dc, dsg, 
                              yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
                              rdone, dch, dc_, cur >>
 
@@ -3091,7 +3445,7 @@ AS3(self) == /\ pc[self] = "AS3"
              /\ IF xq[self] /\ ~MutKeepEntry
                    THEN /\ /\ rs' = [rs EXCEPT ![self] = xsg[self]]
                            /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "AwRegister",
-                                                                    pc        |->  "AS6",
+                                                                    pc        |->  "AS4",
                                                                     rs        |->  rs[self] ] >>
                                                                 \o stack[self]]
                         /\ pc' = [pc EXCEPT ![self] = "RG1"]
@@ -3123,13 +3477,43 @@ AS3(self) == /\ pc[self] = "AS3"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, wl, sst, aws, cell, incell, owed, token, 
-                             woken, late, stake, created, drops, took, dropped, 
-                             said, errs, rv, final, popd, ns, nstore, wk_, ws, 
-                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
-                             rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, 
-                             sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xq, dpc, 
-                             zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
+                             acking, wl, sst, aws, cell, cgen, wgen, incell, 
+                             owed, token, woken, late, stake, created, drops, 
+                             took, dropped, said, errs, rv, final, popd, ns, 
+                             nstore, wk_, wg, ws, dws, nside, nc, bside, bch, 
+                             bsig, aside, ac, apop, kc, ktk, rlc, rc, lh, lt, 
+                             ln, ec, eh, et, ene, elinks, sc, sv, st, sn, bc, 
+                             bv, bl, bsg, xc, xv, xl, xq, xin, dpc, zc, zsg, 
+                             dc, dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, 
+                             dj, i, rdone, dch, dc_, cur >>
+
+AS4(self) == /\ pc[self] = "AS4"
+             /\ IF sst[xsg[self]] = 1 /\ ~MutNoWakerRecheck
+                   THEN /\ /\ ns' = [ns EXCEPT ![self] = xsg[self]]
+                           /\ nstore' = [nstore EXCEPT ![self] = FALSE]
+                           /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Notify",
+                                                                    pc        |->  "AS6",
+                                                                    wk_       |->  wk_[self],
+                                                                    wg        |->  wg[self],
+                                                                    ns        |->  ns[self],
+                                                                    nstore    |->  nstore[self] ] >>
+                                                                \o stack[self]]
+                        /\ wk_' = [wk_ EXCEPT ![self] = FALSE]
+                        /\ wg' = [wg EXCEPT ![self] = 0]
+                        /\ pc' = [pc EXCEPT ![self] = "NT1"]
+                   ELSE /\ pc' = [pc EXCEPT ![self] = "AS6"]
+                        /\ UNCHANGED << stack, ns, nstore, wk_, wg >>
+             /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
+                             freed, holders, busy, aq, links, len, scount, 
+                             disc, rcount, rgone, drained, rsent, rtaken, btk, 
+                             acking, wl, nsig, sst, skind, sown, aws, cell, 
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, final, popd, rs, ws, dws, nside, nc, 
+                             bside, bch, bsig, aside, ac, apop, kc, ktk, rlc, 
+                             rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, 
+                             st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, xin, 
+                             dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
                              regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 AS5(self) == /\ pc[self] = "AS5"
@@ -3142,15 +3526,16 @@ AS5(self) == /\ pc[self] = "AS5"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, nsig, sst, skind, sown, aws, cell, incell, 
-                             owed, token, woken, late, stake, created, drops, 
-                             took, dropped, said, errs, bound, rv, final, popd, 
-                             stack, ns, nstore, wk_, rs, ws, dws, nside, nc, 
-                             bside, bch, bsig, aside, ac, apop, rlc, rc, lh, 
-                             lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
-                             bc, bv, bl, bsg, xc, xv, xl, xsg, dpc, zc, zsg, 
-                             dc, dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, 
-                             dj, i, rdone, dch, dc_, cur >>
+                             acking, nsig, sst, skind, sown, aws, cell, cgen, 
+                             wgen, incell, owed, token, woken, late, stake, 
+                             created, drops, took, dropped, said, errs, bound, 
+                             rv, final, popd, stack, ns, nstore, wk_, wg, rs, 
+                             ws, dws, nside, nc, bside, bch, bsig, aside, ac, 
+                             apop, kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, 
+                             ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, 
+                             xv, xl, xsg, xin, dpc, zc, zsg, dc, dsg, yc, ysg, 
+                             yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
+                             dch, dc_, cur >>
 
 AS6(self) == /\ pc[self] = "AS6"
              /\ IF rgone[xc[self]] /\ ~MutNoRcount
@@ -3167,18 +3552,22 @@ AS6(self) == /\ pc[self] = "AS6"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             took, dropped, errs, bound, rv, final, popd, 
-                             stack, ns, nstore, wk_, rs, ws, dws, nside, nc, 
-                             bside, bch, bsig, aside, ac, apop, rlc, rc, lh, 
-                             lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
-                             bc, bv, bl, bsg, xc, xv, xsg, xq, dpc, zc, zsg, 
-                             dc, dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, 
-                             dj, i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, took, dropped, errs, bound, rv, 
+                             final, popd, stack, ns, nstore, wk_, wg, rs, ws, 
+                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
+                             kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
+                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
+                             xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, 
+                             j, qsg, ready, regd, fw, wk, dj, i, rdone, dch, 
+                             dc_, cur >>
 
 AS7(self) == /\ pc[self] = "AS7"
              /\ IF len[xc[self]] = xl[self]
-                   THEN /\ len' = [len EXCEPT ![xc[self]] = xl[self] + 1]
+                   THEN /\ /\ btk' = [btk EXCEPT ![self] = rsent[xc[self]]]
+                           /\ len' = [len EXCEPT ![xc[self]] = xl[self] + 1]
+                           /\ rsent' = [rsent EXCEPT ![xc[self]] = rsent[xc[self]] + (IF Rdv THEN 1 ELSE 0)]
+                           /\ xin' = [xin EXCEPT ![self] = TRUE]
                         /\ IF Stepped
                               THEN /\ /\ sc' = [sc EXCEPT ![self] = xc[self]]
                                       /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "USend",
@@ -3194,18 +3583,24 @@ AS7(self) == /\ pc[self] = "AS7"
                                    /\ pc' = [pc EXCEPT ![self] = "SE1"]
                               ELSE /\ pc' = [pc EXCEPT ![self] = "AS7l"]
                                    /\ UNCHANGED << stack, sc, sv, st, sn >>
-                   ELSE /\ pc' = [pc EXCEPT ![self] = "AS8"]
-                        /\ UNCHANGED << len, stack, sc, sv, st, sn >>
+                        /\ xl' = xl
+                   ELSE /\ IF len[xc[self]] < Cap /\ ~MutAsyncGivesUp
+                              THEN /\ xl' = [xl EXCEPT ![self] = len[xc[self]]]
+                                   /\ pc' = [pc EXCEPT ![self] = "AS7"]
+                              ELSE /\ pc' = [pc EXCEPT ![self] = "AS8"]
+                                   /\ xl' = xl
+                        /\ UNCHANGED << len, rsent, btk, stack, sc, sv, st, sn, 
+                                        xin >>
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, scount, disc, 
-                             rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, rv, 
-                             final, popd, ns, nstore, wk_, rs, ws, dws, nside, 
-                             nc, bside, bch, bsig, aside, ac, apop, rlc, rc, 
-                             lh, lt, ln, ec, eh, et, ene, elinks, bc, bv, bl, 
-                             bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, dsg, 
+                             rcount, rgone, drained, rtaken, acking, wl, nsig, 
+                             sst, skind, sown, aws, cell, cgen, wgen, incell, 
+                             owed, token, woken, late, stake, created, drops, 
+                             took, dropped, said, errs, bound, rv, final, popd, 
+                             ns, nstore, wk_, wg, rs, ws, dws, nside, nc, 
+                             bside, bch, bsig, aside, ac, apop, kc, ktk, rlc, 
+                             rc, lh, lt, ln, ec, eh, et, ene, elinks, bc, bv, 
+                             bl, bsg, xc, xv, xsg, xq, dpc, zc, zsg, dc, dsg, 
                              yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
                              rdone, dch, dc_, cur >>
 
@@ -3214,10 +3609,16 @@ AS8(self) == /\ pc[self] = "AS8"
                    /\ /\ said' = (said \cup Say("repoll"))
                       /\ woken' = [woken EXCEPT ![self] = FALSE]
                    /\ pc' = [pc EXCEPT ![self] = "AS0"]
-                   /\ UNCHANGED <<drops, stack, bside, bch, bsig, xc, xv, xl, xsg, xq>>
+                   /\ UNCHANGED <<wgen, drops, stack, bside, bch, bsig, xc, xv, xl, xsg, xq, xin>>
                 \/ /\ Spurious
                    /\ pc' = [pc EXCEPT ![self] = "AS0"]
-                   /\ UNCHANGED <<woken, drops, said, stack, bside, bch, bsig, xc, xv, xl, xsg, xq>>
+                   /\ UNCHANGED <<wgen, woken, drops, said, stack, bside, bch, bsig, xc, xv, xl, xsg, xq, xin>>
+                \/ /\ NewWaker /\ wgen[self] = 0
+                   /\ /\ said' = (said \cup Say("new_waker"))
+                      /\ wgen' = [wgen EXCEPT ![self] = 1]
+                      /\ woken' = [woken EXCEPT ![self] = FALSE]
+                   /\ pc' = [pc EXCEPT ![self] = "AS0"]
+                   /\ UNCHANGED <<drops, stack, bside, bch, bsig, xc, xv, xl, xsg, xq, xin>>
                 \/ /\ Cancel
                    /\ /\ drops' = [drops EXCEPT ![xv[self]] = drops[xv[self]] + 1]
                       /\ said' = (said \cup Say("cancel"))
@@ -3231,6 +3632,7 @@ AS8(self) == /\ pc[self] = "AS8"
                                                                           bch       |->  bch[self],
                                                                           bsig      |->  bsig[self] ] >>
                                                                       \o Tail(stack[self])]
+                                 /\ xin' = [xin EXCEPT ![self] = Head(stack[self]).xin]
                                  /\ xl' = [xl EXCEPT ![self] = Head(stack[self]).xl]
                                  /\ xq' = [xq EXCEPT ![self] = Head(stack[self]).xq]
                                  /\ xsg' = [xsg EXCEPT ![self] = Head(stack[self]).xsg]
@@ -3240,22 +3642,23 @@ AS8(self) == /\ pc[self] = "AS8"
                               /\ xl' = [xl EXCEPT ![self] = Head(stack[self]).xl]
                               /\ xsg' = [xsg EXCEPT ![self] = Head(stack[self]).xsg]
                               /\ xq' = [xq EXCEPT ![self] = Head(stack[self]).xq]
+                              /\ xin' = [xin EXCEPT ![self] = Head(stack[self]).xin]
                               /\ xc' = [xc EXCEPT ![self] = Head(stack[self]).xc]
                               /\ xv' = [xv EXCEPT ![self] = Head(stack[self]).xv]
                               /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
                               /\ UNCHANGED << bside, bch, bsig >>
-                   /\ woken' = woken
+                   /\ UNCHANGED <<wgen, woken>>
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, late, stake, created, took, 
-                             dropped, errs, bound, rv, final, popd, ns, nstore, 
-                             wk_, rs, ws, dws, nside, nc, aside, ac, apop, rlc, 
-                             rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, 
-                             st, sn, bc, bv, bl, bsg, dpc, zc, zsg, dc, dsg, 
-                             yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
-                             rdone, dch, dc_, cur >>
+                             cgen, incell, owed, token, late, stake, created, 
+                             took, dropped, errs, bound, rv, final, popd, ns, 
+                             nstore, wk_, wg, rs, ws, dws, nside, nc, aside, 
+                             ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, eh, 
+                             et, ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, 
+                             dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
+                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 AS2l(self) == /\ pc[self] = "AS2l"
               /\ LET last == LastOf(xc[self]) IN
@@ -3280,14 +3683,15 @@ AS2l(self) == /\ pc[self] = "AS2l"
               /\ UNCHANGED << head, retired, freed, holders, busy, len, scount, 
                               disc, rcount, rgone, drained, rsent, rtaken, btk, 
                               acking, wl, nsig, sst, skind, sown, aws, cell, 
-                              incell, owed, token, woken, late, stake, created, 
-                              drops, took, dropped, said, bound, rv, final, 
-                              popd, ns, nstore, wk_, rs, ws, dws, bside, bch, 
-                              bsig, aside, ac, apop, rlc, rc, lh, lt, ln, ec, 
-                              eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
-                              bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, dsg, 
-                              yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
-                              rdone, dch, dc_, cur >>
+                              cgen, wgen, incell, owed, token, woken, late, 
+                              stake, created, drops, took, dropped, said, 
+                              bound, rv, final, popd, ns, nstore, wk_, wg, rs, 
+                              ws, dws, bside, bch, bsig, aside, ac, apop, kc, 
+                              ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
+                              elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
+                              xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, 
+                              yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
+                              dch, dc_, cur >>
 
 AS2a(self) == /\ pc[self] = "AS2a"
               /\ IF xq[self] /\ ~MutKeepEntry
@@ -3295,34 +3699,25 @@ AS2a(self) == /\ pc[self] = "AS2a"
                             /\ bside' = [bside EXCEPT ![self] = "S"]
                             /\ bsig' = [bsig EXCEPT ![self] = xsg[self]]
                             /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Abandon",
-                                                                     pc        |->  Head(stack[self]).pc,
+                                                                     pc        |->  "AK",
                                                                      bside     |->  bside[self],
                                                                      bch       |->  bch[self],
                                                                      bsig      |->  bsig[self] ] >>
-                                                                 \o Tail(stack[self])]
-                            /\ xl' = [xl EXCEPT ![self] = Head(stack[self]).xl]
-                            /\ xq' = [xq EXCEPT ![self] = Head(stack[self]).xq]
-                            /\ xsg' = [xsg EXCEPT ![self] = Head(stack[self]).xsg]
+                                                                 \o stack[self]]
                          /\ pc' = [pc EXCEPT ![self] = "AB0"]
-                         /\ UNCHANGED << xc, xv >>
-                    ELSE /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
-                         /\ xl' = [xl EXCEPT ![self] = Head(stack[self]).xl]
-                         /\ xsg' = [xsg EXCEPT ![self] = Head(stack[self]).xsg]
-                         /\ xq' = [xq EXCEPT ![self] = Head(stack[self]).xq]
-                         /\ xc' = [xc EXCEPT ![self] = Head(stack[self]).xc]
-                         /\ xv' = [xv EXCEPT ![self] = Head(stack[self]).xv]
-                         /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
-                         /\ UNCHANGED << bside, bch, bsig >>
+                    ELSE /\ pc' = [pc EXCEPT ![self] = "AK"]
+                         /\ UNCHANGED << stack, bside, bch, bsig >>
               /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                               freed, holders, busy, aq, links, len, scount, 
                               disc, rcount, rgone, drained, rsent, rtaken, btk, 
                               acking, wl, nsig, sst, skind, sown, aws, cell, 
-                              incell, owed, token, woken, late, stake, created, 
-                              drops, took, dropped, said, errs, bound, rv, 
-                              final, popd, ns, nstore, wk_, rs, ws, dws, nside, 
-                              nc, aside, ac, apop, rlc, rc, lh, lt, ln, ec, eh, 
-                              et, ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, 
-                              dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, 
+                              cgen, wgen, incell, owed, token, woken, late, 
+                              stake, created, drops, took, dropped, said, errs, 
+                              bound, rv, final, popd, ns, nstore, wk_, wg, rs, 
+                              ws, dws, nside, nc, aside, ac, apop, kc, ktk, 
+                              rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, 
+                              sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, 
+                              xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, 
                               ready, regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 AS7l(self) == /\ pc[self] = "AS7l"
@@ -3348,61 +3743,347 @@ AS7l(self) == /\ pc[self] = "AS7l"
               /\ UNCHANGED << head, retired, freed, holders, busy, len, scount, 
                               disc, rcount, rgone, drained, rsent, rtaken, btk, 
                               acking, wl, nsig, sst, skind, sown, aws, cell, 
-                              incell, owed, token, woken, late, stake, created, 
-                              drops, took, dropped, said, bound, rv, final, 
-                              popd, ns, nstore, wk_, rs, ws, dws, bside, bch, 
-                              bsig, aside, ac, apop, rlc, rc, lh, lt, ln, ec, 
-                              eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
-                              bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, dsg, 
-                              yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
-                              rdone, dch, dc_, cur >>
+                              cgen, wgen, incell, owed, token, woken, late, 
+                              stake, created, drops, took, dropped, said, 
+                              bound, rv, final, popd, ns, nstore, wk_, wg, rs, 
+                              ws, dws, bside, bch, bsig, aside, ac, apop, kc, 
+                              ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
+                              elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
+                              xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, 
+                              yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
+                              dch, dc_, cur >>
 
 AS7n(self) == /\ pc[self] = "AS7n"
               /\ IF MutKeepEntry
                     THEN /\ /\ ns' = [ns EXCEPT ![self] = xsg[self]]
                             /\ nstore' = [nstore EXCEPT ![self] = TRUE]
                             /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Notify",
-                                                                     pc        |->  Head(stack[self]).pc,
+                                                                     pc        |->  "AK",
                                                                      wk_       |->  wk_[self],
+                                                                     wg        |->  wg[self],
                                                                      ns        |->  ns[self],
                                                                      nstore    |->  nstore[self] ] >>
-                                                                 \o Tail(stack[self])]
-                            /\ xl' = [xl EXCEPT ![self] = Head(stack[self]).xl]
-                            /\ xq' = [xq EXCEPT ![self] = Head(stack[self]).xq]
-                            /\ xsg' = [xsg EXCEPT ![self] = Head(stack[self]).xsg]
+                                                                 \o stack[self]]
                          /\ wk_' = [wk_ EXCEPT ![self] = FALSE]
+                         /\ wg' = [wg EXCEPT ![self] = 0]
                          /\ pc' = [pc EXCEPT ![self] = "NT1"]
                          /\ UNCHANGED << bside, bch, bsig >>
                     ELSE /\ /\ bch' = [bch EXCEPT ![self] = xc[self]]
                             /\ bside' = [bside EXCEPT ![self] = "S"]
                             /\ bsig' = [bsig EXCEPT ![self] = xsg[self]]
                             /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Abandon",
-                                                                     pc        |->  Head(stack[self]).pc,
+                                                                     pc        |->  "AK",
                                                                      bside     |->  bside[self],
                                                                      bch       |->  bch[self],
                                                                      bsig      |->  bsig[self] ] >>
-                                                                 \o Tail(stack[self])]
-                            /\ xl' = [xl EXCEPT ![self] = Head(stack[self]).xl]
-                            /\ xq' = [xq EXCEPT ![self] = Head(stack[self]).xq]
-                            /\ xsg' = [xsg EXCEPT ![self] = Head(stack[self]).xsg]
+                                                                 \o stack[self]]
                          /\ pc' = [pc EXCEPT ![self] = "AB0"]
-                         /\ UNCHANGED << ns, nstore, wk_ >>
+                         /\ UNCHANGED << ns, nstore, wk_, wg >>
               /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                               freed, holders, busy, aq, links, len, scount, 
                               disc, rcount, rgone, drained, rsent, rtaken, btk, 
                               acking, wl, nsig, sst, skind, sown, aws, cell, 
-                              incell, owed, token, woken, late, stake, created, 
-                              drops, took, dropped, said, errs, bound, rv, 
-                              final, popd, rs, ws, dws, nside, nc, aside, ac, 
-                              apop, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
-                              elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
-                              dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, 
+                              cgen, wgen, incell, owed, token, woken, late, 
+                              stake, created, drops, took, dropped, said, errs, 
+                              bound, rv, final, popd, rs, ws, dws, nside, nc, 
+                              aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, 
+                              ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
+                              bl, bsg, xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, 
+                              dc, dsg, yc, ysg, yq, j, qsg, ready, regd, fw, 
+                              wk, dj, i, rdone, dch, dc_, cur >>
+
+AK(self) == /\ pc[self] = "AK"
+            /\ IF ~(Rdv /\ xin[self])
+                  THEN /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
+                       /\ xl' = [xl EXCEPT ![self] = Head(stack[self]).xl]
+                       /\ xsg' = [xsg EXCEPT ![self] = Head(stack[self]).xsg]
+                       /\ xq' = [xq EXCEPT ![self] = Head(stack[self]).xq]
+                       /\ xin' = [xin EXCEPT ![self] = Head(stack[self]).xin]
+                       /\ xc' = [xc EXCEPT ![self] = Head(stack[self]).xc]
+                       /\ xv' = [xv EXCEPT ![self] = Head(stack[self]).xv]
+                       /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                       /\ errs' = errs
+                  ELSE /\ IF MutRdvNoWait
+                             THEN /\ errs' = (errs \cup (IF rtaken[xc[self]] <= btk[self] /\ ~rgone[xc[self]] THEN {"rdv_early"} ELSE {}))
+                                  /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
+                                  /\ xl' = [xl EXCEPT ![self] = Head(stack[self]).xl]
+                                  /\ xsg' = [xsg EXCEPT ![self] = Head(stack[self]).xsg]
+                                  /\ xq' = [xq EXCEPT ![self] = Head(stack[self]).xq]
+                                  /\ xin' = [xin EXCEPT ![self] = Head(stack[self]).xin]
+                                  /\ xc' = [xc EXCEPT ![self] = Head(stack[self]).xc]
+                                  /\ xv' = [xv EXCEPT ![self] = Head(stack[self]).xv]
+                                  /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                             ELSE /\ xq' = [xq EXCEPT ![self] = FALSE]
+                                  /\ pc' = [pc EXCEPT ![self] = "AK0"]
+                                  /\ UNCHANGED << errs, stack, xc, xv, xl, xsg, 
+                                                  xin >>
+            /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
+                            freed, holders, busy, aq, links, len, scount, disc, 
+                            rcount, rgone, drained, rsent, rtaken, btk, acking, 
+                            wl, nsig, sst, skind, sown, aws, cell, cgen, wgen, 
+                            incell, owed, token, woken, late, stake, created, 
+                            drops, took, dropped, said, bound, rv, final, popd, 
+                            ns, nstore, wk_, wg, rs, ws, dws, nside, nc, bside, 
+                            bch, bsig, aside, ac, apop, kc, ktk, rlc, rc, lh, 
+                            lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
+                            bc, bv, bl, bsg, dpc, zc, zsg, dc, dsg, yc, ysg, 
+                            yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, dch, 
+                            dc_, cur >>
+
+AK0(self) == /\ pc[self] = "AK0"
+             /\ IF xq[self] /\ sst[xsg[self]] = 1
+                   THEN /\ xq' = [xq EXCEPT ![self] = FALSE]
+                   ELSE /\ TRUE
+                        /\ xq' = xq
+             /\ pc' = [pc EXCEPT ![self] = "AK1"]
+             /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
+                             freed, holders, busy, aq, links, len, scount, 
+                             disc, rcount, rgone, drained, rsent, rtaken, btk, 
+                             acking, wl, nsig, sst, skind, sown, aws, cell, 
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, final, popd, stack, ns, nstore, wk_, 
+                             wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, 
+                             eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
+                             bsg, xc, xv, xl, xsg, xin, dpc, zc, zsg, dc, dsg, 
+                             yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                             rdone, dch, dc_, cur >>
+
+AK1(self) == /\ pc[self] = "AK1"
+             /\ IF rtaken[xc[self]] > btk[self] \/ rgone[xc[self]]
+                   THEN /\ acking' = [acking EXCEPT ![self] = FALSE]
+                        /\ IF xq[self]
+                              THEN /\ /\ bch' = [bch EXCEPT ![self] = xc[self]]
+                                      /\ bside' = [bside EXCEPT ![self] = "A"]
+                                      /\ bsig' = [bsig EXCEPT ![self] = xsg[self]]
+                                      /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Abandon",
+                                                                               pc        |->  Head(stack[self]).pc,
+                                                                               bside     |->  bside[self],
+                                                                               bch       |->  bch[self],
+                                                                               bsig      |->  bsig[self] ] >>
+                                                                           \o Tail(stack[self])]
+                                      /\ xin' = [xin EXCEPT ![self] = Head(stack[self]).xin]
+                                      /\ xl' = [xl EXCEPT ![self] = Head(stack[self]).xl]
+                                      /\ xq' = [xq EXCEPT ![self] = Head(stack[self]).xq]
+                                      /\ xsg' = [xsg EXCEPT ![self] = Head(stack[self]).xsg]
+                                   /\ pc' = [pc EXCEPT ![self] = "AB0"]
+                                   /\ UNCHANGED << xc, xv >>
+                              ELSE /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
+                                   /\ xl' = [xl EXCEPT ![self] = Head(stack[self]).xl]
+                                   /\ xsg' = [xsg EXCEPT ![self] = Head(stack[self]).xsg]
+                                   /\ xq' = [xq EXCEPT ![self] = Head(stack[self]).xq]
+                                   /\ xin' = [xin EXCEPT ![self] = Head(stack[self]).xin]
+                                   /\ xc' = [xc EXCEPT ![self] = Head(stack[self]).xc]
+                                   /\ xv' = [xv EXCEPT ![self] = Head(stack[self]).xv]
+                                   /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                                   /\ UNCHANGED << bside, bch, bsig >>
+                   ELSE /\ pc' = [pc EXCEPT ![self] = "AK2"]
+                        /\ UNCHANGED << acking, stack, bside, bch, bsig, xc, 
+                                        xv, xl, xsg, xq, xin >>
+             /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
+                             freed, holders, busy, aq, links, len, scount, 
+                             disc, rcount, rgone, drained, rsent, rtaken, btk, 
+                             wl, nsig, sst, skind, sown, aws, cell, cgen, wgen, 
+                             incell, owed, token, woken, late, stake, created, 
+                             drops, took, dropped, said, errs, bound, rv, 
+                             final, popd, ns, nstore, wk_, wg, rs, ws, dws, 
+                             nside, nc, aside, ac, apop, kc, ktk, rlc, rc, lh, 
+                             lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
+                             bc, bv, bl, bsg, dpc, zc, zsg, dc, dsg, yc, ysg, 
+                             yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
+                             dch, dc_, cur >>
+
+AK2(self) == /\ pc[self] = "AK2"
+             /\ acking' = [acking EXCEPT ![self] = TRUE]
+             /\ IF xq[self]
+                   THEN /\ /\ rs' = [rs EXCEPT ![self] = xsg[self]]
+                           /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "AwRegister",
+                                                                    pc        |->  "AK2r",
+                                                                    rs        |->  rs[self] ] >>
+                                                                \o stack[self]]
+                        /\ pc' = [pc EXCEPT ![self] = "RG1"]
+                        /\ UNCHANGED << nsig, skind, sown, bound, xsg >>
+                   ELSE /\ IF xsg[self] = 0 \/ sst[xsg[self]] # 0
+                              THEN /\ IF nsig >= MaxSig
+                                         THEN /\ bound' = TRUE
+                                              /\ UNCHANGED << nsig, skind, 
+                                                              sown, xsg >>
+                                         ELSE /\ /\ nsig' = nsig + 1
+                                                 /\ skind' = [skind EXCEPT ![nsig + 1] = "async"]
+                                                 /\ sown' = [sown EXCEPT ![nsig + 1] = self]
+                                                 /\ xsg' = [xsg EXCEPT ![self] = nsig + 1]
+                                              /\ bound' = bound
+                                   /\ /\ rs' = [rs EXCEPT ![self] = xsg'[self]]
+                                      /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "AwRegister",
+                                                                               pc        |->  "AK3",
+                                                                               rs        |->  rs[self] ] >>
+                                                                           \o stack[self]]
+                                   /\ pc' = [pc EXCEPT ![self] = "RG1"]
+                              ELSE /\ /\ rs' = [rs EXCEPT ![self] = xsg[self]]
+                                      /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "AwRegister",
+                                                                               pc        |->  "AK3",
+                                                                               rs        |->  rs[self] ] >>
+                                                                           \o stack[self]]
+                                   /\ pc' = [pc EXCEPT ![self] = "RG1"]
+                                   /\ UNCHANGED << nsig, skind, sown, bound, 
+                                                   xsg >>
+             /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
+                             freed, holders, busy, aq, links, len, scount, 
+                             disc, rcount, rgone, drained, rsent, rtaken, btk, 
+                             wl, sst, aws, cell, cgen, wgen, incell, owed, 
+                             token, woken, late, stake, created, drops, took, 
+                             dropped, said, errs, rv, final, popd, ns, nstore, 
+                             wk_, wg, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, 
+                             eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
+                             bsg, xc, xv, xl, xq, xin, dpc, zc, zsg, dc, dsg, 
+                             yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                             rdone, dch, dc_, cur >>
+
+AK2r(self) == /\ pc[self] = "AK2r"
+              /\ IF sst[xsg[self]] = 1 /\ ~MutNoWakerRecheck
+                    THEN /\ /\ ns' = [ns EXCEPT ![self] = xsg[self]]
+                            /\ nstore' = [nstore EXCEPT ![self] = FALSE]
+                            /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Notify",
+                                                                     pc        |->  "AK4",
+                                                                     wk_       |->  wk_[self],
+                                                                     wg        |->  wg[self],
+                                                                     ns        |->  ns[self],
+                                                                     nstore    |->  nstore[self] ] >>
+                                                                 \o stack[self]]
+                         /\ wk_' = [wk_ EXCEPT ![self] = FALSE]
+                         /\ wg' = [wg EXCEPT ![self] = 0]
+                         /\ pc' = [pc EXCEPT ![self] = "NT1"]
+                    ELSE /\ pc' = [pc EXCEPT ![self] = "AK4"]
+                         /\ UNCHANGED << stack, ns, nstore, wk_, wg >>
+              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
+                              freed, holders, busy, aq, links, len, scount, 
+                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
+                              acking, wl, nsig, sst, skind, sown, aws, cell, 
+                              cgen, wgen, incell, owed, token, woken, late, 
+                              stake, created, drops, took, dropped, said, errs, 
+                              bound, rv, final, popd, rs, ws, dws, nside, nc, 
+                              bside, bch, bsig, aside, ac, apop, kc, ktk, rlc, 
+                              rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, 
+                              st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, 
+                              xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, 
                               ready, regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
+AK3(self) == /\ pc[self] = "AK3"
+             /\ \E k \in StaleAt(wl[<<"A", xc[self]>>]) \cup {0}:
+                  /\ wl' = [wl EXCEPT ![<<"A", xc[self]>>] = Reg(wl[<<"A", xc[self]>>], xsg[self], k)]
+                  /\ xq' = [xq EXCEPT ![self] = TRUE]
+             /\ pc' = [pc EXCEPT ![self] = "AK4"]
+             /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
+                             freed, holders, busy, aq, links, len, scount, 
+                             disc, rcount, rgone, drained, rsent, rtaken, btk, 
+                             acking, nsig, sst, skind, sown, aws, cell, cgen, 
+                             wgen, incell, owed, token, woken, late, stake, 
+                             created, drops, took, dropped, said, errs, bound, 
+                             rv, final, popd, stack, ns, nstore, wk_, wg, rs, 
+                             ws, dws, nside, nc, bside, bch, bsig, aside, ac, 
+                             apop, kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, 
+                             ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, 
+                             xv, xl, xsg, xin, dpc, zc, zsg, dc, dsg, yc, ysg, 
+                             yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
+                             dch, dc_, cur >>
+
+AK4(self) == /\ pc[self] = "AK4"
+             /\ IF rtaken[xc[self]] > btk[self] \/ rgone[xc[self]]
+                   THEN /\ acking' = [acking EXCEPT ![self] = FALSE]
+                        /\ /\ bch' = [bch EXCEPT ![self] = xc[self]]
+                           /\ bside' = [bside EXCEPT ![self] = "A"]
+                           /\ bsig' = [bsig EXCEPT ![self] = xsg[self]]
+                           /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Abandon",
+                                                                    pc        |->  Head(stack[self]).pc,
+                                                                    bside     |->  bside[self],
+                                                                    bch       |->  bch[self],
+                                                                    bsig      |->  bsig[self] ] >>
+                                                                \o Tail(stack[self])]
+                           /\ xin' = [xin EXCEPT ![self] = Head(stack[self]).xin]
+                           /\ xl' = [xl EXCEPT ![self] = Head(stack[self]).xl]
+                           /\ xq' = [xq EXCEPT ![self] = Head(stack[self]).xq]
+                           /\ xsg' = [xsg EXCEPT ![self] = Head(stack[self]).xsg]
+                        /\ pc' = [pc EXCEPT ![self] = "AB0"]
+                   ELSE /\ pc' = [pc EXCEPT ![self] = "AK5"]
+                        /\ UNCHANGED << acking, stack, bside, bch, bsig, xl, 
+                                        xsg, xq, xin >>
+             /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
+                             freed, holders, busy, aq, links, len, scount, 
+                             disc, rcount, rgone, drained, rsent, rtaken, btk, 
+                             wl, nsig, sst, skind, sown, aws, cell, cgen, wgen, 
+                             incell, owed, token, woken, late, stake, created, 
+                             drops, took, dropped, said, errs, bound, rv, 
+                             final, popd, ns, nstore, wk_, wg, rs, ws, dws, 
+                             nside, nc, aside, ac, apop, kc, ktk, rlc, rc, lh, 
+                             lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
+                             bc, bv, bl, bsg, xc, xv, dpc, zc, zsg, dc, dsg, 
+                             yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                             rdone, dch, dc_, cur >>
+
+AK5(self) == /\ pc[self] = "AK5"
+             /\ \/ /\ woken[self]
+                   /\ /\ said' = (said \cup Say("repoll"))
+                      /\ woken' = [woken EXCEPT ![self] = FALSE]
+                   /\ pc' = [pc EXCEPT ![self] = "AK0"]
+                   /\ UNCHANGED <<acking, wgen, stack, bside, bch, bsig, xc, xv, xl, xsg, xq, xin>>
+                \/ /\ Spurious
+                   /\ pc' = [pc EXCEPT ![self] = "AK0"]
+                   /\ UNCHANGED <<acking, wgen, woken, said, stack, bside, bch, bsig, xc, xv, xl, xsg, xq, xin>>
+                \/ /\ NewWaker /\ wgen[self] = 0
+                   /\ /\ said' = (said \cup Say("new_waker"))
+                      /\ wgen' = [wgen EXCEPT ![self] = 1]
+                      /\ woken' = [woken EXCEPT ![self] = FALSE]
+                   /\ pc' = [pc EXCEPT ![self] = "AK0"]
+                   /\ UNCHANGED <<acking, stack, bside, bch, bsig, xc, xv, xl, xsg, xq, xin>>
+                \/ /\ Cancel
+                   /\ /\ acking' = [acking EXCEPT ![self] = FALSE]
+                      /\ said' = (said \cup Say("cancel"))
+                   /\ IF xq[self]
+                         THEN /\ /\ bch' = [bch EXCEPT ![self] = xc[self]]
+                                 /\ bside' = [bside EXCEPT ![self] = "A"]
+                                 /\ bsig' = [bsig EXCEPT ![self] = xsg[self]]
+                                 /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Abandon",
+                                                                          pc        |->  Head(stack[self]).pc,
+                                                                          bside     |->  bside[self],
+                                                                          bch       |->  bch[self],
+                                                                          bsig      |->  bsig[self] ] >>
+                                                                      \o Tail(stack[self])]
+                                 /\ xin' = [xin EXCEPT ![self] = Head(stack[self]).xin]
+                                 /\ xl' = [xl EXCEPT ![self] = Head(stack[self]).xl]
+                                 /\ xq' = [xq EXCEPT ![self] = Head(stack[self]).xq]
+                                 /\ xsg' = [xsg EXCEPT ![self] = Head(stack[self]).xsg]
+                              /\ pc' = [pc EXCEPT ![self] = "AB0"]
+                              /\ UNCHANGED << xc, xv >>
+                         ELSE /\ pc' = [pc EXCEPT ![self] = Head(stack[self]).pc]
+                              /\ xl' = [xl EXCEPT ![self] = Head(stack[self]).xl]
+                              /\ xsg' = [xsg EXCEPT ![self] = Head(stack[self]).xsg]
+                              /\ xq' = [xq EXCEPT ![self] = Head(stack[self]).xq]
+                              /\ xin' = [xin EXCEPT ![self] = Head(stack[self]).xin]
+                              /\ xc' = [xc EXCEPT ![self] = Head(stack[self]).xc]
+                              /\ xv' = [xv EXCEPT ![self] = Head(stack[self]).xv]
+                              /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
+                              /\ UNCHANGED << bside, bch, bsig >>
+                   /\ UNCHANGED <<wgen, woken>>
+             /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
+                             freed, holders, busy, aq, links, len, scount, 
+                             disc, rcount, rgone, drained, rsent, rtaken, btk, 
+                             wl, nsig, sst, skind, sown, aws, cell, cgen, 
+                             incell, owed, token, late, stake, created, drops, 
+                             took, dropped, errs, bound, rv, final, popd, ns, 
+                             nstore, wk_, wg, rs, ws, dws, nside, nc, aside, 
+                             ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, eh, 
+                             et, ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, 
+                             dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
+                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
+
 ASend(self) == AS0(self) \/ AS0r(self) \/ AS1(self) \/ AS2(self)
-                  \/ AS3(self) \/ AS5(self) \/ AS6(self) \/ AS7(self)
-                  \/ AS8(self) \/ AS2l(self) \/ AS2a(self) \/ AS7l(self)
-                  \/ AS7n(self)
+                  \/ AS3(self) \/ AS4(self) \/ AS5(self) \/ AS6(self)
+                  \/ AS7(self) \/ AS8(self) \/ AS2l(self) \/ AS2a(self)
+                  \/ AS7l(self) \/ AS7n(self) \/ AK(self) \/ AK0(self)
+                  \/ AK1(self) \/ AK2(self) \/ AK2r(self) \/ AK3(self)
+                  \/ AK4(self) \/ AK5(self)
 
 DC1(self) == /\ pc[self] = "DC1"
              /\ disc' = [disc EXCEPT ![dpc[self]] = TRUE]
@@ -3437,14 +4118,14 @@ DC1(self) == /\ pc[self] = "DC1"
                              freed, holders, busy, aq, links, len, scount, 
                              rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, rv, 
-                             final, popd, ns, nstore, wk_, rs, ws, dws, bside, 
-                             bch, bsig, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
-                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
-                             xl, xsg, xq, zc, zsg, dc, dsg, yc, ysg, yq, j, 
-                             qsg, ready, regd, fw, wk, dj, i, rdone, dch, dc_, 
-                             cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, final, popd, ns, nstore, wk_, wg, rs, 
+                             ws, dws, bside, bch, bsig, kc, ktk, rlc, rc, lh, 
+                             lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
+                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, xin, zc, 
+                             zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
+                             fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 Disconnect(self) == DC1(self)
 
@@ -3506,13 +4187,14 @@ RV1(self) == /\ pc[self] = "RV1"
              /\ UNCHANGED << nnext, allocated, busy, links, len, scount, disc, 
                              rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             dropped, bound, popd, ns, nstore, wk_, rs, ws, 
-                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
-                             ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
-                             bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, 
-                             dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, 
-                             i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, dropped, bound, popd, ns, nstore, 
+                             wk_, wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, ec, eh, et, ene, elinks, 
+                             sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, 
+                             xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, 
+                             qsg, ready, regd, fw, wk, dj, i, rdone, dch, dc_, 
+                             cur >>
 
 RV2(self) == /\ pc[self] = "RV2"
              /\ IF rv[self] # 0
@@ -3531,14 +4213,14 @@ RV2(self) == /\ pc[self] = "RV2"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, rv, popd, 
-                             ns, nstore, wk_, rs, ws, dws, nside, nc, bside, 
-                             bch, bsig, aside, ac, apop, rlc, rc, lh, lt, ln, 
-                             ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
-                             bl, bsg, xc, xv, xl, xsg, xq, dpc, dc, dsg, yc, 
-                             ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
-                             rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, popd, ns, nstore, wk_, wg, rs, ws, dws, 
+                             nside, nc, bside, bch, bsig, aside, ac, apop, kc, 
+                             ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, 
+                             sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, 
+                             xq, xin, dpc, dc, dsg, yc, ysg, yq, j, qsg, ready, 
+                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 RV3(self) == /\ pc[self] = "RV3"
              /\ IF nsig >= MaxSig
@@ -3578,14 +4260,15 @@ RV3(self) == /\ pc[self] = "RV3"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, sst, aws, cell, incell, owed, token, 
-                             woken, late, stake, created, drops, took, dropped, 
-                             said, errs, rv, final, popd, ns, nstore, wk_, rs, 
-                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
-                             rlc, ec, eh, et, ene, elinks, sc, sv, st, sn, bc, 
-                             bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, dc, 
-                             dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, 
-                             i, rdone, dch, dc_, cur >>
+                             acking, sst, aws, cell, cgen, wgen, incell, owed, 
+                             token, woken, late, stake, created, drops, took, 
+                             dropped, said, errs, rv, final, popd, ns, nstore, 
+                             wk_, wg, rs, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, rlc, ec, eh, et, ene, 
+                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
+                             xl, xsg, xq, xin, dpc, zc, dc, dsg, yc, ysg, yq, 
+                             j, qsg, ready, regd, fw, wk, dj, i, rdone, dch, 
+                             dc_, cur >>
 
 RV4(self) == /\ pc[self] = "RV4"
              /\ IF nnext[head[zc[self]]] = NULL
@@ -3627,13 +4310,14 @@ RV4(self) == /\ pc[self] = "RV4"
              /\ UNCHANGED << nnext, allocated, busy, links, len, scount, disc, 
                              rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             dropped, bound, popd, ns, nstore, wk_, rs, ws, 
-                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
-                             rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, 
-                             st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, 
-                             zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
-                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, dropped, bound, popd, ns, nstore, 
+                             wk_, wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, rc, lh, lt, ln, ec, eh, 
+                             et, ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, 
+                             xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, 
+                             yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                             rdone, dch, dc_, cur >>
 
 RV5(self) == /\ pc[self] = "RV5"
              /\ IF rv[self] # 0
@@ -3682,13 +4366,14 @@ RV5(self) == /\ pc[self] = "RV5"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, errs, bound, rv, popd, ns, 
-                             nstore, wk_, rs, dws, nside, nc, aside, ac, apop, 
-                             rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, 
-                             sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, 
-                             dpc, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
-                             fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, errs, bound, 
+                             rv, popd, ns, nstore, wk_, wg, rs, dws, nside, nc, 
+                             aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, 
+                             eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
+                             bsg, xc, xv, xl, xsg, xq, xin, dpc, dc, dsg, yc, 
+                             ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                             rdone, dch, dc_, cur >>
 
 RV6(self) == /\ pc[self] = "RV6"
              /\ IF Stepped
@@ -3748,13 +4433,14 @@ RV6(self) == /\ pc[self] = "RV6"
              /\ UNCHANGED << nnext, allocated, busy, links, len, scount, disc, 
                              rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             dropped, bound, popd, ns, nstore, wk_, rs, ws, 
-                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
-                             ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
-                             bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, 
-                             dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, 
-                             i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, dropped, bound, popd, ns, nstore, 
+                             wk_, wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, ec, eh, et, ene, elinks, 
+                             sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, 
+                             xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, 
+                             qsg, ready, regd, fw, wk, dj, i, rdone, dch, dc_, 
+                             cur >>
 
 RV7(self) == /\ pc[self] = "RV7"
              /\ IF rv[self] # 0
@@ -3782,14 +4468,14 @@ RV7(self) == /\ pc[self] = "RV7"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, bound, rv, popd, ns, nstore, 
-                             wk_, rs, ws, dws, nside, nc, bside, bch, bsig, 
-                             aside, ac, apop, rlc, rc, lh, lt, ln, ec, eh, et, 
-                             ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, 
-                             xv, xl, xsg, xq, dpc, dc, dsg, yc, ysg, yq, j, 
-                             qsg, ready, regd, fw, wk, dj, i, rdone, dch, dc_, 
-                             cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, bound, rv, 
+                             popd, ns, nstore, wk_, wg, rs, ws, dws, nside, nc, 
+                             bside, bch, bsig, aside, ac, apop, kc, ktk, rlc, 
+                             rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, 
+                             st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, xin, 
+                             dpc, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
+                             fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 RV8(self) == /\ pc[self] = "RV8"
              /\ IF Stepped
@@ -3855,13 +4541,13 @@ RV8(self) == /\ pc[self] = "RV8"
              /\ UNCHANGED << nnext, allocated, busy, links, len, scount, disc, 
                              rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             dropped, bound, popd, ns, nstore, wk_, rs, ws, 
-                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
-                             ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
-                             bl, bsg, xc, xv, xl, xsg, xq, dpc, dc, dsg, yc, 
-                             ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
-                             rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, dropped, bound, popd, ns, nstore, 
+                             wk_, wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, ec, eh, et, ene, elinks, 
+                             sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, 
+                             xq, xin, dpc, dc, dsg, yc, ysg, yq, j, qsg, ready, 
+                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 Recv(self) == RV1(self) \/ RV2(self) \/ RV3(self) \/ RV4(self) \/ RV5(self)
                  \/ RV6(self) \/ RV7(self) \/ RV8(self)
@@ -3924,13 +4610,14 @@ RD1(self) == /\ pc[self] = "RD1"
              /\ UNCHANGED << nnext, allocated, busy, links, len, scount, disc, 
                              rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             dropped, bound, popd, ns, nstore, wk_, rs, ws, 
-                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
-                             ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
-                             bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, 
-                             dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, 
-                             i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, dropped, bound, popd, ns, nstore, 
+                             wk_, wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, ec, eh, et, ene, elinks, 
+                             sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, 
+                             xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, 
+                             qsg, ready, regd, fw, wk, dj, i, rdone, dch, dc_, 
+                             cur >>
 
 RD2(self) == /\ pc[self] = "RD2"
              /\ IF rv[self] # 0
@@ -3949,14 +4636,14 @@ RD2(self) == /\ pc[self] = "RD2"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, rv, popd, 
-                             ns, nstore, wk_, rs, ws, dws, nside, nc, bside, 
-                             bch, bsig, aside, ac, apop, rlc, rc, lh, lt, ln, 
-                             ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
-                             bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, yc, 
-                             ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
-                             rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, popd, ns, nstore, wk_, wg, rs, ws, dws, 
+                             nside, nc, bside, bch, bsig, aside, ac, apop, kc, 
+                             ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, 
+                             sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, 
+                             xq, xin, dpc, zc, zsg, yc, ysg, yq, j, qsg, ready, 
+                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 RD3(self) == /\ pc[self] = "RD3"
              /\ IF nsig >= MaxSig
@@ -3987,14 +4674,15 @@ RD3(self) == /\ pc[self] = "RD3"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, sst, aws, cell, incell, owed, token, 
-                             woken, late, stake, created, drops, took, dropped, 
-                             said, errs, rv, final, popd, ns, nstore, wk_, rs, 
-                             ws, dws, nside, nc, bside, bch, bsig, aside, ac, 
-                             apop, rlc, ec, eh, et, ene, elinks, sc, sv, st, 
-                             sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                             zsg, dc, yc, ysg, yq, j, qsg, ready, regd, fw, wk, 
-                             dj, i, rdone, dch, dc_, cur >>
+                             acking, sst, aws, cell, cgen, wgen, incell, owed, 
+                             token, woken, late, stake, created, drops, took, 
+                             dropped, said, errs, rv, final, popd, ns, nstore, 
+                             wk_, wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, rlc, ec, eh, et, ene, 
+                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
+                             xl, xsg, xq, xin, dpc, zc, zsg, dc, yc, ysg, yq, 
+                             j, qsg, ready, regd, fw, wk, dj, i, rdone, dch, 
+                             dc_, cur >>
 
 RD4(self) == /\ pc[self] = "RD4"
              /\ IF nnext[head[dc[self]]] = NULL
@@ -4036,13 +4724,14 @@ RD4(self) == /\ pc[self] = "RD4"
              /\ UNCHANGED << nnext, allocated, busy, links, len, scount, disc, 
                              rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             dropped, bound, popd, ns, nstore, wk_, rs, ws, 
-                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
-                             rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, 
-                             st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, 
-                             zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
-                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, dropped, bound, popd, ns, nstore, 
+                             wk_, wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, rc, lh, lt, ln, ec, eh, 
+                             et, ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, 
+                             xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, 
+                             yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                             rdone, dch, dc_, cur >>
 
 RD5(self) == /\ pc[self] = "RD5"
              /\ IF rv[self] # 0
@@ -4083,14 +4772,14 @@ RD5(self) == /\ pc[self] = "RD5"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, rv, popd, 
-                             ns, nstore, wk_, rs, ws, nside, nc, aside, ac, 
-                             apop, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
-                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
-                             xl, xsg, xq, dpc, zc, zsg, dc, yc, ysg, yq, j, 
-                             qsg, ready, regd, fw, wk, dj, i, rdone, dch, dc_, 
-                             cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, popd, ns, nstore, wk_, wg, rs, ws, 
+                             nside, nc, aside, ac, apop, kc, ktk, rlc, rc, lh, 
+                             lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
+                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, xin, dpc, 
+                             zc, zsg, dc, yc, ysg, yq, j, qsg, ready, regd, fw, 
+                             wk, dj, i, rdone, dch, dc_, cur >>
 
 RD6(self) == /\ pc[self] = "RD6"
              /\ IF rv[self] = 0
@@ -4168,13 +4857,13 @@ RD6(self) == /\ pc[self] = "RD6"
              /\ UNCHANGED << nnext, allocated, busy, links, len, scount, disc, 
                              rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             dropped, bound, popd, ns, nstore, wk_, rs, ws, 
-                             dws, nside, nc, aside, ac, apop, ec, eh, et, ene, 
-                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
-                             xl, xsg, xq, dpc, zc, zsg, dc, dsg, yc, ysg, yq, 
-                             j, qsg, ready, regd, fw, wk, dj, i, rdone, dch, 
-                             dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, dropped, bound, popd, ns, nstore, 
+                             wk_, wg, rs, ws, dws, nside, nc, aside, ac, apop, 
+                             kc, ktk, ec, eh, et, ene, elinks, sc, sv, st, sn, 
+                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, xin, dpc, 
+                             zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
+                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 RD6d(self) == /\ pc[self] = "RD6d"
               /\ IF rv[self] # 0
@@ -4193,14 +4882,15 @@ RD6d(self) == /\ pc[self] = "RD6d"
                               freed, holders, busy, aq, links, len, scount, 
                               disc, rcount, rgone, drained, rsent, rtaken, btk, 
                               acking, wl, nsig, sst, skind, sown, aws, cell, 
-                              incell, owed, token, woken, late, stake, created, 
-                              drops, took, dropped, said, errs, bound, rv, 
-                              popd, ns, nstore, wk_, rs, ws, dws, nside, nc, 
-                              bside, bch, bsig, aside, ac, apop, rlc, rc, lh, 
-                              lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
-                              bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                              zsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, 
-                              dj, i, rdone, dch, dc_, cur >>
+                              cgen, wgen, incell, owed, token, woken, late, 
+                              stake, created, drops, took, dropped, said, errs, 
+                              bound, rv, popd, ns, nstore, wk_, wg, rs, ws, 
+                              dws, nside, nc, bside, bch, bsig, aside, ac, 
+                              apop, kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, 
+                              ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, 
+                              xv, xl, xsg, xq, xin, dpc, zc, zsg, yc, ysg, yq, 
+                              j, qsg, ready, regd, fw, wk, dj, i, rdone, dch, 
+                              dc_, cur >>
 
 RD7(self) == /\ pc[self] = "RD7"
              /\ IF Stepped
@@ -4260,13 +4950,14 @@ RD7(self) == /\ pc[self] = "RD7"
              /\ UNCHANGED << nnext, allocated, busy, links, len, scount, disc, 
                              rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             dropped, bound, popd, ns, nstore, wk_, rs, ws, 
-                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
-                             ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
-                             bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, 
-                             dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, 
-                             i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, dropped, bound, popd, ns, nstore, 
+                             wk_, wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, ec, eh, et, ene, elinks, 
+                             sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, 
+                             xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, 
+                             qsg, ready, regd, fw, wk, dj, i, rdone, dch, dc_, 
+                             cur >>
 
 RD7d(self) == /\ pc[self] = "RD7d"
               /\ IF rv[self] # 0
@@ -4289,14 +4980,15 @@ RD7d(self) == /\ pc[self] = "RD7d"
                               freed, holders, busy, aq, links, len, scount, 
                               disc, rcount, rgone, drained, rsent, rtaken, btk, 
                               acking, wl, nsig, sst, skind, sown, aws, cell, 
-                              incell, owed, token, woken, late, stake, created, 
-                              drops, took, dropped, errs, bound, rv, popd, ns, 
-                              nstore, wk_, rs, ws, dws, nside, nc, bside, bch, 
-                              bsig, aside, ac, apop, rlc, rc, lh, lt, ln, ec, 
-                              eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
-                              bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, yc, ysg, 
-                              yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
-                              dch, dc_, cur >>
+                              cgen, wgen, incell, owed, token, woken, late, 
+                              stake, created, drops, took, dropped, errs, 
+                              bound, rv, popd, ns, nstore, wk_, wg, rs, ws, 
+                              dws, nside, nc, bside, bch, bsig, aside, ac, 
+                              apop, kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, 
+                              ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, 
+                              xv, xl, xsg, xq, xin, dpc, zc, zsg, yc, ysg, yq, 
+                              j, qsg, ready, regd, fw, wk, dj, i, rdone, dch, 
+                              dc_, cur >>
 
 RD9(self) == /\ pc[self] = "RD9"
              /\ IF Stepped
@@ -4362,13 +5054,13 @@ RD9(self) == /\ pc[self] = "RD9"
              /\ UNCHANGED << nnext, allocated, busy, links, len, scount, disc, 
                              rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             dropped, bound, popd, ns, nstore, wk_, rs, ws, 
-                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
-                             ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
-                             bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, yc, 
-                             ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
-                             rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, dropped, bound, popd, ns, nstore, 
+                             wk_, wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, ec, eh, et, ene, elinks, 
+                             sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, 
+                             xq, xin, dpc, zc, zsg, yc, ysg, yq, j, qsg, ready, 
+                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 RecvDeadline(self) == RD1(self) \/ RD2(self) \/ RD3(self) \/ RD4(self)
                          \/ RD5(self) \/ RD6(self) \/ RD6d(self)
@@ -4384,14 +5076,15 @@ AR0(self) == /\ pc[self] = "AR0"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, rv, 
-                             final, popd, stack, ns, nstore, wk_, rs, ws, dws, 
-                             nside, nc, bside, bch, bsig, aside, ac, apop, rlc, 
-                             rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, 
-                             st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, 
-                             zc, zsg, dc, dsg, yc, ysg, j, qsg, ready, regd, 
-                             fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, final, popd, stack, ns, nstore, wk_, 
+                             wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, 
+                             eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
+                             bsg, xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, 
+                             dsg, yc, ysg, j, qsg, ready, regd, fw, wk, dj, i, 
+                             rdone, dch, dc_, cur >>
 
 AR1(self) == /\ pc[self] = "AR1"
              /\ IF Stepped
@@ -4451,13 +5144,14 @@ AR1(self) == /\ pc[self] = "AR1"
              /\ UNCHANGED << nnext, allocated, busy, links, len, scount, disc, 
                              rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             dropped, bound, popd, ns, nstore, wk_, rs, ws, 
-                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
-                             ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
-                             bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, 
-                             dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, 
-                             i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, dropped, bound, popd, ns, nstore, 
+                             wk_, wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, ec, eh, et, ene, elinks, 
+                             sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, 
+                             xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, 
+                             qsg, ready, regd, fw, wk, dj, i, rdone, dch, dc_, 
+                             cur >>
 
 AR2(self) == /\ pc[self] = "AR2"
              /\ IF rv[self] # 0
@@ -4486,20 +5180,20 @@ AR2(self) == /\ pc[self] = "AR2"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, rv, popd, 
-                             ns, nstore, wk_, rs, ws, dws, nside, nc, aside, 
-                             ac, apop, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
-                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
-                             xl, xsg, xq, dpc, zc, zsg, dc, dsg, yc, ysg, yq, 
-                             j, qsg, ready, regd, fw, wk, dj, i, rdone, dch, 
-                             dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, popd, ns, nstore, wk_, wg, rs, ws, dws, 
+                             nside, nc, aside, ac, apop, kc, ktk, rlc, rc, lh, 
+                             lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
+                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, xin, dpc, 
+                             zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
+                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 AR3(self) == /\ pc[self] = "AR3"
              /\ IF yq[self] /\ ~MutKeepEntry
                    THEN /\ /\ rs' = [rs EXCEPT ![self] = ysg[self]]
                            /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "AwRegister",
-                                                                    pc        |->  "AR5r",
+                                                                    pc        |->  "AR4",
                                                                     rs        |->  rs[self] ] >>
                                                                 \o stack[self]]
                         /\ pc' = [pc EXCEPT ![self] = "RG1"]
@@ -4531,13 +5225,43 @@ AR3(self) == /\ pc[self] = "AR3"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, wl, sst, aws, cell, incell, owed, token, 
-                             woken, late, stake, created, drops, took, dropped, 
-                             said, errs, rv, final, popd, ns, nstore, wk_, ws, 
-                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
-                             rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, 
-                             sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, 
-                             dpc, zc, zsg, dc, dsg, yc, yq, j, qsg, ready, 
+                             acking, wl, sst, aws, cell, cgen, wgen, incell, 
+                             owed, token, woken, late, stake, created, drops, 
+                             took, dropped, said, errs, rv, final, popd, ns, 
+                             nstore, wk_, wg, ws, dws, nside, nc, bside, bch, 
+                             bsig, aside, ac, apop, kc, ktk, rlc, rc, lh, lt, 
+                             ln, ec, eh, et, ene, elinks, sc, sv, st, sn, bc, 
+                             bv, bl, bsg, xc, xv, xl, xsg, xq, xin, dpc, zc, 
+                             zsg, dc, dsg, yc, yq, j, qsg, ready, regd, fw, wk, 
+                             dj, i, rdone, dch, dc_, cur >>
+
+AR4(self) == /\ pc[self] = "AR4"
+             /\ IF sst[ysg[self]] = 1 /\ ~MutNoWakerRecheck
+                   THEN /\ /\ ns' = [ns EXCEPT ![self] = ysg[self]]
+                           /\ nstore' = [nstore EXCEPT ![self] = FALSE]
+                           /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Notify",
+                                                                    pc        |->  "AR5r",
+                                                                    wk_       |->  wk_[self],
+                                                                    wg        |->  wg[self],
+                                                                    ns        |->  ns[self],
+                                                                    nstore    |->  nstore[self] ] >>
+                                                                \o stack[self]]
+                        /\ wk_' = [wk_ EXCEPT ![self] = FALSE]
+                        /\ wg' = [wg EXCEPT ![self] = 0]
+                        /\ pc' = [pc EXCEPT ![self] = "NT1"]
+                   ELSE /\ pc' = [pc EXCEPT ![self] = "AR5r"]
+                        /\ UNCHANGED << stack, ns, nstore, wk_, wg >>
+             /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
+                             freed, holders, busy, aq, links, len, scount, 
+                             disc, rcount, rgone, drained, rsent, rtaken, btk, 
+                             acking, wl, nsig, sst, skind, sown, aws, cell, 
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, final, popd, rs, ws, dws, nside, nc, 
+                             bside, bch, bsig, aside, ac, apop, kc, ktk, rlc, 
+                             rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, 
+                             st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, xin, 
+                             dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
                              regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 AR5(self) == /\ pc[self] = "AR5"
@@ -4548,15 +5272,16 @@ AR5(self) == /\ pc[self] = "AR5"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, nsig, sst, skind, sown, aws, cell, incell, 
-                             owed, token, woken, late, stake, created, drops, 
-                             took, dropped, said, errs, bound, rv, final, popd, 
-                             stack, ns, nstore, wk_, rs, ws, dws, nside, nc, 
-                             bside, bch, bsig, aside, ac, apop, rlc, rc, lh, 
-                             lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
-                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                             zsg, dc, dsg, yc, ysg, j, qsg, ready, regd, fw, 
-                             wk, dj, i, rdone, dch, dc_, cur >>
+                             acking, nsig, sst, skind, sown, aws, cell, cgen, 
+                             wgen, incell, owed, token, woken, late, stake, 
+                             created, drops, took, dropped, said, errs, bound, 
+                             rv, final, popd, stack, ns, nstore, wk_, wg, rs, 
+                             ws, dws, nside, nc, bside, bch, bsig, aside, ac, 
+                             apop, kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, 
+                             ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, 
+                             xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, 
+                             ysg, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
+                             dch, dc_, cur >>
 
 AR5r(self) == /\ pc[self] = "AR5r"
               /\ IF MutNoRecheck
@@ -4581,14 +5306,14 @@ AR5r(self) == /\ pc[self] = "AR5r"
                               freed, holders, busy, aq, links, len, scount, 
                               disc, rcount, rgone, drained, rsent, rtaken, btk, 
                               acking, wl, nsig, sst, skind, sown, aws, cell, 
-                              incell, owed, token, woken, late, stake, created, 
-                              drops, took, dropped, said, errs, bound, rv, 
-                              final, popd, ns, nstore, wk_, rs, ws, dws, nside, 
-                              nc, bside, bch, bsig, aside, ac, apop, rlc, ec, 
-                              eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
-                              bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, dsg, 
-                              yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
-                              rdone, dch, dc_, cur >>
+                              cgen, wgen, incell, owed, token, woken, late, 
+                              stake, created, drops, took, dropped, said, errs, 
+                              bound, rv, final, popd, ns, nstore, wk_, wg, rs, 
+                              ws, dws, nside, nc, bside, bch, bsig, aside, ac, 
+                              apop, kc, ktk, rlc, ec, eh, et, ene, elinks, sc, 
+                              sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, 
+                              xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, 
+                              ready, regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 AR6(self) == /\ pc[self] = "AR6"
              /\ IF nnext[head[yc[self]]] = NULL
@@ -4630,13 +5355,14 @@ AR6(self) == /\ pc[self] = "AR6"
              /\ UNCHANGED << nnext, allocated, busy, links, len, scount, disc, 
                              rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             dropped, bound, popd, ns, nstore, wk_, rs, ws, 
-                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
-                             rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, 
-                             st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, 
-                             zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
-                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, dropped, bound, popd, ns, nstore, 
+                             wk_, wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, rc, lh, lt, ln, ec, eh, 
+                             et, ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, 
+                             xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, 
+                             yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                             rdone, dch, dc_, cur >>
 
 AR7(self) == /\ pc[self] = "AR7"
              /\ IF rv[self] # 0
@@ -4646,12 +5372,14 @@ AR7(self) == /\ pc[self] = "AR7"
                                       /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Notify",
                                                                                pc        |->  Head(stack[self]).pc,
                                                                                wk_       |->  wk_[self],
+                                                                               wg        |->  wg[self],
                                                                                ns        |->  ns[self],
                                                                                nstore    |->  nstore[self] ] >>
                                                                            \o Tail(stack[self])]
                                       /\ yq' = [yq EXCEPT ![self] = Head(stack[self]).yq]
                                       /\ ysg' = [ysg EXCEPT ![self] = Head(stack[self]).ysg]
                                    /\ wk_' = [wk_ EXCEPT ![self] = FALSE]
+                                   /\ wg' = [wg EXCEPT ![self] = 0]
                                    /\ pc' = [pc EXCEPT ![self] = "NT1"]
                                    /\ UNCHANGED << bside, bch, bsig >>
                               ELSE /\ /\ bch' = [bch EXCEPT ![self] = yc[self]]
@@ -4666,7 +5394,7 @@ AR7(self) == /\ pc[self] = "AR7"
                                       /\ yq' = [yq EXCEPT ![self] = Head(stack[self]).yq]
                                       /\ ysg' = [ysg EXCEPT ![self] = Head(stack[self]).ysg]
                                    /\ pc' = [pc EXCEPT ![self] = "AB0"]
-                                   /\ UNCHANGED << ns, nstore, wk_ >>
+                                   /\ UNCHANGED << ns, nstore, wk_, wg >>
                         /\ final' = final
                    ELSE /\ IF disc[yc[self]]
                               THEN /\ final' = [final EXCEPT ![self] = TRUE]
@@ -4676,10 +5404,12 @@ AR7(self) == /\ pc[self] = "AR7"
                                                  /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Notify",
                                                                                           pc        |->  "AR8",
                                                                                           wk_       |->  wk_[self],
+                                                                                          wg        |->  wg[self],
                                                                                           ns        |->  ns[self],
                                                                                           nstore    |->  nstore[self] ] >>
                                                                                       \o stack[self]]
                                               /\ wk_' = [wk_ EXCEPT ![self] = FALSE]
+                                              /\ wg' = [wg EXCEPT ![self] = 0]
                                               /\ pc' = [pc EXCEPT ![self] = "NT1"]
                                               /\ UNCHANGED << bside, bch, bsig >>
                                          ELSE /\ /\ bch' = [bch EXCEPT ![self] = yc[self]]
@@ -4692,32 +5422,40 @@ AR7(self) == /\ pc[self] = "AR7"
                                                                                           bsig      |->  bsig[self] ] >>
                                                                                       \o stack[self]]
                                               /\ pc' = [pc EXCEPT ![self] = "AB0"]
-                                              /\ UNCHANGED << ns, nstore, wk_ >>
+                                              /\ UNCHANGED << ns, nstore, wk_, 
+                                                              wg >>
                               ELSE /\ pc' = [pc EXCEPT ![self] = "AR9"]
                                    /\ UNCHANGED << final, stack, ns, nstore, 
-                                                   wk_, bside, bch, bsig >>
+                                                   wk_, wg, bside, bch, bsig >>
                         /\ UNCHANGED << ysg, yq >>
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, rv, popd, 
-                             rs, ws, dws, nside, nc, aside, ac, apop, rlc, rc, 
-                             lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, st, 
-                             sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                             zsg, dc, dsg, yc, j, qsg, ready, regd, fw, wk, dj, 
-                             i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, popd, rs, ws, dws, nside, nc, aside, 
+                             ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, eh, 
+                             et, ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, 
+                             xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, 
+                             yc, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
+                             dch, dc_, cur >>
 
 AR9(self) == /\ pc[self] = "AR9"
              /\ \/ /\ woken[self]
                    /\ /\ said' = (said \cup Say("repoll"))
                       /\ woken' = [woken EXCEPT ![self] = FALSE]
                    /\ pc' = [pc EXCEPT ![self] = "AR0"]
-                   /\ UNCHANGED <<rv, stack, bside, bch, bsig, yc, ysg, yq>>
+                   /\ UNCHANGED <<wgen, rv, stack, bside, bch, bsig, yc, ysg, yq>>
                 \/ /\ Spurious
                    /\ pc' = [pc EXCEPT ![self] = "AR0"]
-                   /\ UNCHANGED <<woken, said, rv, stack, bside, bch, bsig, yc, ysg, yq>>
+                   /\ UNCHANGED <<wgen, woken, said, rv, stack, bside, bch, bsig, yc, ysg, yq>>
+                \/ /\ NewWaker /\ wgen[self] = 0
+                   /\ /\ said' = (said \cup Say("new_waker"))
+                      /\ wgen' = [wgen EXCEPT ![self] = 1]
+                      /\ woken' = [woken EXCEPT ![self] = FALSE]
+                   /\ pc' = [pc EXCEPT ![self] = "AR0"]
+                   /\ UNCHANGED <<rv, stack, bside, bch, bsig, yc, ysg, yq>>
                 \/ /\ Cancel
                    /\ /\ rv' = [rv EXCEPT ![self] = 0]
                       /\ said' = (said \cup Say("cancel"))
@@ -4741,18 +5479,19 @@ AR9(self) == /\ pc[self] = "AR9"
                               /\ yc' = [yc EXCEPT ![self] = Head(stack[self]).yc]
                               /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
                               /\ UNCHANGED << bside, bch, bsig >>
-                   /\ woken' = woken
+                   /\ UNCHANGED <<wgen, woken>>
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, late, stake, created, drops, 
-                             took, dropped, errs, bound, final, popd, ns, 
-                             nstore, wk_, rs, ws, dws, nside, nc, aside, ac, 
-                             apop, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
-                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
-                             xl, xsg, xq, dpc, zc, zsg, dc, dsg, j, qsg, ready, 
-                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             cgen, incell, owed, token, late, stake, created, 
+                             drops, took, dropped, errs, bound, final, popd, 
+                             ns, nstore, wk_, wg, rs, ws, dws, nside, nc, 
+                             aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, 
+                             eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
+                             bsg, xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, 
+                             dsg, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
+                             dch, dc_, cur >>
 
 ARf(self) == /\ pc[self] = "ARf"
              /\ IF yq[self] /\ ~MutKeepEntry
@@ -4779,14 +5518,14 @@ ARf(self) == /\ pc[self] = "ARf"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, rv, 
-                             final, popd, ns, nstore, wk_, rs, ws, dws, nside, 
-                             nc, aside, ac, apop, rlc, rc, lh, lt, ln, ec, eh, 
-                             et, ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, 
-                             xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, dsg, j, 
-                             qsg, ready, regd, fw, wk, dj, i, rdone, dch, dc_, 
-                             cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, final, popd, ns, nstore, wk_, wg, rs, 
+                             ws, dws, nside, nc, aside, ac, apop, kc, ktk, rlc, 
+                             rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, 
+                             st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, xin, 
+                             dpc, zc, zsg, dc, dsg, j, qsg, ready, regd, fw, 
+                             wk, dj, i, rdone, dch, dc_, cur >>
 
 AR8(self) == /\ pc[self] = "AR8"
              /\ IF Stepped
@@ -4855,17 +5594,17 @@ AR8(self) == /\ pc[self] = "AR8"
              /\ UNCHANGED << nnext, allocated, busy, links, len, scount, disc, 
                              rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             dropped, bound, popd, ns, nstore, wk_, rs, ws, 
-                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
-                             ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
-                             bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, 
-                             dsg, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
-                             dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, dropped, bound, popd, ns, nstore, 
+                             wk_, wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, ec, eh, et, ene, elinks, 
+                             sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, 
+                             xq, xin, dpc, zc, zsg, dc, dsg, j, qsg, ready, 
+                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 RecvAsync(self) == AR0(self) \/ AR1(self) \/ AR2(self) \/ AR3(self)
-                      \/ AR5(self) \/ AR5r(self) \/ AR6(self) \/ AR7(self)
-                      \/ AR9(self) \/ ARf(self) \/ AR8(self)
+                      \/ AR4(self) \/ AR5(self) \/ AR5r(self) \/ AR6(self)
+                      \/ AR7(self) \/ AR9(self) \/ ARf(self) \/ AR8(self)
 
 SL1(self) == /\ pc[self] = "SL1"
              /\ IF Stepped
@@ -4925,13 +5664,14 @@ SL1(self) == /\ pc[self] = "SL1"
              /\ UNCHANGED << nnext, allocated, busy, links, len, scount, disc, 
                              rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             dropped, bound, popd, ns, nstore, wk_, rs, ws, 
-                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
-                             ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
-                             bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, 
-                             dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, 
-                             i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, dropped, bound, popd, ns, nstore, 
+                             wk_, wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, ec, eh, et, ene, elinks, 
+                             sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, 
+                             xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, 
+                             qsg, ready, regd, fw, wk, dj, i, rdone, dch, dc_, 
+                             cur >>
 
 SL2(self) == /\ pc[self] = "SL2"
              /\ IF rv[self] # 0 /\ ~MutNoBreak
@@ -5042,12 +5782,13 @@ SL2(self) == /\ pc[self] = "SL2"
              /\ UNCHANGED << nnext, allocated, busy, links, len, scount, disc, 
                              rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, created, 
-                             dropped, bound, popd, ns, nstore, wk_, rs, ws, 
-                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
-                             ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
-                             bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, 
-                             dsg, yc, ysg, yq, dj, i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             created, dropped, bound, popd, ns, nstore, wk_, 
+                             wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, ec, eh, et, ene, elinks, 
+                             sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, 
+                             xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, dj, 
+                             i, rdone, dch, dc_, cur >>
 
 SLd(self) == /\ pc[self] = "SLd"
              /\ IF (\A c \in Chans : disc[c]) /\ ~MutSelStuck
@@ -5059,14 +5800,15 @@ SLd(self) == /\ pc[self] = "SLd"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, rv, 
-                             final, popd, stack, ns, nstore, wk_, rs, ws, dws, 
-                             nside, nc, bside, bch, bsig, aside, ac, apop, rlc, 
-                             rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, 
-                             st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, 
-                             zc, zsg, dc, dsg, yc, ysg, yq, qsg, ready, regd, 
-                             fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, final, popd, stack, ns, nstore, wk_, 
+                             wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, 
+                             eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
+                             bsg, xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, 
+                             dsg, yc, ysg, yq, qsg, ready, regd, fw, wk, dj, i, 
+                             rdone, dch, dc_, cur >>
 
 SL3(self) == /\ pc[self] = "SL3"
              /\ IF qsg[self] = 0 \/ ~MutReuseSig
@@ -5091,14 +5833,15 @@ SL3(self) == /\ pc[self] = "SL3"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, wl, sst, aws, cell, incell, owed, token, 
-                             woken, late, stake, created, drops, took, dropped, 
-                             said, rv, final, popd, stack, ns, nstore, wk_, rs, 
-                             ws, dws, nside, nc, bside, bch, bsig, aside, ac, 
-                             apop, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
-                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
-                             xl, xsg, xq, dpc, zc, zsg, dc, dsg, yc, ysg, yq, 
-                             ready, fw, dj, i, rdone, dch, dc_, cur >>
+                             acking, wl, sst, aws, cell, cgen, wgen, incell, 
+                             owed, token, woken, late, stake, created, drops, 
+                             took, dropped, said, rv, final, popd, stack, ns, 
+                             nstore, wk_, wg, rs, ws, dws, nside, nc, bside, 
+                             bch, bsig, aside, ac, apop, kc, ktk, rlc, rc, lh, 
+                             lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
+                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, xin, dpc, 
+                             zc, zsg, dc, dsg, yc, ysg, yq, ready, fw, dj, i, 
+                             rdone, dch, dc_, cur >>
 
 SL4(self) == /\ pc[self] = "SL4"
              /\ IF disc[j[self]] /\ ~MutSelDead
@@ -5113,14 +5856,15 @@ SL4(self) == /\ pc[self] = "SL4"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, rv, 
-                             final, popd, stack, ns, nstore, wk_, rs, ws, dws, 
-                             nside, nc, bside, bch, bsig, aside, ac, apop, rlc, 
-                             rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, 
-                             st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, 
-                             zc, zsg, dc, dsg, yc, ysg, yq, qsg, ready, regd, 
-                             fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, final, popd, stack, ns, nstore, wk_, 
+                             wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, 
+                             eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
+                             bsg, xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, 
+                             dsg, yc, ysg, yq, qsg, ready, regd, fw, wk, dj, i, 
+                             rdone, dch, dc_, cur >>
 
 SL5(self) == /\ pc[self] = "SL5"
              /\ \E k \in StaleAt(wl[<<"R", j[self]>>]) \cup {0}:
@@ -5136,15 +5880,15 @@ SL5(self) == /\ pc[self] = "SL5"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, nsig, sst, skind, sown, aws, cell, incell, 
-                             owed, token, woken, late, stake, created, drops, 
-                             took, dropped, bound, rv, final, popd, stack, ns, 
-                             nstore, wk_, rs, ws, dws, nside, nc, bside, bch, 
-                             bsig, aside, ac, apop, rlc, rc, lh, lt, ln, ec, 
-                             eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
-                             bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, dsg, 
-                             yc, ysg, yq, qsg, ready, fw, wk, dj, i, rdone, 
-                             dch, dc_, cur >>
+                             acking, nsig, sst, skind, sown, aws, cell, cgen, 
+                             wgen, incell, owed, token, woken, late, stake, 
+                             created, drops, took, dropped, bound, rv, final, 
+                             popd, stack, ns, nstore, wk_, wg, rs, ws, dws, 
+                             nside, nc, bside, bch, bsig, aside, ac, apop, kc, 
+                             ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, 
+                             sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, 
+                             xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, qsg, 
+                             ready, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 SL6(self) == /\ pc[self] = "SL6"
              /\ IF Stepped
@@ -5171,13 +5915,14 @@ SL6(self) == /\ pc[self] = "SL6"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, bound, final, popd, 
-                             ns, nstore, wk_, rs, ws, dws, nside, nc, bside, 
-                             bch, bsig, aside, ac, apop, rlc, rc, lh, lt, ln, 
-                             sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, 
-                             xq, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, 
-                             ready, regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, bound, 
+                             final, popd, ns, nstore, wk_, wg, rs, ws, dws, 
+                             nside, nc, bside, bch, bsig, aside, ac, apop, kc, 
+                             ktk, rlc, rc, lh, lt, ln, sc, sv, st, sn, bc, bv, 
+                             bl, bsg, xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, 
+                             dc, dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, 
+                             dj, i, rdone, dch, dc_, cur >>
 
 SL7(self) == /\ pc[self] = "SL7"
              /\ IF j[self] < NC
@@ -5226,13 +5971,14 @@ SL7(self) == /\ pc[self] = "SL7"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, bound, final, popd, ns, 
-                             nstore, wk_, rs, dws, nside, nc, bside, bch, bsig, 
-                             aside, ac, apop, rlc, rc, lh, lt, ln, sc, sv, st, 
-                             sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                             zsg, dc, dsg, yc, ysg, yq, qsg, regd, fw, wk, dj, 
-                             i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, bound, 
+                             final, popd, ns, nstore, wk_, wg, rs, dws, nside, 
+                             nc, bside, bch, bsig, aside, ac, apop, kc, ktk, 
+                             rlc, rc, lh, lt, ln, sc, sv, st, sn, bc, bv, bl, 
+                             bsg, xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, 
+                             dsg, yc, ysg, yq, qsg, regd, fw, wk, dj, i, rdone, 
+                             dch, dc_, cur >>
 
 SLa(self) == /\ pc[self] = "SLa"
              /\ IF ~MutSelKeeps
@@ -5247,15 +5993,16 @@ SLa(self) == /\ pc[self] = "SLa"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, nsig, sst, skind, sown, aws, cell, incell, 
-                             owed, token, woken, late, stake, created, drops, 
-                             took, dropped, said, errs, bound, rv, final, popd, 
-                             stack, ns, nstore, wk_, rs, ws, dws, nside, nc, 
-                             bside, bch, bsig, aside, ac, apop, rlc, rc, lh, 
-                             lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
-                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                             zsg, dc, dsg, yc, ysg, yq, qsg, ready, regd, fw, 
-                             wk, dj, i, rdone, dch, dc_, cur >>
+                             acking, nsig, sst, skind, sown, aws, cell, cgen, 
+                             wgen, incell, owed, token, woken, late, stake, 
+                             created, drops, took, dropped, said, errs, bound, 
+                             rv, final, popd, stack, ns, nstore, wk_, wg, rs, 
+                             ws, dws, nside, nc, bside, bch, bsig, aside, ac, 
+                             apop, kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, 
+                             ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, 
+                             xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, 
+                             ysg, yq, qsg, ready, regd, fw, wk, dj, i, rdone, 
+                             dch, dc_, cur >>
 
 SLb(self) == /\ pc[self] = "SLb"
              /\ IF sst[qsg[self]] = 0
@@ -5271,15 +6018,16 @@ SLb(self) == /\ pc[self] = "SLb"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, wl, nsig, skind, sown, aws, cell, incell, 
-                             owed, token, woken, late, stake, created, drops, 
-                             took, dropped, errs, bound, rv, final, popd, 
-                             stack, ns, nstore, wk_, rs, ws, dws, nside, nc, 
-                             bside, bch, bsig, aside, ac, apop, rlc, rc, lh, 
-                             lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
-                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                             zsg, dc, dsg, yc, ysg, yq, qsg, ready, regd, wk, 
-                             dj, i, rdone, dch, dc_, cur >>
+                             acking, wl, nsig, skind, sown, aws, cell, cgen, 
+                             wgen, incell, owed, token, woken, late, stake, 
+                             created, drops, took, dropped, errs, bound, rv, 
+                             final, popd, stack, ns, nstore, wk_, wg, rs, ws, 
+                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
+                             kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
+                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
+                             xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, 
+                             yq, qsg, ready, regd, wk, dj, i, rdone, dch, dc_, 
+                             cur >>
 
 SLf(self) == /\ pc[self] = "SLf"
              /\ IF fw[self] = {}
@@ -5299,14 +6047,14 @@ SLf(self) == /\ pc[self] = "SLf"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, rv, 
-                             final, popd, ns, nstore, wk_, rs, ws, dws, bside, 
-                             bch, bsig, aside, ac, apop, rlc, rc, lh, lt, ln, 
-                             ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
-                             bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, 
-                             dsg, yc, ysg, yq, j, qsg, ready, regd, wk, dj, i, 
-                             rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, final, popd, ns, nstore, wk_, wg, rs, 
+                             ws, dws, bside, bch, bsig, aside, ac, apop, kc, 
+                             ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, 
+                             sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, 
+                             xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, 
+                             qsg, ready, regd, wk, dj, i, rdone, dch, dc_, cur >>
 
 SLw(self) == /\ pc[self] = "SLw"
              /\ IF ~MutSelKeeps
@@ -5321,15 +6069,16 @@ SLw(self) == /\ pc[self] = "SLw"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, nsig, sst, skind, sown, aws, cell, incell, 
-                             owed, token, woken, late, stake, created, drops, 
-                             took, dropped, said, errs, bound, rv, final, popd, 
-                             stack, ns, nstore, wk_, rs, ws, dws, nside, nc, 
-                             bside, bch, bsig, aside, ac, apop, rlc, rc, lh, 
-                             lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
-                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                             zsg, dc, dsg, yc, ysg, yq, qsg, ready, regd, fw, 
-                             wk, dj, i, rdone, dch, dc_, cur >>
+                             acking, nsig, sst, skind, sown, aws, cell, cgen, 
+                             wgen, incell, owed, token, woken, late, stake, 
+                             created, drops, took, dropped, said, errs, bound, 
+                             rv, final, popd, stack, ns, nstore, wk_, wg, rs, 
+                             ws, dws, nside, nc, bside, bch, bsig, aside, ac, 
+                             apop, kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, 
+                             ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, 
+                             xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, 
+                             ysg, yq, qsg, ready, regd, fw, wk, dj, i, rdone, 
+                             dch, dc_, cur >>
 
 SLc(self) == /\ pc[self] = "SLc"
              /\ IF sst[qsg[self]] = 0
@@ -5343,15 +6092,16 @@ SLc(self) == /\ pc[self] = "SLc"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
-                             acking, wl, nsig, skind, sown, aws, cell, incell, 
-                             owed, token, woken, late, stake, created, drops, 
-                             took, dropped, said, errs, bound, rv, final, popd, 
-                             stack, ns, nstore, wk_, rs, ws, dws, nside, nc, 
-                             bside, bch, bsig, aside, ac, apop, rlc, rc, lh, 
-                             lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
-                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                             zsg, dc, dsg, yc, ysg, yq, qsg, ready, regd, fw, 
-                             dj, i, rdone, dch, dc_, cur >>
+                             acking, wl, nsig, skind, sown, aws, cell, cgen, 
+                             wgen, incell, owed, token, woken, late, stake, 
+                             created, drops, took, dropped, said, errs, bound, 
+                             rv, final, popd, stack, ns, nstore, wk_, wg, rs, 
+                             ws, dws, nside, nc, bside, bch, bsig, aside, ac, 
+                             apop, kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, 
+                             ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, 
+                             xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, 
+                             ysg, yq, qsg, ready, regd, fw, dj, i, rdone, dch, 
+                             dc_, cur >>
 
 SLq(self) == /\ pc[self] = "SLq"
              /\ IF fw[self] = {}
@@ -5379,13 +6129,14 @@ SLq(self) == /\ pc[self] = "SLq"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             drops, took, dropped, said, errs, bound, rv, 
-                             final, popd, ns, nstore, wk_, rs, ws, dws, bside, 
-                             bch, bsig, aside, ac, apop, rlc, rc, lh, lt, ln, 
-                             ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
-                             bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, 
-                             dsg, yc, ysg, yq, dj, i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, final, popd, ns, nstore, wk_, wg, rs, 
+                             ws, dws, bside, bch, bsig, aside, ac, apop, kc, 
+                             ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, 
+                             sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, 
+                             xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, dj, 
+                             i, rdone, dch, dc_, cur >>
 
 SLx(self) == /\ pc[self] = "SLx"
              /\ IF Stepped
@@ -5445,13 +6196,14 @@ SLx(self) == /\ pc[self] = "SLx"
              /\ UNCHANGED << nnext, allocated, busy, links, len, scount, disc, 
                              rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, stake, created, 
-                             dropped, bound, popd, ns, nstore, wk_, rs, ws, 
-                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
-                             ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
-                             bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, 
-                             dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, 
-                             i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, dropped, bound, popd, ns, nstore, 
+                             wk_, wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                             aside, ac, apop, kc, ktk, ec, eh, et, ene, elinks, 
+                             sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, 
+                             xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, 
+                             qsg, ready, regd, fw, wk, dj, i, rdone, dch, dc_, 
+                             cur >>
 
 SLy(self) == /\ pc[self] = "SLy"
              /\ IF rv[self] # 0
@@ -5489,13 +6241,14 @@ SLy(self) == /\ pc[self] = "SLy"
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
-                             incell, owed, token, woken, late, created, drops, 
-                             took, dropped, errs, bound, rv, final, popd, ns, 
-                             nstore, wk_, rs, ws, dws, nside, nc, bside, bch, 
-                             bsig, aside, ac, apop, rlc, rc, lh, lt, ln, ec, 
-                             eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
-                             bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, dsg, 
-                             yc, ysg, yq, dj, i, rdone, dch, dc_, cur >>
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             created, drops, took, dropped, errs, bound, rv, 
+                             final, popd, ns, nstore, wk_, wg, rs, ws, dws, 
+                             nside, nc, bside, bch, bsig, aside, ac, apop, kc, 
+                             ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, 
+                             sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, 
+                             xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, dj, 
+                             i, rdone, dch, dc_, cur >>
 
 Select(self) == SL1(self) \/ SL2(self) \/ SLd(self) \/ SL3(self)
                    \/ SL4(self) \/ SL5(self) \/ SL6(self) \/ SL7(self)
@@ -5560,13 +6313,14 @@ SD_1(self) == /\ pc[self] = "SD_1"
               /\ UNCHANGED << nnext, allocated, busy, links, len, scount, disc, 
                               rcount, rgone, drained, rsent, rtaken, btk, 
                               acking, wl, nsig, sst, skind, sown, aws, cell, 
-                              incell, owed, token, woken, late, stake, created, 
-                              dropped, bound, popd, ns, nstore, wk_, rs, ws, 
-                              dws, nside, nc, bside, bch, bsig, aside, ac, 
-                              apop, ec, eh, et, ene, elinks, sc, sv, st, sn, 
-                              bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                              zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
-                              fw, wk, dj, i, rdone, dch, dc_, cur >>
+                              cgen, wgen, incell, owed, token, woken, late, 
+                              stake, created, dropped, bound, popd, ns, nstore, 
+                              wk_, wg, rs, ws, dws, nside, nc, bside, bch, 
+                              bsig, aside, ac, apop, kc, ktk, ec, eh, et, ene, 
+                              elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
+                              xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, 
+                              yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
+                              dch, dc_, cur >>
 
 SD_2(self) == /\ pc[self] = "SD_2"
               /\ IF rv[self] # 0 /\ ~MutNoBreak
@@ -5657,13 +6411,14 @@ SD_2(self) == /\ pc[self] = "SD_2"
               /\ UNCHANGED << nnext, allocated, busy, links, len, scount, disc, 
                               rcount, rgone, drained, rsent, rtaken, btk, 
                               acking, wl, nsig, sst, skind, sown, aws, cell, 
-                              incell, owed, token, woken, late, created, 
-                              dropped, bound, popd, ns, nstore, wk_, rs, ws, 
-                              dws, nside, nc, bside, bch, bsig, aside, ac, 
-                              apop, ec, eh, et, ene, elinks, sc, sv, st, sn, 
-                              bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                              zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
-                              fw, wk, i, rdone, dch, dc_, cur >>
+                              cgen, wgen, incell, owed, token, woken, late, 
+                              created, dropped, bound, popd, ns, nstore, wk_, 
+                              wg, rs, ws, dws, nside, nc, bside, bch, bsig, 
+                              aside, ac, apop, kc, ktk, ec, eh, et, ene, 
+                              elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
+                              xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, 
+                              yq, j, qsg, ready, regd, fw, wk, i, rdone, dch, 
+                              dc_, cur >>
 
 SelectD(self) == SD_1(self) \/ SD_2(self)
 
@@ -5762,9 +6517,10 @@ T1(self) == /\ pc[self] = "T1"
                                                   holders, scount, late, stake, 
                                                   took, final, rlc, rc, lh, lt, 
                                                   ln, ec, eh, et, ene, elinks, 
-                                                  xc, xv, xl, xsg, xq, dpc, zc, 
-                                                  zsg, dc, dsg, yc, ysg, yq, j, 
-                                                  qsg, ready, regd, fw, wk, dj >>
+                                                  xc, xv, xl, xsg, xq, xin, 
+                                                  dpc, zc, zsg, dc, dsg, yc, 
+                                                  ysg, yq, j, qsg, ready, regd, 
+                                                  fw, wk, dj >>
                              ELSE /\ IF Prog[self][i'[self] - 1].op = "asend"
                                         THEN /\ /\ created' = (created \cup {Val(self, i'[self] - 1)})
                                                 /\ rv' = [rv EXCEPT ![self] = 0]
@@ -5773,6 +6529,7 @@ T1(self) == /\ pc[self] = "T1"
                                                                                          xl        |->  xl[self],
                                                                                          xsg       |->  xsg[self],
                                                                                          xq        |->  xq[self],
+                                                                                         xin       |->  xin[self],
                                                                                          xc        |->  xc[self],
                                                                                          xv        |->  xv[self] ] >>
                                                                                      \o stack[self]]
@@ -5781,6 +6538,7 @@ T1(self) == /\ pc[self] = "T1"
                                              /\ xl' = [xl EXCEPT ![self] = 0]
                                              /\ xsg' = [xsg EXCEPT ![self] = 0]
                                              /\ xq' = [xq EXCEPT ![self] = FALSE]
+                                             /\ xin' = [xin EXCEPT ![self] = FALSE]
                                              /\ pc' = [pc EXCEPT ![self] = "AS0"]
                                              /\ UNCHANGED << head, tail, ndata, 
                                                              retired, freed, 
@@ -6122,7 +6880,7 @@ T1(self) == /\ pc[self] = "T1"
                                                         /\ UNCHANGED << scount, 
                                                                         dpc >>
                                              /\ UNCHANGED << created, xc, xv, 
-                                                             xl, xsg, xq >>
+                                                             xl, xsg, xq, xin >>
                                   /\ UNCHANGED << nnext, allocated, links, 
                                                   nside, nc, sc, sv, st, sn, 
                                                   bc, bv, bl, bsg >>
@@ -6136,13 +6894,15 @@ T1(self) == /\ pc[self] = "T1"
                                        errs, final, stack, nside, nc, rlc, rc, 
                                        lh, lt, ln, ec, eh, et, ene, elinks, sc, 
                                        sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, 
-                                       xsg, xq, dpc, zc, zsg, dc, dsg, yc, ysg, 
-                                       yq, j, qsg, ready, regd, fw, wk, dj, i >>
+                                       xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, 
+                                       ysg, yq, j, qsg, ready, regd, fw, wk, 
+                                       dj, i >>
             /\ UNCHANGED << busy, len, disc, rcount, rgone, drained, rsent, 
                             rtaken, btk, acking, wl, nsig, sst, skind, sown, 
-                            aws, cell, incell, owed, token, woken, dropped, 
-                            bound, popd, ns, nstore, wk_, rs, ws, dws, bside, 
-                            bch, bsig, aside, ac, apop, rdone, dch, dc_, cur >>
+                            aws, cell, cgen, wgen, incell, owed, token, woken, 
+                            dropped, bound, popd, ns, nstore, wk_, wg, rs, ws, 
+                            dws, bside, bch, bsig, aside, ac, apop, kc, ktk, 
+                            rdone, dch, dc_, cur >>
 
 TX(self) == /\ pc[self] = "TX"
             /\ IF \E c \in Chans : self \in ReceiversOf(c) /\ rcount[c] > 0 /\ ~(c \in rdone[self])
@@ -6175,51 +6935,72 @@ TX(self) == /\ pc[self] = "TX"
             /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                             freed, holders, busy, aq, links, len, scount, disc, 
                             drained, rsent, rtaken, btk, acking, wl, nsig, sst, 
-                            skind, sown, aws, cell, incell, owed, token, woken, 
-                            late, stake, created, drops, took, dropped, said, 
-                            errs, bound, rv, final, popd, ns, nstore, wk_, rs, 
-                            ws, dws, nside, nc, bside, bch, bsig, rlc, rc, lh, 
-                            lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
-                            bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, 
-                            dc, dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, 
-                            dj, i, dc_, cur >>
+                            skind, sown, aws, cell, cgen, wgen, incell, owed, 
+                            token, woken, late, stake, created, drops, took, 
+                            dropped, said, errs, bound, rv, final, popd, ns, 
+                            nstore, wk_, wg, rs, ws, dws, nside, nc, bside, 
+                            bch, bsig, kc, ktk, rlc, rc, lh, lt, ln, ec, eh, 
+                            et, ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, 
+                            xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, 
+                            yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                            dc_, cur >>
 
 TXa(self) == /\ pc[self] = "TXa"
              /\ IF Rdv /\ rcount[dch[self]] = 0
                    THEN /\ /\ ac' = [ac EXCEPT ![self] = dch[self]]
                            /\ aside' = [aside EXCEPT ![self] = "A"]
                            /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "NotifyAll",
-                                                                    pc        |->  "TXd",
+                                                                    pc        |->  "TXc",
                                                                     apop      |->  apop[self],
                                                                     aside     |->  aside[self],
                                                                     ac        |->  ac[self] ] >>
                                                                 \o stack[self]]
                         /\ apop' = [apop EXCEPT ![self] = 0]
                         /\ pc' = [pc EXCEPT ![self] = "NA1"]
-                   ELSE /\ pc' = [pc EXCEPT ![self] = "TXd"]
+                   ELSE /\ pc' = [pc EXCEPT ![self] = "TXc"]
                         /\ UNCHANGED << stack, aside, ac, apop >>
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, drained, rsent, rtaken, btk, 
                              acking, wl, nsig, sst, skind, sown, aws, cell, 
+                             cgen, wgen, incell, owed, token, woken, late, 
+                             stake, created, drops, took, dropped, said, errs, 
+                             bound, rv, final, popd, ns, nstore, wk_, wg, rs, 
+                             ws, dws, nside, nc, bside, bch, bsig, kc, ktk, 
+                             rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, 
+                             sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, xq, 
+                             xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, 
+                             ready, regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
+
+TXc(self) == /\ pc[self] = "TXc"
+             /\ IF Cap > 0 /\ rcount[dch[self]] = 0 /\ dch[self] \notin drained /\ (MutBoundedNoDrain \/ len[dch[self]] = 0)
+                   THEN /\ drained' = (drained \cup {dch[self]})
+                   ELSE /\ TRUE
+                        /\ UNCHANGED drained
+             /\ pc' = [pc EXCEPT ![self] = "TXd"]
+             /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
+                             freed, holders, busy, aq, links, len, scount, 
+                             disc, rcount, rgone, rsent, rtaken, btk, acking, 
+                             wl, nsig, sst, skind, sown, aws, cell, cgen, wgen, 
                              incell, owed, token, woken, late, stake, created, 
                              drops, took, dropped, said, errs, bound, rv, 
-                             final, popd, ns, nstore, wk_, rs, ws, dws, nside, 
-                             nc, bside, bch, bsig, rlc, rc, lh, lt, ln, ec, eh, 
-                             et, ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, 
-                             xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, dsg, yc, 
-                             ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
-                             rdone, dch, dc_, cur >>
+                             final, popd, stack, ns, nstore, wk_, wg, rs, ws, 
+                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
+                             kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
+                             elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
+                             xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, 
+                             yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
+                             dch, dc_, cur >>
 
 TXd(self) == /\ pc[self] = "TXd"
-             /\ IF Cap = 0 /\ rcount[dch[self]] = 0 /\ dch[self] \notin drained
+             /\ IF rcount[dch[self]] = 0 /\ dch[self] \notin drained
                    THEN /\ IF MutNoURcount
                               THEN /\ drained' = (drained \cup {dch[self]})
                                    /\ pc' = [pc EXCEPT ![self] = "TXe"]
                                    /\ UNCHANGED << head, tail, ndata, retired, 
                                                    freed, holders, aq, drops, 
                                                    took, said, errs, rv, final, 
-                                                   stack, rc, lh, lt, ln >>
+                                                   stack, rlc, rc, lh, lt, ln >>
                               ELSE /\ IF Stepped
                                          THEN /\ /\ rc' = [rc EXCEPT ![self] = dch[self]]
                                                  /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "TryRecv",
@@ -6238,7 +7019,7 @@ TXd(self) == /\ pc[self] = "TXd"
                                                               freed, holders, 
                                                               aq, drops, took, 
                                                               said, errs, rv, 
-                                                              final >>
+                                                              final, rlc >>
                                          ELSE /\ IF nnext[head[dch[self]]] = NULL
                                                     THEN /\ /\ errs' = (       errs \cup Touch(head[dch[self]]) \cup EmptyCheck(dch[self])
                                                                         \cup (IF final[self] THEN NoneCheck(dch[self]) ELSE {}))
@@ -6274,25 +7055,33 @@ TXd(self) == /\ pc[self] = "TXd"
                                                                           /\ said' = (said \cup Drained(self, ndata[nx]) \cup NodeDrops(nd, F))
                                                                           /\ tail' = [tail EXCEPT ![dch[self]] = IF tail[dch[self]] = h THEN nx ELSE tail[dch[self]]]
                                                                           /\ took' = (took \cup {ndata[nx]})
-                                              /\ pc' = [pc EXCEPT ![self] = "TXe"]
-                                              /\ UNCHANGED << stack, rc, lh, 
-                                                              lt, ln >>
+                                              /\ IF Cap > 0 /\ rv'[self] # 0
+                                                    THEN /\ /\ rlc' = [rlc EXCEPT ![self] = dch[self]]
+                                                            /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Release",
+                                                                                                     pc        |->  "TXe",
+                                                                                                     rlc       |->  rlc[self] ] >>
+                                                                                                 \o stack[self]]
+                                                         /\ pc' = [pc EXCEPT ![self] = "RL1"]
+                                                    ELSE /\ pc' = [pc EXCEPT ![self] = "TXe"]
+                                                         /\ UNCHANGED << stack, 
+                                                                         rlc >>
+                                              /\ UNCHANGED << rc, lh, lt, ln >>
                                    /\ UNCHANGED drained
                    ELSE /\ pc' = [pc EXCEPT ![self] = "TX"]
                         /\ UNCHANGED << head, tail, ndata, retired, freed, 
                                         holders, aq, drained, drops, took, 
-                                        said, errs, rv, final, stack, rc, lh, 
-                                        lt, ln >>
+                                        said, errs, rv, final, stack, rlc, rc, 
+                                        lh, lt, ln >>
              /\ UNCHANGED << nnext, allocated, busy, links, len, scount, disc, 
                              rcount, rgone, rsent, rtaken, btk, acking, wl, 
-                             nsig, sst, skind, sown, aws, cell, incell, owed, 
-                             token, woken, late, stake, created, dropped, 
-                             bound, popd, ns, nstore, wk_, rs, ws, dws, nside, 
-                             nc, bside, bch, bsig, aside, ac, apop, rlc, ec, 
-                             eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, 
-                             bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, dsg, 
-                             yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
-                             rdone, dch, dc_, cur >>
+                             nsig, sst, skind, sown, aws, cell, cgen, wgen, 
+                             incell, owed, token, woken, late, stake, created, 
+                             dropped, bound, popd, ns, nstore, wk_, wg, rs, ws, 
+                             dws, nside, nc, bside, bch, bsig, aside, ac, apop, 
+                             kc, ktk, ec, eh, et, ene, elinks, sc, sv, st, sn, 
+                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, xin, dpc, 
+                             zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, 
+                             regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
 
 TXe(self) == /\ pc[self] = "TXe"
              /\ IF rv[self] # 0
@@ -6304,17 +7093,19 @@ TXe(self) == /\ pc[self] = "TXe"
              /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, 
                              freed, holders, busy, aq, links, len, scount, 
                              disc, rcount, rgone, rsent, rtaken, btk, acking, 
-                             wl, nsig, sst, skind, sown, aws, cell, incell, 
-                             owed, token, woken, late, stake, created, drops, 
-                             took, dropped, said, errs, bound, final, popd, 
-                             stack, ns, nstore, wk_, rs, ws, dws, nside, nc, 
-                             bside, bch, bsig, aside, ac, apop, rlc, rc, lh, 
-                             lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
-                             bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, 
-                             zsg, dc, dsg, yc, ysg, yq, j, qsg, ready, regd, 
-                             fw, wk, dj, i, rdone, dch, dc_, cur >>
+                             wl, nsig, sst, skind, sown, aws, cell, cgen, wgen, 
+                             incell, owed, token, woken, late, stake, created, 
+                             drops, took, dropped, said, errs, bound, final, 
+                             popd, stack, ns, nstore, wk_, wg, rs, ws, dws, 
+                             nside, nc, bside, bch, bsig, aside, ac, apop, kc, 
+                             ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, elinks, 
+                             sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, xsg, 
+                             xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, 
+                             qsg, ready, regd, fw, wk, dj, i, rdone, dch, dc_, 
+                             cur >>
 
-Thread(self) == T1(self) \/ TX(self) \/ TXa(self) \/ TXd(self) \/ TXe(self)
+Thread(self) == T1(self) \/ TX(self) \/ TXa(self) \/ TXc(self) \/ TXd(self)
+                   \/ TXe(self)
 
 TD1 == /\ pc[Teardown] = "TD1"
        /\ AllDone
@@ -6322,37 +7113,37 @@ TD1 == /\ pc[Teardown] = "TD1"
        /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, freed, 
                        holders, busy, aq, links, len, scount, disc, rcount, 
                        rgone, drained, rsent, rtaken, btk, acking, wl, nsig, 
-                       sst, skind, sown, aws, cell, incell, owed, token, woken, 
-                       late, stake, created, drops, took, dropped, said, errs, 
-                       bound, rv, final, popd, stack, ns, nstore, wk_, rs, ws, 
-                       dws, nside, nc, bside, bch, bsig, aside, ac, apop, rlc, 
-                       rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
-                       bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, 
-                       dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
-                       rdone, dch, dc_, cur >>
+                       sst, skind, sown, aws, cell, cgen, wgen, incell, owed, 
+                       token, woken, late, stake, created, drops, took, 
+                       dropped, said, errs, bound, rv, final, popd, stack, ns, 
+                       nstore, wk_, wg, rs, ws, dws, nside, nc, bside, bch, 
+                       bsig, aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, 
+                       eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, 
+                       xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, 
+                       ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, dch, 
+                       dc_, cur >>
 
 TD2 == /\ pc[Teardown] = "TD2"
        /\ IF dc_ <= NC
              THEN /\ IF scount[dc_] = 0
-                        THEN /\ /\ busy' = [busy EXCEPT ![Teardown] = TRUE]
-                                /\ cur' = head[dc_]
+                        THEN /\ /\ cur' = head[dc_]
                                 /\ dropped' = (dropped \cup {dc_})
                              /\ pc' = [pc EXCEPT ![Teardown] = "TD3"]
                         ELSE /\ pc' = [pc EXCEPT ![Teardown] = "TD4"]
-                             /\ UNCHANGED << busy, dropped, cur >>
+                             /\ UNCHANGED << dropped, cur >>
              ELSE /\ pc' = [pc EXCEPT ![Teardown] = "Done"]
-                  /\ UNCHANGED << busy, dropped, cur >>
+                  /\ UNCHANGED << dropped, cur >>
        /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, freed, 
-                       holders, aq, links, len, scount, disc, rcount, rgone, 
-                       drained, rsent, rtaken, btk, acking, wl, nsig, sst, 
-                       skind, sown, aws, cell, incell, owed, token, woken, 
-                       late, stake, created, drops, took, said, errs, bound, 
-                       rv, final, popd, stack, ns, nstore, wk_, rs, ws, dws, 
-                       nside, nc, bside, bch, bsig, aside, ac, apop, rlc, rc, 
-                       lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, bc, 
-                       bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, dsg, 
-                       yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, 
-                       dch, dc_ >>
+                       holders, busy, aq, links, len, scount, disc, rcount, 
+                       rgone, drained, rsent, rtaken, btk, acking, wl, nsig, 
+                       sst, skind, sown, aws, cell, cgen, wgen, incell, owed, 
+                       token, woken, late, stake, created, drops, took, said, 
+                       errs, bound, rv, final, popd, stack, ns, nstore, wk_, 
+                       wg, rs, ws, dws, nside, nc, bside, bch, bsig, aside, ac, 
+                       apop, kc, ktk, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
+                       elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, 
+                       xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, 
+                       qsg, ready, regd, fw, wk, dj, i, rdone, dch, dc_ >>
 
 TD4 == /\ pc[Teardown] = "TD4"
        /\ dc_' = dc_ + 1
@@ -6360,14 +7151,15 @@ TD4 == /\ pc[Teardown] = "TD4"
        /\ UNCHANGED << head, tail, nnext, ndata, allocated, retired, freed, 
                        holders, busy, aq, links, len, scount, disc, rcount, 
                        rgone, drained, rsent, rtaken, btk, acking, wl, nsig, 
-                       sst, skind, sown, aws, cell, incell, owed, token, woken, 
-                       late, stake, created, drops, took, dropped, said, errs, 
-                       bound, rv, final, popd, stack, ns, nstore, wk_, rs, ws, 
-                       dws, nside, nc, bside, bch, bsig, aside, ac, apop, rlc, 
-                       rc, lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, 
-                       bc, bv, bl, bsg, xc, xv, xl, xsg, xq, dpc, zc, zsg, dc, 
-                       dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
-                       rdone, dch, cur >>
+                       sst, skind, sown, aws, cell, cgen, wgen, incell, owed, 
+                       token, woken, late, stake, created, drops, took, 
+                       dropped, said, errs, bound, rv, final, popd, stack, ns, 
+                       nstore, wk_, wg, rs, ws, dws, nside, nc, bside, bch, 
+                       bsig, aside, ac, apop, kc, ktk, rlc, rc, lh, lt, ln, ec, 
+                       eh, et, ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, 
+                       xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, dsg, yc, 
+                       ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, rdone, dch, 
+                       cur >>
 
 TD3 == /\ pc[Teardown] = "TD3"
        /\ IF cur # NULL
@@ -6383,34 +7175,33 @@ TD3 == /\ pc[Teardown] = "TD3"
        /\ UNCHANGED << head, tail, nnext, allocated, retired, holders, busy, 
                        aq, links, len, scount, disc, rcount, rgone, drained, 
                        rsent, rtaken, btk, acking, wl, nsig, sst, skind, sown, 
-                       aws, cell, incell, owed, token, woken, late, stake, 
-                       created, took, dropped, bound, rv, final, popd, stack, 
-                       ns, nstore, wk_, rs, ws, dws, nside, nc, bside, bch, 
-                       bsig, aside, ac, apop, rlc, rc, lh, lt, ln, ec, eh, et, 
-                       ene, elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, 
-                       xl, xsg, xq, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, 
-                       ready, regd, fw, wk, dj, i, rdone, dch, dc_ >>
+                       aws, cell, cgen, wgen, incell, owed, token, woken, late, 
+                       stake, created, took, dropped, bound, rv, final, popd, 
+                       stack, ns, nstore, wk_, wg, rs, ws, dws, nside, nc, 
+                       bside, bch, bsig, aside, ac, apop, kc, ktk, rlc, rc, lh, 
+                       lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, bc, bv, 
+                       bl, bsg, xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, 
+                       dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                       rdone, dch, dc_ >>
 
 TD5 == /\ pc[Teardown] = "TD5"
-       /\ LET hold == LetGo(Teardown, holders) IN
-            LET F == Unheld(retired, hold) IN
-              /\ busy' = [busy EXCEPT ![Teardown] = FALSE]
-              /\ drops' = Dropped(drops, ndata, F)
-              /\ freed' = (freed \cup F)
-              /\ holders' = hold
-              /\ ndata' = Wiped(ndata, F)
-              /\ said' = (said \cup NodeDrops(ndata, F))
+       /\ LET F == Unheld(retired, holders) IN
+            /\ drops' = Dropped(drops, ndata, F)
+            /\ freed' = (freed \cup F)
+            /\ ndata' = Wiped(ndata, F)
+            /\ said' = (said \cup NodeDrops(ndata, F))
        /\ pc' = [pc EXCEPT ![Teardown] = "TD4"]
-       /\ UNCHANGED << head, tail, nnext, allocated, retired, aq, links, len, 
-                       scount, disc, rcount, rgone, drained, rsent, rtaken, 
-                       btk, acking, wl, nsig, sst, skind, sown, aws, cell, 
-                       incell, owed, token, woken, late, stake, created, took, 
-                       dropped, errs, bound, rv, final, popd, stack, ns, 
-                       nstore, wk_, rs, ws, dws, nside, nc, bside, bch, bsig, 
-                       aside, ac, apop, rlc, rc, lh, lt, ln, ec, eh, et, ene, 
-                       elinks, sc, sv, st, sn, bc, bv, bl, bsg, xc, xv, xl, 
-                       xsg, xq, dpc, zc, zsg, dc, dsg, yc, ysg, yq, j, qsg, 
-                       ready, regd, fw, wk, dj, i, rdone, dch, dc_, cur >>
+       /\ UNCHANGED << head, tail, nnext, allocated, retired, holders, busy, 
+                       aq, links, len, scount, disc, rcount, rgone, drained, 
+                       rsent, rtaken, btk, acking, wl, nsig, sst, skind, sown, 
+                       aws, cell, cgen, wgen, incell, owed, token, woken, late, 
+                       stake, created, took, dropped, errs, bound, rv, final, 
+                       popd, stack, ns, nstore, wk_, wg, rs, ws, dws, nside, 
+                       nc, bside, bch, bsig, aside, ac, apop, kc, ktk, rlc, rc, 
+                       lh, lt, ln, ec, eh, et, ene, elinks, sc, sv, st, sn, bc, 
+                       bv, bl, bsg, xc, xv, xl, xsg, xq, xin, dpc, zc, zsg, dc, 
+                       dsg, yc, ysg, yq, j, qsg, ready, regd, fw, wk, dj, i, 
+                       rdone, dch, dc_, cur >>
 
 TheDrop == TD1 \/ TD2 \/ TD4 \/ TD3 \/ TD5
 
@@ -6422,9 +7213,10 @@ Next == TheDrop
            \/ (\E self \in ProcSet:  \/ Notify(self) \/ AwRegister(self)
                                      \/ Wait(self) \/ WaitDeadline(self)
                                      \/ NotifyOne(self) \/ Abandon(self)
-                                     \/ NotifyAll(self) \/ Release(self)
-                                     \/ TryRecv(self) \/ IsEmpty(self)
-                                     \/ USend(self) \/ BSend(self) \/ ASend(self)
+                                     \/ NotifyAll(self) \/ NotifyTicket(self)
+                                     \/ Release(self) \/ TryRecv(self)
+                                     \/ IsEmpty(self) \/ USend(self)
+                                     \/ BSend(self) \/ ASend(self)
                                      \/ Disconnect(self) \/ Recv(self)
                                      \/ RecvDeadline(self) \/ RecvAsync(self)
                                      \/ Select(self) \/ SelectD(self))

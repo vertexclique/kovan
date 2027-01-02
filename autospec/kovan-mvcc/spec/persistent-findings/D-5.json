@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "id": "D-5",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-mvcc-db65b61",
+  "source_revision": "a1aa601c2fa44ac73de4c68e1274a179233c03f0",
+  "reusable": true,
+  "title": "A commit with nothing buffered keeps the transaction in the in-flight registry",
+  "cause": "commit_registered returns early when nothing is buffered, before the lines that unregister the writer.",
+  "trigger": "Standalone mode; a program registers a transaction in the in-flight registry at its first intent to write, and commits it without a write.",
+  "consequence": "safe_read_ts pins every later reader below that transaction for good, after 40 looks each.",
+  "sites": [
+    "kovan-mvcc/src/percolator.rs:Txn::commit_registered"
+  ],
+  "actions": [
+    "OpRegister",
+    "OpCommit",
+    "CmUnreg"
+  ],
+  "invariants": [
+    "NoOrphanInflight"
+  ],
+  "premises": [
+    "The document says that commit unregisters the writer in standalone mode."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    pub fn commit(mut self) -> Result<u64, MvccError> {",
+      "end": "    fn prewrite(&mut self, primary_key: &[u8]) -> Result<(), MvccError> {",
+      "sha256": "5f4698283af34c5cbd285addc5b8fe2cc2141f76d271c98867774efd39b56c1d"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "impl InflightWriteRegistry {",
+      "end": "impl Default for InflightWriteRegistry {",
+      "sha256": "8541811268d5b7b8d6c7b9c6a5735a704d24ed633764a820ec1bf56c11741554"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_state.tla",
+      "sha256": "05c473c0c49d6e1110f308a2444f3813795062bf9aed491a7995d926f519c7d3"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_txn.tla",
+      "sha256": "1e111b5325b5902e1e0f28196639b367c45415b23366cbb4854b7e44a5388288"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_env.tla",
+      "sha256": "7eee3d5a938a57af1b3948d05c7ab8c104ca36106d4b312552842fb24529975c"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla",
+      "sha256": "36b72a766f2783147273fd3583d905b21f54bfa7d7f26677d78389d727b971e5"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla",
+      "sha256": "d390ffdc5763d943a7c498f5d1282c2c33e9718a2c515afa1b1fd46b3c88aa01"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_empty_commit.cfg",
+      "sha256": "4f96b112e94cc47f6a65fab52e35d7c99b4b8c05bdf5492569c659aa4155ea89"
+    },
+    {
+      "root": "work",
+      "path": "spec/counterexamples/MC_hunt_empty_commit.txt",
+      "sha256": "5d7ccde55f13da03bc3d7dd170c2097a637471f3b28c5c92af88a346778e6504"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmed-bugs.md",
+      "path": "spec/persistent-findings/evidence/D-5/confirmed-bugs.md",
+      "sha256": "c58bb937a41c0e5e511244b96eb8db522f89fadb874eac325663881663b2b471"
+    },
+    {
+      "original": "repro/src/lib.rs",
+      "path": "spec/persistent-findings/evidence/D-5/repro/src/lib.rs",
+      "sha256": "fceb0ee941751af833fad074df9ee536c1ffc35b6cb5a9a5922b34076fdcaf95"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-5/repro/tests/common/mod.rs",
+      "sha256": "c740851dd985df86af93dccc15ef83db57dbd4b35d71b227c746a924241e7945"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-5/repro/results/tally.txt",
+      "sha256": "bc36c61a8b58e84b8332a7c3a5db7ffc3c8ad06453479319214ce10f909b42f5"
+    },
+    {
+      "original": "repro/tests/test_bug5_empty_commit_stays_in_flight.rs",
+      "path": "spec/persistent-findings/evidence/D-5/repro/tests/test_bug5_empty_commit_stays_in_flight.rs",
+      "sha256": "b170a303bf5d012e9057102b95ec350ebceb59179a9dcf8b3f5a901d50f0e46c"
+    },
+    {
+      "original": "repro/tests/controls.rs",
+      "path": "spec/persistent-findings/evidence/D-5/repro/tests/controls.rs",
+      "sha256": "6629337f5da59d6d9b28a684f7f804b8407d9ed31811174e69fc60af8c65aab6"
+    }
+  ]
+}

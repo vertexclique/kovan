@@ -358,10 +358,10 @@ static DEPOTS: Depots = Depots([const { Depot::new() }; CLASS_SIZES.len()]);
 // allow; shuttle's `lazy_static!` gives each execution its own depots and drops
 // them when the execution ends (without freeing the magazines they still hold:
 // shuttle's atomics cannot be read once the execution is over, so a shuttle
-// test build leaks one execution's leftovers; only such builds use this path).
-// Shuttle's atomics carry a vector clock each,
-// so the depots are built one by one on the heap: all of them at once would
-// not fit the stack of a shuttle task.
+// test build leaks every execution's leftovers, tens of kilobytes each; only
+// such builds use this path, and shuttle-test.sh runs a process for each test).
+// Shuttle's atomics carry a vector clock each, so the depots are built one by
+// one on the heap: all of them at once would not fit a shuttle task's stack.
 #[cfg(feature = "shuttle")]
 struct Depots(Box<[Depot]>);
 

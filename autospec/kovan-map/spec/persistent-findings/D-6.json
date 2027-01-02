@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "D-6",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "origin_run": "kovan-map-pr54-db65b61",
+  "source_revision": "5f215e7745063ca178f1e88e0cda2191dc59163e",
+  "reusable": true,
+  "title": "A clear or a resize of HashMap runs destructors while it holds the latch: one that clears the map waits for its own thread",
+  "cause": "try_resize and clear of the chained map drop their guard, which may run destructors of retired values, in the line before they release the latch.",
+  "trigger": "A clear (or a resize) of the chained map whose guard drop reclaims a value; the destructor of that value clears the map.",
+  "consequence": "The thread waits for the latch it holds, for good. Every later clear waits too, and the map never resizes again.",
+  "sites": [
+    "kovan-map/src/hashmap/resize.rs:HashMap::clear",
+    "kovan-map/src/hashmap/resize.rs:HashMap::try_resize"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "A guard drop runs destructors of retired values (kovan's documentation).",
+    "A destructor may call the map: nothing in its documentation forbids it."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-map/src/hashmap/resize.rs",
+      "start": "    pub(super) fn try_resize(&self, new_capacity: usize) {",
+      "end": "    fn freeze(link: &Atomic<Node<K, V>>, guard: &Guard) -> *mut Node<K, V> {",
+      "sha256": "3652fee1e445369ba9566ad2629f1d7a987978d0a2ecd620d9941d9f187035ce"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmation/D-6/investigation.md",
+      "path": "spec/persistent-findings/evidence/D-6/confirmation/D-6/investigation.md",
+      "sha256": "26940f993cbc9c03681a7b87ecc98855538b965caac358c7732ceca14eacddc9"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-6/repro/results/tally.txt",
+      "sha256": "3d2d23178a358a770674552076da173324e0d3d986daab6c5369a7f40bdac92b"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-6/repro/tests/common/mod.rs",
+      "sha256": "f7cf45ab1b378ba9d8654210749ec78d30f1633b4b4d2ed4ea068b8e826fe907"
+    },
+    {
+      "original": "repro/tests/test_bug6_chained_clear_from_a_destructor.rs",
+      "path": "spec/persistent-findings/evidence/D-6/repro/tests/test_bug6_chained_clear_from_a_destructor.rs",
+      "sha256": "7c7103930087630b3756250db097d7cb58f2a08933615e77bce56a45f7402655"
+    }
+  ]
+}

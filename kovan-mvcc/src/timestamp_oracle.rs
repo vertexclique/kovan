@@ -1,4 +1,5 @@
-use std::sync::atomic::{AtomicU64, Ordering};
+use crate::sync::AtomicU64;
+use core::sync::atomic::Ordering;
 
 /// Timestamp Oracle trait - can be implemented by consensus algorithms
 /// (Raft, MultiPaxos, Paxos), oracle server, or by a local atomic counter
@@ -6,6 +7,14 @@ pub trait TimestampOracle: Send + Sync {
     /// Get a strictly increasing timestamp
     /// In distributed mode: consensus algorithm provides this
     /// In single-node mode: local atomic counter
+    ///
+    /// No timestamp is handed out twice, and a thread that is answered one sees
+    /// everything other threads did before they were answered a smaller one: a
+    /// transaction relies on finding the lock or the record of every commit below its
+    /// own timestamp. A counter's `fetch_add` with `SeqCst` or `AcqRel` does both.
+    ///
+    /// A commit can use a timestamp another thread took for it, and a timestamp a
+    /// thread took can go unused. 0 and `u64::MAX` are never answered.
     fn get_timestamp(&self) -> u64;
 }
 

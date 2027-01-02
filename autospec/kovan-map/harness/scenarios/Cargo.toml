@@ -1,0 +1,9 @@
+[package]
+name = "kovan-map-autospec-harness"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Scenarios that run an instrumented copy of kovan-map and write its trace (autospec)."
+
+[dependencies]
+kovan-map = { path = "../kovan-map" }

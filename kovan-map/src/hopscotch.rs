@@ -23,15 +23,15 @@
 
 extern crate alloc;
 
-use crate::MaybeSend;
-use crate::sync::spin_hint;
 use crate::sync::{AtomicBool, AtomicUsize};
+use crate::sync::{Latch, spin_hint};
+use crate::{MaybeSend, Resize};
 use core::borrow::Borrow;
 use core::hash::{BuildHasher, Hash};
 use core::sync::atomic::Ordering;
-use displace::{InsertResult, Pending};
+use displace::{Pending, Placed};
 use foldhash::fast::FixedState;
-use kovan::{Atomic, CachePadded, alloc_node, drop_node, pin, retire_node};
+use kovan::{Atomic, CachePadded, alloc_node, pin, retire_node};
 use table::{HOP_MASK, HomeGuard, Table, Word, hop_bits};
 
 pub use iter::{HopscotchIntoIter, HopscotchIter, HopscotchKeys, HopscotchValues};
@@ -75,6 +75,16 @@ const MIN_CAPACITY: usize = 64;
 const MAX_PROBE_DISTANCE: usize = 512;
 
 /// A concurrent, lock-free hash map based on Hopscotch Hashing.
+///
+/// # Keys of one hash
+///
+/// A key lives within 32 buckets of the bucket its hash names, so the map
+/// holds at most 32 keys that share one full 64-bit hash. An insert of a 33rd
+/// doubles the table until memory runs out, and does not return. A hasher that
+/// spreads its keys does not get there by chance. Where keys come from
+/// outside the program, give the map a hasher seeded at random
+/// ([`with_hasher`](Self::with_hasher)): the built-in one has a fixed seed.
+/// Or use [`HashMap`](crate::HashMap), whose chains have no such limit.
 pub struct HopscotchMap<K: 'static, V: 'static, S = FixedState> {
     table: Atomic<Table<K, V>>,
     /// The entries in the map, on a cache line of its own: every write that links or unlinks an
@@ -139,6 +149,10 @@ impl<K: 'static, V: 'static, S> HopscotchMap<K, V, S> {
     }
 
     /// Creates a new `HopscotchMap` with the specified capacity and hasher.
+    ///
+    /// # Panics
+    ///
+    /// When `capacity` is above the largest power of two a `usize` holds.
     pub fn with_capacity_and_hasher(capacity: usize, hasher: S) -> Self {
         let table = Table::new(capacity);
         Self {
@@ -174,7 +188,6 @@ impl<K: 'static, V: 'static, S> HopscotchMap<K, V, S> {
 
 // Construction with the built-in hasher never hashes either: the struct's own `'static` only,
 // as std's `HashMap::new`/`with_capacity` carry no bound.
-#[cfg(feature = "std")]
 impl<K: 'static, V: 'static> HopscotchMap<K, V, FixedState> {
     /// Creates a new `HopscotchMap` with default capacity and hasher.
     pub fn new() -> Self {
@@ -182,6 +195,10 @@ impl<K: 'static, V: 'static> HopscotchMap<K, V, FixedState> {
     }
 
     /// Creates a new `HopscotchMap` with the specified capacity and default hasher.
+    ///
+    /// # Panics
+    ///
+    /// When `capacity` is above the largest power of two a `usize` holds.
     pub fn with_capacity(capacity: usize) -> Self {
         Self::with_capacity_and_hasher(capacity, FixedState::default())
     }
@@ -206,12 +223,27 @@ where
         K: Borrow<Q>,
         Q: Hash + Eq + ?Sized,
     {
-        self.get_hashed(self.hasher.hash_one(key), key)
+        self.look_up(self.hasher.hash_one(key), key, V::clone)
     }
 
-    /// [`get`](Self::get) of a key whose hash the caller already took.
+    /// What `f` makes of the key's value, read by reference: no clone of the value. `None`,
+    /// and no call of `f`, where the key is absent.
+    ///
+    /// `f` runs inside the map's critical section, as the clone of [`get`](Self::get) does:
+    /// what the map and every other kovan structure retires meanwhile is held until `f`
+    /// returns, so `f` should be short and must not wait for another thread. It may use this
+    /// map.
+    pub fn get_with<Q, R>(&self, key: &Q, f: impl FnOnce(&V) -> R) -> Option<R>
+    where
+        K: Borrow<Q>,
+        Q: Hash + Eq + ?Sized,
+    {
+        self.look_up(self.hasher.hash_one(key), key, f)
+    }
+
+    /// The lookup of a key whose hash the caller already took: what `f` makes of its value.
     #[inline(always)]
-    fn get_hashed<Q>(&self, hash: u64, key: &Q) -> Option<V>
+    fn look_up<Q, R>(&self, hash: u64, key: &Q, f: impl FnOnce(&V) -> R) -> Option<R>
     where
         K: Borrow<Q>,
         Q: Eq + ?Sized,
@@ -220,15 +252,16 @@ where
         let table_ptr = self.table.load(Ordering::Acquire, &guard);
         let table = unsafe { &*table_ptr.as_raw() };
 
-        table
-            .lookup(hash, key, &guard)
-            .map(|entry| entry.value.clone())
+        table.lookup(hash, key, &guard).map(|entry| f(&entry.value))
     }
 
     /// Inserts a key-value pair into the map, returning the value it replaced.
     ///
     /// Linearizable at the write under the key's home guard; the answer is
     /// exactly the value that write replaced.
+    ///
+    /// At most 32 keys may share one full hash ("Keys of one hash" on
+    /// [`HopscotchMap`]), for this and every other call that adds a key.
     pub fn insert(&self, key: K, value: V) -> Option<V> {
         let hash = self.hasher.hash_one(&key);
         match self.insert_impl(hash, key, value, false, |_| ()) {
@@ -273,25 +306,21 @@ where
 
     /// Count in an entry this call linked, before its home guard is released: concurrent removes
     /// cannot decrement the count below the true entry count, and a clear (which resets the count
-    /// while it holds every home guard) never sees the entry without its count. The capacity to
-    /// grow the table to when it is more than three quarters full.
+    /// while it holds every home guard) never sees the entry without its count. Whether the
+    /// table is then more than three quarters full: the caller asks for a growth once it
+    /// released the guard.
     #[inline(always)]
-    fn count_in(&self, table: &Table<K, V>) -> Option<usize> {
+    fn count_in(&self, table: &Table<K, V>) -> bool {
         let count = self.count.fetch_add(1, Ordering::Relaxed) + 1;
-        overfull(count, table.capacity).then_some(table.capacity * 2)
+        overfull(count, table.capacity)
     }
 
     /// Unlink the entry in the slot `offset` past the home `home` holds, and count it out before
-    /// the guard is released: the capacity to shrink the table to when the count it leaves is
-    /// below the table's [`shrink_at`](Table::shrink_at). The caller retires the entry once it
-    /// released the guard.
+    /// the guard is released: whether the count it leaves is below the table's
+    /// [`shrink_at`](Table::shrink_at). The caller retires the entry once it released the
+    /// guard, and then asks for a shrink.
     #[inline(always)]
-    fn unlink_held(
-        &self,
-        table: &Table<K, V>,
-        home: &mut HomeGuard<'_>,
-        offset: usize,
-    ) -> Option<usize> {
+    fn unlink_held(&self, table: &Table<K, V>, home: &mut HomeGuard<'_>, offset: usize) -> bool {
         // A store, not a CAS: no other thread writes an occupied slot of a home whose guard this
         // call holds. Release: a reader that acquires the free slot sees everything this call
         // wrote before it.
@@ -310,12 +339,34 @@ where
         // One load and one compare: the quarter-full test and a failed shrink's threshold are
         // folded into the table's word. Read under this remove's home guard, which every write
         // of the word holds too (see `Table::shrink_at`).
-        (prev - 1 < table.shrink_at.load(Ordering::Relaxed)).then_some(table.capacity / 2)
+        prev - 1 < table.shrink_at.load(Ordering::Relaxed)
+    }
+
+    /// The end of a remove that left its table, of `from` buckets, below its threshold, out of
+    /// line: the entry retired, then the shrink asked for. It is rare, and inline what it reads
+    /// would be kept across the retire of every remove.
+    ///
+    /// # Safety
+    ///
+    /// As [`retire_node`]: the caller unlinked `entry` under its home guard and gave the guard
+    /// back.
+    #[cold]
+    unsafe fn retire_and_shrink(
+        &self,
+        entry: *mut table::Entry<K, V>,
+        from: usize,
+        guard: kovan::Guard,
+    ) {
+        // SAFETY: the caller's contract.
+        unsafe { retire_node(entry) };
+        drop(guard);
+        self.try_resize(Resize::shrink(from));
     }
 
     /// The one write path of `insert`, `insert_if_absent` and `get_or_insert`: link the key's
     /// entry, or (unless `only_if_absent`) replace the present one, under the key's home guard.
-    /// `on_insert` reads the value this call linked.
+    /// `on_insert` reads the value this call linked. The key and the value stay this call's
+    /// until a slot takes their entry: nothing of them is dropped while the home guard is held.
     fn insert_impl<R>(
         &self,
         hash: u64,
@@ -331,9 +382,9 @@ where
 
             let guard = pin();
             // The home guard serializes the writes of one home, so the existence scan and the
-            // slot claim inside try_insert are one atomic step, and no displacement moves an
-            // entry of the home meanwhile. A resize in flight sends the loop back to wait for
-            // it; a held guard, to spin and reload the table.
+            // slot claim below are one atomic step, and no displacement moves an entry of the
+            // home meanwhile. A resize in flight sends the loop back to wait for it; a held
+            // guard, to spin and reload the table.
             let (table, mut home) = match self.home_of(hash, &guard, false) {
                 Ok(held) => held,
                 Err(Blocked::Held(table)) => {
@@ -351,17 +402,44 @@ where
                 Err(_) => continue,
             };
 
-            let outcome = Self::try_insert(table, &mut home, pending, only_if_absent, &guard);
-            let grow_to = match outcome {
-                InsertResult::Linked(_) => self.count_in(table),
-                _ => None,
-            };
-            // The guard is released (publishing the new entry's hop bit) before the resize arms
-            // below drop the pin and migrate: the release touches this table's bucket, which is
-            // only safe while the pin keeps the table alive.
-            drop(home);
-            match outcome {
-                InsertResult::Linked(entry) => {
+            // 1. The key's entry. The scan is stable: only this guard's holder links, replaces,
+            // unlinks or moves an entry of the home, so it reads the entries unprotected.
+            if let Some((offset, found_word)) = table.find_held(&home, hash, pending.key(), &guard)
+            {
+                let found_ptr = found_word.ptr();
+                // Cloned before the write: a panicking clone leaves the map as it was.
+                // SAFETY: an entry of the home this call holds the guard of, so no other thread
+                // unlinks or retires it.
+                let existing = unsafe { (*found_ptr).value.clone() };
+                if only_if_absent {
+                    // The key and value that were not used are dropped at the return, after the
+                    // home guard: a destructor may write to the map.
+                    drop(home);
+                    return Outcome::Present(existing);
+                }
+                // SAFETY: `found_ptr` is the entry of the slot `offset` past the held home.
+                let replaced =
+                    unsafe { table.replace_held(&home, offset, found_ptr, pending.into_entry()) };
+                drop(home);
+                // SAFETY: unlinked above under the home guard, which is given back, so no other
+                // thread unlinks or retires it; a reader that loaded it holds a guard that keeps
+                // it alive.
+                unsafe { retire_node(replaced) };
+                return Outcome::Replaced(existing);
+            }
+
+            #[cfg(test)]
+            pause::at(pause::Point::InGuardBeforeClaim);
+
+            // 2. A slot of the neighborhood, freed by displacement when none is.
+            let word = Word::of(pending.into_entry());
+            match Self::place(table, &mut home, word, &guard) {
+                Placed::At(_) => {
+                    let grow = self.count_in(table);
+                    // The guard is released (publishing the new entry's hop bit) before the
+                    // resize below drops the pin and migrates: the release touches this table's
+                    // bucket, which is only safe while the pin keeps the table alive.
+                    drop(home);
                     #[cfg(test)]
                     pause::at(pause::Point::AfterLanding);
                     // Final. The write landed in a live table under its home
@@ -371,27 +449,46 @@ where
                     // `Some(own value)` for an insert that happened).
                     // SAFETY: linked by this call under `guard`, which keeps it (and its table)
                     // from being freed even if a writer unlinks it now.
-                    let answer = on_insert(unsafe { &(*entry).value });
-                    if let Some(capacity) = grow_to {
+                    let answer = on_insert(unsafe { &(*word.ptr()).value });
+                    if grow {
+                        let request = Resize::grow(table.capacity);
                         drop(guard);
-                        self.try_resize(capacity);
+                        self.try_resize(request);
                     }
                     return Outcome::Linked(answer);
                 }
-                InsertResult::Replaced(old) => return Outcome::Replaced(old),
-                InsertResult::Exists(existing) => return Outcome::Present(existing),
-                InsertResult::NeedResize(back) => {
-                    pending = back;
-                    let current_capacity = table.capacity;
-                    drop(guard);
-                    self.try_resize(current_capacity * 2);
-                }
-                InsertResult::Retry(back) => {
-                    pending = back;
+                Placed::Contended => {
+                    drop(home);
+                    // SAFETY: no slot took the word, so its entry is still this call's.
+                    pending = Pending::Built(unsafe { word.into_entry() });
                     spin_hint();
+                }
+                Placed::Full => {
+                    drop(home);
+                    // SAFETY: no slot took the word, so its entry is still this call's.
+                    pending = Pending::Built(unsafe { word.into_entry() });
+                    // vertexia: a 33rd key of one full hash finds its home full at every
+                    // size, so this doubles without end (stated on the type); an overflow
+                    // list for a full home lifts it, if it costs the other paths nothing.
+                    let request = Resize::grow(table.capacity);
+                    drop(guard);
+                    self.try_resize(request);
                 }
             }
         }
+    }
+
+    /// [`insert_impl`](Self::insert_impl) for a claim whose first lookup missed, out of line: the
+    /// lookup that answers a present key then runs in a frame that keeps nothing for the write.
+    #[inline(never)]
+    fn claim<R>(
+        &self,
+        hash: u64,
+        key: K,
+        value: V,
+        on_insert: impl FnOnce(&V) -> R,
+    ) -> Outcome<R, V> {
+        self.insert_impl(hash, key, value, true, on_insert)
     }
 
     /// Returns the value corresponding to the key, or inserts the given value if the key is not present.
@@ -405,10 +502,10 @@ where
         // A present key is answered by the lookup `get` makes, before any write step: this call
         // writes nothing then, so it takes effect at that lookup. The hash is taken once.
         let hash = self.hasher.hash_one(&key);
-        if let Some(v) = self.get_hashed(hash, &key) {
+        if let Some(v) = self.look_up(hash, &key, V::clone) {
             return v;
         }
-        match self.insert_impl(hash, key, value, true, V::clone) {
+        match self.claim(hash, key, value, V::clone) {
             Outcome::Linked(own) | Outcome::Present(own) | Outcome::Replaced(own) => own,
         }
     }
@@ -424,10 +521,10 @@ where
     pub fn insert_if_absent(&self, key: K, value: V) -> Option<V> {
         // As `get_or_insert`: a present key is answered by a lookup, with the one hash.
         let hash = self.hasher.hash_one(&key);
-        if let Some(existing) = self.get_hashed(hash, &key) {
+        if let Some(existing) = self.look_up(hash, &key, V::clone) {
             return Some(existing);
         }
-        match self.insert_impl(hash, key, value, true, |_| ()) {
+        match self.claim(hash, key, value, |_| ()) {
             Outcome::Linked(()) => None,
             Outcome::Present(existing) | Outcome::Replaced(existing) => Some(existing),
         }
@@ -485,6 +582,7 @@ where
         {
             spin_hint();
         }
+        let latch = Latch(&self.resizing);
 
         let guard = pin();
         let table_ptr = self.table.load(Ordering::Acquire, &guard);
@@ -511,9 +609,14 @@ where
                 unsafe { retire_node(word.ptr()) };
             }
 
-            if i < table.capacity {
+            // The hop bits of the home whose last slot this was: a home's
+            // entries sit in its own slot and the 31 after it, and a lookup
+            // finds a key through them until the key's slot is emptied. One
+            // compare: for a slot before the 32nd the difference wraps.
+            let home = i.wrapping_sub(NEIGHBORHOOD_SIZE - 1);
+            if home < table.capacity {
                 // Keeps the guard (held by this clear) and the move stamp.
-                let b = table.get_bucket(i);
+                let b = table.get_bucket(home);
                 b.control.fetch_and(!HOP_MASK, Ordering::Release);
             }
         }
@@ -525,7 +628,7 @@ where
             .shrink_at
             .store(shrink_at(table.capacity), Ordering::Relaxed);
         Self::release_writers(table);
-        self.resizing.store(false, Ordering::Release);
+        drop(latch);
     }
 
     /// Returns `true` if the key is present.
@@ -554,16 +657,12 @@ impl<K, V, S> Drop for HopscotchMap<K, V, S> {
     fn drop(&mut self) {
         // SAFETY: `drop(&mut self)` guarantees exclusive ownership - no concurrent
         // readers can exist. The Table's destructor frees the remaining entries.
-        let guard = pin();
-        let table_ptr = self.table.load(Ordering::Acquire, &guard);
-
+        // SAFETY: the map's own table, reached by nobody else.
         unsafe {
-            drop_node(table_ptr.as_raw());
+            kovan::drop_node(self.table.load_mut());
         }
 
-        // Flush nodes previously retired by concurrent operations (insert/remove/resize)
-        // to prevent use-after-free during process teardown.
-        drop(guard);
+        // Submit what this thread retired (its batch), if anything.
         kovan::flush_pending();
     }
 }

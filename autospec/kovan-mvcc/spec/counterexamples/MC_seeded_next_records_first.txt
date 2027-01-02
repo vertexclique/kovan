@@ -1,0 +1,43 @@
+Invariant SerialOrder is violated
+  1  init
+  2  a1:   off -> bg_reg1           tx.a1.lvl=SER
+  3  a1:   bg_reg1 -> bg_ts         active.a1=0
+  4  a1:   bg_ts -> bg_max          oracle=1; tx.a1.start=1
+  5  a1:   bg_max -> bg_reg2        issued=1
+  6  a1:   bg_reg2 -> run           active.a1=1
+  7  a1:   run -> rd_lock           tx.a1.k=1; tx.a1.tmp=1
+  8  a2:   off -> bg_reg1           tx.a2.lvl=SER; tx.a2.tmp=1
+  9  a2:   bg_reg1 -> bg_ts         active.a2=1
+ 10  a2:   bg_ts -> bg_max          oracle=2; tx.a2.start=2; tx.a2.tmp=0
+ 11  a2:   bg_max -> bg_reg2        issued=2
+ 12  a2:   bg_reg2 -> run           active.a2=2
+ 13  a2:   run -> rd_lock           tx.a2.k=2; tx.a2.tmp=2
+ 14  a2:   rd_lock -> rd_rec
+ 15  a1:   rd_lock -> rd_rec
+ 16  a2:   rd_rec -> run            reads.a2={[k=2 ts=2 val=0 ver=0]}; tx.a2.k=0; tx.a2.tmp=0
+ 17  a2:   run -> run               tx.a2.prim=1; tx.a2.buf.1=put
+ 18  a2:   run -> pw_lock           tx.a2.flag=TRUE
+ 19  a2:   pw_lock -> pw_check      locks.1.t=a2; locks.1.kind=put; locks.1.start=2
+ 20  a1:   rd_rec -> run            reads.a1={[k=1 ts=1 val=0 ver=0]}; tx.a1.k=0; tx.a1.tmp=0
+ 21  a1:   run -> run               tx.a1.prim=2; tx.a1.buf.2=put
+ 22  a1:   run -> pw_lock           tx.a1.flag=TRUE
+ 23  a2:   pw_check -> pw_data
+ 24  a2:   pw_data -> cm_ts         data.1={2}
+ 25  a2:   cm_ts -> cm_max          oracle=3; tx.a2.commit=3
+ 26  a2:   cm_max -> nx_first       issued=3
+ 27  a2:   nx_first -> nx_late      tx.a2.k=2
+ 28  a2:   nx_late -> cp_get        tx.a2.k=0
+ 29  a2:   cp_get -> cp_put
+ 30  a1:   pw_lock -> pw_check      locks.2.t=a1; locks.2.kind=put; locks.2.start=1
+ 31  a1:   pw_check -> pw_data
+ 32  a1:   pw_data -> cm_ts         data.2={1}
+ 33  a1:   cm_ts -> cm_max          oracle=4; tx.a1.commit=4
+ 34  a1:   cm_max -> nx_first       issued=4
+ 35  a1:   nx_first -> nx_late      tx.a1.k=1
+ 36  a2:   cp_put -> cp_del         recs.1={[kind=put ts=3 start=2]}; tx.a2.pt=TRUE
+ 37  a2:   cp_del -> cm_inflight    locks.1.t=NULL; locks.1.kind=none; locks.1.start=0
+ 38  a2:   cm_inflight -> cm_unreg
+ 39  a2:   cm_unreg -> done         active.a2=-1
+ 40  a1:   nx_late -> cp_get        tx.a1.k=0
+ 41  a1:   cp_get -> cp_put
+ 42  a1:   cp_put -> cp_del         recs.2={[kind=put ts=4 start=1]}; tx.a1.pt=TRUE

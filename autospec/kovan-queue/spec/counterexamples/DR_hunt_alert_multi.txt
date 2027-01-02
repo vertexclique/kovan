@@ -1,0 +1,35 @@
+Invariant AlertStops is violated
+  1  init
+  2  p1:      idle -> pn_claim
+  3  p1:  pn_claim -> pn_list   claim=0
+  4  p1:   pn_list -> pn_gate
+  5  p1:   pn_gate -> pn_write
+  6  p1:  pn_write -> pn_pub    slot[0]=0
+  7  p1:    pn_pub -> idle      published={0}; avail[0]=0
+  8  p1:      idle -> pn_claim
+  9  p1:  pn_claim -> pn_list   claim=1; seq:=1
+ 10  p1:   pn_list -> pn_gate
+ 11  p1:   pn_gate -> pn_write
+ 12  p1:  pn_write -> pn_pub    slot[1]=1
+ 13  p1:    pn_pub -> idle      published={0, 1}; avail[1]=1
+ 14  p2:      idle -> pn_claim
+ 15  c1:  ws_alert -> ws_cursor
+ 16  c1: ws_cursor -> cb_check  a:=1
+ 17  c1:  cb_check -> cb_check  s:=1
+ 18  c1:  cb_check -> cr_read   s:=0
+ 19  c1:   cr_read -> cr_read   handled[c1]=1; next:=1
+ 20  c1:   cr_read -> cr_set    handled[c1]=2; next:=2
+ 21  p2:  pn_claim -> pn_list   claim=2; seq:=2
+ 22  c1:    cr_set -> ws_alert  cseq[c1]=1; a:=0
+ 23  p2:   pn_list -> pn_gate
+ 24  p2:   pn_gate -> pn_write
+ 25  p2:  pn_write -> idle      gave={2}
+ 26  p2:      idle -> pn_claim
+ 27  p2:  pn_claim -> pn_list   claim=3; seq:=3
+ 28  p2:   pn_list -> pn_gate
+ 29  p2:   pn_gate -> pn_write
+ 30  p2:  pn_write -> idle      gave={2, 3}
+ 31  m:      idle -> cl_alert
+ 32  m:  cl_alert -> cl_next   alerted[c1]=TRUE
+ 33  c1:  ws_alert -> wa_cursor
+ 34  c1: wa_cursor -> cb_check  bad={alert}; a:=3; s:=2

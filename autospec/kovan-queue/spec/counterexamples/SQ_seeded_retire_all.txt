@@ -1,0 +1,44 @@
+Invariant RetiredOnce is violated
+  1  init
+  2  t1:      idle -> pu_tseg   op:=push
+  3  t1:   pu_tseg -> pu_claim  prot[t1]={1}; tail:=1
+  4  t1:  pu_claim -> pu_write  tw[i]=1; tail:=NULL; seg:=1
+  5  t1:  pu_write -> pu_land   nval[1]=[0:TRUE]
+  6  t2:      idle -> po_v1     saw[t2]={empty}; op:=pop
+  7  t2:     po_v1 -> po_v2     s:=0
+  8  t2:     po_v2 -> pp_hseg   s:=-1
+  9  t3:      idle -> po_v1     saw[t3]={empty}; op:=pop
+ 10  t2:   pp_hseg -> pp_v1     prot[t2]={1}; seg:=1
+ 11  t2:     pp_v1 -> pp_v2     s:=0
+ 12  t2:     pp_v2 -> pp_claim
+ 13  t2:  pp_claim -> pp_take   hw[i]=1; s:=-1
+ 14  t3:     po_v1 -> po_v2     i:=1; s:=0
+ 15  t2:   pp_take -> pp_hseg   ncell[1]=[0:T]; prot[t2]={}; seg:=NULL
+ 16  t1:   pu_land -> pu_tseg   prot[t1]={}; nval[1]=[0:FALSE]; seg:=NULL
+ 17  t1:   pu_tseg -> pu_claim  prot[t1]={1}; tail:=1
+ 18  t1:  pu_claim -> pu_next   tw[i]=2; s:=0; seg:=1
+ 19  t1:   pu_next -> pu_link   ncell[2]=[0:F]; nval[2]=[0:TRUE]; nst[2]=priv; nid[2]=1; spare:=2
+ 20  t2:   pp_hseg -> pp_v1     prot[t2]={1}; seg:=1
+ 21  t1:   pu_link -> aw_load   bal=1; prot[t1]={1, 2}; nst[2]=linked; nnext[1]=2; seg:=NULL; nxt:=2; to:=fin; at:=1; spare:=NULL
+ 22  t3:     po_v2 -> pp_hseg   i:=0; s:=-1
+ 23  t2:     pp_v1 -> pp_v2     i:=1; s:=0
+ 24  t2:     pp_v2 -> dr_next   i:=0
+ 25  t2:   dr_next -> dw_load   prot[t2]={}; seg:=NULL
+ 26  t2:   dw_load -> dw_cas    w:=[a:0 i:1]
+ 27  t3:   pp_hseg -> pp_v1     prot[t3]={1}; seg:=1
+ 28  t3:     pp_v1 -> pp_v2     i:=1; s:=0
+ 29  t2:    dw_cas -> ch_hseg   hw[a]=1; hw[i]=0; w:=[a:-1 i:0]; s:=-1
+ 30  t2:   ch_hseg -> ch_word   prot[t2]={1}; h:=1
+ 31  t2:   ch_word -> ch_next
+ 32  t3:     pp_v2 -> dr_next   i:=0
+ 33  t2:   ch_next -> ch_tseg   prot[t2]={1, 2}; nxt:=2
+ 34  t2:   ch_tseg -> ch_tcas
+ 35  t2:   ch_tcas -> ch_hcas   tp=2
+ 36  t3:   dr_next -> dw_load   prot[t3]={}; seg:=NULL
+ 37  t3:   dw_load -> ch_hseg   s:=-1
+ 38  t3:   ch_hseg -> ch_word   prot[t3]={1}; h:=1
+ 39  t3:   ch_word -> ch_next
+ 40  t3:   ch_next -> ch_tseg   prot[t3]={1, 2}; nxt:=2
+ 41  t3:   ch_tseg -> ch_hcas
+ 42  t2:   ch_hcas -> ch_hseg   prot[t2]={}; nst[1]=retired; hp=2; h:=NULL; nxt:=NULL
+ 43  t3:   ch_hcas -> ch_hseg   bad={retire}; prot[t3]={}; h:=NULL; nxt:=NULL

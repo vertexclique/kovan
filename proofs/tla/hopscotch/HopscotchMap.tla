@@ -165,7 +165,7 @@ Idle == [pc |-> "next", i |-> 1, t |-> 0, h |-> 0, hw |-> [hops |-> {}, stamp |-
          ycnt |-> [k \in Keys |-> 0], yv |-> {}, old |-> 0, nt |-> 0, j |-> 1, gc |-> 0,
          rsc |-> FALSE, skp |-> FALSE, rk |-> "none", rc |-> 0, ce |-> 0, rd |-> [o \in Offs |-> 0],
          dec |-> "none", saw |-> None, nv |-> None, runs |-> 0, pre |-> None, rsv |-> FALSE,
-         met |-> FALSE, shr |-> FALSE, left |-> 0, ret |-> "IW", stale |-> FALSE]
+         met |-> FALSE, shr |-> FALSE, left |-> 0, ret |-> "IW", stale |-> FALSE, rf |-> 0]
 
 Go(p, lbl) == [ts EXCEPT ![p].pc = lbl]
 
@@ -284,12 +284,14 @@ IU(p) ==
                  /\ UNCHANGED <<ent, tb, abs, hist>>
             [] e # 0 ->
                  LET n == Min(FreeEnts) IN
-                 /\ ent' = [Alloc(ent, n, K(p), V(p)) EXCEPT !.st[e] = "retired"]
+                 \* The replaced entry is unlinked here and retired once the guard is released
+                 \* (IA), as a remove retires the entry it unlinked (RT).
+                 /\ ent' = Alloc(ent, n, K(p), V(p))
                  /\ tb' = [tb EXCEPT !.slot[t][h + Min(found)] = n]
                  /\ abs' = [abs EXCEPT ![K(p)] = V(p)]
                  /\ hist' = Append(hist, <<K(p), V(p)>>)
                  /\ ts' = [ts EXCEPT ![p].res = ent.val[e], ![p].out = "replaced", ![p].rd = Unloaded,
-                                     ![p].pc = "IR"]
+                                     ![p].e = e, ![p].pc = "IR"]
                  /\ err' = used
             [] OTHER ->
                  /\ ts' = [ts EXCEPT ![p].off = 0, ![p].rd = Unloaded, ![p].pc = "IFr"]
@@ -376,6 +378,11 @@ D1(p) ==
     /\ UNCHANGED <<ent, tb, cur, latch, count, abs, hist, err, prot, Thresholds>>
 
 Old == Mutation = "move_clear_first"
+\* Mutation "move_takes_reserved" (the code before the fix): a displacement step takes a slot
+\* a compute reserved for one freed meanwhile. The link into it fails, the insert starts over
+\* and meets the same slot, for as long as that compute's closure runs (ReaderEnds catches it,
+\* with the compute stopped at its closure).
+TakesReserved == Mutation = "move_takes_reserved"
 
 \* The candidates before the free slot, nearest the home first.
 D2(p) ==
@@ -387,6 +394,11 @@ D2(p) ==
        IN IF from = free
           THEN /\ ts' = [ts EXCEPT ![p].out = IF ts[p].con THEN "retry" ELSE "needresize",
                                    ![p].pc = "IR"]
+               /\ UNCHANGED <<tb, err, prot>>
+          ELSE IF e = RSV /\ ~TakesReserved
+          \* Reserved by a compute of another home: no entry to move and no slot to take, so a
+          \* candidate further on moves (`move_toward`, which notes the step as contended).
+          THEN /\ ts' = [ts EXCEPT ![p].from = from + 1, ![p].con = TRUE]
                /\ UNCHANGED <<tb, err, prot>>
           ELSE IF e \notin Ents
           THEN /\ ts' = [ts EXCEPT ![p].free = from, ![p].pc = "D1"]
@@ -544,28 +556,35 @@ IR(p) ==
           /\ ts' = [ts EXCEPT ![p].ins = ts[p].ins \/ linked, ![p].pc = "IA"]
     /\ UNCHANGED <<ent, cur, latch, count, err, prot, Thresholds>>
 
-\* The answer. 0.1.20 ("resize_retry"): a landed write re-validates and retries in the new table.
+\* The answer, and before it the retire of the entry a replace unlinked (the guard is released:
+\* `insert_impl` retires after `drop(home)`). 0.1.20 ("resize_retry"): a landed write
+\* re-validates and retries in the new table.
 IA(p) ==
     /\ ts[p].pc = "IA"
     /\ LET o == ts[p].out
            r == IF o = "linked" THEN None ELSE ts[p].res
        IN CASE o = "linked" /\ Mutation = "resize_retry" /\ (latch \/ cur # ts[p].t) ->
                  /\ ts' = Go(p, "IW")
-                 /\ UNCHANGED <<err, prot>>
+                 /\ UNCHANGED <<ent, err, prot>>
             [] o = "retry" ->
                  /\ ts' = Go(p, "IW")
-                 /\ UNCHANGED <<err, prot>>
+                 /\ UNCHANGED <<ent, err, prot>>
             [] o = "needresize" ->
                  /\ ts' = Go(p, "NR")
-                 /\ UNCHANGED <<err, prot>>
+                 /\ UNCHANGED <<ent, err, prot>>
             [] OTHER ->
                  LET exact == Op(p).op = "ins" \/ (r = None) = ts[p].ins
                      lin == r = None \/ SeenDuring(p, K(p), r)
-                 IN Finish(p, IF exact /\ lin THEN err ELSE Fail("insert_exact"))
-    /\ UNCHANGED <<ent, tb, cur, latch, count, abs, hist, Thresholds>>
+                     twice == o = "replaced" /\ ent.st[ts[p].e] = "retired"
+                 IN /\ ent' = IF o = "replaced" THEN [ent EXCEPT !.st[ts[p].e] = "retired"] ELSE ent
+                    /\ Finish(p, IF twice THEN Fail("double_retire")
+                                 ELSE IF exact /\ lin THEN err ELSE Fail("insert_exact"))
+    /\ UNCHANGED <<tb, cur, latch, count, abs, hist, Thresholds>>
 
 \* No room: the writer resizes to twice its table's capacity itself (`try_resize`), unless the
-\* latch is taken (a resize or a clear in flight), and then writes again.
+\* latch is taken (a resize or a clear in flight), and then writes again. `rf` is the capacity
+\* the request was worked out from (`Resize::from`): Z1 gives the request up when the current
+\* table is no longer of that capacity.
 NR(p) ==
     /\ ts[p].pc = "NR"
     /\ IF latch
@@ -573,7 +592,8 @@ NR(p) ==
             /\ UNCHANGED latch
        ELSE /\ latch' = TRUE
             /\ ts' = [ts EXCEPT ![p].old = cur, ![p].gc = 0, ![p].rk = "resize",
-                                ![p].rc = 2 * tb.cap[ts[p].t], ![p].ret = "IW", ![p].pc = "Z1"]
+                                ![p].rc = 2 * tb.cap[ts[p].t], ![p].rf = tb.cap[ts[p].t],
+                                ![p].ret = "IW", ![p].pc = "Z1"]
     /\ prot' = [prot EXCEPT ![p] = {}]
     /\ UNCHANGED <<ent, tb, cur, count, abs, hist, err, Thresholds>>
 
@@ -586,11 +606,13 @@ AsksShrink(n, t) ==
     IF Mutation = "no_shrink_bound" THEN n < ShrinkAt(tb.cap[t]) ELSE n < tb.shk[t]
 
 \* The thread state once the remove decided: `shr` whether it asked, `rc` the capacity it asks
-\* for (half its table's), `left` the count it left (rc and left only change when it asks).
+\* for (half its table's), `rf` its table's capacity, `left` the count it left (rc, rf and left
+\* only change when it asks).
 AskShrink(p, n, t) ==
     LET ask == AsksShrink(n, t) IN
     [ts EXCEPT ![p].shr = ask,
                ![p].rc = IF ask THEN tb.cap[t] \div 2 ELSE @,
+               ![p].rf = IF ask THEN tb.cap[t] ELSE @,
                ![p].left = IF ask THEN n ELSE @]
 
 \* The two checks of the threshold, at every remove's decision (`e` the error so far):
@@ -903,13 +925,14 @@ CX(p) ==
             [] ts[p].dec = "put" ->
                  LET n == Min(FreeEnts)
                      replace == e \in Ents
-                 IN /\ ent' = IF replace THEN [Alloc(ent, n, K(p), ts[p].nv) EXCEPT !.st[e] = "retired"]
-                              ELSE Alloc(ent, n, K(p), ts[p].nv)
+                 \* A replaced entry is unlinked here and retired once the guard is released
+                 \* (CT): `e` stays its id until then.
+                 IN /\ ent' = Alloc(ent, n, K(p), ts[p].nv)
                     /\ tb' = [tb EXCEPT !.slot[t][h + o] = n]
                     /\ abs' = [abs EXCEPT ![K(p)] = ts[p].nv]
                     /\ hist' = Append(hist, <<K(p), ts[p].nv>>)
                     /\ count' = IF replace THEN count ELSE count + 1
-                    /\ ts' = [ts EXCEPT ![p].e = 0, ![p].rsv = FALSE,
+                    /\ ts' = [ts EXCEPT ![p].rsv = FALSE,
                                         ![p].res = IF op = "rpi" THEN ts[p].saw ELSE ts[p].nv,
                                         ![p].pc = "CR"]
                     /\ err' = exact
@@ -940,11 +963,12 @@ CR(p) ==
     /\ ts' = Go(p, "CT")
     /\ UNCHANGED <<ent, cur, latch, count, abs, hist, err, prot, Thresholds>>
 
-\* Retire the entry a remove unlinked (a replace retired its entry at the write).
+\* Retire the entry a remove unlinked or a replace took out of its slot (a kept entry's id was
+\* set to 0 at the write, and a filled reservation had none).
 CT(p) ==
     /\ ts[p].pc = "CT"
     /\ LET e == ts[p].e
-           gone == ts[p].dec = "remove" /\ e \in Ents
+           gone == ts[p].dec \in {"remove", "put"} /\ e \in Ents
        IN /\ ent' = IF gone THEN [ent EXCEPT !.st[e] = "retired"] ELSE ent
           /\ err' = IF gone /\ ent.st[e] = "retired" THEN Fail("double_retire") ELSE err
     /\ ts' = Go(p, IF ts[p].shr THEN "RQ" ELSE "CA")
@@ -1014,16 +1038,26 @@ Z0(p) ==
             /\ UNCHANGED latch
        ELSE /\ ~latch
             /\ latch' = TRUE
+            \* The resizer's program stands for a request made of the table as it is.
             /\ ts' = [ts EXCEPT ![p].old = cur, ![p].gc = 0, ![p].rk = Rz(p).kind,
-                                ![p].rc = Rz(p).cap, ![p].pc = "Z1"]
+                                ![p].rc = Rz(p).cap, ![p].rf = tb.cap[cur], ![p].pc = "Z1"]
     /\ UNCHANGED <<ent, tb, cur, count, abs, hist, err, prot, Thresholds>>
 
-\* Take every home guard of the old table, waiting out each holder (0.1.20: none).
+\* Mutation "late_resize" (the code before the fix): a request worked out from a table that has
+\* been replaced since is carried out on the current one, so a writer that found no room in a
+\* table of c buckets and asks late for 2c replaces a table that has grown past that by a
+\* smaller one (NoResizeBackward catches it).
+LateResize == Mutation = "late_resize"
+
+\* Under the latch: a request for the capacity the table has, or for a table replaced since, is
+\* given up. Then take every home guard of the old table, waiting out each holder (0.1.20:
+\* none).
 Z1(p) ==
     /\ ts[p].pc = "Z1"
     /\ LET old == ts[p].old
            h == ts[p].gc
-       IN CASE ts[p].rk = "resize" /\ ts[p].rc = tb.cap[old] ->
+       IN CASE ts[p].rk = "resize"
+               /\ (ts[p].rc = tb.cap[old] \/ (ts[p].rf # tb.cap[old] /\ ~LateResize)) ->
                  /\ latch' = FALSE
                  /\ ts' = Done(p)
                  /\ UNCHANGED tb
@@ -1120,14 +1154,21 @@ ZK(p) ==
 \* Publish; the replaced table keeps its guards held. The new table's shrink word is the one it
 \* was made with (Fresh): the failed shrinks of the table it replaces are forgotten with it, and so
 \* is the history.
+\* A request for more buckets than its table had publishes no smaller table than the one it
+\* replaces, and a request for fewer no larger one ("backward" otherwise).
 ZP(p) ==
     /\ ts[p].pc = "ZP"
+    /\ LET was == tb.cap[ts[p].old]
+           now == tb.cap[ts[p].nt]
+           backward == \/ ts[p].rc > ts[p].rf /\ now < was
+                       \/ ts[p].rc < ts[p].rf /\ now > was
+       IN err' = IF backward THEN Fail("backward") ELSE err
     /\ tb' = [tb EXCEPT !.st[ts[p].old] = "old", !.st[ts[p].nt] = "current"]
     /\ cur' = ts[p].nt
     /\ recorded' = ShrinkAny
     /\ work' = NoWork      \* the histories start again after a publication
     /\ ts' = Go(p, "Z4")
-    /\ UNCHANGED <<ent, latch, count, abs, hist, err, prot>>
+    /\ UNCHANGED <<ent, latch, count, abs, hist, prot>>
 
 \* Clear: every slot emptied (each key removed as its slot is), bits cleared, count reset, the
 \* guards given back.
@@ -1260,6 +1301,11 @@ ShrinkUnblocked == err # "shrink_blocked"
 ShrinkWorkBound ==
     \A q \in Workers : work.sum[q] = 0 \/ work.sum[q] < 2 * work.first[q] + 2 * work.ins[q]
 
+\* No resize publishes a table against the direction it was asked for: a request to grow never
+\* makes the table smaller, a request to shrink never larger (a request is given up when the
+\* table it was worked out from has been replaced).
+NoResizeBackward == err # "backward"
+
 \* ---------------------------------------------------------------- witnesses
 NoMove == \A p \in Workers : ts[p].pc # "M3"
 NoStampRescan == \A p \in Workers : ~ts[p].rsc
@@ -1282,4 +1328,11 @@ NoGrowthBeforeShrink ==
 NoResizeWaitsForClosure ==
     ~(ts[RZ].pc = "Z1" /\ ts[RZ].gc < tb.cap[ts[RZ].old] /\ tb.grd[ts[RZ].old][ts[RZ].gc]
       /\ \E p \in Workers : ts[p].pc = "CX" /\ ts[p].t = ts[RZ].old /\ ts[p].h = ts[RZ].gc)
+\* No displacement step stands at a slot a compute reserved.
+NoReservedPassed ==
+    \A p \in Workers : ~(ts[p].pc = "D2" /\ ts[p].from < ts[p].free
+                          /\ tb.slot[ts[p].t][ts[p].from] = RSV)
+\* No resize request reaches the latch after the table it was worked out from was replaced.
+NoLateRequest ==
+    \A p \in Procs : ~(ts[p].pc = "Z1" /\ ts[p].rk = "resize" /\ ts[p].rf # tb.cap[ts[p].old])
 =============================================================================

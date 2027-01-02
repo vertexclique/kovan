@@ -1,0 +1,20 @@
+Invariant TakenOnce is violated
+  1  init
+  2  1:       "idle" -> "us_gone"    vst=[101 |-> "new"]; loc[1].op="send"; loc[1].v=101; loc[1].c=1
+  3  1:    "us_gone" -> "qs_tail"
+  4  2:       "idle" -> "tr_head"    loc[2].op="try_recv"; loc[2].c=1
+  5  3:       "idle" -> "tr_head"    loc[3].op="try_recv"; loc[3].c=1
+  6  2:    "tr_head" -> "tr_tail"    loc[2].h=0
+  7  1:    "qs_tail" -> "qs_next"    loc[1].tl=0
+  8  1:    "qs_next" -> "qs_link"
+  9  1:    "qs_link" -> "qs_swing"   vst[101]="in"; nxt[1][0]=101; nxt[1][101]=NULL
+ 10  3:    "tr_head" -> "tr_tail"    loc[3].h=0
+ 11  1:   "qs_swing" -> "us_sent"    tail[1]=101; loc[1].tl=NULL
+ 12  1:    "us_sent" -> "no_count"   loc[1].l=<<1, "R">>
+ 13  2:    "tr_tail" -> "tr_next"    loc[2].tl=101
+ 14  2:    "tr_next" -> "tr_take"    loc[2].n=101
+ 15  2:    "tr_take" -> "op_end"     head[1]=101; ret={<<1, 0>>}; vst[101]="out"; loc[2].h=NULL; loc[2].tl=NULL; loc[2].n=NULL; loc[2].msg=101; loc[2].got={101}
+ 16  2:     "op_end" -> "idle"       loc[2].op="none"; loc[2].c=NULL; loc[2].msg=NULL; loc[2].got={}
+ 17  3:    "tr_tail" -> "tr_next"    loc[3].tl=101
+ 18  3:    "tr_next" -> "tr_take"    loc[3].n=101
+ 19  3:    "tr_take" -> "op_end"     err={"retired twice", "twice"}; loc[3].h=NULL; loc[3].tl=NULL; loc[3].n=NULL; loc[3].msg=101; loc[3].got={101}

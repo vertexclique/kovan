@@ -302,13 +302,11 @@ impl<T: Send + Sync + 'static> Atom<T> {
     /// ```
     #[inline]
     pub fn into_inner(self) -> T {
-        let guard = guard::pin();
-        let shared = self.inner.load(Ordering::Acquire, &guard);
-        let node_ptr = shared.as_raw();
-        // Prevent Drop from also freeing the pointer
-        core::mem::forget(self);
-        // SAFETY: We own self, no concurrent access after consume.
-        // The pointer was allocated via AtomNode::boxed.
+        // Keeps `Drop` from freeing the node too.
+        let mut me = core::mem::ManuallyDrop::new(self);
+        // The atom is consumed: no concurrent access, so no pin.
+        let node_ptr = me.inner.load_mut();
+        // SAFETY: allocated by `AtomNode::boxed`, and ours alone.
         unsafe { AtomNode::into_val(node_ptr) }
     }
 
@@ -346,6 +344,33 @@ impl<T: Send + Sync + 'static> Atom<T> {
             _guard: guard,
             marker,
         }
+    }
+
+    /// Reads the current value under a guard the caller already holds.
+    ///
+    /// [`load`](Self::load) without a pin of its own. For a caller that has to
+    /// be inside its critical section before the read: `pin()` panics when no
+    /// thread ID is left, and a caller that takes a step it cannot take back
+    /// (claims a sequence, say) pins first, takes the step, and then reads
+    /// here. The value stays alive while the guard and the atom are borrowed.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use kovan::{Atom, pin};
+    ///
+    /// let atom = Atom::new(vec![1, 2, 3]);
+    /// let guard = pin();
+    /// let list = atom.load_with(&guard);
+    /// atom.store(vec![4]);
+    /// assert_eq!(list, &[1, 2, 3]); // still the value read, kept by the guard
+    /// ```
+    #[inline]
+    pub fn load_with<'a>(&'a self, guard: &'a Guard) -> &'a T {
+        let shared = self.inner.load(Ordering::Acquire, guard);
+        // SAFETY: non-null for an `Atom`, which always holds a value; a value
+        // replaced meanwhile is retired, and not freed while `guard` lives.
+        unsafe { &*AtomNode::val_ptr(shared.as_raw()) }
     }
 
     /// Loads and clones the current value.
@@ -408,8 +433,9 @@ impl<T: Send + Sync + 'static> Atom<T> {
     /// ```
     #[inline]
     pub fn store(&self, val: T) {
-        let new_ptr = AtomNode::boxed(val);
+        // The pin comes first: one that panics (no thread ID left) drops `val`.
         let guard = guard::pin();
+        let new_ptr = AtomNode::boxed(val);
         // SAFETY: new_ptr is a valid heap allocation we just created.
         let new_shared = unsafe { crate::atomic::Shared::from_raw(new_ptr) };
         let old = self.inner.swap(new_shared, Ordering::AcqRel, &guard);
@@ -442,8 +468,9 @@ impl<T: Send + Sync + 'static> Atom<T> {
     /// ```
     #[inline]
     pub fn swap(&self, val: T) -> Removed<T> {
-        let new_ptr = AtomNode::boxed(val);
+        // The pin comes first, as in `store`.
         let guard = guard::pin();
+        let new_ptr = AtomNode::boxed(val);
         // SAFETY: new_ptr is a valid heap allocation.
         let new_shared = unsafe { crate::atomic::Shared::from_raw(new_ptr) };
         let old = self.inner.swap(new_shared, Ordering::AcqRel, &guard);
@@ -475,7 +502,7 @@ impl<T: Send + Sync + 'static> Atom<T> {
         current: &AtomGuard<'_, T>,
         new: T,
     ) -> Result<AtomGuard<'a, T>, T> {
-        let new_ptr = AtomNode::boxed(new);
+        // The pin comes first, as in `store`.
         let guard = guard::pin();
         let current_shared = self.inner.load(Ordering::Acquire, &guard);
 
@@ -483,11 +510,10 @@ impl<T: Send + Sync + 'static> Atom<T> {
         // inside an AtomNode. current_shared.as_raw() points to the AtomNode.
         let current_val_ptr = unsafe { AtomNode::val_ptr(current_shared.as_raw()) };
         if current_val_ptr != current.ptr {
-            // Current has changed: CAS fails
-            // Reclaim the node we just allocated
-            // SAFETY: never published.
-            return Err(unsafe { AtomNode::into_val(new_ptr) });
+            // Current has changed: the CAS fails, before `new` got a node.
+            return Err(new);
         }
+        let new_ptr = AtomNode::boxed(new);
 
         // SAFETY: new_ptr is a valid heap allocation.
         let new_shared = unsafe { crate::atomic::Shared::from_raw(new_ptr) };
@@ -612,9 +638,8 @@ impl<T: Send + Sync + 'static> Atom<T> {
 
 impl<T: Send + Sync + 'static> Drop for Atom<T> {
     fn drop(&mut self) {
-        // &mut self guarantees exclusive access: no concurrent readers.
-        // No pin() needed; load directly from the underlying atomic.
-        let ptr = self.inner.load_raw();
+        // `&mut self`: no concurrent readers, so no pin.
+        let ptr = self.inner.load_mut();
         if !ptr.is_null() {
             // SAFETY: We have exclusive access (dropping), and the pointer
             // was allocated via AtomNode::boxed.
@@ -735,8 +760,9 @@ impl<T: Send + Sync + 'static> AtomOption<T> {
     /// Stores a value, retiring any previous value.
     #[inline]
     pub fn store_some(&self, val: T) {
-        let new_ptr = AtomNode::boxed(val);
+        // The pin comes first, as in `Atom::store`.
         let guard = guard::pin();
+        let new_ptr = AtomNode::boxed(val);
         let new_shared = unsafe { crate::atomic::Shared::from_raw(new_ptr) };
         let old = self.inner.swap(new_shared, Ordering::AcqRel, &guard);
         let old_ptr = old.as_raw();
@@ -780,9 +806,8 @@ impl<T: Send + Sync + 'static> AtomOption<T> {
 
 impl<T: Send + Sync + 'static> Drop for AtomOption<T> {
     fn drop(&mut self) {
-        // &mut self guarantees exclusive access: no concurrent readers.
-        // No pin() needed; load directly from the underlying atomic.
-        let ptr = self.inner.load_raw();
+        // `&mut self`: no concurrent readers, so no pin.
+        let ptr = self.inner.load_mut();
         if !ptr.is_null() {
             unsafe { drop_node(ptr) };
         }

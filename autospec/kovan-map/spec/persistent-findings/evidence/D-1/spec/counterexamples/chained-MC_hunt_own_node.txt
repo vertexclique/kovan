@@ -1,0 +1,30 @@
+Invariant NoUnprotectedRead is violated
+  1  start: [st: <"link", "link", "free", "free", "free", "free">, cnt: <2>, cap: <4>, nxt: <<2, 0>, <0, 0>, <0, 0>, <0, 0>, <0, 0>, <0, 0>>, nd: <[k: 1, v: <"init", 1>, t: 1], [k: 5, v: <"init", 5>, t: 1], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0]>, bkt: <[0: <0, 0>, 1: <1, 0>, 2: <0, 0>, 3: <0, 0>]>, tst: <"live">, cur: 1, latch: FALSE]
+  2  w1:       idle -> f_table    gh.saw.w1=[5: {<"init", 5>}]; op.o="goi"; op.k=5; op.v=<w1, 1>
+  3  w1:    f_table -> f_head     t=1; prev=<1, 1>
+  4  w1:     f_head -> f_next     cur=1
+  5  o1:       idle -> f_table    gh.saw.o1=[5: {<"init", 5>}]; op.o="remove"; op.k=5
+  6  w1:     f_next -> f_next     cur=2; prev=<0, 1>
+  7  o1:    f_table -> f_head     t=1; prev=<1, 1>
+  8  o1:     f_head -> f_next     cur=1
+  9  o1:     f_next -> f_next     cur=2; prev=<0, 1>
+ 10  o1:     f_next -> mark_rem
+ 11  o1:   mark_rem -> count_out  mem.nxt.2.2=1; gh.saw.w1.5={<"init", 5>, NONE}; gh.saw.o1.5={<"init", 5>, NONE}; gh.abs.5=NONE; gh.did.o1=TRUE; ans=<"init", 5>
+ 12  o1:  count_out -> unlink     mem.cnt.1=1
+ 13  w1:     f_next -> f_snip
+ 14  w1:     f_snip -> f_retire   mem.st.2="unl"; mem.nxt.1.1=0
+ 15  o1:     unlink -> f_table    clean=TRUE
+ 16  o1:    f_table -> f_head     cur=0; prev=<1, 1>
+ 17  o1:     f_head -> f_next     cur=1
+ 18  o1:     f_next -> idle       gh.saw.o1=<>; gh.did.o1=FALSE; op.o="none"; op.k=0; t=0; cur=0; clean=FALSE; prev=<0, 0>; ans=NONE
+ 19  o1:       idle -> f_table    gh.saw.o1=[5: {NONE}]; op.o="remove"; op.k=5
+ 20  w1:   f_retire -> link       mem.st.2="ret"; mem.st.3="priv"; mem.nd.3.k=5; mem.nd.3.v=<w1, 1>; mem.nd.3.t=1; gh.ahead.w1=TRUE; cur=0; gap=TRUE; new=3
+ 21  o1:    f_table -> f_head     t=1; prev=<1, 1>
+ 22  o1:     f_head -> f_next     cur=1
+ 23  w1:       link -> readown    mem.st.3="link"; mem.nxt.1.1=3; gh.saw.w1.5={<"init", 5>, <w1, 1>, NONE}; gh.saw.o1.5={<w1, 1>, NONE}; gh.abs.5=<w1, 1>; gh.did.w1=TRUE; ans=<w1, 1>
+ 24  o1:     f_next -> f_next     cur=3; prev=<0, 1>
+ 25  o1:     f_next -> mark_rem
+ 26  o1:   mark_rem -> count_out  mem.nxt.3.2=1; gh.abs.5=NONE; gh.did.o1=TRUE; ans=<w1, 1>
+ 27  o1:  count_out -> unlink     mem.cnt.1=0
+ 28  o1:     unlink -> u_retire   mem.st.3="unl"; mem.nxt.1.1=0
+ 29  o1:   u_retire -> idle       mem.st.3="ret"; gh.saw.o1=<>; gh.did.o1=FALSE; op.o="none"; op.k=0; t=0; cur=0; prev=<0, 0>; ans=NONE

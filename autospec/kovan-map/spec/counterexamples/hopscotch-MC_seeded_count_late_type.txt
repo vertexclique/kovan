@@ -1,0 +1,22 @@
+Invariant TypeOK is violated
+  1  start: [cap: <4>, ctl: <[0: [hop: {}, g: FALSE, s: 0], 1: [hop: {}, g: FALSE, s: 0], 2: [hop: {}, g: FALSE, s: 0], 3: [hop: {}, g: FALSE, s: 0]]>, slt: <[0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0]>, nd: <[k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0]>, st: <"free", "free", "free", "free", "free", "free", "free">, shk: <0>, tst: <"live">, cnt: 0, cur: 1, latch: FALSE]
+  2  w1:       idle -> w_wait     gh.saw.w1=[5: {NONE}]; op.o="insert"; op.k=5; op.v=<w1, 1>
+  3  w1:     w_wait -> h_table
+  4  w1:    h_table -> h_latch    t=1; h=1
+  5  w1:    h_latch -> h_ctl
+  6  w1:      h_ctl -> h_cas
+  7  w1:      h_cas -> h_scan     mem.ctl.1.1.g=TRUE; hw.g=TRUE
+  8  w1:     h_scan -> pl_look    mem.nd.1.k=5; mem.nd.1.v=<w1, 1>; mem.nd.1.t=1; mem.st.1="priv"; new=1
+  9  w1:    pl_look -> pl_bit
+ 10  o1:       idle -> w_wait     gh.saw.o1=[5: {NONE}]; op.o="remove"; op.k=5
+ 11  o1:     w_wait -> h_table
+ 12  o1:    h_table -> h_latch    t=1; h=1
+ 13  w1:     pl_bit -> pl_cas     mem.ctl.1.1.hop={0}; hw.hop={0}
+ 14  o1:    h_latch -> h_ctl
+ 15  w1:     pl_cas -> h_rel      mem.slt.1.1=1; mem.st.1="link"; gh.saw.w1.5={<w1, 1>, NONE}; gh.saw.o1.5={<w1, 1>, NONE}; gh.abs.5=<w1, 1>; gh.did.w1=TRUE; e=1; new=0; then="count_late"
+ 16  w1:      h_rel -> count_late mem.ctl.1.1.g=FALSE; hw.hop={}; hw.g=FALSE
+ 17  o1:      h_ctl -> h_cas      cw.hop={0}
+ 18  o1:      h_cas -> h_scan     mem.ctl.1.1.g=TRUE; cw.hop={}; hw.hop={0}; hw.g=TRUE
+ 19  o1:     h_scan -> held       e=1
+ 20  o1:       held -> u_count    mem.slt.1.1=0; mem.st.1="unl"; gh.abs.5=NONE; gh.did.o1=TRUE; ans=<w1, 1>; hw.hop={}
+ 21  o1:    u_count -> h_rel      mem.cnt=-1; want=2; fcap=4; then="u_retire"

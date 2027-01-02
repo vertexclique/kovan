@@ -12,20 +12,32 @@ categories = ["concurrency", "data-structures", "no-std"]
 readme.workspace = true
 # Shares kovan's test harnesses by path (kovan/tests/support), which a
 # published package of this crate does not hold.
-exclude = ["tests/thread_exit.rs", "tests/steady_memory.rs", "tests/ownership.rs"]
+exclude = [
+    "tests/thread_exit.rs",
+    "tests/steady_memory.rs",
+    "tests/ownership.rs",
+    "tests/no_id.rs",
+    "tests/drop_panic.rs",
+]
 
 [features]
+default = ["std"]
+std = ["kovan/std", "crossbeam-utils/std"]
+# Builds without the standard library, with `default-features = false,
+# features = ["no-std"]`: `Disruptor::start`, which spawns threads, is then
+# absent (see the crate docs). `std` wins if both are on.
+no-std = ["kovan/no-std"]
 # Takes the memory of `SegQueue`'s segments from kovan's magazine cache
 # (`kovan/recycle`): see kovan's crate docs.
-recycle = ["kovan/recycle"]
+recycle = ["std", "kovan/recycle"]
 # See `kovan`'s `shuttle` feature doc. Cascades so `SegQueue`'s segment
 # pointers (`kovan::Atomic<T>`) are shuttle-instrumented; also swaps this
 # crate's own `ArrayQueue` head/tail/stamp atomics (see `array_queue.rs`),
 # which are self-contained (no kovan dependency) and need their own swap.
-shuttle = ["kovan/shuttle", "dep:shuttle"]
+shuttle = ["std", "kovan/shuttle", "dep:shuttle"]
 
 [dependencies]
-crossbeam-utils = "0.8"
+crossbeam-utils = { version = "0.8", default-features = false }
 kovan = { workspace = true }
 shuttle = { version = "0.9.1", optional = true }
 

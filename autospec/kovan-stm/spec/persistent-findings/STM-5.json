@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "id": "STM-5",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "origin_run": "kovan-stm-pr53-8eba37a",
+  "source_revision": "8eba37a47734e7b9b3ebaa04d07c72f3f6629885",
+  "reusable": true,
+  "title": "A commit hook that panics drops the hooks after it, although the transaction has committed",
+  "cause": "The loop that runs the commit hooks is left by the panic, and the vector's iterator drops the rest.",
+  "trigger": "A commit hook panics and another one was registered after it.",
+  "consequence": "The transaction has committed, the later hooks never run, and the caller gets a panic in place of the result.",
+  "sites": [
+    "kovan-stm/src/transaction.rs:Transaction::commit"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "on_commit is documented to run a side-effect if the transaction commits."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-stm/src/transaction.rs",
+      "start": "        // Run post-commit hooks",
+      "end": "mod tests {",
+      "sha256": "5f3a9f6d92f0a3fe624249e2f483a62120dbb2969d2912592fd0a26d593a8ef1"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmed-bugs.md",
+      "path": "spec/persistent-findings/evidence/STM-5/confirmed-bugs.md",
+      "sha256": "3e7a3c6dac722db52aebbd2fefb2b81509101e461be05d131d5424782d5cf9d4"
+    },
+    {
+      "original": "repro/tests/test_bug5_hook_that_panics.rs",
+      "path": "spec/persistent-findings/evidence/STM-5/repro/tests/test_bug5_hook_that_panics.rs",
+      "sha256": "265aef20fac26a0bb0ce961071c2864323be4dedd3301d50e0f85b0efee7c626"
+    },
+    {
+      "original": "repro/tests/control_ends_of_a_transaction.rs",
+      "path": "spec/persistent-findings/evidence/STM-5/repro/tests/control_ends_of_a_transaction.rs",
+      "sha256": "2ad90bfdb167309b571e74527e98276017e017b639d98a77659ca1dc5684c354"
+    },
+    {
+      "original": "repro/src/lib.rs",
+      "path": "spec/persistent-findings/evidence/STM-5/repro/src/lib.rs",
+      "sha256": "7238e72c6da46f8f575e8a0fad7bd11644b661952395c4bb39d7fd3fdd0bd147"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/STM-5/repro/tests/common/mod.rs",
+      "sha256": "8a0e8487006aea7fc2670e4d464d281ee9e6fc65d043a466c1707a25464f5e3b"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/STM-5/repro/results/tally.txt",
+      "sha256": "c109a79a5f9d49e3833e41fb24a7428e369f021c161eeafb67a019f03a8b6e91"
+    }
+  ]
+}

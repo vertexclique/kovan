@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "id": "D-11",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-pr54-db65b61",
+  "source_revision": "db65b61517116346f1f7228f3c3d55dd06b8d04f",
+  "reusable": true,
+  "title": "With many producers and no gating sequence, two producers are given the same slot at once",
+  "cause": "The gate of the many-producer sequencer asks only how far the consumers are. With no gating sequence nobody asks whether the producer of the last turn is done with the slot.",
+  "trigger": "The raw ring with the many-producer sequencer, nothing in its gating list, and a producer held up between next and publish while the others go once around the ring.",
+  "consequence": "Two producers hold a mutable reference to one event: undefined behaviour, and a double free with events that own memory.",
+  "sites": [
+    "kovan-queue/src/disruptor.rs:MultiProducerSequencer::next",
+    "kovan-queue/src/disruptor.rs:RingBuffer::next",
+    "kovan-queue/src/disruptor.rs:RingBuffer::get_unchecked_mut"
+  ],
+  "actions": [
+    "Claim",
+    "LoadList",
+    "Write"
+  ],
+  "invariants": [
+    "NoSlotRace"
+  ],
+  "premises": [
+    "The caller claims with next, writes through get_unchecked_mut and publishes, and registers no consumer.",
+    "get_unchecked_mut is unsafe and asks its caller for exclusive access; no document says that a claim does not give it on such a ring."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl Sequencer for MultiProducerSequencer {",
+      "end": "/// Strategy for waiting for a sequence to be available.",
+      "sha256": "e6f2ead6ca7169a1054a5981c09cb00a2451d136cadbb8837ccdc5e5786fe693"
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl<T> RingBuffer<T> {",
+      "end": "/// Producer handle.",
+      "sha256": "56797c61c8a02caa491df493d4099381db3a0250f9c5ad4f1099070a12a40da0"
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl<T> Producer<T> {",
+      "end": "impl<T> Drop for Producer<T> {",
+      "sha256": "f51f2ada449e4495c1fb8a05802695a20770758f6db499d1f4edb3c83f2e1720"
+    },
+    {
+      "root": "work",
+      "path": "spec/disruptor.tla",
+      "sha256": "7e9214975e3f8c5d82b0bb4f0dde24896126b380d54945a5dc8b6eb8c940845f"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_disruptor.tla",
+      "sha256": "dbe24b3f600a975576809eb932075191e40b9d63b4dda54ab5cc30ebd03cb9a0"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_no_gate.cfg",
+      "sha256": "e1ff3e9a18ace539ac39c7916559caadeb05c4354d36cd970f5c1ef4954f5a9c"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_skip_dead_alone.cfg",
+      "sha256": "55b8e7c3a4a347153ce83a45418f287daedb5a348b4d6bf1de893bcdafae6ca7"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_no_gate.cfg",
+      "sha256": "5be88bcb81449d10bbaf0aef05f9453a5cbb76f06aa38a193c10a31988951802"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_handler_panic_multi.cfg",
+      "sha256": "df3e4916dd8a950b00263bebd7e8ce5e70261c34c57b80acf5cb222c7dda3f59"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmation/D-11/investigation.md",
+      "path": "spec/persistent-findings/evidence/D-11/confirmation/D-11/investigation.md",
+      "sha256": "7a7f22babf94c10d012dd8740d9c90e1d31562660412569f65dd13a049781feb"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-11/repro/results/tally.txt",
+      "sha256": "af9144b5c95fb78d0198f6792b8d6d7e98604db7d97fa848ba211d66cb6777c6"
+    },
+    {
+      "original": "repro/results/miri.txt",
+      "path": "spec/persistent-findings/evidence/D-11/repro/results/miri.txt",
+      "sha256": "8416c4ba89b6b71536ffb04d81588534383415bcc5c11eec72bc72aa7f40ccc6"
+    },
+    {
+      "original": "repro/tests/test_bug11_two_producers_one_slot.rs",
+      "path": "spec/persistent-findings/evidence/D-11/repro/tests/test_bug11_two_producers_one_slot.rs",
+      "sha256": "d23742de6211b932270e2bd9a1b3496823eca14aab9b37b3487f1143e2c43d56"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-11/repro/tests/common/mod.rs",
+      "sha256": "f2c8d0a9f1164c63ceab30ad729d2f0f3f9f565c0fde67535eaa111f802905c2"
+    },
+    {
+      "original": "spec/counterexamples/DR_hunt_no_gate.txt",
+      "path": "spec/persistent-findings/evidence/D-11/spec/counterexamples/DR_hunt_no_gate.txt",
+      "sha256": "5ac5f8b05c82d2b07b688037d0cde9305c277bde0b49a1447ecb8cf5832bde3c"
+    },
+    {
+      "original": "spec/counterexamples/DR_hunt_skip_dead_alone.txt",
+      "path": "spec/persistent-findings/evidence/D-11/spec/counterexamples/DR_hunt_skip_dead_alone.txt",
+      "sha256": "e03c8a3d858138d3d80ed5c6b3a99b58a7bbffe614e8c092a2bebda2aef735c7"
+    }
+  ]
+}

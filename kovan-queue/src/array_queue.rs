@@ -1,8 +1,10 @@
-use std::cell::UnsafeCell;
-use std::mem::MaybeUninit;
-use std::sync::atomic::Ordering;
+use alloc::boxed::Box;
+use alloc::vec::Vec;
+use core::cell::UnsafeCell;
+use core::mem::MaybeUninit;
+use core::sync::atomic::Ordering;
 
-use crate::utils::{CacheAligned, backoff_hint};
+use crate::utils::{CacheAligned, backoff_hint, slots_for};
 
 // vertexia: head/tail/stamp are this queue's entire concurrency surface
 // (push/pop is a closed CAS protocol over just these three, no kovan
@@ -10,10 +12,10 @@ use crate::utils::{CacheAligned, backoff_hint};
 // `shuttle` feature gives the scheduler a yield point at every stamp check
 // and every head/tail CAS -- where a lost-update or torn-slot bug would
 // show up.
+#[cfg(not(feature = "shuttle"))]
+use core::sync::atomic::AtomicUsize;
 #[cfg(feature = "shuttle")]
 use shuttle::sync::atomic::AtomicUsize;
-#[cfg(not(feature = "shuttle"))]
-use std::sync::atomic::AtomicUsize;
 
 /// SeqCst fence ordering the head/tail re-check after a stamp load in
 /// `push`'s full test and `pop`'s empty test, so a stale counter cannot
@@ -23,7 +25,7 @@ use std::sync::atomic::AtomicUsize;
 #[inline(always)]
 fn full_fence() {
     #[cfg(not(feature = "shuttle"))]
-    std::sync::atomic::fence(Ordering::SeqCst);
+    core::sync::atomic::fence(Ordering::SeqCst);
 }
 
 /// A slot in a queue.
@@ -69,8 +71,12 @@ impl<T> ArrayQueue<T> {
     /// Creates a new bounded queue with the given capacity.
     ///
     /// The capacity will be rounded up to the next power of two.
+    ///
+    /// # Panics
+    ///
+    /// When `cap` is above the largest power of two a `usize` holds.
     pub fn new(cap: usize) -> ArrayQueue<T> {
-        let capacity = if cap < 1 { 1 } else { cap.next_power_of_two() };
+        let capacity = slots_for(cap);
         let mut buffer = Vec::with_capacity(capacity);
 
         for i in 0..capacity {
@@ -198,11 +204,28 @@ impl<T> ArrayQueue<T> {
     }
 
     /// Returns `true` if the queue is full.
+    ///
+    /// A `true` says the queue was full at one moment of the call, a `false`
+    /// that it was not full at one.
     pub fn is_full(&self) -> bool {
-        let head = self.head.load(Ordering::SeqCst);
+        // The tail first. The head only grows and the tail is never more than
+        // a lap ahead of it, so a tail one lap ahead of a head read after it
+        // had not moved when that head was read: the queue was full then. In
+        // the other order a pop and a push between the two loads make the
+        // same difference in a queue that never was full.
         let tail = self.tail.load(Ordering::SeqCst);
+        let head = self.head.load(Ordering::SeqCst);
         // Full when tail is exactly one lap ahead of head.
         tail == head.wrapping_add(self.one_lap)
+    }
+}
+
+/// The values still in a queue being dropped: dropping this drops them.
+struct Drain<'a, T>(&'a ArrayQueue<T>);
+
+impl<T> Drop for Drain<'_, T> {
+    fn drop(&mut self) {
+        while self.0.pop().is_some() {}
     }
 }
 
@@ -211,12 +234,18 @@ impl<T> ArrayQueue<T> {
 /// Without this, `T` values sitting in initialized slots would have their
 /// memory freed (the `Box<[Slot<T>]>` backing is released) without ever
 /// calling `T::drop()`, leaking resources such as file handles or locks.
+///
+/// If a value's destructor panics, the others are still dropped and the panic
+/// continues.
 impl<T> Drop for ArrayQueue<T> {
     fn drop(&mut self) {
         // Drain all remaining elements.  Each `pop()` call moves the value out
         // of its `MaybeUninit` slot and returns it as `Some(T)`; when that
         // `Some(T)` goes out of scope at the end of the loop body, `T::drop()`
-        // runs automatically.
-        while self.pop().is_some() {}
+        // runs automatically. A value's destructor that panics unwinds through
+        // `rest`, whose drop goes on with the values left.
+        let rest = Drain(self);
+        while rest.0.pop().is_some() {}
+        core::mem::forget(rest);
     }
 }

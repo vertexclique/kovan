@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "id": "D-8",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "origin_run": "kovan-pr54-db65b61",
+  "source_revision": "db65b61517116346f1f7228f3c3d55dd06b8d04f",
+  "reusable": true,
+  "title": "A size above half the address space makes a ring, or an array queue, without slots",
+  "cause": "next_power_of_two wraps to 0 without overflow checks, and the mask of a ring of 0 slots is all ones.",
+  "trigger": "A size above half of what usize holds, in a release build.",
+  "consequence": "The first publish writes outside the ring, or with a handler never returns; an array queue of capacity 0 panics at every push and at its drop.",
+  "sites": [
+    "kovan-queue/src/disruptor.rs:ring_capacity",
+    "kovan-queue/src/disruptor.rs:RingBuffer::new",
+    "kovan-queue/src/array_queue.rs:ArrayQueue::new"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "The build has no overflow checks, which is the default of the release profile."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "/// The capacity a ring of `size` slots has: rounded up to a power of two,",
+      "end": "impl SingleProducerSequencer {",
+      "sha256": "dad27e1bd36dcab1a43e29b4da108415dd74e4cb1efb7457aac53d9f1d6e3176"
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl<T> RingBuffer<T> {",
+      "end": "/// Producer handle.",
+      "sha256": "56797c61c8a02caa491df493d4099381db3a0250f9c5ad4f1099070a12a40da0"
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/array_queue.rs",
+      "start": "impl<T> ArrayQueue<T> {",
+      "end": "    /// The head/tail value that starts the lap after the one containing",
+      "sha256": "fa3a8596319eb375e758400f1f8b0191fd134cb46dd31b75637daad40cecd785"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmation/D-8/investigation.md",
+      "path": "spec/persistent-findings/evidence/D-8/confirmation/D-8/investigation.md",
+      "sha256": "1fcc68f53abdcd5053ae64acfe4aae81852a7dbbce641583eaee1573a2e8a32e"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-8/repro/results/tally.txt",
+      "sha256": "af9144b5c95fb78d0198f6792b8d6d7e98604db7d97fa848ba211d66cb6777c6"
+    },
+    {
+      "original": "repro/tests/test_bug8_huge_sizes.rs",
+      "path": "spec/persistent-findings/evidence/D-8/repro/tests/test_bug8_huge_sizes.rs",
+      "sha256": "bd83d60dc1683927d61fa81d370191327297250b57b3055b2f88eee8ba32e1de"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-8/repro/tests/common/mod.rs",
+      "sha256": "f2c8d0a9f1164c63ceab30ad729d2f0f3f9f565c0fde67535eaa111f802905c2"
+    }
+  ]
+}

@@ -1,0 +1,165 @@
+{
+  "defects": [
+    {
+      "id": "D-1",
+      "location": [
+        "kovan-queue/src/array_queue.rs:201-206"
+      ],
+      "trigger": "is_full runs beside pushes and pops of other threads",
+      "wrong_behavior": "it answers true though the queue was not full at any moment of the call",
+      "evidence": "head is loaded before tail, both move between the loads; is_empty needs this order, is_full the other one",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "1",
+      "known": null
+    },
+    {
+      "id": "D-2",
+      "location": [
+        "kovan-queue/src/disruptor.rs:686-710",
+        "kovan-queue/src/disruptor.rs:122-125",
+        "kovan-queue/src/disruptor.rs:212-215",
+        "kovan-queue/src/disruptor.rs:647"
+      ],
+      "trigger": "an event handler panics",
+      "wrong_behavior": "its consumer's thread ends, its sequence keeps gating the ring, and once the ring is full publish never returns; a producer dropped before that reports nothing",
+      "evidence": "the sequence is only moved at 701; the wait loops have no way out; the join's result is dropped",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "5",
+      "known": null
+    },
+    {
+      "id": "D-3",
+      "location": [
+        "kovan-queue/src/disruptor.rs:107-114",
+        "kovan-queue/src/disruptor.rs:199-204"
+      ],
+      "trigger": "publish on a thread that gets no thread ID (all 65,536 handed out), the panic is caught, IDs come free, publish again",
+      "wrong_behavior": "one producer: a handler is called for an event nobody published. Many: no consumer passes the lost sequence and the producer's drop never returns",
+      "evidence": "the claim (109, 200) comes before Atom::load (114, 204), which pins",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "5",
+      "known": null
+    },
+    {
+      "id": "D-4",
+      "location": [
+        "kovan-queue/src/disruptor.rs:283-290",
+        "kovan-queue/src/disruptor.rs:226-228",
+        "kovan-queue/src/disruptor.rs:686-710"
+      ],
+      "trigger": "many-producer sequencer, a claimed sequence that is never published, then an alert",
+      "wrong_behavior": "the consumer never stops: it is told that events are left and finds none it can read",
+      "evidence": "after_alert asks get_cursor(), which counts claims; its own comment promises the published ones",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "5",
+      "known": null
+    },
+    {
+      "id": "D-5",
+      "location": [
+        "kovan-queue/src/disruptor.rs:383-414",
+        "kovan-queue/src/disruptor.rs:701"
+      ],
+      "trigger": "BlockingWaitStrategy on a barrier whose dependent sequencer is another consumer's progress",
+      "wrong_behavior": "the consumer sleeps though its event is ready, until another publish or an alert",
+      "evidence": "the wait at 393-400 is on the dependent; sequence.set at 701 signals nobody",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "5",
+      "known": null
+    },
+    {
+      "id": "D-6",
+      "location": [
+        "kovan-queue/src/disruptor.rs:839-863"
+      ],
+      "trigger": "start panics half way: a later thread::spawn is refused, or no thread ID is left for add_gating_sequences",
+      "wrong_behavior": "the consumers already started run for good and keep the ring and the handlers",
+      "evidence": "no guard alerts or joins them on unwinding",
+      "category": "low-level",
+      "verification": "CR",
+      "scenario": "6",
+      "known": null
+    },
+    {
+      "id": "D-7",
+      "location": [
+        "kovan-queue/src/disruptor.rs:149-151",
+        "kovan-queue/src/disruptor.rs:261-273",
+        "kovan-queue/src/disruptor.rs:689-701"
+      ],
+      "trigger": "a WaitStrategy written in safe code answers a sequence that is not published, or keeps the sequencer it is handed and publishes through it",
+      "wrong_behavior": "a consumer reads a slot while the producer writes it: a data race from safe code",
+      "evidence": "the answer is used unchecked with one producer; Sequencer::publish is a safe method",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "4",
+      "known": null
+    },
+    {
+      "id": "D-8",
+      "location": [
+        "kovan-queue/src/disruptor.rs:87-89",
+        "kovan-queue/src/disruptor.rs:507-522",
+        "kovan-queue/src/disruptor.rs:571-578",
+        "kovan-queue/src/array_queue.rs:73",
+        "kovan-queue/src/array_queue.rs:85-86"
+      ],
+      "trigger": "a size above half the address space, release build",
+      "wrong_behavior": "the capacity wraps to 0: the first publish writes outside the empty ring, or with a consumer registered never returns; ArrayQueue panics on every push, pop and at its drop",
+      "evidence": "next_power_of_two wraps without overflow checks; mask = 0 - 1",
+      "category": "low-level",
+      "verification": "CR",
+      "scenario": "6",
+      "known": null
+    },
+    {
+      "id": "D-9",
+      "location": [
+        "kovan-queue/src/disruptor.rs:226-228",
+        "kovan-queue/src/disruptor.rs:383-414",
+        "kovan-queue/src/disruptor.rs:450-462",
+        "kovan-queue/src/disruptor.rs:686-710"
+      ],
+      "trigger": "multi_producer() with BlockingWaitStrategy, while an event is being written",
+      "wrong_behavior": "the consumer spins at full speed instead of sleeping",
+      "evidence": "the claim already satisfies the wait at 391; the barrier answers one less than asked; run asks again",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "5",
+      "known": null
+    },
+    {
+      "id": "D-10",
+      "location": [
+        "kovan-queue/src/seg_queue.rs:943-951"
+      ],
+      "trigger": "a SegQueue is dropped on a thread that gets no thread ID",
+      "wrong_behavior": "the drop panics and the values and segments left are never dropped",
+      "evidence": "pin() in drop",
+      "category": "low-level",
+      "verification": "CR",
+      "scenario": "6",
+      "known": null
+    },
+    {
+      "id": "D-11",
+      "location": [
+        "kovan-queue/src/disruptor.rs:199-218",
+        "kovan-queue/src/disruptor.rs:525-527",
+        "kovan-queue/src/disruptor.rs:631"
+      ],
+      "trigger": "many-producer sequencer of the raw ring, no gating sequence, two producers of which one is held up between its claim and its publish for a turn of the ring",
+      "wrong_behavior": "next gives a producer the slot that another producer still writes: two `&mut` to one event",
+      "evidence": "the gate only asks for the consumers' sequences, and the least of none is i64::MAX",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "4",
+      "known": null
+    }
+  ]
+}

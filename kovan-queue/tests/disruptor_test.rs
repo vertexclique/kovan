@@ -1,4 +1,11 @@
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+#[path = "support/start.rs"]
+mod start;
+
 use kovan_queue::disruptor::{BusySpinWaitStrategy, Disruptor, EventHandler, Sequence};
+use start::start;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
@@ -31,7 +38,7 @@ fn test_disruptor_simple() {
 
     disruptor.handle_events_with(handler);
 
-    let mut producer = disruptor.start();
+    let mut producer = start(disruptor);
 
     for i in 0..100 {
         producer.publish(|event| {
@@ -69,7 +76,7 @@ fn test_disruptor_multiple_handlers() {
         .handle_events_with(handler1)
         .handle_events_with(handler2);
 
-    let mut producer = disruptor.start();
+    let mut producer = start(disruptor);
 
     for i in 0..100 {
         producer.publish(|event| {
@@ -116,7 +123,7 @@ fn test_disruptor_multi_producer() {
         processed: processed.clone(),
     });
 
-    let producer = disruptor.start();
+    let producer = start(disruptor);
     let producer = Arc::new(std::sync::Mutex::new(producer));
 
     let mut handles = vec![];
@@ -218,7 +225,7 @@ fn test_disruptor_sync_bound_with_multiple_consumers() {
             total: total2.clone(),
         });
 
-    let mut producer = disruptor.start();
+    let mut producer = start(disruptor);
 
     for i in 0..50u64 {
         producer.publish(|e| {
@@ -271,7 +278,7 @@ fn test_producer_drop_shuts_down_consumers() {
         ran: handler_ran.clone(),
     });
 
-    let mut producer = disruptor.start();
+    let mut producer = start(disruptor);
 
     // Publish a few events so the consumer is actively processing.
     for i in 0..10 {

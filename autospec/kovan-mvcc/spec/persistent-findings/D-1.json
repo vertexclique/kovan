@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "id": "D-1",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-mvcc-db65b61",
+  "source_revision": "a1aa601c2fa44ac73de4c68e1274a179233c03f0",
+  "reusable": true,
+  "title": "A panic inside commit() leaves the transaction's locks, data and registrations for good",
+  "cause": "commit() sets `committed` before its first step, and Drop, the only cleanup when a call unwinds, does nothing for a committed transaction.",
+  "trigger": "The timestamp oracle or a storage of the program's own panics inside commit() (or, for the registration alone, inside the rollback of Drop), and the panic is caught or ends only its thread.",
+  "consequence": "The locks stay: every later read of those keys answers LockConflict and every later write of them fails. The active registration stays: gc_watermark never passes its start_ts again. After the commit point, half of the transaction can be read and the other half is locked.",
+  "sites": [
+    "kovan-mvcc/src/percolator.rs:Txn::commit",
+    "kovan-mvcc/src/percolator.rs:Txn::commit_registered",
+    "kovan-mvcc/src/percolator.rs:Txn::drop"
+  ],
+  "actions": [
+    "OpCommit",
+    "PwLock",
+    "CmTs",
+    "CpPut",
+    "CsPut",
+    "Unwind"
+  ],
+  "invariants": [
+    "NoOrphanLock",
+    "NoOrphanActive",
+    "NoOrphanData",
+    "NoOrphanInflight"
+  ],
+  "premises": [
+    "TimestampOracle::get_timestamp answers a plain u64 and Storage::put_write nothing, so an implementation can report a failure only by a panic.",
+    "No lock has a lifetime and the crate has no resolver."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    pub fn commit(mut self) -> Result<u64, MvccError> {",
+      "end": "    fn prewrite(&mut self, primary_key: &[u8]) -> Result<(), MvccError> {",
+      "sha256": "5f4698283af34c5cbd285addc5b8fe2cc2141f76d271c98867774efd39b56c1d"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    fn prewrite(&mut self, primary_key: &[u8]) -> Result<(), MvccError> {",
+      "end": "    fn commit_primary(&self, primary_key: &[u8], commit_ts: u64) -> Result<(), MvccError> {",
+      "sha256": "e5b93c2e3aaec24e6c222122850d5f89f8c6551d9e5ca6bf48e331f56642a701"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    fn commit_primary(&self, primary_key: &[u8], commit_ts: u64) -> Result<(), MvccError> {",
+      "end": "    fn rollback(&self) {",
+      "sha256": "6dd77893d4e49aeb5030fb3669cd223bfd710e6893303d0686765a241f5f8301"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    fn rollback(&self) {",
+      "end": "            self.active_txns.unregister(self.txn_id);",
+      "sha256": "2e8d4082cc58c1fd833ef740f1fe89071343617b19bcc6aa6313b1d1caeadec6"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_state.tla",
+      "sha256": "05c473c0c49d6e1110f308a2444f3813795062bf9aed491a7995d926f519c7d3"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_txn.tla",
+      "sha256": "1e111b5325b5902e1e0f28196639b367c45415b23366cbb4854b7e44a5388288"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_env.tla",
+      "sha256": "7eee3d5a938a57af1b3948d05c7ab8c104ca36106d4b312552842fb24529975c"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla",
+      "sha256": "36b72a766f2783147273fd3583d905b21f54bfa7d7f26677d78389d727b971e5"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla",
+      "sha256": "d390ffdc5763d943a7c498f5d1282c2c33e9718a2c515afa1b1fd46b3c88aa01"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_panic_commit.cfg",
+      "sha256": "7605dbd605b448f5f3cc6c144407a8385b3d6cb8ad621909c758952a54a9486f"
+    },
+    {
+      "root": "work",
+      "path": "spec/counterexamples/MC_hunt_panic_commit.txt",
+      "sha256": "d1a0192c4e4f377e8b5b45793838ad332cabc0035f571e11691d7809bb68b085"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_panic_drop.cfg",
+      "sha256": "acfb93d94a5c1c7401d69e0262130fb5ba11068d07c24daf634f50462f428148"
+    },
+    {
+      "root": "work",
+      "path": "spec/counterexamples/MC_hunt_panic_drop.txt",
+      "sha256": "5ac7735ef57b15700e34f911b1bf85c05c3f736decf100cde45453a64435bd33"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmed-bugs.md",
+      "path": "spec/persistent-findings/evidence/D-1/confirmed-bugs.md",
+      "sha256": "c58bb937a41c0e5e511244b96eb8db522f89fadb874eac325663881663b2b471"
+    },
+    {
+      "original": "repro/src/lib.rs",
+      "path": "spec/persistent-findings/evidence/D-1/repro/src/lib.rs",
+      "sha256": "fceb0ee941751af833fad074df9ee536c1ffc35b6cb5a9a5922b34076fdcaf95"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-1/repro/tests/common/mod.rs",
+      "sha256": "c740851dd985df86af93dccc15ef83db57dbd4b35d71b227c746a924241e7945"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-1/repro/results/tally.txt",
+      "sha256": "bc36c61a8b58e84b8332a7c3a5db7ffc3c8ad06453479319214ce10f909b42f5"
+    },
+    {
+      "original": "repro/tests/test_bug1_commit_unwinds.rs",
+      "path": "spec/persistent-findings/evidence/D-1/repro/tests/test_bug1_commit_unwinds.rs",
+      "sha256": "11a04fe3e8fc19ef390b63f6bf84918265c41c7a6011c4a30ea081eb48f83d71"
+    },
+    {
+      "original": "repro/tests/controls.rs",
+      "path": "spec/persistent-findings/evidence/D-1/repro/tests/controls.rs",
+      "sha256": "6629337f5da59d6d9b28a684f7f804b8407d9ed31811174e69fc60af8c65aab6"
+    }
+  ]
+}

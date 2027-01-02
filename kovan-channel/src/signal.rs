@@ -8,10 +8,12 @@
 //! registration list (see the crate's `waitlist` module) can hold a mix
 //! of blocking and async waiters.
 
-use core::sync::atomic::Ordering;
-use std::task::Waker;
 #[cfg(not(target_arch = "wasm32"))]
-use std::time::Instant;
+use crate::Instant;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::time::now_for;
+use core::sync::atomic::Ordering;
+use core::task::Waker;
 
 // The blocking path's own shuttle target (mirrors the `AtomicWaker` swap
 // below it): `Signal::state` and the thread park/unpark pair must be
@@ -20,15 +22,15 @@ use std::time::Instant;
 // inside a shuttle-spawned task is an invisible, uninterruptible step from
 // the scheduler's point of view (see the `atomic_waker` module doc below
 // for the same argument in more detail).
+#[cfg(not(feature = "shuttle"))]
+use core::sync::atomic::AtomicUsize;
 #[cfg(feature = "shuttle")]
 use shuttle::sync::atomic::AtomicUsize;
-#[cfg(not(feature = "shuttle"))]
-use std::sync::atomic::AtomicUsize;
 
+#[cfg(all(not(target_arch = "wasm32"), not(feature = "shuttle")))]
+use crate::thread::{self, Thread};
 #[cfg(all(not(target_arch = "wasm32"), feature = "shuttle"))]
 use shuttle::thread::{self, Thread};
-#[cfg(all(not(target_arch = "wasm32"), not(feature = "shuttle")))]
-use std::thread::{self, Thread};
 
 /// A mechanism for thread synchronization and notification.
 /// A trait for notification mechanisms (thread or async task).
@@ -86,6 +88,11 @@ const NOTIFIED: usize = 1;
 const CANCELLED: usize = 2;
 
 /// A signal for blocking thread synchronization.
+///
+/// Without `std` there is no thread to park: a wait looks at the signal, runs
+/// [`kovan::yield_now`] and looks again, and a notify wakes no one by itself.
+/// A wait is not for an interrupt handler: a handler that waits for the code it
+/// interrupted waits for good.
 ///
 /// Native-only: parking/unparking a thread has no meaning on a
 /// single-threaded target such as `wasm32-unknown-unknown` or
@@ -221,7 +228,7 @@ impl Signal {
             if self.state.load(Ordering::Acquire) != WAITING {
                 return true;
             }
-            let now = Instant::now();
+            let now = now_for(deadline);
             if now >= deadline {
                 return false;
             }
@@ -466,6 +473,13 @@ impl AsyncSignal {
     /// wait list entry is gone, and the wakeup was this signal's to use.
     pub(crate) fn was_woken(&self) -> bool {
         self.state.load(Ordering::Acquire) == NOTIFIED
+    }
+
+    /// Wakes the waker registered after a notifier woke this signal: the
+    /// notifier found the waker of an earlier poll, or none.
+    #[cold]
+    pub(crate) fn rewake(&self) {
+        self.waker.wake();
     }
 }
 

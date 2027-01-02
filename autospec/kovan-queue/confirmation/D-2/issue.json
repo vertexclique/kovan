@@ -1,0 +1,97 @@
+{
+  "id": "D-2",
+  "title": "After an event handler panics, publish never returns once the ring is full",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "A consumer whose handler panics ends without leaving the gating list, and its sequence never moves again.",
+  "trigger": "A handler panics, and the producer publishes as many more events as the ring has slots.",
+  "consequence": "publish never returns and uses a whole processor; the other handlers get nothing more; the producer cannot be dropped. If the ring does not fill up, the drop returns and nobody is told of the panic.",
+  "sites": [
+    "kovan-queue/src/disruptor.rs:BatchEventProcessor::run",
+    "kovan-queue/src/disruptor.rs:SingleProducerSequencer::next",
+    "kovan-queue/src/disruptor.rs:MultiProducerSequencer::next",
+    "kovan-queue/src/disruptor.rs:Producer::drop"
+  ],
+  "actions": [
+    "HandlerPanics",
+    "Gate"
+  ],
+  "invariants": [
+    "NoDeadGate",
+    "AllDone"
+  ],
+  "premises": [
+    "Handlers are the code of the user and may panic.",
+    "The program unwinds on a panic."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "    /// Runs the processor loop.",
+      "end": "/// Disruptor Facade."
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl Sequencer for SingleProducerSequencer {",
+      "end": "/// Multi Producer Sequencer."
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl Sequencer for MultiProducerSequencer {",
+      "end": "/// Strategy for waiting for a sequence to be available."
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl<T> Drop for Producer<T> {",
+      "end": "/// Batch Event Processor."
+    },
+    {
+      "root": "work",
+      "path": "spec/disruptor.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_disruptor.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_handler_panic.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_live_handler_panic.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_handler_panic_stop.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_handler_panic_stop_multi.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_handler_panic_stop_chain.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_live_fixed_handler_panic_stop.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_handler_panic.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmation/D-2/investigation.md",
+    "repro/results/tally.txt",
+    "repro/tests/test_bug2_handler_panic.rs",
+    "repro/tests/common/mod.rs",
+    "spec/counterexamples/DR_hunt_handler_panic.txt",
+    "spec/counterexamples/DR_hunt_live_handler_panic.txt"
+  ]
+}

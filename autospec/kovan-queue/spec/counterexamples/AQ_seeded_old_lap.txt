@@ -1,0 +1,12 @@
+Invariant NeverOverFull is violated
+  1  init
+  2  t1:      idle -> pu_tail
+  3  t1:   pu_tail -> pu_stamp
+  4  t1:  pu_stamp -> pu_cas
+  5  t1:    pu_cas -> pu_val    tail=1; np=1; saw[t1]={full}
+  6  t1:    pu_val -> pu_set    val[0]=0
+  7  t1:    pu_set -> idle      saw[t1]={}; stamp[0]=1
+  8  t1:      idle -> pu_tail   saw[t1]={full}
+  9  t1:   pu_tail -> pu_stamp  pos:=1
+ 10  t1:  pu_stamp -> pu_cas
+ 11  t1:    pu_cas -> pu_val    tail=2; np=2; n:=1

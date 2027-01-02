@@ -1,0 +1,5 @@
+Invariant NoOrphanActive is violated
+  1  init
+  2  a1:   off -> bg_reg1           tx.a1.lvl=RR
+  3  a1:   bg_reg1 -> bg_ts         active.a1=0
+  4  a1:   bg_ts -> dead            tx.a1.err=panic

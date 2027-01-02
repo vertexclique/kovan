@@ -1,0 +1,73 @@
+{
+  "defects": [
+    {
+      "id": "STM-1",
+      "location": [
+        "kovan-stm/src/transaction.rs:67-83",
+        "kovan-stm/src/transaction.rs:357-359"
+      ],
+      "trigger": "A destructor that kovan runs inside a commit's retire starts a transaction on a variable that commit still has locked",
+      "wrong_behavior": "The destructor's transaction retries for good, the commit never finishes, and every other transaction on its locked variables retries for good too. A destructor that is only slow holds the locks for its duration",
+      "evidence": "transaction.rs:79 before 82; kovan/src/guard.rs:1258-1260; kovan/src/lib.rs:63-65; the rule for hooks at transaction.rs:142",
+      "category": "concurrency",
+      "verification": "MC",
+      "scenario": "3",
+      "known": null
+    },
+    {
+      "id": "STM-2",
+      "location": [
+        "kovan-stm/src/transaction.rs:67-83",
+        "kovan-stm/src/transaction.rs:357-359"
+      ],
+      "trigger": "A panic leaves a retire inside a commit: a panicking destructor in a build of kovan without its std feature",
+      "wrong_behavior": "The variable being published and all later ones of the write set stay locked for good; part of the write set is published",
+      "evidence": "kovan/src/reclaim.rs:338-347; no unwind guard around transaction.rs:357-359",
+      "category": "low-level",
+      "verification": "MC",
+      "scenario": "3",
+      "known": null
+    },
+    {
+      "id": "STM-3",
+      "location": [
+        "kovan-stm/src/lib.rs:31-45",
+        "kovan-stm/src/lib.rs:182-185",
+        "kovan-stm/src/var.rs:77-84"
+      ],
+      "trigger": "One TVar is used by transactions of two Stm engines",
+      "wrong_behavior": "Lost updates, torn snapshots in committed read-only transactions, or a transaction that retries for good with nobody else running",
+      "evidence": "transaction.rs:195, 301, 343: versions compared with an unrelated clock",
+      "category": "protocol",
+      "verification": "MC",
+      "scenario": "5",
+      "known": null
+    },
+    {
+      "id": "STM-4",
+      "location": [
+        "kovan-stm/src/lib.rs:115-180"
+      ],
+      "trigger": "A closure calls atomically and that transaction writes a variable the outer one reads",
+      "wrong_behavior": "The outer transaction never commits; the inner one's effect is applied again at every attempt",
+      "evidence": "transaction.rs:195, 301, 343; no check, nothing in the documentation",
+      "category": "protocol",
+      "verification": "MC",
+      "scenario": "4",
+      "known": null
+    },
+    {
+      "id": "STM-5",
+      "location": [
+        "kovan-stm/src/transaction.rs:364-367"
+      ],
+      "trigger": "A commit hook panics",
+      "wrong_behavior": "The transaction has committed, the hooks after it are dropped unrun, and the caller gets a panic in place of the result",
+      "evidence": "transaction.rs:362-369",
+      "category": "low-level",
+      "verification": "CR",
+      "scenario": "6",
+      "known": null
+    }
+  ]
+}

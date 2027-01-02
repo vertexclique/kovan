@@ -1,18 +1,23 @@
-TLC run of every configuration in proofs/tla/waitslots, 2026-10-26 12:33 UTC.
-Written by proofs/tla/run_tlc.sh local, not by hand. Version 2.19 of 08 August 2024.
-Java -Xmx8g; one worker, 16 shares of every family at once. Limit: 780 s each.
+TLC run of every configuration in proofs/tla/waitslots, 2026-12-25 02:06 UTC.
+Written by proofs/tla/run_tlc.sh, not by hand. Version 2.19 of 08 August 2024.
+Java -Xmx8g; -workers 8, or 1 worker where a violation is expected. Limit: 700 s each.
 
 configuration                         generated   distinct    sec  result                     expected                   match
-WS_recv                                       0          0      -  not-run                    pass                       NO
-WS_three                                      0          0      -  not-run                    pass                       NO
-WS_deadline                                   0          0      -  not-run                    pass                       NO
-WS_disc                                       0          0      -  not-run                    pass                       NO
-WS_mixed                                      0          0      -  not-run                    pass                       NO
-WS_mut_no_count                               0          0      -  not-run                    violated:NoLostWakeup      NO
-WS_mut_abandon_keeps_entry                    0          0      -  not-run                    violated:OneEntryPerWaiter NO
-WS_mut_takeover_live                          0          0      -  not-run                    violated:NoLostWakeup      NO
-WS_mut_no_pass_on                             0          0      -  not-run                    violated:NoLostWakeup      NO
-WS_mut_decrement_first                        0          0      -  not-run                    violated:CountCovers       NO
-WS_mut_scan_stops_short                       0          0      -  not-run                    violated:NoLostWakeup      NO
+WS_recv                                  174612      69078      2  pass                       pass                       yes
+WS_three                                4749070    1526506     12  pass                       pass                       yes
+WS_deadline                                 955        547      1  pass                       pass                       yes
+WS_disc                                 1552238     473244      5  pass                       pass                       yes
+WS_mixed                                3870264    1158130      9  pass                       pass                       yes
+WS_ticket                               1718207     553409      6  pass                       pass                       yes
+WS_ticket_three                        12852802    3955988     24  pass                       pass                       yes
+WS_ticket_disc                           397216     127907      3  pass                       pass                       yes
+WS_mut_no_count                              33         23      1  violated:NoLostWakeup      violated:NoLostWakeup      yes
+WS_mut_abandon_keeps_entry                92489      42338      2  violated:OneEntryPerWaiter violated:OneEntryPerWaiter yes
+WS_mut_takeover_live                      25706      11829      2  violated:NoLostWakeup      violated:NoLostWakeup      yes
+WS_mut_no_pass_on                         64292      26218      2  violated:NoLostWakeup      violated:NoLostWakeup      yes
+WS_mut_decrement_first                       56         40      1  violated:CountCovers       violated:CountCovers       yes
+WS_mut_scan_stops_short                   18317       8034      2  violated:NoLostWakeup      violated:NoLostWakeup      yes
+WS_mut_ticket_scan_counted               688102     232913      8  violated:NoLostWakeup      violated:NoLostWakeup      yes
+WS_mut_ticket_any_entry                    8986       3909      1  violated:NoLostWakeup      violated:NoLostWakeup      yes
 
-results matching EXPECTED.txt: 0 of 11
+results matching EXPECTED.txt: 16 of 16

@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "id": "D-2",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-map-pr54-db65b61",
+  "source_revision": "5f215e7745063ca178f1e88e0cda2191dc59163e",
+  "reusable": true,
+  "title": "After a V::clone that panics in HashMap::get_or_insert, len and is_empty leave out an entry the map holds",
+  "cause": "get_or_insert clones the value for its caller after the entry is linked and before the entry is counted; a panic of the clone leaves by the line between the two.",
+  "trigger": "V::clone panics in a get_or_insert of an absent key on the chained map, and the caller catches the panic.",
+  "consequence": "The entry is in the map and len does not count it: len is one short and is_empty answers true for a map of one entry, until the next resize or clear of the table counts anew.",
+  "sites": [
+    "kovan-map/src/hashmap.rs:HashMap::claim"
+  ],
+  "actions": [
+    "Link",
+    "ReadOwn"
+  ],
+  "invariants": [
+    "CountExact"
+  ],
+  "premises": [
+    "V::clone is user code and may panic."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-map/src/hashmap.rs",
+      "start": "    fn claim<R>(&self, key: K, value: V, on_insert: impl FnOnce(&V) -> R) -> Claim<R, V> {",
+      "end": "    fn landed(&self, table: TableRef<K, V>, guard: Guard) {",
+      "sha256": "69dc913ad4fcf89d85f3b37926759a90e7434921a04145a0da57f7c23011e20d"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hashmap.rs",
+      "start": "    fn landed(&self, table: TableRef<K, V>, guard: Guard) {",
+      "end": "    fn unlink<Q>(",
+      "sha256": "cee83917116fccf217b70027102281a90d344abbaa37030cdde96e6d5dfb85c8"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/chained_state.tla",
+      "sha256": "bd21935140e8deea0e18e468c9d26d3ffdd943bac92154d6b163476eff556072"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/chained_write.tla",
+      "sha256": "cb74e4ecacc16f28c830942d3f8f5d826839eeee76d3484ef760fd243a9c5abe"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/chained_read.tla",
+      "sha256": "4f43c4e2902dd2eafdec67eb647a461bbd6b8a936acd8cdfc1120680c7459775"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/chained_table.tla",
+      "sha256": "ff40392af9ed37e37215bf2956f96edbca142891a78b743889887f275fe56f35"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/base.tla",
+      "sha256": "f1dc99b7f36b5279c25599cb79f5c88cf2e055b231a1b2024fea8cbf9a98b1c9"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/MC.tla",
+      "sha256": "e335534dac384500abe798f8eb4184f2b38ad01ff68b9ac3ed6dd0a66dea95ab"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/MC_hunt_clone_panic.cfg",
+      "sha256": "fc386a0dc598a1812df7739ca865f3e9e205d31fd00597221c10ed524c8c5080"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/MC_hunt_clone_undo.cfg",
+      "sha256": "b8b2c7d679bd28bc13da85bf54c5aaa700547235b173158f8602cc1e3f2ee5d2"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/MC_fix_own_node.cfg",
+      "sha256": "97d188b976e69ac6aef2f687bdd7b797dc264aaf6512f2f77cd41dd635cf5fdd"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmation/D-2/investigation.md",
+      "path": "spec/persistent-findings/evidence/D-2/confirmation/D-2/investigation.md",
+      "sha256": "c7eca852cf20704b6a104119a0579bef50947e56d49d6edfe187c7203b965829"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-2/repro/results/tally.txt",
+      "sha256": "3d2d23178a358a770674552076da173324e0d3d986daab6c5369a7f40bdac92b"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-2/repro/tests/common/mod.rs",
+      "sha256": "f7cf45ab1b378ba9d8654210749ec78d30f1633b4b4d2ed4ea068b8e826fe907"
+    },
+    {
+      "original": "repro/tests/test_bug2_len_after_a_clone_that_panics.rs",
+      "path": "spec/persistent-findings/evidence/D-2/repro/tests/test_bug2_len_after_a_clone_that_panics.rs",
+      "sha256": "73c75f12bedf773dc305d5c33246961e7df304fa1ef371a3c4d7f766c1d7dd4f"
+    },
+    {
+      "original": "spec/counterexamples/chained-MC_hunt_clone_panic.txt",
+      "path": "spec/persistent-findings/evidence/D-2/spec/counterexamples/chained-MC_hunt_clone_panic.txt",
+      "sha256": "1a37a681d4a90dec441ab642a8cbf159db1861d1e377944b79c18630f8a817a4"
+    }
+  ]
+}

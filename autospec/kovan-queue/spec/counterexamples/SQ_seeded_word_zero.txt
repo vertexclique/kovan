@@ -1,0 +1,18 @@
+Invariant CellOnce is violated
+  1  init
+  2  t1:      idle -> pu_tseg   op:=push
+  3  t1:   pu_tseg -> pu_claim  prot[t1]={1}; tail:=1
+  4  t1:  pu_claim -> pu_write  tw[i]=1; tail:=NULL; seg:=1
+  5  t1:  pu_write -> pu_land   nval[1]=[0:TRUE]
+  6  t2:      idle -> pu_tseg   op:=push
+  7  t2:   pu_tseg -> pu_claim  prot[t2]={1}; tail:=1
+  8  t2:  pu_claim -> pu_next   tw[i]=2; s:=0; seg:=1
+  9  t2:   pu_next -> pu_link   ncell[2]=[0:F]; nval[2]=[0:TRUE]; nst[2]=priv; nid[2]=1; spare:=2
+ 10  t2:   pu_link -> aw_load   bal=1; prot[t2]={1, 2}; nst[2]=linked; nnext[1]=2; seg:=NULL; nxt:=2; to:=fin; at:=1; spare:=NULL
+ 11  t2:   aw_load -> aw_cas    w:=[a:0 i:2]
+ 12  t2:    aw_cas -> at_cas    tw[a]=1; tw[i]=0; w:=[a:-1 i:0]; s:=-1
+ 13  t2:    at_cas -> idle      prot[t2]={}; maxdone=1; tp=2
+ 14  t2:      idle -> pu_tseg   op:=push; floor:=1
+ 15  t2:   pu_tseg -> pu_claim  prot[t2]={2}; tail:=2
+ 16  t2:  pu_claim -> pu_write  tw[i]=1; tail:=NULL; seg:=2
+ 17  t2:  pu_write -> pu_land   bad={overwrite}

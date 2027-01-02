@@ -1,0 +1,248 @@
+The code as it is
+one  spinning none                            -                                   22  holds
+one  spinning none                            a claim panics                     107  holds
+one  spinning none                            a claim is given up                107  holds
+one  spinning one                             -                                  239  holds
+one  spinning one                             a handler panics                   301  NoDeadGate (D-2)
+one  spinning one                             a claim panics                     958  EventIntact (D-3), OnlyPublished (D-3)
+one  spinning one                             a claim is given up                716  EventIntact (D-4*), OnlyPublished (D-4*)
+one  spinning one                             the strategy answers too much     1021  EventIntact (D-7), NoSlotRace (D-7), OnlyPublished (D-7)
+one  spinning two                             -                                 3807  holds
+one  spinning two                             a handler panics                  6206  NoDeadGate (D-2)
+one  spinning two                             a claim panics                   14025  EventIntact (D-3), OnlyPublished (D-3)
+one  spinning two                             a claim is given up               9047  EventIntact (D-4*), OnlyPublished (D-4*)
+one  spinning two                             the strategy answers too much    28442  EventIntact (D-7), NoSlotRace (D-7), OnlyPublished (D-7)
+one  spinning chain, stopped in order         -                                 1452  holds
+one  spinning chain, stopped in order         a handler panics                  2014  AllHandledAtDrop (D-2), NoDeadGate (D-2)
+one  spinning chain, stopped in order         a claim panics                    5104  EventIntact (D-3), OnlyPublished (D-3)
+one  spinning chain, stopped in order         a claim is given up               3532  EventIntact (D-4*), OnlyPublished (D-4*)
+one  spinning chain, stopped in order         the strategy answers too much    16012  EventIntact (D-7), NoSlotRace (D-7), OnlyPublished (D-7), StageOrder (D-7)
+one  spinning chain, stopped at once          -                                 1835  AllHandledAtDrop (D-5*)
+one  spinning chain, stopped at once          a handler panics                  2459  AllHandledAtDrop (D-2), NoDeadGate (D-2)
+one  spinning chain, stopped at once          a claim panics                    7822  AllHandledAtDrop (D-5*), EventIntact (D-3), OnlyPublished (D-3)
+one  spinning chain, stopped at once          a claim is given up               5228  AllHandledAtDrop (D-5*), EventIntact (D-4*), OnlyPublished (D-4*)
+one  spinning chain, stopped at once          the strategy answers too much    19210  AllHandledAtDrop (D-5*), EventIntact (D-7), NoSlotRace (D-7), OnlyPublished (D-7), StageOrder (D-7)
+one  spinning chain, last one gates, in order -                                 1136  holds
+one  spinning chain, last one gates, in order a handler panics                  1588  AllHandledAtDrop (D-2), NoDeadGate (D-2)
+one  spinning chain, last one gates, in order a claim panics                    4426  EventIntact (D-3), OnlyPublished (D-3)
+one  spinning chain, last one gates, in order a claim is given up               3028  EventIntact (D-4*), OnlyPublished (D-4*)
+one  spinning chain, last one gates, in order the strategy answers too much    15350  EventIntact (D-7), NoSlotRace (D-7), OnlyPublished (D-7), StageOrder (D-7)
+one  spinning chain, last one gates, at once  -                                 1519  AllHandledAtDrop (D-5*)
+one  spinning chain, last one gates, at once  a handler panics                  2033  AllHandledAtDrop (D-2), NoDeadGate (D-2)
+one  spinning chain, last one gates, at once  a claim panics                    7144  AllHandledAtDrop (D-5*), EventIntact (D-3), OnlyPublished (D-3)
+one  spinning chain, last one gates, at once  a claim is given up               4724  AllHandledAtDrop (D-5*), EventIntact (D-4*), OnlyPublished (D-4*)
+one  spinning chain, last one gates, at once  the strategy answers too much    19943  AllHandledAtDrop (D-5*), EventIntact (D-7), NoSlotRace (D-7), OnlyPublished (D-7), StageOrder (D-7)
+one  blocking none                            -                                   34  holds
+one  blocking none                            a claim panics                     152  holds
+one  blocking none                            a claim is given up                152  holds
+one  blocking one                             -                                  804  holds
+one  blocking one                             a handler panics                   917  NoDeadGate (D-2)
+one  blocking one                             a claim panics                    3116  EventIntact (D-3), OnlyPublished (D-3)
+one  blocking one                             a claim is given up               2510  EventIntact (D-4*), OnlyPublished (D-4*)
+one  blocking two                             -                                20111  holds
+one  blocking two                             a handler panics                 27322  NoDeadGate (D-2)
+one  blocking two                             a claim panics                   72721  EventIntact (D-3), OnlyPublished (D-3)
+one  blocking two                             a claim is given up              51278  EventIntact (D-4*), OnlyPublished (D-4*)
+one  blocking chain, stopped in order         -                                11163  NoLostWakeup (D-5)
+one  blocking chain, stopped in order         a handler panics                 13529  AllHandledAtDrop (D-2), NoDeadGate (D-2), NoLostWakeup (D-5)
+one  blocking chain, stopped in order         a claim panics                   37807  EventIntact (D-3), NoLostWakeup (D-5), OnlyPublished (D-3)
+one  blocking chain, stopped in order         a claim is given up              28317  EventIntact (D-4*), NoLostWakeup (D-5), OnlyPublished (D-4*)
+one  blocking chain, stopped at once          -                                12972  AllHandledAtDrop (D-5*), NoLostWakeup (D-5)
+one  blocking chain, stopped at once          a handler panics                 15528  AllHandledAtDrop (D-2), NoDeadGate (D-2), NoLostWakeup (D-5)
+one  blocking chain, stopped at once          a claim panics                   50919  AllHandledAtDrop (D-5*), EventIntact (D-3), NoLostWakeup (D-5), OnlyPublished (D-3)
+one  blocking chain, stopped at once          a claim is given up              36587  AllHandledAtDrop (D-5*), EventIntact (D-4*), NoLostWakeup (D-5), OnlyPublished (D-4*)
+one  blocking chain, last one gates, in order -                                 9340  NoLostWakeup (D-5)
+one  blocking chain, last one gates, in order a handler panics                 11377  AllHandledAtDrop (D-2), NoDeadGate (D-2), NoLostWakeup (D-5)
+one  blocking chain, last one gates, in order a claim panics                   33573  EventIntact (D-3), NoLostWakeup (D-5), OnlyPublished (D-3)
+one  blocking chain, last one gates, in order a claim is given up              25077  EventIntact (D-4*), NoLostWakeup (D-5), OnlyPublished (D-4*)
+one  blocking chain, last one gates, at once  -                                11149  AllHandledAtDrop (D-5*), NoLostWakeup (D-5)
+one  blocking chain, last one gates, at once  a handler panics                 13376  AllHandledAtDrop (D-2), NoDeadGate (D-2), NoLostWakeup (D-5)
+one  blocking chain, last one gates, at once  a claim panics                   46685  AllHandledAtDrop (D-5*), EventIntact (D-3), NoLostWakeup (D-5), OnlyPublished (D-3)
+one  blocking chain, last one gates, at once  a claim is given up              33347  AllHandledAtDrop (D-5*), EventIntact (D-4*), NoLostWakeup (D-5), OnlyPublished (D-4*)
+many spinning none                            -                                  162  NoSlotRace (D-11)
+many spinning none                            a claim panics                     520  NoSlotRace (D-11)
+many spinning none                            a claim is given up                520  NoSlotRace (D-11)
+many spinning one                             -                                 1630  holds
+many spinning one                             a handler panics                  1774  NoDeadGate (D-2)
+many spinning one                             a claim panics                    3908  AlertStops (D-3)
+many spinning one                             a claim is given up               2720  AlertStops (D-4)
+many spinning one                             the strategy answers too much     2021  holds
+many spinning two                             -                                46624  holds
+many spinning two                             a handler panics                 57542  NoDeadGate (D-2)
+many spinning two                             a claim panics                  100268  AlertStops (D-3)
+many spinning two                             a claim is given up              62387  AlertStops (D-4)
+many spinning two                             the strategy answers too much    68128  holds
+many spinning chain, stopped in order         -                                12787  holds
+many spinning chain, stopped in order         a handler panics                 15224  AllHandledAtDrop (D-2), NoDeadGate (D-2)
+many spinning chain, stopped in order         a claim panics                   24440  AlertStops (D-3)
+many spinning chain, stopped in order         a claim is given up              17290  AlertStops (D-4)
+many spinning chain, stopped in order         the strategy answers too much    34392  StageOrder (D-7)
+many spinning chain, stopped at once          -                                13300  AllHandledAtDrop (D-5*)
+many spinning chain, stopped at once          a handler panics                 15803  AllHandledAtDrop (D-2), NoDeadGate (D-2)
+many spinning chain, stopped at once          a claim panics                   27549  AlertStops (D-3), AllHandledAtDrop (D-5*)
+many spinning chain, stopped at once          a claim is given up              18315  AlertStops (D-4), AllHandledAtDrop (D-5*)
+many spinning chain, stopped at once          the strategy answers too much    35715  AllHandledAtDrop (D-5*), StageOrder (D-7)
+many spinning chain, last one gates, in order -                                 6400  holds
+many spinning chain, last one gates, in order a handler panics                  7603  AllHandledAtDrop (D-2), NoDeadGate (D-2)
+many spinning chain, last one gates, in order a claim panics                   14296  AlertStops (D-3)
+many spinning chain, last one gates, in order a claim is given up               9170  AlertStops (D-4)
+many spinning chain, last one gates, in order the strategy answers too much    26558  EventIntact (D-7), NoSlotRace (D-7), StageOrder (D-7)
+many spinning chain, last one gates, at once  -                                 6913  AllHandledAtDrop (D-5*)
+many spinning chain, last one gates, at once  a handler panics                  8182  AllHandledAtDrop (D-2), NoDeadGate (D-2)
+many spinning chain, last one gates, at once  a claim panics                   17405  AlertStops (D-3), AllHandledAtDrop (D-5*)
+many spinning chain, last one gates, at once  a claim is given up              10195  AlertStops (D-4), AllHandledAtDrop (D-5*)
+many spinning chain, last one gates, at once  the strategy answers too much    29576  AllHandledAtDrop (D-5*), EventIntact (D-7), NoSlotRace (D-7), StageOrder (D-7)
+many blocking none                            -                                  504  NoSlotRace (D-11)
+many blocking none                            a claim panics                    1459  NoSlotRace (D-11)
+many blocking none                            a claim is given up               1459  NoSlotRace (D-11)
+many blocking one                             -                                13721  BlockingSleeps (D-9)
+many blocking one                             a handler panics                 14993  BlockingSleeps (D-9), NoDeadGate (D-2)
+many blocking one                             a claim panics                   25246  AlertStops (D-3), BlockingSleeps (D-9)
+many blocking one                             a claim is given up              20181  AlertStops (D-4), BlockingSleeps (D-9)
+many blocking two                             -                               475020  BlockingSleeps (D-9)
+many blocking two                             a handler panics                577815  BlockingSleeps (D-9), NoDeadGate (D-2)
+many blocking two                             a claim panics                  880677  AlertStops (D-3), BlockingSleeps (D-9)
+many blocking two                             a claim is given up             615924  AlertStops (D-4), BlockingSleeps (D-9)
+many blocking chain, stopped in order         -                               197955  BlockingSleeps (D-9), NoLostWakeup (D-5)
+many blocking chain, stopped in order         a handler panics                225575  AllHandledAtDrop (D-2), BlockingSleeps (D-9), NoDeadGate (D-2), NoLostWakeup (D-5)
+many blocking chain, stopped in order         a claim panics                  336501  AlertStops (D-3), BlockingSleeps (D-9), NoLostWakeup (D-5)
+many blocking chain, stopped in order         a claim is given up             258995  AlertStops (D-4), BlockingSleeps (D-9), NoLostWakeup (D-5)
+many blocking chain, stopped at once          -                               202458  AllHandledAtDrop (D-5*), BlockingSleeps (D-9), NoLostWakeup (D-5)
+many blocking chain, stopped at once          a handler panics                230473  AllHandledAtDrop (D-2), BlockingSleeps (D-9), NoDeadGate (D-2), NoLostWakeup (D-5)
+many blocking chain, stopped at once          a claim panics                  357829  AlertStops (D-3), AllHandledAtDrop (D-5*), BlockingSleeps (D-9), NoLostWakeup (D-5)
+many blocking chain, stopped at once          a claim is given up             266847  AlertStops (D-4), AllHandledAtDrop (D-5*), BlockingSleeps (D-9), NoLostWakeup (D-5)
+many blocking chain, last one gates, in order -                               139515  BlockingSleeps (D-9), NoLostWakeup (D-5)
+many blocking chain, last one gates, in order a handler panics                159659  AllHandledAtDrop (D-2), BlockingSleeps (D-9), NoDeadGate (D-2), NoLostWakeup (D-5)
+many blocking chain, last one gates, in order a claim panics                  244827  AlertStops (D-3), BlockingSleeps (D-9), NoLostWakeup (D-5)
+many blocking chain, last one gates, in order a claim is given up             183413  AlertStops (D-4), BlockingSleeps (D-9), NoLostWakeup (D-5)
+many blocking chain, last one gates, at once  -                               144018  AllHandledAtDrop (D-5*), BlockingSleeps (D-9), NoLostWakeup (D-5)
+many blocking chain, last one gates, at once  a handler panics                164557  AllHandledAtDrop (D-2), BlockingSleeps (D-9), NoDeadGate (D-2), NoLostWakeup (D-5)
+many blocking chain, last one gates, at once  a claim panics                  266155  AlertStops (D-3), AllHandledAtDrop (D-5*), BlockingSleeps (D-9), NoLostWakeup (D-5)
+many blocking chain, last one gates, at once  a claim is given up             191265  AlertStops (D-4), AllHandledAtDrop (D-5*), BlockingSleeps (D-9), NoLostWakeup (D-5)
+120 combinations, 18 hold
+
+With every suggested fix
+one  spinning none                            -                                   22  holds
+one  spinning none                            a claim panics                      60  holds
+one  spinning none                            a claim is given up                107  holds
+one  spinning one                             -                                  285  holds
+one  spinning one                             a handler panics                   389  holds
+one  spinning one                             a claim panics                     685  holds
+one  spinning one                             a claim is given up                816  EventIntact (D-4*), OnlyPublished (D-4*)
+one  spinning one                             the strategy answers too much      409  holds
+one  spinning two                             -                                 5517  holds
+one  spinning two                             a handler panics                 11332  holds
+one  spinning two                             a claim panics                   12603  holds
+one  spinning two                             a claim is given up              12292  EventIntact (D-4*), OnlyPublished (D-4*)
+one  spinning two                             the strategy answers too much    10541  holds
+one  spinning chain, stopped in order         -                                 1867  holds
+one  spinning chain, stopped in order         a handler panics                  3047  AllHandledAtDrop (D-2)
+one  spinning chain, stopped in order         a claim panics                    4126  holds
+one  spinning chain, stopped in order         a claim is given up               4303  EventIntact (D-4*), OnlyPublished (D-4*)
+one  spinning chain, stopped in order         the strategy answers too much     4575  holds
+one  spinning chain, stopped at once          -                                 2330  AllHandledAtDrop (D-5*)
+one  spinning chain, stopped at once          a handler panics                  3688  AllHandledAtDrop (D-2)
+one  spinning chain, stopped at once          a claim panics                    5729  AllHandledAtDrop (D-5*)
+one  spinning chain, stopped at once          a claim is given up               6249  AllHandledAtDrop (D-5*), EventIntact (D-4*), OnlyPublished (D-4*)
+one  spinning chain, stopped at once          the strategy answers too much     5370  AllHandledAtDrop (D-5*)
+one  spinning chain, last one gates, in order -                                 1457  holds
+one  spinning chain, last one gates, in order a handler panics                  2446  AllHandledAtDrop (D-2)
+one  spinning chain, last one gates, in order a claim panics                    3444  holds
+one  spinning chain, last one gates, in order a claim is given up               3675  EventIntact (D-4*), OnlyPublished (D-4*)
+one  spinning chain, last one gates, in order the strategy answers too much     3563  holds
+one  spinning chain, last one gates, at once  -                                 1920  AllHandledAtDrop (D-5*)
+one  spinning chain, last one gates, at once  a handler panics                  3071  AllHandledAtDrop (D-2)
+one  spinning chain, last one gates, at once  a claim panics                    5047  AllHandledAtDrop (D-5*)
+one  spinning chain, last one gates, at once  a claim is given up               5621  AllHandledAtDrop (D-5*), EventIntact (D-4*), OnlyPublished (D-4*)
+one  spinning chain, last one gates, at once  the strategy answers too much     4358  AllHandledAtDrop (D-5*)
+one  blocking none                            -                                   34  holds
+one  blocking none                            a claim panics                      90  holds
+one  blocking none                            a claim is given up                152  holds
+one  blocking one                             -                                  950  holds
+one  blocking one                             a handler panics                  1123  holds
+one  blocking one                             a claim panics                    2397  holds
+one  blocking one                             a claim is given up               2856  EventIntact (D-4*), OnlyPublished (D-4*)
+one  blocking two                             -                                29484  holds
+one  blocking two                             a handler panics                 45660  holds
+one  blocking two                             a claim panics                   70348  holds
+one  blocking two                             a claim is given up              71154  EventIntact (D-4*), OnlyPublished (D-4*)
+one  blocking chain, stopped in order         -                                15048  holds
+one  blocking chain, stopped in order         a handler panics                 19766  AllHandledAtDrop (D-2)
+one  blocking chain, stopped in order         a claim panics                   34654  holds
+one  blocking chain, stopped in order         a claim is given up              36725  EventIntact (D-4*), OnlyPublished (D-4*)
+one  blocking chain, stopped at once          -                                17721  AllHandledAtDrop (D-5*)
+one  blocking chain, stopped at once          a handler panics                 23007  AllHandledAtDrop (D-2)
+one  blocking chain, stopped at once          a claim panics                   43932  AllHandledAtDrop (D-5*)
+one  blocking chain, stopped at once          a claim is given up              48076  AllHandledAtDrop (D-5*), EventIntact (D-4*), OnlyPublished (D-4*)
+one  blocking chain, last one gates, in order -                                12859  holds
+one  blocking chain, last one gates, in order a handler panics                 17005  AllHandledAtDrop (D-2)
+one  blocking chain, last one gates, in order a claim panics                   30840  holds
+one  blocking chain, last one gates, in order a claim is given up              32897  EventIntact (D-4*), OnlyPublished (D-4*)
+one  blocking chain, last one gates, at once  -                                15532  AllHandledAtDrop (D-5*)
+one  blocking chain, last one gates, at once  a handler panics                 20182  AllHandledAtDrop (D-2)
+one  blocking chain, last one gates, at once  a claim panics                   40118  AllHandledAtDrop (D-5*)
+one  blocking chain, last one gates, at once  a claim is given up              44248  AllHandledAtDrop (D-5*), EventIntact (D-4*), OnlyPublished (D-4*)
+many spinning none                            -                                  137  holds
+many spinning none                            a claim panics                     289  holds
+many spinning none                            a claim is given up                276  holds
+many spinning one                             -                                 1693  holds
+many spinning one                             a handler panics                  1896  holds
+many spinning one                             a claim panics                    3063  holds
+many spinning one                             a claim is given up               2952  holds
+many spinning one                             the strategy answers too much     1952  holds
+many spinning two                             -                                59678  holds
+many spinning two                             a handler panics                 79383  holds
+many spinning two                             a claim panics                   88046  holds
+many spinning two                             a claim is given up              83778  holds
+many spinning two                             the strategy answers too much    73343  holds
+many spinning chain, stopped in order         -                                15331  holds
+many spinning chain, stopped in order         a handler panics                 19357  AllHandledAtDrop (D-2)
+many spinning chain, stopped in order         a claim panics                   22711  holds
+many spinning chain, stopped in order         a claim is given up              20954  holds
+many spinning chain, stopped in order         the strategy answers too much    27251  holds
+many spinning chain, stopped at once          -                                15930  AllHandledAtDrop (D-5*)
+many spinning chain, stopped at once          a handler panics                 20228  AllHandledAtDrop (D-2)
+many spinning chain, stopped at once          a claim panics                   24750  AllHandledAtDrop (D-5*)
+many spinning chain, stopped at once          a claim is given up              22040  AllHandledAtDrop (D-5*)
+many spinning chain, stopped at once          the strategy answers too much    28188  AllHandledAtDrop (D-5*)
+many spinning chain, last one gates, in order -                                 7061  holds
+many spinning chain, last one gates, in order a handler panics                  9233  AllHandledAtDrop (D-2)
+many spinning chain, last one gates, in order a claim panics                   12093  holds
+many spinning chain, last one gates, in order a claim is given up              10412  holds
+many spinning chain, last one gates, in order the strategy answers too much    14005  holds
+many spinning chain, last one gates, at once  -                                 7660  AllHandledAtDrop (D-5*)
+many spinning chain, last one gates, at once  a handler panics                 10072  AllHandledAtDrop (D-2)
+many spinning chain, last one gates, at once  a claim panics                   14132  AllHandledAtDrop (D-5*)
+many spinning chain, last one gates, at once  a claim is given up              11498  AllHandledAtDrop (D-5*)
+many spinning chain, last one gates, at once  the strategy answers too much    14942  AllHandledAtDrop (D-5*)
+many blocking none                            -                                  329  holds
+many blocking none                            a claim panics                     659  holds
+many blocking none                            a claim is given up                583  holds
+many blocking one                             -                                 6763  holds
+many blocking one                             a handler panics                  7557  holds
+many blocking one                             a claim panics                   12499  holds
+many blocking one                             a claim is given up               9246  holds
+many blocking two                             -                               259429  holds
+many blocking two                             a handler panics                338985  holds
+many blocking two                             a claim panics                  423898  holds
+many blocking two                             a claim is given up             306525  holds
+many blocking chain, stopped in order         -                               123084  holds
+many blocking chain, stopped in order         a handler panics                144015  AllHandledAtDrop (D-2)
+many blocking chain, stopped in order         a claim panics                  203658  holds
+many blocking chain, stopped in order         a claim is given up             150727  holds
+many blocking chain, stopped at once          -                               126194  AllHandledAtDrop (D-5*)
+many blocking chain, stopped at once          a handler panics                147753  AllHandledAtDrop (D-2)
+many blocking chain, stopped at once          a claim panics                  214328  AllHandledAtDrop (D-5*)
+many blocking chain, stopped at once          a claim is given up             155550  AllHandledAtDrop (D-5*)
+many blocking chain, last one gates, in order -                                82718  holds
+many blocking chain, last one gates, in order a handler panics                 97809  AllHandledAtDrop (D-2)
+many blocking chain, last one gates, in order a claim panics                  147654  holds
+many blocking chain, last one gates, in order a claim is given up             102065  holds
+many blocking chain, last one gates, at once  -                                85828  AllHandledAtDrop (D-5*)
+many blocking chain, last one gates, at once  a handler panics                101483  AllHandledAtDrop (D-2)
+many blocking chain, last one gates, at once  a claim panics                  158324  AllHandledAtDrop (D-5*)
+many blocking chain, last one gates, at once  a claim is given up             106888  AllHandledAtDrop (D-5*)
+120 combinations, 68 hold
+
+0 violations without an explanation
+* a remark in that entry, which no suggested fix is meant to change

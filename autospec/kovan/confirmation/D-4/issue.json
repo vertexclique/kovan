@@ -1,0 +1,39 @@
+{
+  "id": "D-4",
+  "title": "After a flush() that panicked because every thread ID was in use, later flushes on that thread do nothing",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "cause": "Handle::flush sets in_reclaim and then claims the thread ID; a panic in the claim leaves in_reclaim set, and every later flush returns at the re-entrancy check.",
+  "trigger": "Every thread ID is in use; a thread with no ID retires a value (the retire panics, caught) and flushes (panics, caught); IDs become available; the thread flushes again.",
+  "consequence": "flush returns and the thread still holds what it retired, until the thread exits.",
+  "sites": [
+    "kovan/src/guard.rs:Handle::flush"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "alloc_tid reports exhaustion as a panic that callers may catch.",
+    "in_reclaim is cleared only at the end of a flush and by the exit."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan/src/guard.rs",
+      "start": "    fn flush(&self) {",
+      "end": "    fn cleanup(&self) {"
+    },
+    {
+      "root": "source",
+      "path": "kovan/src/slot.rs",
+      "start": "    pub(crate) fn alloc_tid(&self) -> usize {",
+      "end": "    pub(crate) fn release_tid(&self, tid: usize) {"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt",
+    "repro/tests/test_bug4_flush_after_caught_id_panic.rs",
+    "repro/tests/control_with_every_id_handed_out.rs"
+  ]
+}

@@ -359,8 +359,10 @@ inductive ThreadStep : Thread → Thread → Prop
   /-- `leave_slot`'s exchange of the list word to INVPTR: the slot is inactive. -/
   | leave (t : Thread) (h : t.phase = .leaving) :
       ThreadStep t ⟨0, .idle, false⟩
-  /-- The exit (`cleanup`): the count set to 0, the slot about to be left, from any phase. -/
-  | exitBegin (t : Thread) :
+  /-- The exit (`cleanup`) with no guard of the thread live: the slot about to be left, once
+  more or for the first time. With a guard live the exit leaves the slot as it is, and the drop
+  of the last guard runs it (`exit_held`, `leave_late`). -/
+  | exitBegin (t : Thread) (h : t.pinc = 0) :
       ThreadStep t ⟨0, .leaving, t.active⟩
 
 /-- The states one thread can reach from its start: no guard, the slot inactive. -/
@@ -403,7 +405,7 @@ theorem threadStep_inv {t u : Thread} (hi : ThreadInv t) (hs : ThreadStep t u) :
   | leave h =>
     exact ⟨(fun h' => nomatch h'), fun _ => rfl, fun _ => rfl, (fun h' => nomatch h'),
       (fun h' => nomatch h'), (fun h' => nomatch h')⟩
-  | exitBegin =>
+  | exitBegin h =>
     exact ⟨fun _ => Or.inr rfl, (fun h' => nomatch h'), (fun h' => nomatch h'),
       (fun h' => nomatch h'), (fun h' => nomatch h'), fun _ => rfl⟩
 
@@ -487,8 +489,8 @@ inductive SlotStep : Slot → Slot → Prop
   | leave (s : Slot) (h : s.owner.phase = .leaving) :
       SlotStep s { s with owner := ⟨0, .idle, false⟩, word := .inv,
                           captured := s.captured || decide (s.word = .node) }
-  /-- The owner's exit begins: the count 0, the leave next. -/
-  | exitBegin (s : Slot) :
+  /-- The owner's exit begins, with no guard of it live: the leave next. -/
+  | exitBegin (s : Slot) (h : s.owner.pinc = 0) :
       SlotStep s { s with owner := ⟨0, .leaving, s.owner.active⟩ }
   /-- The scan reads the slot: an inactive slot is skipped (the insert is done, nothing
   counted). -/
@@ -561,7 +563,7 @@ theorem slotStep_owner {s u : Slot} (hs : SlotStep s u) (hi : ThreadInv s.owner)
   | unpinNested h hc => exact threadStep_inv hi (ThreadStep.unpinNested _ h hc)
   | unpinOuter h hc => exact threadStep_inv hi (ThreadStep.unpinOuter _ h hc)
   | leave h => exact threadStep_inv hi (ThreadStep.leave _ h)
-  | exitBegin => exact threadStep_inv hi (ThreadStep.exitBegin _)
+  | exitBegin h => exact threadStep_inv hi (ThreadStep.exitBegin _ h)
   | scanSkip h hw => exact hi
   | scanAssign h hw => exact hi
   | recheckSkip h hw => exact hi
@@ -613,7 +615,7 @@ theorem slotStep_inv {s u : Slot} (hi : SlotInv s) (hs : SlotStep s u) : SlotInv
       obtain ⟨hcap, hnode⟩ := hbe hb
       refine ⟨?_, (fun h' => nomatch h')⟩
       simp [hcap, hnode]
-  | exitBegin =>
+  | exitBegin h =>
     exact ⟨hown, hw, hnu, hne, hck, hek, hip, hbe⟩
   | scanSkip h hw' =>
     have hb := hbe (Or.inl h)

@@ -1,0 +1,207 @@
+PASS array_cap1-1: all 285 events matched (617 distinct states found)
+PASS array_cap1-2: all 238 events matched (244 distinct states found)
+PASS array_cap1-3: all 246 events matched (366 distinct states found)
+PASS array_cap2-1: all 395 events matched (3686 distinct states found)
+PASS array_cap2-2: all 294 events matched (2576 distinct states found)
+PASS array_cap2-3: all 306 events matched (1939 distinct states found)
+PASS array_cap4-1: all 394 events matched (3110 distinct states found)
+PASS array_cap4-2: all 390 events matched (5941 distinct states found)
+PASS array_cap4-3: all 351 events matched (3149 distinct states found)
+PASS array_never_full-1: all 277 events matched (400 distinct states found); breaks IsFullTruthful
+PASS array_never_full-2: all 277 events matched (383 distinct states found); breaks IsFullTruthful
+PASS array_never_full-3: all 277 events matched (376 distinct states found); breaks IsFullTruthful
+PASS array_wrap-1: all 301 events matched (1067 distinct states found)
+PASS array_wrap-2: all 242 events matched (2786 distinct states found)
+PASS array_wrap-3: all 249 events matched (698 distinct states found)
+PASS disruptor_block-1: all 289 events matched (740 distinct states found)
+PASS disruptor_block-2: all 269 events matched (1002 distinct states found)
+PASS disruptor_block-3: all 257 events matched (832 distinct states found)
+PASS disruptor_chain-1: all 179 events matched (687 distinct states found)
+PASS disruptor_chain-2: all 188 events matched (772 distinct states found)
+PASS disruptor_chain-3: all 182 events matched (580 distinct states found)
+PASS disruptor_chain_block-1: all 97 events matched (155 distinct states found); breaks NoLostWakeup
+PASS disruptor_chain_block-2: all 107 events matched (189 distinct states found); breaks NoLostWakeup
+PASS disruptor_chain_block-3: all 103 events matched (185 distinct states found); breaks NoLostWakeup
+PASS disruptor_claim_panic-1: all 56 events matched (181 distinct states found); breaks EventIntact, OnlyPublished
+PASS disruptor_claim_panic-2: all 48 events matched (71 distinct states found); breaks EventIntact, OnlyPublished
+PASS disruptor_claim_panic-3: all 51 events matched (125 distinct states found); breaks EventIntact, OnlyPublished
+PASS disruptor_give_up-1: all 65 events matched (113 distinct states found); breaks EventIntact, OnlyPublished
+PASS disruptor_give_up-2: all 61 events matched (173 distinct states found); breaks EventIntact, OnlyPublished
+PASS disruptor_give_up-3: all 63 events matched (142 distinct states found); breaks EventIntact, OnlyPublished
+PASS disruptor_handler_panic-1: all 57 events matched (207 distinct states found)
+PASS disruptor_handler_panic-2: all 52 events matched (93 distinct states found)
+PASS disruptor_handler_panic-3: all 49 events matched (96 distinct states found)
+PASS disruptor_late_publish-1: all 48 events matched (88 distinct states found); breaks AlertStops
+PASS disruptor_late_publish-2: all 57 events matched (117 distinct states found); breaks AlertStops
+PASS disruptor_late_publish-3: all 44 events matched (57 distinct states found); breaks AlertStops
+PASS disruptor_multi-1: all 281 events matched (2841 distinct states found)
+PASS disruptor_multi-2: all 278 events matched (1794 distinct states found)
+PASS disruptor_multi-3: all 297 events matched (2622 distinct states found)
+PASS disruptor_multi_block-1: all 291 events matched (1410 distinct states found); breaks BlockingSleeps
+PASS disruptor_multi_block-2: all 294 events matched (1151 distinct states found); breaks BlockingSleeps
+PASS disruptor_multi_block-3: all 260 events matched (1210 distinct states found); breaks BlockingSleeps
+PASS disruptor_no_gate-1: all 31 events matched (36 distinct states found); breaks NoSlotRace
+PASS disruptor_no_gate-2: all 31 events matched (36 distinct states found); breaks NoSlotRace
+PASS disruptor_no_gate-3: all 31 events matched (36 distinct states found); breaks NoSlotRace
+PASS disruptor_over_answer-1: all 76 events matched (116 distinct states found); breaks EventIntact, OnlyPublished
+PASS disruptor_over_answer-2: all 77 events matched (160 distinct states found); breaks EventIntact, OnlyPublished
+PASS disruptor_over_answer-3: all 86 events matched (243 distinct states found); breaks EventIntact, OnlyPublished
+PASS disruptor_size1-1: all 229 events matched (1485 distinct states found)
+PASS disruptor_size1-2: all 213 events matched (1457 distinct states found)
+PASS disruptor_size1-3: all 215 events matched (1388 distinct states found)
+PASS disruptor_spin-1: all 249 events matched (1704 distinct states found)
+PASS disruptor_spin-2: all 234 events matched (1343 distinct states found)
+PASS disruptor_spin-3: all 244 events matched (1556 distinct states found)
+PASS disruptor_yield-1: all 241 events matched (2820 distinct states found)
+PASS disruptor_yield-2: all 240 events matched (5274 distinct states found)
+PASS disruptor_yield-3: all 245 events matched (5214 distinct states found)
+PASS seg_full-1: all 376 events matched (904 distinct states found)
+PASS seg_full-2: all 307 events matched (375 distinct states found)
+PASS seg_full-3: all 316 events matched (370 distinct states found)
+PASS seg_full_try-1: all 218 events matched (346 distinct states found)
+PASS seg_full_try-2: all 246 events matched (276 distinct states found)
+PASS seg_full_try-3: all 245 events matched (272 distinct states found)
+PASS seg_small-1: all 274 events matched (313 distinct states found)
+PASS seg_small-2: all 280 events matched (322 distinct states found)
+PASS seg_small-3: all 297 events matched (328 distinct states found)
+PASS seg_small_ask-1: all 184 events matched (208 distinct states found)
+PASS seg_small_ask-2: all 213 events matched (216 distinct states found)
+PASS seg_small_ask-3: all 213 events matched (228 distinct states found)
+PASS seg_small_link-1: all 336 events matched (350 distinct states found)
+PASS seg_small_link-2: all 340 events matched (351 distinct states found)
+PASS seg_small_link-3: all 337 events matched (355 distinct states found)
+PASS seg_small_pointer-1: all 273 events matched (287 distinct states found)
+PASS seg_small_pointer-2: all 275 events matched (280 distinct states found)
+PASS seg_small_pointer-3: all 275 events matched (287 distinct states found)
+PASS seg_small_push-1: all 177 events matched (364 distinct states found)
+PASS seg_small_push-2: all 181 events matched (193 distinct states found)
+PASS seg_small_push-3: all 185 events matched (204 distinct states found)
+PASS seg_small_try-1: all 187 events matched (203 distinct states found)
+PASS seg_small_try-2: all 322 events matched (323 distinct states found)
+PASS seg_small_try-3: all 296 events matched (313 distinct states found)
+PASS seg_small_wrap-1: all 199 events matched (323 distinct states found)
+PASS seg_small_wrap-2: all 229 events matched (244 distinct states found)
+PASS seg_small_wrap-3: all 234 events matched (263 distinct states found)
+PASS seg_small_write-1: all 287 events matched (302 distinct states found)
+PASS seg_small_write-2: all 341 events matched (345 distinct states found)
+PASS seg_small_write-3: all 325 events matched (340 distinct states found)
+validate rc=0
+disruptor_multi-1: not made: signal-missing (no such SignalNotify), lock-missing (no such BlockLock), woken-by-nobody (no such BlockAlert)
+disruptor_block-1: not made: published-early (no such BarrierCheck)
+83 tampered copies of 13 traces in spec/out/tampered
+array_lap-array_cap2-1.json: 5 threads, 287 events (6 repeated polls dropped)
+array_lap-array_cap2-2.json: 5 threads, 343 events (193 repeated polls dropped)
+array_free_first-array_cap1-1.json: 4 threads, 226 events (0 repeated polls dropped)
+array_free_first-array_cap1-2.json: 4 threads, 232 events (0 repeated polls dropped)
+seg_word_zero-seg_small-1.json: 5 threads, 361 events (0 repeated polls dropped)
+seg_word_zero-seg_small-2.json: 5 threads, 393 events (0 repeated polls dropped)
+seg_no_swap-seg_small_write-1.json: 5 threads, 261 events (0 repeated polls dropped)
+seg_no_swap-seg_small_write-2.json: 5 threads, 278 events (0 repeated polls dropped)
+seg_no_tail_help-seg_small_pointer-1.json: 4 threads, 263 events (0 repeated polls dropped)
+seg_no_tail_help-seg_small_pointer-2.json: 4 threads, 261 events (0 repeated polls dropped)
+disruptor_gate_late-disruptor_yield-1.json: 5 threads, 201 events (459 repeated polls dropped)
+disruptor_gate_late-disruptor_yield-2.json: 5 threads, 209 events (410 repeated polls dropped)
+disruptor_seq_first-disruptor_yield-1.json: 5 threads, 210 events (395 repeated polls dropped)
+disruptor_seq_first-disruptor_yield-2.json: 5 threads, 190 events (425 repeated polls dropped)
+disruptor_unchecked-disruptor_multi-1.json: 5 threads, 249 events (736 repeated polls dropped)
+disruptor_unchecked-disruptor_multi-2.json: 5 threads, 238 events (456 repeated polls dropped)
+refused  array_cap2-1.head-other: 37 of 395 events can be matched; there: << "reached", 37, "of", 395, {}, [ t0 |-> <<1, "idle", "PopStart">>, t1 |-> <<10, "pu_stamp", "PushLoadStamp">>, t2 |-> <<10, "pu_stamp", "PushLoadStamp">>, t3 |-> <<13, "po_stamp", "PopLoadStamp">>, t4 |-> <<8, "po_head", "PopLoadHead">> ] >> 
+refused  array_cap2-1.none-for-a-value: 42 of 395 events can be matched; there: << "reached", 42, "of", 395, {}, [ t0 |-> <<1, "idle", "PopStart">>, t1 |-> <<18, "pu_stamp", "PushLoadStamp">>, t2 |-> <<10, "pu_stamp", "PushLoadStamp">>, t3 |-> <<10, "idle", "Returned">>, t4 |-> <<8, "po_head", "PopLoadHead">> ] >> 
+refused  array_cap2-1.ok-for-full: 37 of 395 events can be matched; there: << "reached", 37, "of", 395, {}, [ t0 |-> <<1, "idle", "PopStart">>, t1 |-> <<10, "pu_stamp", "PushLoadStamp">>, t2 |-> <<10, "pu_stamp", "PushLoadStamp">>, t3 |-> <<13, "po_stamp", "PopLoadStamp">>, t4 |-> <<8, "po_head", "PopLoadHead">> ] >> 
+refused  array_cap2-1.pop-cas-flipped: 33 of 395 events can be matched; there: << "reached", 33, "of", 395, {}, [ t0 |-> <<1, "idle", "PopStart">>, t1 |-> <<14, "pu_tail", "PushLoadTail">>, t2 |-> <<10, "pu_stamp", "PushLoadStamp">>, t3 |-> <<7, "po_cas", "PopCas">>, t4 |-> <<6, "po_stamp", "PopLoadStamp">> ] >> 
+refused  array_cap2-1.push-cas-flipped: 15 of 395 events can be matched; there: << "reached", 15, "of", 395, {}, [ t0 |-> <<1, "idle", "PopStart">>, t1 |-> <<4, "pu_cas", "PushCas">>, t2 |-> <<6, "pu_set", "PushStamp">>, t3 |-> <<3, "po_stamp", "PopLoadStamp">>, t4 |-> <<6, "po_stamp", "PopLoadStamp">> ] >> 
+refused  array_cap2-1.stamp-seen-other: 14 of 395 events can be matched; there: << "reached", 14, "of", 395, {}, [ t0 |-> <<1, "idle", "PopStart">>, t1 |-> <<3, "pu_stamp", "PushLoadStamp">>, t2 |-> <<6, "pu_set", "PushStamp">>, t3 |-> <<3, "po_stamp", "PopLoadStamp">>, t4 |-> <<6, "po_stamp", "PopLoadStamp">> ] >> 
+refused  array_cap2-1.stamp-store-late: 33 of 395 events can be matched; there: << "reached", 33, "of", 395, {}, [ t0 |-> <<1, "idle", "PopStart">>, t1 |-> <<6, "pu_set", "PushStamp">>, t2 |-> <<10, "pu_stamp", "PushLoadStamp">>, t3 |-> <<13, "po_stamp", "PopLoadStamp">>, t4 |-> <<8, "po_head", "PopLoadHead">> ] >> 
+refused  array_cap2-1.stamp-store-missing: 33 of 394 events can be matched; there: << "reached", 33, "of", 394, {}, [ t0 |-> <<1, "idle", "PopStart">>, t1 |-> <<6, "pu_set", "Returned">>, t2 |-> <<10, "pu_stamp", "PushLoadStamp">>, t3 |-> <<13, "po_stamp", "PopLoadStamp">>, t4 |-> <<8, "po_head", "PopLoadHead">> ] >> 
+refused  array_cap2-1.stamp-stored-other: 41 of 395 events can be matched; there: << "reached", 41, "of", 395, {}, [ t0 |-> <<1, "idle", "PopStart">>, t1 |-> <<18, "pu_stamp", "PushLoadStamp">>, t2 |-> <<10, "pu_stamp", "PushLoadStamp">>, t3 |-> <<9, "po_set", "PopStamp">>, t4 |-> <<8, "po_head", "PopLoadHead">> ] >> 
+refused  array_cap2-1.tail-other: 13 of 395 events can be matched; there: << "reached", 13, "of", 395, {}, [ t0 |-> <<1, "idle", "PopStart">>, t1 |-> <<2, "pu_tail", "PushLoadTail">>, t2 |-> <<6, "pu_set", "PushStamp">>, t3 |-> <<3, "po_stamp", "PopLoadStamp">>, t4 |-> <<6, "po_stamp", "PopLoadStamp">> ] >> 
+refused  array_cap2-1.value-after-stamp: 40 of 395 events can be matched; there: << "reached", 40, "of", 395, {}, [ t0 |-> <<1, "idle", "PopStart">>, t1 |-> <<18, "pu_stamp", "PushLoadStamp">>, t2 |-> <<10, "pu_stamp", "PushLoadStamp">>, t3 |-> <<8, "po_val", "PopStamp">>, t4 |-> <<8, "po_head", "PopLoadHead">> ] >> 
+refused  array_cap2-1.value-given-other: 32 of 395 events can be matched; there: << "reached", 32, "of", 395, {}, [ t0 |-> <<1, "idle", "PopStart">>, t1 |-> <<5, "pu_val", "PushValue">>, t2 |-> <<10, "pu_stamp", "PushLoadStamp">>, t3 |-> <<13, "po_stamp", "PopLoadStamp">>, t4 |-> <<8, "po_head", "PopLoadHead">> ] >> 
+refused  array_cap2-1.value-other: 40 of 395 events can be matched; there: << "reached", 40, "of", 395, {}, [ t0 |-> <<1, "idle", "PopStart">>, t1 |-> <<18, "pu_stamp", "PushLoadStamp">>, t2 |-> <<10, "pu_stamp", "PushLoadStamp">>, t3 |-> <<8, "po_val", "PopValue">>, t4 |-> <<8, "po_head", "PopLoadHead">> ] >> 
+refused  array_free_first-array_cap1-1: 56 of 226 events can be matched; there: << "reached", 56, "of", 226, {}, [ t0 |-> <<1, "idle", "PopStart">>, t1 |-> <<10, "pu_stamp", "PushLoadStamp">>, t2 |-> <<1, "idle", "PushStart">>, t3 |-> <<48, "po_val", "PopValue">> ] >> 
+refused  array_free_first-array_cap1-2: 80 of 232 events can be matched; there: << "reached", 80, "of", 232, {}, [ t0 |-> <<1, "idle", "PopStart">>, t1 |-> <<48, "pu_stamp", "PushLoadStamp">>, t2 |-> <<30, "pu_stamp", "PushLoadStamp">>, t3 |-> <<5, "po_val", "PopValue">> ] >> 
+refused  array_lap-array_cap2-1: 15 of 287 events can be matched; there: << "reached", 15, "of", 287, {}, [ t0 |-> <<1, "idle", "PopStart">>, t1 |-> <<11, "pu_cas", "PushCas">>, t2 |-> <<1, "idle", "PushStart">>, t3 |-> <<1, "idle", "PopStart">>, t4 |-> <<6, "po_stamp", "PopLoadStamp">> ] >> 
+refused  array_lap-array_cap2-2: 27 of 343 events can be matched; there: << "reached", 27, "of", 343, {}, [ t0 |-> <<1, "idle", "PopStart">>, t1 |-> <<11, "pu_cas", "PushCas">>, t2 |-> <<1, "idle", "PushStart">>, t3 |-> <<18, "po_stamp", "PopLoadStamp">>, t4 |-> <<1, "idle", "PopStart">> ] >> 
+refused  array_never_full-1.breaks-unnamed: Invariant OnlyNamed is violated, with 21 of 277 events matched 
+refused  disruptor_block-1.alert-other: 267 of 289 events can be matched; there: << "reached", 267, "of", 289, {}, [ m |-> <<2, "cl_alert", "CloseAlert">>, c1 |-> <<92, "wb_asleep", "BlockRelock">>, c2 |-> <<74, "wb_lock", "BlockLock">> ] >> 
+refused  disruptor_block-1.batch-end-other: 35 of 289 events can be matched; there: << "reached", 35, "of", 289, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<10, "cr_read", "Handle">>, p1 |-> <<21, "idle", "PublishStart">>, c2 |-> <<7, "wb_cond", "BlockCondition">> ] >> 
+refused  disruptor_block-1.claim-after-list: 11 of 289 events can be matched; there: << "reached", 11, "of", 289, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<6, "wb_asleep", "BlockRelock">>, p1 |-> <<2, "pn_claim", "LoadList">>, c2 |-> <<6, "wb_asleep", "BlockRelock">> ] >> 
+refused  disruptor_block-1.claim-other: 11 of 289 events can be matched; there: << "reached", 11, "of", 289, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<6, "wb_asleep", "BlockRelock">>, p1 |-> <<2, "pn_claim", "Claim">>, c2 |-> <<6, "wb_asleep", "BlockRelock">> ] >> 
+refused  disruptor_block-1.event-other: 35 of 289 events can be matched; there: << "reached", 35, "of", 289, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<10, "cr_read", "Handle">>, p1 |-> <<21, "idle", "PublishStart">>, c2 |-> <<7, "wb_cond", "BlockCondition">> ] >> 
+refused  disruptor_block-1.gate-missing: 13 of 288 events can be matched; there: << "reached", 13, "of", 288, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<6, "wb_asleep", "BlockRelock">>, p1 |-> <<4, "pn_gate", "Gate">>, c2 |-> <<6, "wb_asleep", "BlockRelock">> ] >> 
+refused  disruptor_block-1.gate-other: 13 of 289 events can be matched; there: << "reached", 13, "of", 289, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<6, "wb_asleep", "BlockRelock">>, p1 |-> <<4, "pn_gate", "Gate">>, c2 |-> <<6, "wb_asleep", "BlockRelock">> ] >> 
+refused  disruptor_block-1.handled-missing: 39 of 288 events can be matched; there: << "reached", 39, "of", 288, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<10, "cr_read", "Handle">>, p1 |-> <<24, "pn_gate", "Gate">>, c2 |-> <<8, "wb_last", "BlockLast">> ] >> 
+refused  disruptor_block-1.handled-twice: 36 of 290 events can be matched; there: << "reached", 36, "of", 290, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<11, "cr_read", "Handle">>, p1 |-> <<21, "idle", "PublishStart">>, c2 |-> <<7, "wb_cond", "BlockCondition">> ] >> 
+refused  disruptor_block-1.lock-missing: 1 of 288 events can be matched; there: << "reached", 1, "of", 288, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<2, "wb_lock", "BlockCondition">>, p1 |-> <<1, "idle", "PublishStart">>, c2 |-> <<1, "wb_first", "BlockFirst">> ] >> 
+refused  disruptor_block-1.not-alerted: 281 of 289 events can be matched; there: << "reached", 281, "of", 289, {}, [ m |-> <<10, "cl_join", "CloseJoin">>, c1 |-> <<97, "cr_alerted", "RunAlerted">>, c2 |-> <<75, "wb_cond", "BlockCondition">> ] >> 
+refused  disruptor_block-1.publish-late: 16 of 289 events can be matched; there: << "reached", 16, "of", 289, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<6, "wb_asleep", "BlockRelock">>, p1 |-> <<7, "pn_pub", "Publish">>, c2 |-> <<6, "wb_asleep", "BlockRelock">> ] >> 
+refused  disruptor_block-1.sequence-before-event: 40 of 289 events can be matched; there: << "reached", 40, "of", 289, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<11, "cr_read", "StoreSequence">>, p1 |-> <<24, "pn_gate", "Gate">>, c2 |-> <<8, "wb_last", "BlockLast">> ] >> 
+refused  disruptor_block-1.sequence-other: 44 of 289 events can be matched; there: << "reached", 44, "of", 289, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<12, "cr_set", "StoreSequence">>, p1 |-> <<24, "pn_gate", "Gate">>, c2 |-> <<11, "cr_read", "Handle">> ] >> 
+refused  disruptor_block-1.signal-missing: 269 of 288 events can be matched; there: << "reached", 269, "of", 288, {}, [ m |-> <<4, "sg_notify", "SignalUnlock">>, c1 |-> <<92, "wb_asleep", "BlockRelock">>, c2 |-> <<74, "wb_lock", "BlockLock">> ] >> 
+refused  disruptor_block-1.woken-by-nobody: 3 of 289 events can be matched; there: << "reached", 3, "of", 289, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<4, "wb_alert", "BlockSleep">>, p1 |-> <<1, "idle", "PublishStart">>, c2 |-> <<1, "wb_first", "BlockFirst">> ] >> 
+refused  disruptor_chain_block-1.breaks-unnamed: Invariant OnlyNamed is violated, with 68 of 97 events matched 
+refused  disruptor_claim_panic-1.breaks-unnamed: Invariant OnlyNamed is violated, with 15 of 56 events matched 
+refused  disruptor_gate_late-disruptor_yield-1: 27 of 201 events can be matched; there: << "reached", 27, "of", 201, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<1, "ws_alert", "SpinAlert">>, p1 |-> <<23, "pn_gate", "Write">>, c2 |-> <<2, "ws_cursor", "SpinCursor">>, c3 |-> <<5, "cr_read", "Handle">> ] >> 
+refused  disruptor_gate_late-disruptor_yield-2: 39 of 209 events can be matched; there: << "reached", 39, "of", 209, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<11, "ws_cursor", "SpinCursor">>, p1 |-> <<23, "pn_gate", "Write">>, c2 |-> <<7, "ws_cursor", "SpinCursor">>, c3 |-> <<2, "ws_cursor", "SpinCursor">> ] >> 
+refused  disruptor_give_up-1.breaks-unnamed: Invariant OnlyNamed is violated, with 30 of 65 events matched 
+refused  disruptor_late_publish-1.breaks-unnamed: Invariant OnlyNamed is violated, with 35 of 48 events matched 
+refused  disruptor_multi-1.alert-other: 260 of 281 events can be matched; there: << "reached", 260, "of", 281, {}, [ m |-> <<2, "cl_alert", "CloseAlert">>, c1 |-> <<61, "ws_alert", "SpinAlert">>, c2 |-> <<76, "ws_alert", "SpinAlert">> ] >> 
+refused  disruptor_multi-1.batch-end-other: 52 of 281 events can be matched; there: << "reached", 52, "of", 281, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<8, "cr_read", "Handle">>, p1 |-> <<2, "pn_claim", "Claim">>, p2 |-> <<34, "pn_gate", "Gate">>, c2 |-> <<12, "cr_read", "Handle">> ] >> 
+refused  disruptor_multi-1.claim-after-list: 62 of 281 events can be matched; there: << "reached", 62, "of", 281, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<17, "ws_alert", "SpinAlert">>, p1 |-> <<2, "pn_claim", "LoadList">>, p2 |-> <<35, "pn_gate", "Gate">>, c2 |-> <<12, "cr_read", "Handle">> ] >> 
+refused  disruptor_multi-1.claim-other: 62 of 281 events can be matched; there: << "reached", 62, "of", 281, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<17, "ws_alert", "SpinAlert">>, p1 |-> <<2, "pn_claim", "Claim">>, p2 |-> <<35, "pn_gate", "Gate">>, c2 |-> <<12, "cr_read", "Handle">> ] >> 
+refused  disruptor_multi-1.event-other: 52 of 281 events can be matched; there: << "reached", 52, "of", 281, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<8, "cr_read", "Handle">>, p1 |-> <<2, "pn_claim", "Claim">>, p2 |-> <<34, "pn_gate", "Gate">>, c2 |-> <<12, "cr_read", "Handle">> ] >> 
+refused  disruptor_multi-1.gate-missing: 66 of 280 events can be matched; there: << "reached", 66, "of", 280, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<17, "ws_alert", "SpinAlert">>, p1 |-> <<4, "pn_gate", "Gate">>, p2 |-> <<35, "pn_gate", "Gate">>, c2 |-> <<14, "cr_set", "StoreSequence">> ] >> 
+refused  disruptor_multi-1.gate-other: 65 of 281 events can be matched; there: << "reached", 65, "of", 281, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<17, "ws_alert", "SpinAlert">>, p1 |-> <<4, "pn_gate", "Gate">>, p2 |-> <<35, "pn_gate", "Gate">>, c2 |-> <<13, "cr_read", "Handle">> ] >> 
+refused  disruptor_multi-1.handled-missing: 52 of 280 events can be matched; there: << "reached", 52, "of", 280, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<8, "cr_read", "Handle">>, p1 |-> <<2, "pn_claim", "Claim">>, p2 |-> <<34, "pn_gate", "Gate">>, c2 |-> <<12, "cr_read", "Handle">> ] >> 
+refused  disruptor_multi-1.handled-twice: 53 of 282 events can be matched; there: << "reached", 53, "of", 282, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<9, "cr_read", "Handle">>, p1 |-> <<2, "pn_claim", "Claim">>, p2 |-> <<34, "pn_gate", "Gate">>, c2 |-> <<12, "cr_read", "Handle">> ] >> 
+refused  disruptor_multi-1.not-alerted: 278 of 281 events can be matched; there: << "reached", 278, "of", 281, {}, [ m |-> <<4, "cl_join", "CloseJoin">>, c1 |-> <<74, "cr_alerted", "RunAlerted">> ] >> 
+refused  disruptor_multi-1.publish-late: 86 of 281 events can be matched; there: << "reached", 86, "of", 281, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<22, "ws_cursor", "SpinCursor">>, p1 |-> <<9, "pn_pub", "Publish">>, p2 |-> <<39, "pn_claim", "Claim">>, c2 |-> <<20, "ws_cursor", "SpinCursor">> ] >> 
+refused  disruptor_multi-1.published-early: 51 of 281 events can be matched; there: << "reached", 51, "of", 281, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<7, "cb_check", "BarrierCheck">>, p1 |-> <<2, "pn_claim", "Claim">>, p2 |-> <<34, "pn_gate", "Gate">>, c2 |-> <<12, "cr_read", "Handle">> ] >> 
+refused  disruptor_multi-1.sequence-before-event: 55 of 281 events can be matched; there: << "reached", 55, "of", 281, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<11, "cr_read", "StoreSequence">>, p1 |-> <<2, "pn_claim", "Claim">>, p2 |-> <<34, "pn_gate", "Gate">>, c2 |-> <<12, "cr_read", "Handle">> ] >> 
+refused  disruptor_multi-1.sequence-other: 56 of 281 events can be matched; there: << "reached", 56, "of", 281, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<12, "cr_set", "StoreSequence">>, p1 |-> <<2, "pn_claim", "Claim">>, p2 |-> <<34, "pn_gate", "Gate">>, c2 |-> <<12, "cr_read", "Handle">> ] >> 
+refused  disruptor_multi_block-1.breaks-unnamed: Invariant OnlyNamed is violated, with 84 of 291 events matched 
+refused  disruptor_no_gate-1.breaks-unnamed: Invariant OnlyNamed is violated, with 11 of 31 events matched 
+refused  disruptor_over_answer-1.breaks-unnamed: Invariant OnlyNamed is violated, with 3 of 76 events matched 
+refused  disruptor_seq_first-disruptor_yield-1: 39 of 210 events can be matched; there: << "reached", 39, "of", 210, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<8, "ws_cursor", "SpinCursor">>, p1 |-> <<25, "pn_gate", "Gate">>, c2 |-> <<5, "cr_read", "Handle">>, c3 |-> <<5, "cr_read", "Handle">> ] >> 
+refused  disruptor_seq_first-disruptor_yield-2: 30 of 190 events can be matched; there: << "reached", 30, "of", 190, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<5, "cr_read", "Handle">>, p1 |-> <<23, "pn_gate", "Gate">>, c2 |-> <<3, "cr_read", "Handle">>, c3 |-> <<3, "cr_read", "Handle">> ] >> 
+refused  disruptor_unchecked-disruptor_multi-1: 10 of 249 events can be matched; there: << "reached", 10, "of", 249, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<6, "cr_set", "Handle">>, p1 |-> <<1, "idle", "PublishStart">>, p2 |-> <<4, "pn_gate", "Gate">>, c2 |-> <<3, "ws_alert", "SpinAlert">> ] >> 
+refused  disruptor_unchecked-disruptor_multi-2: 50 of 238 events can be matched; there: << "reached", 50, "of", 238, {}, [ m |-> <<1, "idle", "CloseStart">>, c1 |-> <<10, "cr_read", "BarrierCheck">>, p1 |-> <<34, "pn_gate", "Gate">>, p2 |-> <<6, "pn_gate", "Gate">>, c2 |-> <<4, "ws_cursor", "SpinCursor">> ] >> 
+refused  seg_no_swap-seg_small_write-1: 28 of 261 events can be matched; there: << "reached", 28, "of", 261, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<5, "pu_land", "PushLand">>, t2 |-> <<9, "idle", "TryPopStart">>, t3 |-> <<5, "idle", "IsEmptyStart">>, t4 |-> <<13, "idle", "PopStart">> ] >> 
+refused  seg_no_swap-seg_small_write-2: 32 of 278 events can be matched; there: << "reached", 32, "of", 278, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<5, "pu_land", "PushLand">>, t2 |-> <<9, "idle", "TryPopStart">>, t3 |-> <<5, "idle", "IsEmptyStart">>, t4 |-> <<17, "idle", "PopStart">> ] >> 
+refused  seg_no_tail_help-seg_small_pointer-1: 54 of 263 events can be matched; there: << "reached", 54, "of", 263, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<20, "at_cas", "AdvancePointer">>, t2 |-> <<14, "idle", "PopStart">>, t3 |-> <<23, "ch_tcas", "CatchHeadCas">> ] >> 
+refused  seg_no_tail_help-seg_small_pointer-2: 144 of 261 events can be matched; there: << "reached", 144, "of", 261, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<50, "at_cas", "AdvancePointer">>, t2 |-> <<58, "ch_tcas", "CatchHeadCas">>, t3 |-> <<39, "idle", "PopStart">> ] >> 
+refused  seg_small-1.cell-other: 84 of 274 events can be matched; there: << "reached", 84, "of", 274, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<7, "idle", "PushStart">>, t2 |-> <<8, "pu_tseg", "PushLoadTail">>, t4 |-> <<32, "pp_take", "PopTake">> ] >> 
+refused  seg_small-1.claim-other: 77 of 274 events can be matched; there: << "reached", 77, "of", 274, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<3, "pu_claim", "PushClaim">>, t2 |-> <<8, "pu_tseg", "PushLoadTail">>, t4 |-> <<29, "pp_v1", "ViewHead">> ] >> 
+refused  seg_small-1.drop-count-other: 273 of 274 events can be matched; there: <<"reached", 273, "of", 274, {}, [t0 |-> <<1, "idle", "DropQueue">>]>> 
+refused  seg_small-1.freed-twice: 266 of 275 events can be matched; there: << "reached", 266, "of", 275, {}, [t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<73, "idle", "Free">>] >> 
+refused  seg_small-1.freed-while-linked: 265 of 274 events can be matched; there: << "reached", 265, "of", 274, {}, [t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<72, "idle", "Free">>] >> 
+refused  seg_small-1.head-segment-other: 77 of 274 events can be matched; there: << "reached", 77, "of", 274, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<4, "pu_write", "PushWrite">>, t2 |-> <<8, "pu_tseg", "PushLoadTail">>, t4 |-> <<28, "pp_hseg", "PopLoadHead">> ] >> 
+refused  seg_small-1.head-word-other: 8 of 274 events can be matched; there: << "reached", 8, "of", 274, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<2, "pu_tseg", "PushLoadTail">>, t2 |-> <<2, "pu_tseg", "PushLoadTail">>, t3 |-> <<2, "po_v1", "ViewHead">>, t4 |-> <<6, "po_v1", "ViewHead">> ] >> 
+refused  seg_small-1.land-flipped: 82 of 274 events can be matched; there: << "reached", 82, "of", 274, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<5, "pu_land", "PushLand">>, t2 |-> <<8, "pu_tseg", "PushLoadTail">>, t4 |-> <<32, "pp_take", "PopTake">> ] >> 
+refused  seg_small-1.leak-at-drop: 273 of 274 events can be matched; there: <<"reached", 273, "of", 274, {}, [t0 |-> <<1, "idle", "DropQueue">>]>> 
+refused  seg_small-1.link-flipped: 98 of 274 events can be matched; there: << "reached", 98, "of", 274, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<11, "pu_link", "PushLink">>, t2 |-> <<10, "pu_next", "PushLoadNext">>, t4 |-> <<40, "pp_claim", "PopClaim">> ] >> 
+refused  seg_small-1.none-for-a-value: 85 of 274 events can be matched; there: << "reached", 85, "of", 274, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<7, "idle", "PushStart">>, t2 |-> <<8, "pu_tseg", "PushLoadTail">>, t4 |-> <<33, "idle", "Returned">> ] >> 
+refused  seg_small-1.pointer-step-missing: 101 of 273 events can be matched; there: << "reached", 101, "of", 273, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<14, "at_cas", "Returned">>, t2 |-> <<10, "pu_next", "PushLoadNext">>, t4 |-> <<40, "pp_claim", "PopClaim">> ] >> 
+refused  seg_small-1.retire-missing: 217 of 273 events can be matched; there: << "reached", 217, "of", 273, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<42, "aw_cas", "AdvanceWordCas">>, t4 |-> <<56, "ch_hcas", "CatchHeadLoad">> ] >> 
+refused  seg_small-1.successor-other: 210 of 274 events can be matched; there: << "reached", 210, "of", 274, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<42, "aw_cas", "AdvanceWordCas">>, t4 |-> <<49, "dr_next", "DrainLoadNext">> ] >> 
+refused  seg_small-1.value-other: 84 of 274 events can be matched; there: << "reached", 84, "of", 274, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<7, "idle", "PushStart">>, t2 |-> <<8, "pu_tseg", "PushLoadTail">>, t4 |-> <<32, "pp_take", "PopTake">> ] >> 
+refused  seg_small-1.word-to-the-first-cell: 100 of 274 events can be matched; there: << "reached", 100, "of", 274, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<13, "aw_cas", "AdvanceWordCas">>, t2 |-> <<10, "pu_next", "PushLoadNext">>, t4 |-> <<40, "pp_claim", "PopClaim">> ] >> 
+refused  seg_small_link-1.cell-other: 37 of 336 events can be matched; there: << "reached", 37, "of", 336, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<17, "pu_link", "PushLink">>, t2 |-> <<8, "pp_take", "PopTake">>, t3 |-> <<11, "idle", "TryPopStart">>, t4 |-> <<5, "idle", "IsEmptyStart">> ] >> 
+refused  seg_small_link-1.claim-other: 2 of 336 events can be matched; there: << "reached", 2, "of", 336, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<3, "pu_claim", "PushClaim">>, t2 |-> <<1, "idle", "PopStart">>, t3 |-> <<1, "idle", "TryPopStart">>, t4 |-> <<1, "idle", "LenStart">> ] >> 
+refused  seg_small_link-1.drop-count-other: 335 of 336 events can be matched; there: <<"reached", 335, "of", 336, {}, [t0 |-> <<1, "idle", "DropQueue">>]>> 
+refused  seg_small_link-1.freed-twice: 191 of 337 events can be matched; there: << "reached", 191, "of", 337, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<52, "idle", "Free">>, t2 |-> <<44, "idle", "PopStart">>, t3 |-> <<78, "idle", "TryPopStart">>, t4 |-> <<21, "idle", "IsEmptyStart">> ] >> 
+refused  seg_small_link-1.freed-while-linked: 190 of 336 events can be matched; there: << "reached", 190, "of", 336, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<51, "idle", "Free">>, t2 |-> <<44, "idle", "PopStart">>, t3 |-> <<78, "idle", "TryPopStart">>, t4 |-> <<21, "idle", "IsEmptyStart">> ] >> 
+refused  seg_small_link-1.head-segment-other: 33 of 336 events can be matched; there: << "reached", 33, "of", 336, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<17, "pu_link", "PushLink">>, t2 |-> <<4, "pp_hseg", "PopLoadHead">>, t3 |-> <<11, "idle", "TryPopStart">>, t4 |-> <<5, "idle", "IsEmptyStart">> ] >> 
+refused  seg_small_link-1.head-word-other: 31 of 336 events can be matched; there: << "reached", 31, "of", 336, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<17, "pu_link", "PushLink">>, t2 |-> <<2, "po_v1", "ViewHead">>, t3 |-> <<11, "idle", "TryPopStart">>, t4 |-> <<5, "idle", "IsEmptyStart">> ] >> 
+refused  seg_small_link-1.land-flipped: 4 of 336 events can be matched; there: << "reached", 4, "of", 336, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<5, "pu_land", "PushLand">>, t2 |-> <<1, "idle", "PopStart">>, t3 |-> <<1, "idle", "TryPopStart">>, t4 |-> <<1, "idle", "LenStart">> ] >> 
+refused  seg_small_link-1.leak-at-drop: 335 of 336 events can be matched; there: <<"reached", 335, "of", 336, {}, [t0 |-> <<1, "idle", "DropQueue">>]>> 
+refused  seg_small_link-1.link-flipped: 39 of 336 events can be matched; there: << "reached", 39, "of", 336, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<17, "pu_link", "PushLink">>, t2 |-> <<10, "idle", "PopStart">>, t3 |-> <<11, "idle", "TryPopStart">>, t4 |-> <<5, "idle", "IsEmptyStart">> ] >> 
+refused  seg_small_link-1.none-for-a-value: 38 of 336 events can be matched; there: << "reached", 38, "of", 336, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<17, "pu_link", "PushLink">>, t2 |-> <<9, "idle", "Returned">>, t3 |-> <<11, "idle", "TryPopStart">>, t4 |-> <<5, "idle", "IsEmptyStart">> ] >> 
+refused  seg_small_link-1.pointer-step-missing: 42 of 335 events can be matched; there: << "reached", 42, "of", 335, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<20, "at_cas", "Returned">>, t2 |-> <<10, "idle", "PopStart">>, t3 |-> <<11, "idle", "TryPopStart">>, t4 |-> <<5, "idle", "IsEmptyStart">> ] >> 
+refused  seg_small_link-1.retire-missing: 71 of 335 events can be matched; there: << "reached", 71, "of", 335, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<32, "pu_link", "PushLink">>, t2 |-> <<10, "idle", "PopStart">>, t3 |-> <<24, "ch_hcas", "CatchHeadLoad">>, t4 |-> <<9, "idle", "LenStart">> ] >> 
+refused  seg_small_link-1.successor-other: 108 of 336 events can be matched; there: << "reached", 108, "of", 336, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<32, "pu_link", "PushLink">>, t2 |-> <<25, "dr_next", "DrainLoadNext">>, t3 |-> <<42, "idle", "TryPopStart">>, t4 |-> <<13, "idle", "IsEmptyStart">> ] >> 
+refused  seg_small_link-1.value-other: 37 of 336 events can be matched; there: << "reached", 37, "of", 336, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<17, "pu_link", "PushLink">>, t2 |-> <<8, "pp_take", "PopTake">>, t3 |-> <<11, "idle", "TryPopStart">>, t4 |-> <<5, "idle", "IsEmptyStart">> ] >> 
+refused  seg_small_link-1.word-to-the-first-cell: 41 of 336 events can be matched; there: << "reached", 41, "of", 336, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<19, "aw_cas", "AdvanceWordCas">>, t2 |-> <<10, "idle", "PopStart">>, t3 |-> <<11, "idle", "TryPopStart">>, t4 |-> <<5, "idle", "IsEmptyStart">> ] >> 
+refused  seg_word_zero-seg_small-1: 76 of 361 events can be matched; there: << "reached", 76, "of", 361, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<7, "aw_cas", "AdvanceWordCas">>, t2 |-> <<14, "pu_tseg", "PushLoadTail">>, t4 |-> <<18, "pp_v2", "ViewTail">> ] >> 
+refused  seg_word_zero-seg_small-2: 55 of 393 events can be matched; there: << "reached", 55, "of", 393, {}, [ t0 |-> <<1, "idle", "DropQueue">>, t1 |-> <<19, "aw_cas", "AdvanceWordCas">>, t2 |-> <<1, "idle", "PushStart">>, t3 |-> <<1, "idle", "PopStart">>, t4 |-> <<38, "po_v1", "ViewHead">> ] >> 
+controls rc=0

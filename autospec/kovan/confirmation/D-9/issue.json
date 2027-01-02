@@ -1,0 +1,83 @@
+{
+  "id": "D-9",
+  "title": "A destructor that drops the last guard of a section after the exit runs the exit inside the flush that runs it",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "cause": "The drop of the last guard of a section after the exit ran the exit there and then, also when a destructor made that drop inside a flush or a retire of the same thread.",
+  "trigger": "A thread pins after its exit, retires a value whose destructor drops that guard, and flushes while the guard is live.",
+  "consequence": "The thread's ID is given back while the flush still uses it, for the helper slots of an epoch advance; another thread can have it by then. No visible effect was produced.",
+  "sites": [
+    "kovan/src/guard.rs:Handle::leave",
+    "kovan/src/guard.rs:Handle::place_all"
+  ],
+  "actions": [
+    "FlushPlace",
+    "Drain",
+    "OpDrop",
+    "CleanupStart",
+    "CleanupSettle",
+    "PlaceAdvance"
+  ],
+  "invariants": [
+    "ExitOutside",
+    "AdvanceHasId"
+  ],
+  "premises": [
+    "A flush hands the thread's ID to the loop that places batches, which advances the epoch with it after each batch.",
+    "The helper slots of an ID belong to the thread that has the ID."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan/src/guard.rs",
+      "start": "    fn leave_late(&self) {",
+      "end": "    fn exit_owed(&self) {"
+    },
+    {
+      "root": "source",
+      "path": "kovan/src/guard.rs",
+      "start": "    fn flush(&self) {",
+      "end": "    fn place_all(&self, tid: Option<usize>) {"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_firstuse.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_guard.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_retire.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_seeded_exit_inside.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_seeded_exit_inside_id.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "spec/counterexamples/MC_seeded_exit_inside.txt",
+    "spec/counterexamples/MC_seeded_exit_inside_id.txt",
+    "repro/tests/test_bug9_exit_inside_a_flush.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt"
+  ]
+}

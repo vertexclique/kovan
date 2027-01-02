@@ -86,9 +86,9 @@ NoBound == ~bound
 OneEntryPerWaiter ==
     \A x \in Sides \X Chans, t \in Threads :
         Cardinality({k \in DOMAIN wl[x] : sown[wl[x][k]] = t}) <= 1
-\* Once every receiver of an unbounded channel is gone and the last one drained it, the channel
-\* keeps at most one value per sender (one whose send read the flag before it was set), not every
-\* value sent since.
+\* Once every receiver of a channel is gone and the last one drained it, the channel keeps at
+\* most one value per sender (one whose send read the flag before it was set), not every value
+\* sent since, or queued then.
 NoneKeptForNoReceiver == \A c \in drained : Len(aq[c]) <= Cardinality(SendersOf(c))
 \* A rendezvous send returns only once its value was taken or every receiver is gone.
 RdvSound == "rdv_early" \notin errs
@@ -101,7 +101,8 @@ RdvSound == "rdv_early" \notin errs
 CurOp(t) == Prog[t][i[t] - 1]
 Blocked(t) ==
     \/ pc[t] = "WT2" /\ ~token[t]
-    \/ pc[t] \in {"AR9", "AS8"} /\ ~woken[t] /\ ~Spurious /\ ~Cancel
+    \/ pc[t] \in {"AR9", "AS8", "AK5"} /\ ~woken[t] /\ ~Spurious /\ ~Cancel
+            /\ ~(NewWaker /\ wgen[t] = 0)
 Has(t) ==
     CASE CurOp(t).op \in {"recv", "arecv"} -> aq[CurOp(t).c] # <<>> \/ disc[CurOp(t).c]
       [] CurOp(t).op \in SendOps /\ acking[t] ->
@@ -133,6 +134,7 @@ NoDisconnectWakeW == "disc_wake" \notin said
 NoDrainValueW == "drain_value" \notin said
 NoFullWaitW == "full_wait" \notin said
 NoNodeDropW == "node_drop" \notin said
+NoOldWakerW == "old_waker" \notin said
 NoTimeoutW == "timeout" \notin said
 NoRepollW == "repoll" \notin said
 NoSelectContinueW == "select_continue" \notin said
@@ -232,10 +234,47 @@ P_select_twice == [t \in {1, 2, 3} |->
 P_deadline_twice == [t \in {1, 2} |->
     CASE t = 1 -> <<ODeadline(1), ODeadline(1)>>
       [] t = 2 -> <<OSend(1)>>]
+\* A task of one recv_async beside a receiver that tries once, and a sender of two values that
+\* keeps its handle: the first value can go to the other receiver after its notify woke the
+\* task (CH_async_new_waker, waker_no_recheck, old_waker).
+P_new_waker == [t \in {1, 2, 3} |->
+    CASE t = 1 -> <<OSend(1), OSend(1)>>
+      [] t = 2 -> <<OARecv(1)>>
+      [] t = 3 -> <<OTry(1)>>]
+\* A task of two send_async into one slot beside a sender of one value, each keeping its
+\* handle and holding a receiver, and a receiver that tries three times: the slot a receive
+\* gives back can go to the other sender after its notify woke the task
+\* (CH_bounded_async_new_waker, waker_no_recheck).
+P_new_waker_send == [t \in {1, 2, 3} |->
+    CASE t = 1 -> <<OASend(1), OASend(1), OEmpty(1)>>
+      [] t = 2 -> <<OSend(1), OEmpty(1)>>
+      [] t = 3 -> <<OTry(1), OTry(1), OTry(1)>>]
 \* A rendezvous: a sender of two values, then its drop; a receiver of two values (CH_rdv).
 P_rdv == [t \in {1, 2} |->
     CASE t = 1 -> <<OSend(1), OSend(1), ODrop(1)>>
       [] t = 2 -> <<ORecv(1), ORecv(1)>>]
+\* The same with send_async (CH_rdv_async).
+P_rdv_async == [t \in {1, 2} |->
+    CASE t = 1 -> <<OASend(1), OASend(1), ODrop(1)>>
+      [] t = 2 -> <<ORecv(1), ORecv(1)>>]
+\* A rendezvous with two senders and a receiver that tries twice. Each sender holds a receiver
+\* too (its is_empty after the send), so the receiving thread's end is not the last receiver's
+\* drop, which would wake a send left behind (CH_rdv_two).
+P_rdv_two == [t \in {1, 2, 3} |->
+    CASE t = 1 -> <<OSend(1), OEmpty(1)>>
+      [] t = 2 -> <<OSend(1), OEmpty(1)>>
+      [] t = 3 -> <<OTry(1), OTry(1)>>]
+\* The same with a receiver that tries once: one value is taken, and the send it was returns
+\* (CH_rdv_two_try, rdv_ack_one).
+P_rdv_two_try == [t \in {1, 2, 3} |->
+    CASE t = 1 -> <<OSend(1), OEmpty(1)>>
+      [] t = 2 -> <<OSend(1), OEmpty(1)>>
+      [] t = 3 -> <<OTry(1)>>]
+\* And with two tasks of one send_async each (CH_rdv_two_async, rdv_ack_one).
+P_rdv_two_async == [t \in {1, 2, 3} |->
+    CASE t = 1 -> <<OASend(1), OEmpty(1)>>
+      [] t = 2 -> <<OASend(1), OEmpty(1)>>
+      [] t = 3 -> <<OTry(1)>>]
 \* A rendezvous send whose only receiver tries once and goes: the send returns (CH_rdv_gone).
 P_rdv_gone == [t \in {1, 2} |->
     CASE t = 1 -> <<OSend(1), OSend(1)>>
@@ -266,6 +305,10 @@ P_live_recv == [t \in {1, 2, 3} |->
 P_live_async == [t \in {1, 2} |->
     CASE t = 1 -> <<OSend(1), ODrop(1)>>
       [] t = 2 -> <<OARecv(1), OARecv(1)>>]
+\* send_async with room left and no receive to come: three threads, capacity three, each a sender
+\* and (its is_empty) a receiver, so a thread that never finishes keeps the channel connected and
+\* no disconnect rescues it. One that loses the exchange of len to each of the others still sends.
+P_live_async_room == [t \in {1, 2, 3} |-> <<OASend(1), OEmpty(1)>>]
 P_live_bounded == [t \in {1, 2} |->
     CASE t = 1 -> <<OSend(1), OSend(1), OASend(1), ODrop(1)>>
       [] t = 2 -> <<ORecv(1), OARecv(1), ORecv(1), ORecv(1)>>]

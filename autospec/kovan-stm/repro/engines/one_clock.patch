@@ -1,0 +1,91 @@
+--- kovan-stm/src/lib.rs
++++ kovan-stm/src/lib.rs
+@@ -27,20 +27,21 @@
+ use kovan::pin;
+ use std::sync::atomic::AtomicU64;
+ 
+-/// The STM engine containing global state (like the version clock).
++/// The version clock of every engine: a version says when a commit was, whichever engine ran it,
++/// so transactions of any of them can use a variable together.
++/// Even numbers represent stable timestamps.
++/// Odd numbers are not used for global clock, but typically indicate locked states in vars.
++static GLOBAL_CLOCK: AtomicU64 = AtomicU64::new(0);
++
++/// The STM engine.
+ pub struct Stm {
+-    /// Global version clock.
+-    /// Even numbers represent stable timestamps.
+-    /// Odd numbers are not used for global clock, but typically indicate locked states in vars.
+-    global_clock: AtomicU64,
++    _private: (),
+ }
+ 
+ impl Stm {
+     /// Create a new STM engine instance.
+     pub const fn new() -> Self {
+-        Self {
+-            global_clock: AtomicU64::new(0),
+-        }
++        Self { _private: () }
+     }
+ }
+ 
+@@ -129,7 +130,7 @@
+                 let guard = pin();
+ 
+                 // 2. Create transaction context
+-                let mut tx = Transaction::new(self, &guard);
++                let mut tx = Transaction::new(&guard);
+ 
+                 // 3. Run user logic
+                 match f(&mut tx) {
+--- kovan-stm/src/transaction.rs
++++ kovan-stm/src/transaction.rs
+@@ -1,6 +1,6 @@
+ use super::node::StmNode;
+ use super::var::TVarInner;
+-use super::{Stm, StmError, TVar};
++use super::{GLOBAL_CLOCK, StmError, TVar};
+ use alloc::boxed::Box;
+ use kovan::{Guard, Shared, alloc_node, retire_node};
+ use std::any::Any;
+@@ -94,7 +94,6 @@
+ 
+ /// Representation of a transaction in STM.
+ pub struct Transaction<'a> {
+-    stm: &'a Stm,
+     guard: &'a Guard,
+     /// Timestamp at the start of the transaction.
+     read_version: u64,
+@@ -124,11 +123,10 @@
+ }
+ 
+ impl<'a> Transaction<'a> {
+-    pub(crate) fn new(stm: &'a Stm, guard: &'a Guard) -> Self {
++    pub(crate) fn new(guard: &'a Guard) -> Self {
+         Self {
+-            stm,
+             guard,
+-            read_version: stm.global_clock.load(Ordering::Acquire),
++            read_version: GLOBAL_CLOCK.load(Ordering::Acquire),
+             read_set: BTreeMap::new(),
+             write_set: BTreeMap::new(),
+             post_commit_hooks: Vec::new(),
+@@ -320,7 +318,7 @@
+         // TLII is still safe (stale reads are caught by validation), but throughput suffers.
+         // TODO(vclq): A correct alternative is to increment the clock *after* validation succeeds,
+         // while holding all write locks.
+-        let global_ver = self.stm.global_clock.fetch_add(2, Ordering::AcqRel);
++        let global_ver = GLOBAL_CLOCK.fetch_add(2, Ordering::AcqRel);
+         let write_version = global_ver + 2;
+ 
+         // 3. Validate Read Set
+@@ -436,7 +434,7 @@
+         second.0.version_lock.fetch_or(1, Ordering::AcqRel);
+         {
+             let guard = kovan::pin();
+-            let mut tx = Transaction::new(&stm, &guard);
++            let mut tx = Transaction::new(&guard);
+             tx.store(first, 10).unwrap();
+             tx.store(second, 20).unwrap();
+             assert!(!tx.commit(), "a commit meeting a held lock must abort");

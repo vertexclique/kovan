@@ -1,0 +1,37 @@
+{
+  "id": "D-5",
+  "title": "A HopscotchMap shrink that does not fit drops its copies under every home guard: a destructor that writes to the map waits for its own thread",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "cause": "try_resize frees the half-filled new table, and with it the copies of the entries, while it holds the latch and every home guard of the old table.",
+  "trigger": "A remove takes the map below a quarter of its capacity, and the copy into half the buckets finds a neighborhood full; the destructor of a copied value (or key) writes to the map.",
+  "consequence": "The thread waits for itself, for good, and so does every other writer of the map.",
+  "sites": [
+    "kovan-map/src/hopscotch/resize.rs:HopscotchMap::try_resize"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "A destructor of a key or a value may call the map: nothing in its documentation forbids it."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/resize.rs",
+      "start": "    pub(super) fn try_resize(&self, new_capacity: usize) {",
+      "end": "    fn copy_into(&self, old: &Table<K, V>, new: &Table<K, V>, guard: &kovan::Guard) -> bool {"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/resize.rs",
+      "start": "struct Undo<'a, K: 'static, V: 'static> {",
+      "end": "impl<K: 'static, V: 'static> Drop for Undo<'_, K, V> {"
+    }
+  ],
+  "evidence": [
+    "confirmation/D-5/investigation.md",
+    "repro/results/tally.txt",
+    "repro/tests/common/mod.rs",
+    "repro/tests/test_bug5_hopscotch_destructors_under_every_guard.rs"
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "id": "D-5",
+  "title": "With the blocking wait strategy, a consumer that waits for another consumer sleeps on with its event ready",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "BlockingWaitStrategy sleeps until the dependent sequencer moves, and the step of a consumer signals nobody.",
+  "trigger": "A barrier whose dependent sequencer is the progress of another consumer, with the blocking strategy.",
+  "consequence": "The consumer behind sleeps until the next publish; with the ring full there is none, and the pipeline stands still for good.",
+  "sites": [
+    "kovan-queue/src/disruptor.rs:BlockingWaitStrategy::wait_for",
+    "kovan-queue/src/disruptor.rs:BatchEventProcessor::run"
+  ],
+  "actions": [
+    "BlockCondition",
+    "BlockSleep",
+    "StoreSequence"
+  ],
+  "invariants": [
+    "NoLostWakeup",
+    "AllDone"
+  ],
+  "premises": [
+    "The user writes the Sequencer that shows the progress of a consumer; the crate has none."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl WaitStrategy for BlockingWaitStrategy {",
+      "end": "/// Coordination barrier for tracking dependencies."
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "/// Coordination barrier for tracking dependencies.",
+      "end": "/// Event Handler trait."
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "    /// Runs the processor loop.",
+      "end": "/// Disruptor Facade."
+    },
+    {
+      "root": "work",
+      "path": "spec/disruptor.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_disruptor.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_chain_block.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_live_chain_block.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_chain_block.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_live_fixed_chain.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmation/D-5/investigation.md",
+    "repro/results/tally.txt",
+    "repro/tests/test_bug5_consumer_behind_consumer_blocking.rs",
+    "repro/tests/common/mod.rs",
+    "spec/counterexamples/DR_hunt_chain_block.txt",
+    "spec/counterexamples/DR_hunt_live_chain_block.txt"
+  ]
+}

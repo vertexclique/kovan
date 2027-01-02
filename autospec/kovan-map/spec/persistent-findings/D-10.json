@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "id": "D-10",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-map-pr54-db65b61",
+  "source_revision": "5f215e7745063ca178f1e88e0cda2191dc59163e",
+  "reusable": true,
+  "title": "A HopscotchMap insert waits for the closure of a compute of another home",
+  "cause": "move_toward takes the slot a compute has reserved for a free one, because the reserved word is no entry: it moves nothing, the insert fails to take the slot and starts over.",
+  "trigger": "A compute of an absent key has reserved a slot and runs its closure; an insert of another home, whose neighborhood is full, has to displace an entry through that slot, although another entry could be moved.",
+  "consequence": "The insert repeats its search until the closure returns, however long that takes.",
+  "sites": [
+    "kovan-map/src/hopscotch/displace.rs:HopscotchMap::move_toward",
+    "kovan-map/src/hopscotch/conditional.rs:HopscotchMap::compute"
+  ],
+  "actions": [
+    "PlaceCas",
+    "Probe",
+    "MoveLoad"
+  ],
+  "invariants": [
+    "NoWaitForReserved",
+    "WritersReturn"
+  ],
+  "premises": [
+    "The closure of a compute may run for any length of time."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/displace.rs",
+      "start": "    fn move_toward(table: &Table<K, V>, free: usize, guard: &kovan::Guard) -> Result<usize, Freed> {",
+      "end": "    fn move_entry(",
+      "sha256": "d219effa3a5bd55e9f4f2675ac6e9cf7e44380bdbb43781268d73dee10331e7b"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/displace.rs",
+      "start": "    pub(super) fn place(",
+      "end": "    fn link_in(",
+      "sha256": "457b068bea55c71099fe2250cfbe3cdbe35beb2bf9a8fb27e188a6ff8e781b13"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/conditional.rs",
+      "start": "    pub fn compute<F>(&self, key: K, f: F) -> Option<V>",
+      "end": "    pub(super) fn remove_where<Q>(&self, key: &Q, pred: impl FnOnce(&V) -> bool) -> Option<V>",
+      "sha256": "474bd0ad088d7d6a3951645f6351784d4df2fa8db4561d0ebdf81e193928af19"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_state.tla",
+      "sha256": "3af121a51a312e1eff281ab840578b534268cc67805bbe1d223a4fd149ee61fe"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_write.tla",
+      "sha256": "2895e4ca95739406582de754ffe7c8fcf6dd856bfe005828aaa2409ab452e61d"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_move.tla",
+      "sha256": "b7dcea1b2dc45e8dc2401dd9fd49dcc3be6a150ac130c5b5a35915cfacd42ef6"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_read.tla",
+      "sha256": "44a1253c7e5a8fafb1e89c05b656a8808912c16906e3241b4eac86aac4c563b7"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_table.tla",
+      "sha256": "5555428ec502ff407f178c3d325634791acfe3cc27e00d942cbf7654fa3339c6"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/base.tla",
+      "sha256": "592b4116ce28b1e31890799c7365cc5cbbbf55c1e61d61d6a0d5bea4d1a521f1"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC.tla",
+      "sha256": "90e98dede7e484d5f498edbc9f506346408c2a95e77fac7fba7f9279f3db9ecd"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC_hunt_reserved.cfg",
+      "sha256": "712d3b4b5db4a52de5246c447434c54d0def77737f47be7e422c23b2fefd84f2"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC_hunt_reserved_live.cfg",
+      "sha256": "97c248d97650d90f45d2ae0b8bca583827c2e7b9cdc1d38b2e7ae9190c89751e"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC_hunt_reserved_wide_live.cfg",
+      "sha256": "69dab5a40f035177d235abcd9b1ebbbc3946f8bfaae94e03670081e66328e61c"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC_fix_reserved.cfg",
+      "sha256": "6e4af6cdb48710f6ed5cce7e1798e6fca9bdb1cbf710df79159447c73a881b4b"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC_fix_reserved_wide_live.cfg",
+      "sha256": "c5d005020487722a15b07dd532ddb3c80a6340e4c657806fb066b156b79f6ca7"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmation/D-10/investigation.md",
+      "path": "spec/persistent-findings/evidence/D-10/confirmation/D-10/investigation.md",
+      "sha256": "25bcc7f8c55eaaaecc54bd3dbeb2e9b09cbcf7e8d21d7a7aacc8b3cde32d4850"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-10/repro/results/tally.txt",
+      "sha256": "3d2d23178a358a770674552076da173324e0d3d986daab6c5369a7f40bdac92b"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-10/repro/tests/common/mod.rs",
+      "sha256": "f7cf45ab1b378ba9d8654210749ec78d30f1633b4b4d2ed4ea068b8e826fe907"
+    },
+    {
+      "original": "repro/tests/test_bug10_insert_waits_for_a_compute_of_another_home.rs",
+      "path": "spec/persistent-findings/evidence/D-10/repro/tests/test_bug10_insert_waits_for_a_compute_of_another_home.rs",
+      "sha256": "577cf898234ad4ba0a8b4bd3eaccdf78270af76f76e7353480c00096fc1413e1"
+    },
+    {
+      "original": "spec/counterexamples/hopscotch-MC_hunt_reserved.txt",
+      "path": "spec/persistent-findings/evidence/D-10/spec/counterexamples/hopscotch-MC_hunt_reserved.txt",
+      "sha256": "6cc1356a9290e5575b6dcfd8a741330adb405603a5e1d688b92625c98119ff3c"
+    },
+    {
+      "original": "spec/counterexamples/hopscotch-MC_hunt_reserved_live.txt",
+      "path": "spec/persistent-findings/evidence/D-10/spec/counterexamples/hopscotch-MC_hunt_reserved_live.txt",
+      "sha256": "d02097f6ddb1e54b824732126bfe83ba167b2c382e687d939cf63b97115a6114"
+    },
+    {
+      "original": "spec/counterexamples/hopscotch-MC_hunt_reserved_wide_live.txt",
+      "path": "spec/persistent-findings/evidence/D-10/spec/counterexamples/hopscotch-MC_hunt_reserved_wide_live.txt",
+      "sha256": "56b7a357917ea0da6efb21e167751e0f245c397b7ff4997f87acf4555e6c162e"
+    }
+  ]
+}

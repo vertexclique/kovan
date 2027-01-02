@@ -1,0 +1,118 @@
+Temporal property OthersReturn was violated
+  1  start: [cap: <2, 0, 0, 0>, ctl: <[0: [hop: {}, g: FALSE, s: 0], 1: [hop: {0}, g: FALSE, s: 0]], <>, <>, <>>, slt: <[0: 0, 1: 2, 2: 0, 3: 0], <>, <>, <>>, nd: <[k: 0, v: NONE, t: 0], [k: 1, v: <"init", 1>, t: 1], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0], [k: 0, v: NONE, t: 0]>, st: <"free", "link", "free", "free", "free", "free", "free", "free", "fr
+  2  w1:       idle -> w_wait     gh.saw.w1=[3: {NONE}]; op.o="insert"; op.k=3; op.v=<w1, 1>
+  3  w1:     w_wait -> h_table
+  4  w1:    h_table -> h_latch    t=1; h=1
+  5  w1:    h_latch -> h_ctl
+  6  w1:      h_ctl -> h_cas      cw.hop={0}
+  7  o1:       idle -> w_wait     gh.saw.o1=<{<"init", 1>}>; op.o="replace_if"; op.k=1; op.v=<o1, 1>
+  8  o1:     w_wait -> h_table
+  9  w1:      h_cas -> h_scan     mem.ctl.1.1.g=TRUE; cw.hop={}; hw.hop={0}; hw.g=TRUE
+ 10  w1:     h_scan -> pl_look    mem.nd.1.k=3; mem.nd.1.v=<w1, 1>; mem.nd.1.t=1; mem.st.1="priv"; new=1
+ 11  w1:    pl_look -> pl_look    i=1
+ 12  w1:    pl_look -> pl_bit
+ 13  w1:     pl_bit -> pl_cas     mem.ctl.1.1.hop={0, 1}; hw.hop={0, 1}
+ 14  w1:     pl_cas -> count_in   mem.slt.1.2=1; mem.st.1="link"; gh.saw.w1.3={<w1, 1>, NONE}; gh.abs.3=<w1, 1>; gh.did.w1=TRUE; e=1; new=0
+ 15  w1:   count_in -> h_rel      mem.cnt=2; want=4; fcap=2; then="done"
+ 16  w1:      h_rel -> z_latch    mem.ctl.1.1.g=FALSE; i=0; t=0; h=0; e=0; hw.hop={}; hw.g=FALSE; then=""
+ 17  w1:    z_latch -> z_table    mem.latch=TRUE
+ 18  w1:    z_table -> z_hold     t=1
+ 19  w1:     z_hold -> z_hold     mem.ctl.1.0.g=TRUE; i=1
+ 20  w1:     z_hold -> z_copy     mem.ctl.1.1.g=TRUE; i=0
+ 21  w1:     z_copy -> z_publish  mem.cap.2=4; mem.ctl.2=[0: [hop: {}, g: FALSE, s: 0], 1: [hop: {0}, g: FALSE, s: 0], 2: [hop: {}, g: FALSE, s: 0], 3: [hop: {0}, g: FALSE, s: 0]]; mem.slt.2=[0: 0, 1: 3, 2: 0, 3: 4, 4: 0, 5: 0]; mem.nd.3.k=1; mem.nd.3.v=<"init", 1>; mem.nd.3.t=2; mem.nd.4.k=3; mem.nd.4.v=<w1, 1>; mem.nd.4.t=2; mem.st.3="link"; mem.st.4="link"; mem.shk.2=2; mem.tst.2="priv"; nt=2
+ 22  w1:  z_publish -> z_retire   mem.tst.1="old"; mem.tst.2="live"; mem.cur=2
+ 23  w1:   z_retire -> z_unlatch  mem.tst.1="ret"
+ 24  w1:  z_unlatch -> idle       mem.latch=FALSE; gh.saw.w1=<>; gh.did.w1=FALSE; op.o="none"; op.k=0; op.v=NONE; t=0; want=0; fcap=0; nt=0
+ 25  w1:       idle -> w_wait     gh.saw.w1=[3: {<w1, 1>}]; op.o="remove"; op.k=3
+ 26  w1:     w_wait -> h_table
+ 27  w1:    h_table -> h_latch    t=2; h=3
+ 28  w1:    h_latch -> h_ctl
+ 29  w1:      h_ctl -> h_cas      cw.hop={0}
+ 30  w1:      h_cas -> h_scan     mem.ctl.2.3.g=TRUE; cw.hop={}; hw.hop={0}; hw.g=TRUE
+ 31  w1:     h_scan -> held       e=4
+ 32  w1:       held -> u_count    mem.slt.2.3=0; mem.st.4="unl"; gh.saw.w1.3={<w1, 1>, NONE}; gh.abs.3=NONE; gh.did.w1=TRUE; ans=<w1, 1>; hw.hop={}
+ 33  w1:    u_count -> h_rel      mem.cnt=1; want=2; fcap=4; then="u_retire"
+ 34  w1:      h_rel -> u_retire   mem.ctl.2.3.hop={}; mem.ctl.2.3.g=FALSE; hw.g=FALSE
+ 35  w1:   u_retire -> z_latch    mem.st.4="ret"; t=0; h=0; e=0; then=""
+ 36  w1:    z_latch -> z_table    mem.latch=TRUE
+ 37  w1:    z_table -> z_hold     t=2
+ 38  w1:     z_hold -> z_hold     mem.ctl.2.0.g=TRUE; i=1
+ 39  w1:     z_hold -> z_hold     mem.ctl.2.1.g=TRUE; i=2
+ 40  w1:     z_hold -> z_hold     mem.ctl.2.2.g=TRUE; i=3
+ 41  w1:     z_hold -> z_copy     mem.ctl.2.3.g=TRUE; i=0
+ 42  w1:     z_copy -> z_publish  mem.cap.3=2; mem.ctl.3=[0: [hop: {}, g: FALSE, s: 0], 1: [hop: {0}, g: FALSE, s: 0]]; mem.slt.3=[0: 0, 1: 1, 2: 0, 3: 0]; mem.nd.1.k=1; mem.nd.1.v.1="init"; mem.nd.1.t=3; mem.tst.3="priv"; nt=3
+ 43  w1:  z_publish -> z_retire   mem.tst.2="old"; mem.tst.3="live"; mem.cur=3
+ 44  w1:   z_retire -> z_unlatch  mem.tst.2="ret"
+ 45  w1:  z_unlatch -> idle       mem.latch=FALSE; gh.saw.w1=<>; gh.did.w1=FALSE; op.o="none"; op.k=0; t=0; want=0; fcap=0; ans=NONE; nt=0
+ 46  w1:       idle -> w_wait     gh.saw.w1=[3: {NONE}]; op.o="insert"; op.k=3; op.v=<w1, 1>
+ 47  w1:     w_wait -> h_table
+ 48  w1:    h_table -> h_latch    t=3; h=1
+ 49  w1:    h_latch -> h_ctl
+ 50  w1:      h_ctl -> h_cas      cw.hop={0}
+ 51  w1:      h_cas -> h_scan     mem.ctl.3.1.g=TRUE; cw.hop={}; hw.hop={0}; hw.g=TRUE
+ 52  w1:     h_scan -> pl_look    mem.nd.2.k=3; mem.nd.2.v.1=w1; mem.nd.2.t=3; mem.st.2="priv"; new=2
+ 53  w1:    pl_look -> pl_look    i=1
+ 54  w1:    pl_look -> pl_bit
+ 55  w1:     pl_bit -> pl_cas     mem.ctl.3.1.hop={0, 1}; hw.hop={0, 1}
+ 56  w1:     pl_cas -> count_in   mem.slt.3.2=2; mem.st.2="link"; gh.saw.w1.3={<w1, 1>, NONE}; gh.abs.3=<w1, 1>; gh.did.w1=TRUE; e=2; new=0
+ 57  w1:   count_in -> h_rel      mem.cnt=2; want=4; fcap=2; then="done"
+ 58  w1:      h_rel -> z_latch    mem.ctl.3.1.g=FALSE; i=0; t=0; h=0; e=0; hw.hop={}; hw.g=FALSE; then=""
+ 59  w1:    z_latch -> z_table    mem.latch=TRUE
+ 60  w1:    z_table -> z_hold     t=3
+ 61  w1:     z_hold -> z_hold     mem.ctl.3.0.g=TRUE; i=1
+ 62  w1:     z_hold -> z_copy     mem.ctl.3.1.g=TRUE; i=0
+ 63  w1:     z_copy -> z_publish  mem.cap.4=4; mem.ctl.4=[0: [hop: {}, g: FALSE, s: 0], 1: [hop: {0}, g: FALSE, s: 0], 2: [hop: {}, g: FALSE, s: 0], 3: [hop: {0}, g: FALSE, s: 0]]; mem.slt.4=[0: 0, 1: 3, 2: 0, 3: 4, 4: 0, 5: 0]; mem.nd.3.t=4; mem.nd.4.t=4; mem.st.4="link"; mem.shk.4=2; mem.tst.4="priv"; nt=4
+ 64  w1:  z_publish -> z_retire   mem.tst.3="old"; mem.tst.4="live"; mem.cur=4
+ 65  o1:    h_table -> h_latch    t=4; h=1
+ 66  w1:   z_retire -> z_unlatch  mem.tst.3="ret"
+ 67  w1:  z_unlatch -> idle       mem.latch=FALSE; gh.saw.w1=<>; gh.did.w1=FALSE; op.o="none"; op.k=0; op.v=NONE; t=0; want=0; fcap=0; nt=0
+ 68  w1:       idle -> w_wait     gh.saw.w1=[3: {<w1, 1>}]; op.o="remove"; op.k=3
+ 69  w1:     w_wait -> h_table
+ 70  w1:    h_table -> h_latch    t=4; h=3
+ 71  w1:    h_latch -> h_ctl
+ 72  w1:      h_ctl -> h_cas      cw.hop={0}
+ 73  w1:      h_cas -> h_scan     mem.ctl.4.3.g=TRUE; cw.hop={}; hw.hop={0}; hw.g=TRUE
+ 74  w1:     h_scan -> held       e=4
+ 75  w1:       held -> u_count    mem.slt.4.3=0; mem.st.4="unl"; gh.saw.w1.3={<w1, 1>, NONE}; gh.abs.3=NONE; gh.did.w1=TRUE; ans=<w1, 1>; hw.hop={}
+ 76  w1:    u_count -> h_rel      mem.cnt=1; want=2; fcap=4; then="u_retire"
+ 77  w1:      h_rel -> u_retire   mem.ctl.4.3.hop={}; mem.ctl.4.3.g=FALSE; hw.g=FALSE
+ 78  w1:   u_retire -> z_latch    mem.st.4="ret"; t=0; h=0; e=0; then=""
+ 79  w1:    z_latch -> z_table    mem.latch=TRUE
+ 80  w1:    z_table -> z_unlatch  t=4
+ 81  w1:  z_unlatch -> idle       mem.latch=FALSE; gh.saw.w1=<>; gh.did.w1=FALSE; op.o="none"; op.k=0; t=0; want=0; fcap=0; ans=NONE
+ 82  w1:       idle -> w_wait     gh.saw.w1=[3: {NONE}]; op.o="insert"; op.k=3; op.v=<w1, 1>
+ 83  w1:     w_wait -> h_table
+ 84  w1:    h_table -> h_latch    t=4; h=3
+ 85  w1:    h_latch -> h_ctl
+ 86  w1:      h_ctl -> h_cas
+ 87  w1:      h_cas -> h_scan     mem.ctl.4.3.g=TRUE; hw.g=TRUE
+ 88  w1:     h_scan -> pl_look    mem.nd.1.k=3; mem.nd.1.v.1=w1; mem.nd.1.t=4; mem.st.1="priv"; new=1
+ 89  w1:    pl_look -> pl_bit
+ 90  w1:     pl_bit -> pl_cas     mem.ctl.4.3.hop={0}; hw.hop={0}
+ 91  w1:     pl_cas -> count_in   mem.slt.4.3=1; mem.st.1="link"; gh.saw.w1.3={<w1, 1>, NONE}; gh.abs.3=<w1, 1>; gh.did.w1=TRUE; e=1; new=0
+ 92  w1:   count_in -> h_rel      mem.cnt=2; then="done"
+ 93  w1:      h_rel -> idle       mem.ctl.4.3.g=FALSE; gh.saw.w1=<>; gh.did.w1=FALSE; op.o="none"; op.k=0; op.v=NONE; t=0; h=0; e=0; hw.hop={}; hw.g=FALSE; then=""
+ 94  w1:       idle -> w_wait     gh.saw.w1=[3: {<w1, 1>}]; op.o="remove"; op.k=3
+ 95  w1:     w_wait -> h_table
+ 96  w1:    h_table -> h_latch    t=4; h=3
+ 97  w1:    h_latch -> h_ctl
+ 98  w1:      h_ctl -> h_cas      cw.hop={0}
+ 99  w1:      h_cas -> h_scan     mem.ctl.4.3.g=TRUE; cw.hop={}; hw.hop={0}; hw.g=TRUE
+100  w1:     h_scan -> held       e=1
+101  w1:       held -> u_count    mem.slt.4.3=0; mem.st.1="unl"; gh.saw.w1.3={<w1, 1>, NONE}; gh.abs.3=NONE; gh.did.w1=TRUE; ans=<w1, 1>; hw.hop={}
+102  w1:    u_count -> h_rel      mem.cnt=1; want=2; fcap=4; then="u_retire"
+103  w1:      h_rel -> u_retire   mem.ctl.4.3.hop={}; mem.ctl.4.3.g=FALSE; hw.g=FALSE
+104  w1:   u_retire -> z_latch    mem.st.1="ret"; t=0; h=0; e=0; then=""
+105  w1:    z_latch -> z_table    mem.latch=TRUE
+106  o1:    h_latch -> w_wait     t=0; h=0
+107  w1:    z_table -> z_unlatch  t=4
+108  w1:  z_unlatch -> idle       mem.latch=FALSE; gh.saw.w1=<>; gh.did.w1=FALSE; op.o="none"; op.k=0; t=0; want=0; fcap=0; ans=NONE
+109  w1:       idle -> w_wait     gh.saw.w1=[3: {NONE}]; op.o="insert"; op.k=3; op.v=<w1, 1>
+110  o1:     w_wait -> h_table
+111  o1:    h_table -> h_latch    t=4; h=1
+112  w1:     w_wait -> h_table
+113  w1:    h_table -> h_latch    t=4; h=3
+114  w1:    h_latch -> h_ctl
+115  w1:      h_ctl -> h_cas
+116  w1:      h_cas -> h_scan     mem.ctl.4.3.g=TRUE; hw.g=TRUE
+     back to state 88

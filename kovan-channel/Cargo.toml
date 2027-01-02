@@ -8,11 +8,16 @@ license.workspace = true
 repository.workspace = true
 description = "Multi-producer multi-consumer channels using Kovan for memory reclamation"
 keywords = ["concurrency", "channel", "mpmc", "lock-free", "atomic"]
-categories = ["concurrency", "data-structures"]
+categories = ["concurrency", "data-structures", "no-std"]
 readme.workspace = true
 # Shares kovan's test harnesses by path (kovan/tests/support), which a
 # published package of this crate does not hold.
-exclude = ["tests/thread_exit.rs", "tests/steady_memory.rs", "tests/ownership.rs"]
+exclude = [
+    "tests/thread_exit.rs",
+    "tests/steady_memory.rs",
+    "tests/ownership.rs",
+    "tests/no_id.rs",
+]
 
 [lib]
 name = "kovan_channel"
@@ -21,19 +26,26 @@ path = "src/lib.rs"
 [lints.rust]
 
 [features]
+default = ["std"]
+# Parks a waiting thread and reads the standard clock.
+std = ["kovan/std", "crossbeam-utils/std"]
+# Builds without the standard library, with `default-features = false,
+# features = ["no-std"]`: see the crate docs, "Without `std`". `std` wins if
+# both are on.
+no-std = ["kovan/no-std"]
 # Takes the memory of the unbounded channel's nodes, and of its wait lists'
 # entries, from kovan's magazine cache (`kovan/recycle`): see kovan's crate
 # docs.
-recycle = ["kovan/recycle"]
+recycle = ["std", "kovan/recycle"]
 # See `kovan`'s `shuttle` feature doc. Cascades so `Atomic<Node<T>>` (the
 # unbounded channel's linked-list message transport, which the bounded
 # channel is built on) is shuttle-instrumented; also swaps this crate's own
 # `AtomicWaker` state machine (see `signal.rs`), the register-vs-wake race
 # these tests target.
-shuttle = ["kovan/shuttle", "dep:shuttle"]
+shuttle = ["std", "kovan/shuttle", "dep:shuttle"]
 
 [dependencies]
-crossbeam-utils = "0.8.21"
+crossbeam-utils = { version = "0.8.21", default-features = false }
 kovan = { workspace = true }
 shuttle = { version = "0.9.1", optional = true }
 

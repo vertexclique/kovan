@@ -1,0 +1,291 @@
+Error: Invariant NeverEarly is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ xp = <<0, 0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 0
+/\ pc = <<"idle", "idle", "idle">>
+/\ wkr = <<1, 1, 1>>
+/\ due = 2
+/\ ip = <<1, 1, 1>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE, FALSE>>
+/\ err = {}
+
+State 2: <Tick line 416, col 9 to line 417, col 75 of module Clock>
+/\ xp = <<0, 0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 1
+/\ pc = <<"idle", "idle", "idle">>
+/\ wkr = <<1, 1, 1>>
+/\ due = 2
+/\ ip = <<1, 1, 1>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE, FALSE>>
+/\ err = {}
+
+State 3: <Start line 379, col 5 to line 389, col 54 of module Clock>
+/\ xp = <<0, 0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "try",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "first",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 1
+/\ pc = <<"tk_load", "idle", "idle">>
+/\ wkr = <<1, 1, 1>>
+/\ due = 2
+/\ ip = <<2, 1, 1>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE, FALSE>>
+/\ err = {}
+
+State 4: <TakeLoad line 135, col 5 to line 139, col 32 of module Clock>
+/\ xp = <<0, 0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "try",
+     deadline |-> 0,
+     d |-> 2,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "first",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 1
+/\ pc = <<"tk_now", "idle", "idle">>
+/\ wkr = <<1, 1, 1>>
+/\ due = 2
+/\ ip = <<2, 1, 1>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE, FALSE>>
+/\ err = {}
+
+State 5: <TakeNow line 144, col 5 to line 148, col 32 of module Clock>
+/\ xp = <<0, 0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "try",
+     deadline |-> 0,
+     d |-> 2,
+     n |-> 1,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "first",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 1
+/\ pc = <<"tk_swap", "idle", "idle">>
+/\ wkr = <<1, 1, 1>>
+/\ due = 2
+/\ ip = <<2, 1, 1>>
+/\ given = {}
+/\ wok = <<FALSE, FALSE, FALSE>>
+/\ err = {}
+
+State 6: <TakeSwap line 154, col 5 to line 172, col 50 of module Clock>
+/\ xp = <<0, 0, 0>>
+/\ timers = {}
+/\ loc = << [ op |-> "try",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "first",
+     res |-> "none",
+     msg |-> 2 ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ],
+   [ op |-> "none",
+     deadline |-> 0,
+     d |-> 0,
+     n |-> 0,
+     kept |-> 0,
+     until |-> NULL,
+     sched |-> NULL,
+     live |-> FALSE,
+     ready |-> FALSE,
+     ret |-> "none",
+     res |-> "none",
+     msg |-> NULL ] >>
+/\ now = 1
+/\ pc = <<"first", "idle", "idle">>
+/\ wkr = <<1, 1, 1>>
+/\ due = 1000
+/\ ip = <<2, 1, 1>>
+/\ given = {2}
+/\ wok = <<FALSE, FALSE, FALSE>>
+/\ err = {"early"}
+
+175 states generated, 89 distinct states found, 43 states left on queue.

@@ -1,0 +1,179 @@
+{
+  "version": 1,
+  "id": "STM-3",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-stm-pr53-8eba37a",
+  "source_revision": "8eba37a47734e7b9b3ebaa04d07c72f3f6629885",
+  "reusable": true,
+  "title": "A variable used by transactions of two Stm engines loses stores, shows torn states, or keeps a lone transaction from ever committing",
+  "cause": "A version is a number of one engine's clock and the variable does not record which; load and commit compare it with the clock of the engine that runs the transaction.",
+  "trigger": "One TVar is used by transactions of two Stm engines.",
+  "consequence": "A store is lost though both transactions committed; a committed transaction has read a torn state; a transaction with nobody beside it is retried for good.",
+  "sites": [
+    "kovan-stm/src/lib.rs:Stm::new",
+    "kovan-stm/src/lib.rs:Stm::tvar",
+    "kovan-stm/src/var.rs:TVar::new",
+    "kovan-stm/src/transaction.rs:Transaction::load",
+    "kovan-stm/src/transaction.rs:Transaction::commit"
+  ],
+  "actions": [
+    "Begin",
+    "LoadWord",
+    "LockCas",
+    "ClockBump"
+  ],
+  "invariants": [
+    "NoLostUpdate",
+    "Serializable",
+    "AbortHasCause"
+  ],
+  "premises": [
+    "Stm::new is public, a global engine exists beside it, and TVar::new takes no engine.",
+    "Nothing in the documentation keeps a variable to one engine."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-stm/src/transaction.rs",
+      "start": "        // 2. A validated read, a repeated one too: a commit may have replaced the value since",
+      "end": "        // Load data from Kovan Atomic",
+      "sha256": "c55ee6b9e3b3c5c662152e0724be0aaf1db64968b389e3616ab94fe5416c7521"
+    },
+    {
+      "root": "source",
+      "path": "kovan-stm/src/transaction.rs",
+      "start": "            // Check if we read this variable. If so, validate version.",
+      "end": "        // 2. Increment Global Clock",
+      "sha256": "d36f509ae2d540629586cf8e924d1c508d9d3cda30a41b0e88e0e75d5c31a639"
+    },
+    {
+      "root": "source",
+      "path": "kovan-stm/src/lib.rs",
+      "start": "/// The STM engine containing global state (like the version clock).",
+      "end": "impl Default for Stm {",
+      "sha256": "1b2e2dd4ead50bd3c9530743fe22afb87d7c496a8a16c1dbca754f32c960f9db"
+    },
+    {
+      "root": "source",
+      "path": "kovan-stm/src/lib.rs",
+      "start": "    /// Create a new transactional variable managed by this STM.",
+      "end": "/// Global singleton for easier usage if preferred, though explicitly passing Stm is cleaner.",
+      "sha256": "c200050cdf5fc4f6dd934d4cc257c782ddb0a145f90d4039292b5ab79166a7d4"
+    },
+    {
+      "root": "source",
+      "path": "kovan-stm/src/var.rs",
+      "start": "/// A Transactional Variable.",
+      "end": "// Ensure TVar is safe to share across threads",
+      "sha256": "204a87168c872323f6784d7356eb8246641a9c3d5ece3108568518a18e01bbfd"
+    },
+    {
+      "root": "work",
+      "path": "spec/stm_state.tla",
+      "sha256": "685d5b9ce7f15ce66b147f17f295f3c8b27e6beed3b4e5e014c7f9576515f694"
+    },
+    {
+      "root": "work",
+      "path": "spec/stm_run.tla",
+      "sha256": "cb2317d11a40b9bf6880bde6536d41d5c251a6756def43ccfc668dfaf708ecc3"
+    },
+    {
+      "root": "work",
+      "path": "spec/stm_commit.tla",
+      "sha256": "4ed7ccb2be7ca35a192883829f99de4f0f9904845cc3c76b03234f8f094e2350"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla",
+      "sha256": "f3331e777ba06115e9136dd144dd322aa5b461fbec5eb8ce2ea3e290d6ef1c73"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla",
+      "sha256": "706aac2ef9d190da0fcb1507f920cae8d73b5dffea61f0994bc2e470a34ba2c5"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_engines_update.cfg",
+      "sha256": "b4a4588076eab280981b0335e058173273e107f37e0794c7ba01df61a2bb563d"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_engines_snapshot.cfg",
+      "sha256": "432d0496715bf8de7738514aa83765b62dff3097c01e1fde7e16abacd6d8ed8b"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_engines_stuck.cfg",
+      "sha256": "69256ffc6c871cbbeed1590ab80154ed37a478367aa2f3dea945cae2f07b0dbc"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmed-bugs.md",
+      "path": "spec/persistent-findings/evidence/STM-3/confirmed-bugs.md",
+      "sha256": "3e7a3c6dac722db52aebbd2fefb2b81509101e461be05d131d5424782d5cf9d4"
+    },
+    {
+      "original": "repro/tests/test_bug3_two_engines.rs",
+      "path": "spec/persistent-findings/evidence/STM-3/repro/tests/test_bug3_two_engines.rs",
+      "sha256": "b611784cbe804086677036757b4ead553001998928cf97ca866b1c1f1c0c61cd"
+    },
+    {
+      "original": "repro/tests/control_one_engine.rs",
+      "path": "spec/persistent-findings/evidence/STM-3/repro/tests/control_one_engine.rs",
+      "sha256": "7c8a4b7610d141800a0007952a1e545cafd66792c5651a02765b7ab411c053f9"
+    },
+    {
+      "original": "repro/engines/one_clock.patch",
+      "path": "spec/persistent-findings/evidence/STM-3/repro/engines/one_clock.patch",
+      "sha256": "b8671c20154671e1089c7500eba66551a15e1605e53f330f7c6e9556c889b528"
+    },
+    {
+      "original": "repro/engines/check.patch",
+      "path": "spec/persistent-findings/evidence/STM-3/repro/engines/check.patch",
+      "sha256": "3a835db66aca5021627d9f1cba4df47de20b7ebcf5110bbcd0a70f1544bf89b8"
+    },
+    {
+      "original": "repro/engines/results.txt",
+      "path": "spec/persistent-findings/evidence/STM-3/repro/engines/results.txt",
+      "sha256": "e0149fb362d40926b37b00714be68298d0f016bb502484d01de904cd0c01a6dc"
+    },
+    {
+      "original": "spec/counterexamples/MC_hunt_engines_update.txt",
+      "path": "spec/persistent-findings/evidence/STM-3/spec/counterexamples/MC_hunt_engines_update.txt",
+      "sha256": "6bdb40b9ce1acb731d1d7ed50ee1a5e0c16a7002fd8b21f42ce92ef6d677c879"
+    },
+    {
+      "original": "spec/counterexamples/MC_hunt_engines_snapshot.txt",
+      "path": "spec/persistent-findings/evidence/STM-3/spec/counterexamples/MC_hunt_engines_snapshot.txt",
+      "sha256": "830f1faaa7b0d96c29f29229f11cdf8801cf5a4aa24dbf1dfbf7c7123528691f"
+    },
+    {
+      "original": "spec/counterexamples/MC_hunt_engines_stuck.txt",
+      "path": "spec/persistent-findings/evidence/STM-3/spec/counterexamples/MC_hunt_engines_stuck.txt",
+      "sha256": "544109c97e083ab60ce7c06140014c2cc4903c094752717e3200b6feac49c661"
+    },
+    {
+      "original": "traces/findings/engines-1.json",
+      "path": "spec/persistent-findings/evidence/STM-3/traces/findings/engines-1.json",
+      "sha256": "a245a636856d2e1683964e2b0f0e9931ae8f47a9d44d63342adf5bc7a77d8416"
+    },
+    {
+      "original": "repro/src/lib.rs",
+      "path": "spec/persistent-findings/evidence/STM-3/repro/src/lib.rs",
+      "sha256": "7238e72c6da46f8f575e8a0fad7bd11644b661952395c4bb39d7fd3fdd0bd147"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/STM-3/repro/tests/common/mod.rs",
+      "sha256": "8a0e8487006aea7fc2670e4d464d281ee9e6fc65d043a466c1707a25464f5e3b"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/STM-3/repro/results/tally.txt",
+      "sha256": "c109a79a5f9d49e3833e41fb24a7428e369f021c161eeafb67a019f03a8b6e91"
+    }
+  ]
+}

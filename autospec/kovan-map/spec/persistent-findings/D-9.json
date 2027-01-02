@@ -1,0 +1,177 @@
+{
+  "version": 1,
+  "id": "D-9",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-map-pr54-db65b61",
+  "source_revision": "5f215e7745063ca178f1e88e0cda2191dc59163e",
+  "reusable": true,
+  "title": "A resize asked for late replaces a table that has grown since by a smaller one",
+  "cause": "A write works out the new capacity from the table it wrote to, lets its guard go, and only then takes the latch; try_resize refuses only a capacity equal to the current one.",
+  "trigger": "A write that finds the table too full is held up between that finding and the latch, while other writes grow the table by more than one doubling.",
+  "consequence": "A table of the right size is replaced by one that is much too small (4,096 buckets by 128 with 2,000 entries in the reproduction), and the next writes copy everything up again. No entry is lost.",
+  "sites": [
+    "kovan-map/src/hashmap.rs:HashMap::landed",
+    "kovan-map/src/hashmap/resize.rs:HashMap::try_resize",
+    "kovan-map/src/hopscotch.rs:HopscotchMap::insert_impl",
+    "kovan-map/src/hopscotch/resize.rs:HopscotchMap::try_resize"
+  ],
+  "actions": [
+    "CountIn",
+    "ResizeLatch",
+    "ResizeTable"
+  ],
+  "invariants": [
+    "ResizeDirection"
+  ],
+  "premises": [
+    "A thread may be held up at any point, for any length of time."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-map/src/hashmap.rs",
+      "start": "    fn landed(&self, table: TableRef<K, V>, guard: Guard) {",
+      "end": "    fn unlink<Q>(",
+      "sha256": "cee83917116fccf217b70027102281a90d344abbaa37030cdde96e6d5dfb85c8"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hashmap/resize.rs",
+      "start": "    pub(super) fn try_resize(&self, new_capacity: usize) {",
+      "end": "    fn freeze(link: &Atomic<Node<K, V>>, guard: &Guard) -> *mut Node<K, V> {",
+      "sha256": "3652fee1e445369ba9566ad2629f1d7a987978d0a2ecd620d9941d9f187035ce"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch.rs",
+      "start": "    fn insert_impl<R>(",
+      "end": "    pub fn get_or_insert(&self, key: K, value: V) -> V {",
+      "sha256": "55c31f9670550f23cda2ceb7da53869c890bff9c4d96ad50e37255e080a55e56"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/resize.rs",
+      "start": "    pub(super) fn try_resize(&self, new_capacity: usize) {",
+      "end": "    fn copy_into(&self, old: &Table<K, V>, new: &Table<K, V>, guard: &kovan::Guard) -> bool {",
+      "sha256": "b5ea91c52228f3457c604e603708627ac9ebbb9c8507aa2ee5f6b992784449ab"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/chained_state.tla",
+      "sha256": "bd21935140e8deea0e18e468c9d26d3ffdd943bac92154d6b163476eff556072"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/chained_write.tla",
+      "sha256": "cb74e4ecacc16f28c830942d3f8f5d826839eeee76d3484ef760fd243a9c5abe"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/chained_read.tla",
+      "sha256": "4f43c4e2902dd2eafdec67eb647a461bbd6b8a936acd8cdfc1120680c7459775"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/chained_table.tla",
+      "sha256": "ff40392af9ed37e37215bf2956f96edbca142891a78b743889887f275fe56f35"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/base.tla",
+      "sha256": "f1dc99b7f36b5279c25599cb79f5c88cf2e055b231a1b2024fea8cbf9a98b1c9"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/MC.tla",
+      "sha256": "e335534dac384500abe798f8eb4184f2b38ad01ff68b9ac3ed6dd0a66dea95ab"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/MC_hunt_stale_resize.cfg",
+      "sha256": "b4e283ed4a4f1416b31654301c2f23a1d10e0c69995a5b3c8c5334e20d7e709c"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/MC_fix_stale_resize.cfg",
+      "sha256": "b2a9584182e4f8acb6b0a040c157ba3ca79d2601d5537887fccbd106f934b753"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_state.tla",
+      "sha256": "3af121a51a312e1eff281ab840578b534268cc67805bbe1d223a4fd149ee61fe"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_write.tla",
+      "sha256": "2895e4ca95739406582de754ffe7c8fcf6dd856bfe005828aaa2409ab452e61d"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_move.tla",
+      "sha256": "b7dcea1b2dc45e8dc2401dd9fd49dcc3be6a150ac130c5b5a35915cfacd42ef6"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_read.tla",
+      "sha256": "44a1253c7e5a8fafb1e89c05b656a8808912c16906e3241b4eac86aac4c563b7"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_table.tla",
+      "sha256": "5555428ec502ff407f178c3d325634791acfe3cc27e00d942cbf7654fa3339c6"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/base.tla",
+      "sha256": "592b4116ce28b1e31890799c7365cc5cbbbf55c1e61d61d6a0d5bea4d1a521f1"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC.tla",
+      "sha256": "90e98dede7e484d5f498edbc9f506346408c2a95e77fac7fba7f9279f3db9ecd"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC_hunt_stale_resize.cfg",
+      "sha256": "c6dea55216cf9243d11078d501f8e20fc72a675c9f48e8d52088a1e2d24dca90"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC_fix_stale_resize.cfg",
+      "sha256": "d245805443e2c0fe880893c24c7f751604fc5d19518f6e33bb7d926ae984b107"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmation/D-9/investigation.md",
+      "path": "spec/persistent-findings/evidence/D-9/confirmation/D-9/investigation.md",
+      "sha256": "edffc0efdf1e1c609d6e67a8995bac65ad7235a1ebcb186c3aaf9a92b198342a"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-9/repro/results/tally.txt",
+      "sha256": "3d2d23178a358a770674552076da173324e0d3d986daab6c5369a7f40bdac92b"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-9/repro/tests/common/mod.rs",
+      "sha256": "f7cf45ab1b378ba9d8654210749ec78d30f1633b4b4d2ed4ea068b8e826fe907"
+    },
+    {
+      "original": "repro/tests/test_bug9_late_grow_shrinks_the_table.rs",
+      "path": "spec/persistent-findings/evidence/D-9/repro/tests/test_bug9_late_grow_shrinks_the_table.rs",
+      "sha256": "78f9f18c9cd96366b98f854cd5a7a24a5c88773e5932fd981aa62ef2e25fabad"
+    },
+    {
+      "original": "spec/counterexamples/chained-MC_hunt_stale_resize.txt",
+      "path": "spec/persistent-findings/evidence/D-9/spec/counterexamples/chained-MC_hunt_stale_resize.txt",
+      "sha256": "148256d57879e8b05681507d71bad29625f25fac6466670b0e686a93d794b038"
+    },
+    {
+      "original": "spec/counterexamples/hopscotch-MC_hunt_stale_resize.txt",
+      "path": "spec/persistent-findings/evidence/D-9/spec/counterexamples/hopscotch-MC_hunt_stale_resize.txt",
+      "sha256": "5d5a2d7d08dfc30acbb98be03a17e2034077ecfd686715c97f7ce8c6b4e4fcb6"
+    }
+  ]
+}

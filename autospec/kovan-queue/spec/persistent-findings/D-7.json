@@ -1,0 +1,121 @@
+{
+  "version": 1,
+  "id": "D-7",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-pr54-db65b61",
+  "source_revision": "db65b61517116346f1f7228f3c3d55dd06b8d04f",
+  "reusable": true,
+  "title": "A wait strategy written in safe code can make a handler read an event while it is written",
+  "cause": "With one producer the barrier passes the answer of the wait strategy through, and run reads the slots up to it.",
+  "trigger": "A WaitStrategy of the user answers one sequence too much.",
+  "consequence": "A data race between the handler and publish, from a program without unsafe: handlers see half-written events.",
+  "sites": [
+    "kovan-queue/src/disruptor.rs:SingleProducerSequencer::get_highest_published_sequence",
+    "kovan-queue/src/disruptor.rs:ProcessingSequenceBarrier::wait_for",
+    "kovan-queue/src/disruptor.rs:BatchEventProcessor::run"
+  ],
+  "actions": [
+    "SpinCursor",
+    "Handle",
+    "Write"
+  ],
+  "invariants": [
+    "NoSlotRace"
+  ],
+  "premises": [
+    "WaitStrategy is a safe public trait, and its documentation names no condition for memory safety."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl Sequencer for SingleProducerSequencer {",
+      "end": "/// Multi Producer Sequencer.",
+      "sha256": "122afbd60f59228ed75054a57ca1a0251ae706e4f56ca187e8d90971988a2eb0"
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "/// Strategy for waiting for a sequence to be available.",
+      "end": "#[derive(Debug, Clone, Copy)]",
+      "sha256": "8a404a68ad767c46bb49890fc454507ac67974c482553808f2c9bc476eebe52c"
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "/// Coordination barrier for tracking dependencies.",
+      "end": "/// Event Handler trait.",
+      "sha256": "d1a73a0d02f5241fe30620b9fd6d42fe6352b6f1d900acab865c5e9aa3ebb161"
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "    /// Runs the processor loop.",
+      "end": "/// Disruptor Facade.",
+      "sha256": "c093310e1ca4802b1a6ccf979d5f5be6cd806721c0dc14523ea971a2cfcf0326"
+    },
+    {
+      "root": "work",
+      "path": "spec/disruptor.tla",
+      "sha256": "7e9214975e3f8c5d82b0bb4f0dde24896126b380d54945a5dc8b6eb8c940845f"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_disruptor.tla",
+      "sha256": "dbe24b3f600a975576809eb932075191e40b9d63b4dda54ab5cc30ebd03cb9a0"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_over_answer.cfg",
+      "sha256": "2ae5f0440090fcde7094b6675cebeeb02dcca43de092b22b615533be1a751e83"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_over_answer_chain.cfg",
+      "sha256": "5eae52de42fd1e55c0dfffd8944d6380bb24cc88b4715887bda062735e683ff7"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_over_answer.cfg",
+      "sha256": "c9115bc89ea40bd3bc244e8b45828d48576c85a29b43f99ca1f3e34405434241"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_over_answer_chain.cfg",
+      "sha256": "3be88b3bcc8ce3361a90a74a39cf5a842ab060d073c2ae958ce7ef88dbacbdc8"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmation/D-7/investigation.md",
+      "path": "spec/persistent-findings/evidence/D-7/confirmation/D-7/investigation.md",
+      "sha256": "1f3829c2514a70bdb4b01a051355d81a87feac8a089c40697024c3747cf1cb9b"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-7/repro/results/tally.txt",
+      "sha256": "af9144b5c95fb78d0198f6792b8d6d7e98604db7d97fa848ba211d66cb6777c6"
+    },
+    {
+      "original": "repro/results/miri.txt",
+      "path": "spec/persistent-findings/evidence/D-7/repro/results/miri.txt",
+      "sha256": "8416c4ba89b6b71536ffb04d81588534383415bcc5c11eec72bc72aa7f40ccc6"
+    },
+    {
+      "original": "repro/tests/test_bug7_safe_wait_strategy.rs",
+      "path": "spec/persistent-findings/evidence/D-7/repro/tests/test_bug7_safe_wait_strategy.rs",
+      "sha256": "7f5fbeb4f5d8c50157ea1898b78bfb5f8f8e2b93e6959c1c2c707605a31477cc"
+    },
+    {
+      "original": "spec/counterexamples/DR_hunt_over_answer.txt",
+      "path": "spec/persistent-findings/evidence/D-7/spec/counterexamples/DR_hunt_over_answer.txt",
+      "sha256": "c832da6691a5f531a04dc4976d3fe2ed67164142c16e082f2776aa8f8af53459"
+    },
+    {
+      "original": "spec/counterexamples/DR_hunt_over_answer_chain.txt",
+      "path": "spec/persistent-findings/evidence/D-7/spec/counterexamples/DR_hunt_over_answer_chain.txt",
+      "sha256": "115224c9ff88d2f56a9f52ca10ee3d6ea6c73280370428b5adacbf43a2b476e9"
+    }
+  ]
+}

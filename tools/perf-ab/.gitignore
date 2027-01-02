@@ -1,0 +1,3 @@
+# Built by run.sh when the tool is run on the tree it is in.
+/target
+/Cargo.lock

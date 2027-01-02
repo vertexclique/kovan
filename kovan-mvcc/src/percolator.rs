@@ -1,11 +1,22 @@
 use crate::backoff::{BackoffAction, BackoffStrategy, DefaultBackoff};
 use crate::error::MvccError;
 use crate::lock_table::{LockInfo, LockType};
-use crate::storage::{InMemoryStorage, Storage, Value, WriteInfo, WriteKind};
+use crate::storage::{InMemoryStorage, Storage, Value};
+use crate::sync::AtomicU64;
 use crate::timestamp_oracle::{LocalTimestampOracle, TimestampOracle};
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+use core::sync::atomic::{Ordering, fence};
 use kovan_map::HopscotchMap;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+
+mod commit;
+#[cfg(all(test, not(feature = "shuttle")))]
+mod horizon_tests;
+mod ids;
+mod registry;
+
+use registry::{ASKING, OPEN, STAMPING, TxnWord};
+pub use registry::{ActiveTxnRegistry, InflightWriteRegistry};
 
 /// A timestamp from the oracle, recorded in `issued`, the instance's greatest
 /// one taken: every timestamp the oracle hands out later is above it.
@@ -13,190 +24,6 @@ fn take_timestamp(oracle: &dyn TimestampOracle, issued: &AtomicU64) -> u64 {
     let ts = oracle.get_timestamp();
     issued.fetch_max(ts, Ordering::SeqCst);
     ts
-}
-
-/// Registry of active transactions, used for GC watermark computation.
-pub struct ActiveTxnRegistry {
-    txns: HopscotchMap<u128, u64>, // txn_id -> start_ts
-}
-
-impl ActiveTxnRegistry {
-    pub fn new() -> Self {
-        Self {
-            txns: HopscotchMap::new(),
-        }
-    }
-
-    /// Register `txn_id` as active at `start_ts`. Registering it again moves
-    /// it to the new `start_ts`, later or earlier: `KovanMVCC::begin`
-    /// registers a transaction under a bound, then again at its `start_ts`.
-    /// (`InflightWriteRegistry::register` keeps the first instead.)
-    pub fn register(&self, txn_id: u128, start_ts: u64) {
-        self.txns.insert(txn_id, start_ts);
-    }
-
-    /// Unregister a transaction (on commit, rollback, or drop).
-    pub fn unregister(&self, txn_id: u128) {
-        self.txns.remove(&txn_id);
-    }
-
-    /// Returns the minimum start_ts across all active transactions.
-    /// Returns None if no transactions are active.
-    ///
-    /// A walk can miss a transaction that registers while it runs, so this
-    /// alone is not a GC watermark: [`KovanMVCC::gc_watermark`] bounds it by
-    /// a timestamp taken before the walk, below every one such a transaction
-    /// can start at.
-    pub fn min_active_ts(&self) -> Option<u64> {
-        let mut min = None;
-        for (_, ts) in self.txns.iter() {
-            match min {
-                None => min = Some(ts),
-                Some(current) if ts < current => min = Some(ts),
-                _ => {}
-            }
-        }
-        min
-    }
-
-    /// Returns the minimum start_ts, ignoring transactions older than max_age.
-    /// This prevents long-running OLAP queries from blocking GC (anti-vicious-cycle).
-    pub fn min_active_ts_bounded(&self, current_ts: u64, max_age: u64) -> Option<u64> {
-        let cutoff = current_ts.saturating_sub(max_age);
-        let mut min = None;
-        for (_, ts) in self.txns.iter() {
-            if ts >= cutoff {
-                match min {
-                    None => min = Some(ts),
-                    Some(current) if ts < current => min = Some(ts),
-                    _ => {}
-                }
-            }
-        }
-        min
-    }
-
-    /// Returns the number of active transactions.
-    pub fn len(&self) -> usize {
-        self.txns.len()
-    }
-
-    /// Returns true if there are no active transactions.
-    pub fn is_empty(&self) -> bool {
-        self.txns.is_empty()
-    }
-}
-
-impl Default for ActiveTxnRegistry {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-/// Registry of IN-FLIGHT WRITE transactions, by `txn_id -> start_ts`.
-///
-/// Registration is the EMBEDDER'S contract, not this crate's: an embedder
-/// whose physical apply happens outside kovan (external-apply mode) registers
-/// each writer at its first write INTENT - start_ts known, strictly BEFORE
-/// any commit_ts is allocated, so there is no allocate-then-register gap a
-/// concurrent reader could slip through - and unregisters when the writer's
-/// effects are durably visible (`KovanMVCC::mark_txn_applied` after its
-/// physical apply, or its rollback/drop path). kovan itself never registers:
-/// a kovan-native `Txn` whose `commit` IS the visibility point needs no
-/// entry, and auto-registering it would leak a permanent pin in
-/// external-apply mode (only the embedder knows which commits get an
-/// external apply). `commit`/`rollback` still unregister defensively
-/// (idempotent no-ops for never-registered txns). While registered, a reader
-/// must exclude the writer from its snapshot: `safe_read_ts` pins reads
-/// strictly below the minimum in-flight write start_ts. Wait-free
-/// (kovan_map), no lock on the read path.
-pub struct InflightWriteRegistry {
-    writers: HopscotchMap<u128, u64>,
-    /// Bumped on EVERY `register` (Release). `min_ts` iterates the map and a
-    /// hopscotch INSERT can relocate existing entries mid-iteration, so a
-    /// racing scan could MISS a registered writer entirely - the one failure
-    /// mode that silently unpins a reader (a torn read under churn, never
-    /// reproducible quiet). An epoch-stable pass proves no insert overlapped
-    /// the scan; removals need no bump (missing a just-unregistered writer is
-    /// safe - its effects are already durably visible).
-    insert_epoch: AtomicU64,
-}
-
-impl InflightWriteRegistry {
-    pub fn new() -> Self {
-        Self {
-            writers: HopscotchMap::new(),
-            insert_epoch: AtomicU64::new(0),
-        }
-    }
-
-    /// Register a write txn as in-flight. Idempotent: registering it again
-    /// keeps its first `start_ts`, later or earlier (since 0.2.0; 0.1.x took
-    /// the new one). To move a writer, unregister it and register it again,
-    /// or, so that no instant leaves its snapshot unpinned, register a new
-    /// id at the new `start_ts` before unregistering the old one.
-    /// (`ActiveTxnRegistry::register` takes the new `start_ts` instead.)
-    pub fn register(&self, txn_id: u128, start_ts: u64) {
-        self.writers.insert_if_absent(txn_id, start_ts);
-        // AFTER the insert: a min_ts pass that read the epoch before this
-        // bump and again after sees the change and retries, so the insert's
-        // relocations can never hide an entry from a "stable" pass.
-        self.insert_epoch.fetch_add(1, Ordering::Release);
-    }
-
-    /// Unregister a write txn (effects durably visible, or aborted).
-    pub fn unregister(&self, txn_id: u128) {
-        self.writers.remove(&txn_id);
-    }
-
-    /// Minimum start_ts across in-flight writers, or None if none.
-    ///
-    /// Epoch-validated: retries until one pass overlaps NO concurrent
-    /// `register` (hopscotch inserts relocate entries; an unvalidated racing
-    /// scan can miss a live writer - the silent-unpin torn-read class).
-    /// Bounded: under a persistent register storm it returns the SMALLEST
-    /// value seen across every attempt (conservative - may over-pin a
-    /// reader by one storm-window, never under-pin it).
-    pub fn min_ts(&self) -> Option<u64> {
-        const SCAN_RETRIES: u32 = 64;
-        let mut conservative: Option<u64> = None;
-        for _ in 0..SCAN_RETRIES {
-            let before = self.insert_epoch.load(Ordering::Acquire);
-            let mut min = None;
-            for (_, ts) in self.writers.iter() {
-                match min {
-                    None => min = Some(ts),
-                    Some(c) if ts < c => min = Some(ts),
-                    _ => {}
-                }
-            }
-            if self.insert_epoch.load(Ordering::Acquire) == before {
-                return min;
-            }
-            conservative = match (conservative, min) {
-                (None, m) => m,
-                (c, None) => c,
-                (Some(c), Some(m)) => Some(c.min(m)),
-            };
-            core::hint::spin_loop();
-        }
-        conservative
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.writers.is_empty()
-    }
-
-    /// Number of in-flight writers (test/introspection surface).
-    pub fn len(&self) -> usize {
-        self.writers.iter().count()
-    }
-}
-
-impl Default for InflightWriteRegistry {
-    fn default() -> Self {
-        Self::new()
-    }
 }
 
 /// Transaction isolation level.
@@ -209,6 +36,15 @@ pub enum IsolationLevel {
     RepeatableRead,
     /// SI + detection of serialization anomalies (write skew prevention).
     Serializable,
+}
+
+/// A place where a unit test runs another thread's part (`horizon_tests`); nothing in any
+/// other build.
+macro_rules! step {
+    ($step:ident) => {
+        #[cfg(all(test, not(feature = "shuttle")))]
+        horizon_tests::at(horizon_tests::Step::$step);
+    };
 }
 
 /// KovanMVCC (Percolator-style)
@@ -231,13 +67,12 @@ pub struct KovanMVCC {
     /// `mark_txn_applied` after its external physical apply; when false
     /// (default) commit unregisters immediately (standalone contract).
     external_apply: bool,
-    /// Serializes SSI validation + commit for Serializable transactions.
-    /// Ensures that when one Serializable txn commits, the next one sees it.
-    ssi_commit_lock: Arc<parking_lot::Mutex<()>>,
+    /// Where each transaction's ID comes from.
+    ids: ids::Ids,
 }
 
-impl std::fmt::Debug for KovanMVCC {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Debug for KovanMVCC {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("KovanMVCC")
             .field("active_txns", &self.active_txns.len())
             .finish()
@@ -266,7 +101,7 @@ impl KovanMVCC {
             inflight_writes: Arc::new(InflightWriteRegistry::new()),
             external_apply: false,
             issued: Arc::new(AtomicU64::new(0)),
-            ssi_commit_lock: Arc::new(parking_lot::Mutex::new(())),
+            ids: ids::Ids::new(),
         }
     }
 
@@ -279,7 +114,7 @@ impl KovanMVCC {
             inflight_writes: Arc::new(InflightWriteRegistry::new()),
             external_apply: false,
             issued: Arc::new(AtomicU64::new(0)),
-            ssi_commit_lock: Arc::new(parking_lot::Mutex::new(())),
+            ids: ids::Ids::new(),
         }
     }
 
@@ -295,7 +130,7 @@ impl KovanMVCC {
             inflight_writes: Arc::new(InflightWriteRegistry::new()),
             external_apply: false,
             issued: Arc::new(AtomicU64::new(0)),
-            ssi_commit_lock: Arc::new(parking_lot::Mutex::new(())),
+            ids: ids::Ids::new(),
         }
     }
 
@@ -323,7 +158,9 @@ impl KovanMVCC {
     }
 
     /// Signal that write txn `txn_id`'s external physical effects are now
-    /// durably visible to readers. No-op unless `external_apply`. Idempotent.
+    /// durably visible to readers. Removes the transaction's in-flight
+    /// registration, with `external_apply` or without: without it `commit`
+    /// has removed it already and the call finds nothing. Idempotent.
     pub fn mark_txn_applied(&self, txn_id: u128) {
         self.inflight_writes.unregister(txn_id);
     }
@@ -331,8 +168,8 @@ impl KovanMVCC {
     /// The read horizon a snapshot read pins to: `oracle_now`, bounded
     /// strictly below any in-flight writer, resolved via a BOUNDED TTAS
     /// spin. Semantics:
-    /// - No in-flight writer (OLAP / quiesced): returns `oracle_now` after a
-    ///   single wait-free `is_empty` check. Zero spin, zero syscall.
+    /// - No in-flight writer (OLAP / quiesced): returns `oracle_now` after
+    ///   one pass over the empty registry. Zero spin, zero syscall.
     /// - An in-flight writer started at/below `oracle_now` (it might commit
     ///   into this snapshot but its apply may be mid-flight): spin briefly
     ///   with exponential PAUSE backoff to let short OLTP writers land, so
@@ -344,41 +181,18 @@ impl KovanMVCC {
     ///   makes progress, no syscall on the hot path. This makes context
     ///   switches and priority inversion harmless: the worst case is a
     ///   slightly older (still consistent) snapshot, never a stall.
+    ///
+    /// The answer alone holds no collection back: one at [`gc_watermark`]
+    /// waits for the caller's registration, at its `start_ts`, and can take
+    /// a version the snapshot at a lower answer needs once the writer above
+    /// it was applied. A transaction of this database asks
+    /// [`Txn::safe_read_ts`], which holds its answer until the transaction
+    /// ends.
+    ///
+    /// [`gc_watermark`]: Self::gc_watermark
+    #[inline]
     pub fn safe_read_ts(&self, oracle_now: u64) -> u64 {
-        // NO is_empty fast path: the map's emptiness check races hopscotch
-        // relocations exactly like an unvalidated iteration did (a live
-        // writer mid-relocation reads as absent - the silent-unpin torn
-        // read). `min_ts` below IS the validated check; an empty registry
-        // returns None on its first epoch-stable pass, which for the OLAP
-        // case costs one empty iteration + two epoch loads - no lock, no
-        // syscall, and correct under churn.
-        // TTAS spin: test with a cheap load, back off with PAUSE, re-test.
-        // Cap chosen so total spin is bounded to a few microseconds (short
-        // OLTP apply latency); past it, pin-below-and-proceed.
-        const SPIN_CAP: u32 = 40;
-        let mut attempt: u32 = 0;
-        loop {
-            match self.inflight_writes.min_ts() {
-                // All in-flight writers started AFTER this snapshot: their
-                // commit_ts will exceed oracle_now, invisible - safe as-is.
-                None => return oracle_now,
-                Some(m) if m > oracle_now => return oracle_now,
-                Some(m) => {
-                    if attempt >= SPIN_CAP {
-                        // Bounded: stop spinning, pin strictly below the
-                        // oldest in-flight writer, proceed. No block.
-                        return oracle_now.min(m.saturating_sub(1));
-                    }
-                    attempt += 1;
-                    // Exponential PAUSE backoff (capped), TTAS style: no
-                    // atomic write, no syscall, no lock held.
-                    let spins = 1u32 << attempt.min(6);
-                    for _ in 0..spins {
-                        std::hint::spin_loop();
-                    }
-                }
-            }
-        }
+        self.inflight_writes.horizon(oracle_now)
     }
 
     /// The watermark a GC may collect versions below (`Storage::gc_writes`,
@@ -390,11 +204,57 @@ impl KovanMVCC {
     /// registers before it takes its `start_ts` (under a bound of its own, at
     /// most that `start_ts`), so one the walk misses registered after the
     /// walk began, and the oracle hands it a `start_ts` above the bound.
+    ///
+    /// Once a writer was registered in flight, a transaction can read below
+    /// its `start_ts`, at an answer of [`Txn::safe_read_ts`]. The watermark
+    /// waits for those reads too: it is then also at or below the `start_ts`
+    /// of every writer in flight, and what a second walk of the active
+    /// registry finds, where such a transaction holds its answer.
     pub fn gc_watermark(&self) -> u64 {
+        step!(Called);
+        // GC0, GC1
         let bound = self.issued.load(Ordering::SeqCst);
-        self.active_txns
+        let least = self
+            .active_txns
             .min_active_ts()
-            .map_or(bound, |least| least.min(bound))
+            .map_or(bound, |least| least.min(bound));
+        step!(Walked);
+        // GE
+        if self.inflight_writes.used() {
+            self.watermark_under_horizons(least)
+        } else {
+            least
+        }
+    }
+
+    /// GF0 to GA1: the watermark where a transaction may read at an answer of
+    /// [`Txn::safe_read_ts`], below the writer `w` it found in flight. `least` is the first
+    /// walk's answer, bounded.
+    ///
+    /// `w` began at or below the bound, or the bound is below the answer. The first walk
+    /// met `w`, or `w` had left the active registry and was in flight before this one's walk
+    /// of the writers began. That walk meets `w` then, or `w` was applied before its end:
+    /// after the transaction asked, and so after it put [`ASKING`] in its word, which the
+    /// second walk of the active registry reads, or the answer in its place. Two walks miss
+    /// one of these whichever two they are.
+    #[cold]
+    #[inline(never)]
+    fn watermark_under_horizons(&self, least: u64) -> u64 {
+        // GF0, GF1
+        let in_flight = self.inflight_writes.min_ts();
+        // Between the walk that found a writer applied and the load of the word of the
+        // transaction that had found it in flight; `Txn::safe_read_ts` has the other one,
+        // between its store and its walk. Of the two fences one comes first: the second walk
+        // reads that store, or the transaction's walk comes after this one's and finds the
+        // writer applied too.
+        fence(Ordering::SeqCst);
+        step!(Scanned);
+        // GA0, GA1
+        let held = self.active_txns.min_active_ts();
+        [in_flight, held]
+            .into_iter()
+            .flatten()
+            .fold(least, u64::min)
     }
 
     /// Get a reference to the timestamp oracle.
@@ -416,25 +276,21 @@ impl KovanMVCC {
     }
 
     pub fn begin_with_isolation(&self, isolation_level: IsolationLevel) -> Txn {
-        let txn_id = uuid::Uuid::new_v4().as_u128();
+        let txn_id = self.ids.next(&*self.ts_oracle, &self.issued);
 
-        // Registered before start_ts is taken, under a bound at most start_ts,
-        // so no GC watermark passes this transaction between the two steps
-        // (`gc_watermark`); then under start_ts itself.
-        self.active_txns
-            .register(txn_id, self.issued.load(Ordering::SeqCst));
-        let start_ts = take_timestamp(&*self.ts_oracle, &self.issued);
-        self.active_txns.register(txn_id, start_ts);
-
-        let read_set = if isolation_level == IsolationLevel::Serializable {
-            Some(HopscotchMap::new())
-        } else {
-            None
-        };
-
-        Txn {
+        // BG0: entered before start_ts is taken, under a bound at most start_ts, so no GC
+        // watermark passes this transaction between the two steps (`gc_watermark`).
+        let word = Arc::new(TxnWord {
+            begun: AtomicU64::new(self.issued.load(Ordering::SeqCst)),
+            stamp: AtomicU64::new(OPEN),
+        });
+        self.active_txns.enter(txn_id, Arc::clone(&word));
+        // Built before the oracle is asked: a panic of the oracle drops it, and its drop
+        // takes the entry out again.
+        let mut txn = Txn {
             txn_id,
-            start_ts,
+            start_ts: 0,
+            word,
             storage: self.storage.clone(),
             ts_oracle: self.ts_oracle.clone(),
             backoff: self.backoff.clone(),
@@ -444,12 +300,27 @@ impl KovanMVCC {
             issued: self.issued.clone(),
             writes: None,
             primary_key: None,
-            committed: false,
+            end: End::Open,
             isolation_level,
-            read_set,
-            ssi_commit_lock: self.ssi_commit_lock.clone(),
-        }
+            read_set: (isolation_level == IsolationLevel::Serializable).then(HopscotchMap::new),
+        };
+        // BG1
+        txn.start_ts = take_timestamp(&*self.ts_oracle, &self.issued);
+        // BG2. Relaxed: a walk that still loads the bound answers a lower watermark.
+        txn.word.begun.store(txn.start_ts, Ordering::Relaxed);
+        txn
     }
+}
+
+/// How far a transaction's end has come.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum End {
+    /// `commit` was not called: the transaction holds no lock.
+    Open,
+    /// `commit` is running, or a panic unwinds out of it.
+    Committing,
+    /// Its keys are settled.
+    Done,
 }
 
 /// A transaction's buffered writes: key -> (lock type, value).
@@ -458,6 +329,8 @@ type WriteBuffer = HopscotchMap<Vec<u8>, (LockType, Option<Value>)>;
 pub struct Txn {
     txn_id: u128,
     start_ts: u64,
+    /// What other transactions read of this one, shared with the active registry's entry.
+    word: Arc<TxnWord>,
     storage: Arc<dyn Storage>,
     ts_oracle: Arc<dyn TimestampOracle>,
     backoff: Arc<dyn BackoffStrategy>,
@@ -473,18 +346,19 @@ pub struct Txn {
     writes: Option<WriteBuffer>,
     /// Primary key for 2PC
     primary_key: Option<Vec<u8>>,
-    /// Whether this transaction has been committed (prevents Drop from rolling back)
-    committed: bool,
+    /// How far the end has come: what `Drop` has left to do.
+    end: End,
     /// Isolation level for this transaction
     isolation_level: IsolationLevel,
     /// Read-set for Serializable: keys read during the transaction
     read_set: Option<HopscotchMap<Vec<u8>, ()>>,
-    /// SSI commit lock (shared with KovanMVCC), serializes Serializable commits
-    ssi_commit_lock: Arc<parking_lot::Mutex<()>>,
 }
 
 impl Txn {
-    /// Get the transaction ID.
+    /// Get the transaction ID: its own among all transactions that share a storage.
+    ///
+    /// A random UUID with `std`. Without it, one timestamp of the database's oracle in the
+    /// high 64 bits and a count in the low ones (see the crate docs, "Without `std`").
     pub fn txn_id(&self) -> u128 {
         self.txn_id
     }
@@ -499,6 +373,40 @@ impl Txn {
         self.isolation_level
     }
 
+    /// The timestamp this transaction's snapshot reads may use while writers are
+    /// in flight: [`KovanMVCC::safe_read_ts`] of its `start_ts`, held until the
+    /// transaction ends.
+    ///
+    /// No collection at [`KovanMVCC::gc_watermark`] takes a version that a read
+    /// at an answer of this method needs (`Storage::read_committed`), from the
+    /// call until the transaction is committed or dropped. A later call can
+    /// answer another timestamp; every answer stays held. A collection at
+    /// another watermark ([`ActiveTxnRegistry::min_active_ts_bounded`], or one
+    /// of the program's own) is not held back, and a read under it answers an
+    /// error ([`read`](Self::read)).
+    ///
+    /// Each writer in flight has to be a transaction of this database, registered
+    /// with its own id and `start_ts` before it commits (the registry's contract).
+    /// `&mut self`: two calls at once on one transaction could leave a
+    /// collection free to pass the answer of one.
+    pub fn safe_read_ts(&mut self) -> u64 {
+        let begun = &self.word.begun;
+        // HP0. Relaxed: this thread wrote what it loads, and the fence orders the store.
+        let held = begun.load(Ordering::Relaxed);
+        begun.store(ASKING, Ordering::Relaxed);
+        // Between the store and the walk of the writers (`watermark_under_horizons` has the
+        // other one): a watermark that finds the writer above the answer applied reads the
+        // store.
+        fence(Ordering::SeqCst);
+        // HZ1 to HZ4
+        let horizon = self.inflight_writes.horizon(self.start_ts);
+        step!(Asked);
+        // HP2. The least: an earlier answer stays held. Relaxed: a walk that still loads
+        // `ASKING` answers a lower watermark.
+        begun.store(held.min(horizon), Ordering::Relaxed);
+        horizon
+    }
+
     /// Get operation (Snapshot Read): the key's value in the snapshot, or
     /// `None` when it holds none there.
     ///
@@ -507,127 +415,88 @@ impl Txn {
     /// - RepeatableRead: uses start_ts (standard SI)
     /// - Serializable: uses start_ts + tracks key in read_set
     ///
-    /// A key locked by another transaction that started at or before the
-    /// read's timestamp may be about to commit into the snapshot, so the read
-    /// waits as the backoff strategy says; when it gives up, the answer is
-    /// [`MvccError::LockConflict`], never a guess.
+    /// A key locked by another transaction whose `commit_ts` is at or below the
+    /// read's timestamp, and whose record is not written yet, is about to
+    /// commit into the snapshot, so the read waits as the backoff strategy says;
+    /// when it gives up, the answer is [`MvccError::LockConflict`], never a guess.
+    /// A lock whose holder has not asked for its `commit_ts`, or has one above the
+    /// read's timestamp, does not hold the read up: that holder commits above it.
+    /// A holder that is asking for its `commit_ts` at that moment is given one by
+    /// the read, above the read's timestamp, and commits with it.
+    ///
+    /// A collection at a watermark above this transaction's timestamp
+    /// ([`ActiveTxnRegistry::min_active_ts_bounded`], or a watermark of the
+    /// program's own) can take the versions of its snapshot. A read that then
+    /// finds none of the key answers [`MvccError::StorageError`], which says
+    /// that its versions were collected, and never `None` for a key that had a
+    /// value there: begin the transaction again. A collection at
+    /// [`KovanMVCC::gc_watermark`] waits for every open transaction, and no
+    /// read meets that error under it.
     pub fn read(&self, key: impl AsRef<[u8]>) -> Result<Option<Vec<u8>>, MvccError> {
         let key = key.as_ref();
-        // 0. Check local write buffer first (read-your-own-writes, even before
-        // prewrite). A transaction that buffered no write has no map to look in
-        // (the common case for read-only transactions): no load, no kovan pin.
+        // The write buffer first (read-your-own-writes). A transaction that buffered no
+        // write has no map to look in: no load, no kovan pin.
         if let Some(writes) = self.buffered()
-            && let Some((lock_type, value_opt)) = writes.get(key)
+            && let Some((_, value)) = writes.get(key)
         {
-            // Track in read_set for Serializable even on local hits
-            if let Some(ref read_set) = self.read_set {
-                // Only a key not already tracked needs to be owned. A
-                // transaction that reads the same key repeatedly - a loop
-                // over a row, a re-check after a branch - otherwise pays
-                // an allocation per read for an entry it already has.
-                if !read_set.contains_key(key) {
-                    read_set.insert(key.to_vec(), ());
-                }
-            }
-            return Ok(match lock_type {
-                LockType::Put => value_opt.map(|arc| (*arc).clone()),
-                LockType::Delete => None,
-            });
+            self.track(key);
+            return Ok(value.map(|value| value.as_ref().clone()));
         }
-
-        // Determine read timestamp based on isolation level
+        // RO
         let read_ts = match self.isolation_level {
             IsolationLevel::ReadCommitted => take_timestamp(&*self.ts_oracle, &self.issued),
             IsolationLevel::RepeatableRead | IsolationLevel::Serializable => self.start_ts,
         };
+        // Tracked whatever the read finds: a miss (phantom prevention), and a lock it gives
+        // up on, which a Serializable commit then validates.
+        self.track(key);
+        // RL, then RW and RD: one call of the storage, which writes its answer where the
+        // caller's lies.
+        let held = move |lock| self.wait_for(key, read_ts, lock);
+        self.storage.read_at(key, read_ts, &held)
+    }
 
+    /// RL: the lock on `key` of a transaction that began at or before `read_ts`. One that
+    /// began later commits above it and holds no read at `read_ts` up.
+    fn lock_below(&self, key: &[u8], read_ts: u64) -> Option<LockInfo> {
+        self.storage
+            .get_lock(key)
+            .filter(|lock| lock.start_ts <= read_ts)
+    }
+
+    /// What a read at `read_ts` does about `lock`: waits while its holder, and each one the
+    /// key has after it, may commit into the read's snapshot.
+    ///
+    /// Out of line: a read that meets no such lock, the common one, runs none of it and
+    /// keeps none of its state.
+    #[cold]
+    #[inline(never)]
+    fn wait_for(&self, key: &[u8], read_ts: u64, lock: LockInfo) -> Result<(), MvccError> {
         let mut attempts = 0u32;
-        loop {
-            // 1. Check for locks with start_ts <= read_ts
-            if let Some(lock) = self.storage.get_lock(key)
-                && lock.start_ts <= read_ts
-            {
-                // Key is locked by an active transaction that started before us.
-                if lock.txn_id == self.txn_id {
-                    // Read-your-own-writes (already prewritten)
-                    return Ok(self
-                        .buffered()
-                        .and_then(|writes| writes.get(key))
-                        .and_then(|(_, v)| v.map(|arc| (*arc).clone())));
-                }
-
-                // Locked by another transaction.
-                // Use pluggable backoff strategy.
-                match self.backoff.backoff(attempts) {
-                    BackoffAction::Retry => {
-                        attempts += 1;
-                        continue;
-                    }
-                    BackoffAction::Yield => {
-                        std::thread::yield_now();
-                        attempts += 1;
-                        continue;
-                    }
-                    BackoffAction::Abort => {
-                        // The lock's holder may commit into this snapshot, so
-                        // no answer would be sound: the caller decides. The
-                        // key is still tracked, so a Serializable commit
-                        // validates it.
-                        if let Some(ref read_set) = self.read_set
-                            && !read_set.contains_key(key)
-                        {
-                            read_set.insert(key.to_vec(), ());
-                        }
-                        return Err(MvccError::LockConflict {
-                            key: key.to_vec(),
-                            holder_txn: lock.txn_id,
-                        });
-                    }
+        let mut held = Some(lock);
+        while let Some(lock) = held
+            // RH, GT, GW: its holder commits at or below that timestamp, or nothing says.
+            && !self
+                .stamp_of(lock.txn_id)
+                .is_some_and(|stamp| stamp == OPEN || stamp > read_ts)
+        {
+            match self.backoff.backoff(attempts) {
+                BackoffAction::Retry => {}
+                BackoffAction::Yield => kovan::yield_now(),
+                BackoffAction::Abort => {
+                    // The holder commits into this snapshot, so no answer would be
+                    // sound: the caller decides. The read tracked the key, so a
+                    // Serializable commit validates it.
+                    return Err(MvccError::LockConflict {
+                        key: key.to_vec(),
+                        holder_txn: lock.txn_id,
+                    });
                 }
             }
-
-            // 2. Find latest non-rollback write in CF_WRITE with commit_ts <= read_ts
-            if let Some((commit_ts, write_info)) = self.storage.get_latest_commit(key, read_ts) {
-                // Track in read_set for Serializable
-                if let Some(ref read_set) = self.read_set
-                    && !read_set.contains_key(key)
-                {
-                    read_set.insert(key.to_vec(), ());
-                }
-                match write_info.kind {
-                    WriteKind::Put => {
-                        // 3. Retrieve data from CF_DATA using start_ts from WriteInfo
-                        return match self.storage.get_data(key, write_info.start_ts) {
-                            Some(value) => Ok(Some(value.as_ref().clone())),
-                            // A commit names data the storage no longer has.
-                            None => Err(MvccError::StorageError(format!(
-                                "the data of key '{}' committed at {} is missing",
-                                crate::error::render_key(key),
-                                commit_ts
-                            ))),
-                        };
-                    }
-                    WriteKind::Delete => {
-                        return Ok(None); // Deleted
-                    }
-                    WriteKind::Rollback => {
-                        unreachable!("get_latest_commit should never return Rollback");
-                    }
-                }
-            }
-
-            // Track in read_set for Serializable even on misses (phantom prevention)
-            if let Some(ref read_set) = self.read_set {
-                // Only a key not already tracked needs to be owned. A
-                // transaction that reads the same key repeatedly - a loop
-                // over a row, a re-check after a branch - otherwise pays
-                // an allocation per read for an entry it already has.
-                if !read_set.contains_key(key) {
-                    read_set.insert(key.to_vec(), ());
-                }
-            }
-            return Ok(None);
+            attempts += 1;
+            held = self.lock_below(key, read_ts);
         }
+        Ok(())
     }
 
     pub fn write(&mut self, key: impl AsRef<[u8]>, value: Vec<u8>) -> Result<(), MvccError> {
@@ -657,252 +526,111 @@ impl Txn {
         self.writes.as_ref().filter(|writes| !writes.is_empty())
     }
 
+    /// Commits the buffered writes, all of them or none, and answers the `commit_ts`
+    /// (the `start_ts` of a transaction that buffered no write).
+    ///
+    /// It waits for no other transaction. It fails with
+    /// [`MvccError::LockConflict`] or [`MvccError::WriteConflict`] when another
+    /// transaction holds or has committed a key it writes, and a Serializable one with
+    /// [`MvccError::SerializationFailure`] when a key it read was committed between its
+    /// two timestamps, or [`MvccError::LockConflict`] when such a key is locked by a
+    /// transaction this database does not know. A failed commit leaves nothing behind.
+    ///
+    /// A panic of the storage or of the oracle inside it unwinds to the caller with the
+    /// transaction whole or gone: if the primary key's record was written the other keys
+    /// are committed too, and if not, every key is rolled back.
+    ///
+    /// On a thread that gets no kovan thread ID, every one being in use, a commit panics
+    /// before it takes a lock, as each call that pins does, and so does the drop of a
+    /// transaction. The transaction is over all the same: no watermark waits for it.
     pub fn commit(mut self) -> Result<u64, MvccError> {
-        self.committed = true;
+        self.end = End::Committing;
         let result = self.commit_registered();
-        // Unregistered only now: until its data is committed or rolled back, a
-        // GC watermark must not pass this transaction's prewrite.
-        self.active_txns.unregister(self.txn_id);
+        self.end = End::Done;
+        // UR. Only now: until its keys are settled, a GC watermark must not pass this
+        // transaction, and a validation that finds its lock must find its word.
+        self.leave();
         result
     }
 
-    fn commit_registered(&mut self) -> Result<u64, MvccError> {
-        if self.buffered().is_none() {
-            return Ok(self.start_ts);
-        }
+    /// UR, DR1: out of the active registry, or marked as ended where the removal cannot
+    /// run (see [`Ending`]).
+    fn leave(&self) {
+        let ending = Ending(self);
+        self.active_txns.unregister(self.txn_id);
+        core::mem::forget(ending);
+    }
 
-        let primary_key = self
-            .primary_key
-            .as_ref()
-            .ok_or_else(|| MvccError::StorageError("No primary key".to_string()))?
-            .clone();
+    /// The word of the transaction `txn_id` of this database, settled.
+    fn stamp_of(&self, txn_id: u128) -> Option<u64> {
+        self.active_txns
+            .stamp_of(txn_id, || take_timestamp(&*self.ts_oracle, &self.issued))
+    }
 
-        // Phase 1: Prewrite (lock acquisition + write-write conflict check)
-        if let Err(e) = self.prewrite(&primary_key) {
-            self.rollback();
-            return Err(e);
-        }
-
-        // For Serializable transactions: hold SSI commit lock during validation + commit.
-        // This serializes SSI commits so that when T1 commits, T2 sees it in its validation.
-        let _ssi_guard = if self.isolation_level == IsolationLevel::Serializable {
-            Some(self.ssi_commit_lock.lock())
-        } else {
-            None
-        };
-
-        // SSI validation: check read-set for concurrent commits
-        if self.isolation_level == IsolationLevel::Serializable
-            && let Some(ref read_set) = self.read_set
+    /// Records that this Serializable transaction read `key`. Only a key not already
+    /// tracked is owned: a transaction that reads one key again and again allocates once.
+    ///
+    /// Inlined: as a call it costs a read without a read set 18 instructions.
+    #[inline(always)]
+    fn track(&self, key: &[u8]) {
+        if let Some(read_set) = &self.read_set
+            && !read_set.contains_key(key)
         {
-            for (key, _) in read_set.iter() {
-                // The latest commit, not the latest record: a Rollback record
-                // above a commit must not hide it.
-                if let Some((commit_ts, _)) = self.storage.get_latest_commit(&key, u64::MAX)
-                    && commit_ts > self.start_ts
-                {
-                    self.rollback();
-                    return Err(MvccError::SerializationFailure {
-                        key: key.clone(),
-                        conflicting_ts: commit_ts,
-                    });
-                }
-            }
-        }
-
-        // Get commit timestamp. An external-apply embedder registered this
-        // writer in-flight at its first write intent (before this ts
-        // existed - no gap), so a concurrent reader's `safe_read_ts`
-        // already excludes it; a kovan-native txn has no entry and needs
-        // none (this commit IS its visibility point).
-        let commit_ts = take_timestamp(&*self.ts_oracle, &self.issued);
-
-        // Phase 2: Commit
-        if let Err(e) = self.commit_primary(&primary_key, commit_ts) {
-            // Failed commit: no visible effects; stop excluding this writer.
-            self.inflight_writes.unregister(self.txn_id);
-            self.rollback();
-            return Err(e);
-        }
-
-        self.commit_secondaries(&primary_key, commit_ts);
-        // Standalone: kovan's own storage is applied now, so the writer is
-        // done - unregister. External-apply: the embedder applies to its own
-        // storage AFTER this returns, so keep the writer in-flight until it
-        // calls `mark_txn_applied(txn_id)`.
-        if !self.external_apply {
-            self.inflight_writes.unregister(self.txn_id);
-        }
-        // _ssi_guard dropped here, releasing the lock
-        Ok(commit_ts)
-    }
-
-    fn prewrite(&mut self, primary_key: &[u8]) -> Result<(), MvccError> {
-        // Sort keys to prevent deadlocks/livelocks
-        let Some(writes) = self.buffered() else {
-            return Ok(());
-        };
-        let mut keys: Vec<_> = writes.keys().collect();
-        keys.sort();
-
-        // Collect lock infos and values for each key upfront
-        // Allocated once for the whole transaction rather than once per
-        // key: every LockInfo below names the same primary.
-        let primary: std::sync::Arc<[u8]> = std::sync::Arc::from(primary_key);
-        let key_infos: Vec<(Vec<u8>, LockInfo, Option<Value>)> = keys
-            .iter()
-            .map(|key| {
-                let (lock_type, value_opt) = writes.get(key).unwrap();
-                let lock_info = LockInfo {
-                    txn_id: self.txn_id,
-                    start_ts: self.start_ts,
-                    primary_key: std::sync::Arc::clone(&primary),
-                    lock_type,
-                    short_value: None,
-                };
-                (key.clone(), lock_info, value_opt)
-            })
-            .collect();
-
-        // Track which locks we've acquired so we can release them on failure
-        let mut acquired_locks: Vec<&[u8]> = Vec::with_capacity(key_infos.len());
-
-        // Pass 1: Acquire all locks
-        for (key, lock_info, _) in &key_infos {
-            if let Err(e) = self.storage.put_lock(key, lock_info.clone()) {
-                // Release all locks acquired so far
-                for acquired_key in &acquired_locks {
-                    self.storage.delete_lock(acquired_key);
-                }
-                return Err(e);
-            }
-            acquired_locks.push(key);
-        }
-
-        // Pass 2: Check all write-write conflicts and rollback records
-        for (key, _, _) in &key_infos {
-            // Check for write-write conflicts: any commit at or after our start_ts
-            if let Some((commit_ts, write_info)) = self.storage.get_latest_write(key, u64::MAX) {
-                if write_info.kind == WriteKind::Rollback && commit_ts >= self.start_ts {
-                    // A rollback record exists at or after our start_ts; reject prewrite
-                    for acquired_key in &acquired_locks {
-                        self.storage.delete_lock(acquired_key);
-                    }
-                    return Err(MvccError::RollbackRecord { key: key.to_vec() });
-                }
-                if write_info.kind != WriteKind::Rollback && commit_ts >= self.start_ts {
-                    // Write conflict
-                    for acquired_key in &acquired_locks {
-                        self.storage.delete_lock(acquired_key);
-                    }
-                    return Err(MvccError::WriteConflict {
-                        key: key.to_vec(),
-                        conflicting_ts: commit_ts,
-                    });
-                }
-            }
-        }
-
-        // Pass 3: Write all data
-        for (key, _, value_opt) in &key_infos {
-            if let Some(value) = value_opt {
-                self.storage.put_data(key, self.start_ts, value.clone());
-            }
-        }
-
-        Ok(())
-    }
-
-    fn commit_primary(&self, primary_key: &[u8], commit_ts: u64) -> Result<(), MvccError> {
-        let lock =
-            self.storage
-                .get_lock(primary_key)
-                .ok_or_else(|| MvccError::PrimaryLockMissing {
-                    key: primary_key.to_vec(),
-                })?;
-
-        if lock.txn_id != self.txn_id {
-            return Err(MvccError::PrimaryLockMismatch);
-        }
-
-        // Write to CF_WRITE
-        let kind = match lock.lock_type {
-            LockType::Put => WriteKind::Put,
-            LockType::Delete => WriteKind::Delete,
-        };
-
-        let write_info = WriteInfo {
-            start_ts: self.start_ts,
-            kind,
-        };
-
-        self.storage.put_write(primary_key, commit_ts, write_info);
-
-        // Remove Lock
-        self.storage.delete_lock(primary_key);
-
-        Ok(())
-    }
-
-    fn commit_secondaries(&self, primary_key: &[u8], commit_ts: u64) {
-        for (key, (lock_type, _)) in self.buffered().into_iter().flatten() {
-            if key == primary_key {
-                continue;
-            }
-
-            let kind = match lock_type {
-                LockType::Put => WriteKind::Put,
-                LockType::Delete => WriteKind::Delete,
-            };
-
-            let write_info = WriteInfo {
-                start_ts: self.start_ts,
-                kind,
-            };
-
-            // Always write the write record since the primary is already committed.
-            // The transaction is committed once the primary's write record is visible.
-            self.storage.put_write(&key, commit_ts, write_info);
-
-            // Clean up the lock if it's still ours
-            if let Some(lock) = self.storage.get_lock(&key)
-                && lock.txn_id == self.txn_id
-            {
-                self.storage.delete_lock(&key);
-            }
+            read_set.insert(key.to_vec(), ());
         }
     }
+}
 
-    fn rollback(&self) {
-        // A rolled-back writer has no visible effects: stop excluding it.
-        self.inflight_writes.unregister(self.txn_id);
-        for (key, _) in self.buffered().into_iter().flatten() {
-            // Only clean up keys where we actually hold the lock.
-            // A transaction that failed lock acquisition has no data to rollback
-            // and must not write rollback records that could poison concurrent prewrites.
-            if let Some(lock) = self.storage.get_lock(&key)
-                && lock.txn_id == self.txn_id
-            {
-                self.storage.delete_lock(&key);
-                self.storage.delete_data(&key, self.start_ts);
+/// What a transaction that ends holds while it takes its entry out of the active registry.
+///
+/// The removal is a map operation, which pins, and a thread that can get no kovan thread ID
+/// panics there. Dropped by that unwinding, this marks the transaction's own word as ended,
+/// which needs no pin: no watermark counts the entry, and the registry's next walk takes it
+/// out. Forgotten once the entry is out, it does nothing. It holds the transaction and
+/// nothing of it, so an end that goes through loads nothing for it.
+struct Ending<'a>(&'a Txn);
 
-                // Write a Rollback record to prevent resurrection of this start_ts
-                let rollback_info = WriteInfo {
-                    start_ts: self.start_ts,
-                    kind: WriteKind::Rollback,
-                };
-                self.storage.put_write(&key, self.start_ts, rollback_info);
-            }
-        }
+impl Drop for Ending<'_> {
+    fn drop(&mut self) {
+        self.0.active_txns.mark_ended(&self.0.word);
     }
 }
 
 impl Drop for Txn {
     fn drop(&mut self) {
-        if !self.committed {
-            self.rollback();
-            // Unregistered once its data is rolled back, as in `commit`.
-            self.active_txns.unregister(self.txn_id);
+        match self.end {
+            End::Done => {}
+            // No key to walk: only `commit` takes locks.
+            End::Open => {
+                // Before DR2, which pins as DR1 does when the registry holds a writer.
+                let ending = Ending(self);
+                // DR2, DR1
+                self.inflight_writes.unregister(self.txn_id);
+                self.active_txns.unregister(self.txn_id);
+                core::mem::forget(ending);
+            }
+            // PX: a panic unwinds out of `commit`. A second one in here would end the
+            // process, so each half runs shielded, and the entry goes whatever the keys do.
+            End::Committing => {
+                commit::shielded(|| self.abandon());
+                commit::shielded(|| self.leave());
+            }
         }
+    }
+}
+
+#[cfg(all(test, not(feature = "shuttle")))]
+mod tests {
+    use super::*;
+
+    fn send_and_sync<T: Send + Sync>() {}
+
+    #[test]
+    fn what_threads_share_is_send_and_sync() {
+        send_and_sync::<Txn>();
+        send_and_sync::<KovanMVCC>();
+        send_and_sync::<InMemoryStorage>();
+        send_and_sync::<ActiveTxnRegistry>();
+        send_and_sync::<InflightWriteRegistry>();
     }
 }

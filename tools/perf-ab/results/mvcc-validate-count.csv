@@ -1,0 +1,17 @@
+workload,counter,before,floor
+none,cycles:u,999157,903344
+none,instructions:u,627366,627370
+mvcc,cycles:u,50343413,87911243
+mvcc,instructions:u,158074491,158064540
+mvcc-read,cycles:u,183377502,225354133
+mvcc-read,instructions:u,680076010,680066139
+mvcc-committed,cycles:u,121024687,101488176
+mvcc-committed,instructions:u,382638051,382637932
+mvcc-serializable,cycles:u,127426766,68648951
+mvcc-serializable,instructions:u,236479047,236348875
+mvcc-keys,cycles:u,194571415,199579259
+mvcc-keys,instructions:u,356772658,356772657
+mvcc-fill,cycles:u,40639329,41362450
+mvcc-fill,instructions:u,108701386,108701386
+mvcc-collect,cycles:u,67848360,65852815
+mvcc-collect,instructions:u,162405159,162405150

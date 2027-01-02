@@ -1,5 +1,5 @@
-//! An insert's attempt under its home guard: update the key's entry, claim the first free slot
-//! of the neighborhood, or free one by displacing entries of other homes. A displacement moves
+//! The slot of an insert's new entry, under its home guard: the first free slot of the
+//! neighborhood, or one freed by displacing entries of other homes. A displacement moves
 //! an entry (the same allocation) under its own home's guard, taken without waiting, and links it
 //! at its new slot before it unlinks it from the old one, advancing the home's move stamp in
 //! between.
@@ -22,48 +22,6 @@ where
     V: Clone + MaybeSend + 'static,
     S: BuildHasher,
 {
-    /// One insert attempt under the home guard `home`: update the key's entry, or link a new one
-    /// in the first free slot of the neighborhood, displacing entries of other homes to free one
-    /// when the neighborhood is full.
-    pub(super) fn try_insert(
-        table: &Table<K, V>,
-        home: &mut HomeGuard<'_>,
-        pending: Pending<K, V>,
-        only_if_absent: bool,
-        guard: &kovan::Guard,
-    ) -> InsertResult<K, V> {
-        let hash = pending.key_hash();
-
-        // 1. The key's entry. The scan is stable: only this guard's holder links, replaces,
-        // unlinks or moves an entry of the home, so it reads the entries unprotected.
-        let existing = table.find_held(home, hash, pending.key(), guard);
-        if let Some((offset, found_word)) = existing {
-            let found_ptr = found_word.ptr();
-            // SAFETY: an entry of the home this call holds the guard of, so no other thread
-            // unlinks or retires it.
-            let found = unsafe { &*found_ptr };
-            if only_if_absent {
-                return InsertResult::Exists(found.value.clone());
-            }
-            let old_value = found.value.clone();
-            // SAFETY: `found_ptr` is the entry of the slot `offset` past the held home.
-            unsafe { table.replace_held(home, offset, found_ptr, pending.into_entry()) };
-            return InsertResult::Replaced(old_value);
-        }
-
-        #[cfg(test)]
-        pause::at(pause::Point::InGuardBeforeClaim);
-
-        // 2. A slot of the neighborhood, freed by displacement when none is.
-        let word = Word::of(pending.into_entry());
-        match Self::place(table, home, word, guard) {
-            Placed::At(_) => InsertResult::Linked(word.ptr()),
-            // SAFETY (both): no slot took the word, so its entry is still this call's.
-            Placed::Contended => InsertResult::Retry(Pending::Built(unsafe { word.into_entry() })),
-            Placed::Full => InsertResult::NeedResize(Pending::Built(unsafe { word.into_entry() })),
-        }
-    }
-
     /// Link `word` (a new entry's, or [`Word::reserved`]) in the first free slot of the
     /// neighborhood of the home `home` holds, freeing one by displacing entries of other homes
     /// when the neighborhood is full: where it went, or why it went nowhere (the word is then
@@ -107,12 +65,17 @@ where
         guard: &kovan::Guard,
     ) -> bool {
         home.publish_linked(offset);
-        // Release: a reader that acquires the slot sees the entry's fields. Relaxed on failure:
-        // the value read is not used.
+        // Release: a reader that acquires the slot sees the entry's fields. Acquire as well:
+        // the free word this claim replaces may be the one a move left when it emptied the
+        // slot, after it advanced its home's stamp. A compute's reservation is filled later by
+        // a plain store, which passes on only what its own thread has acquired; without the
+        // acquire here a lookup that finds the filled slot could re-read the old stamp and take
+        // its miss for final (see `Table::lookup`). Relaxed on failure: the value read is not
+        // used.
         let linked = table.get_bucket(home.idx + offset).replace(
             Word::free(),
             word,
-            Ordering::Release,
+            Ordering::AcqRel,
             Ordering::Relaxed,
             guard,
         );
@@ -152,6 +115,12 @@ where
             // Acquire: pairs with the release that linked the entry; its hash is read below.
             let word = table.get_bucket(from).load(Ordering::Acquire, guard);
             let Some(entry) = word.entry() else {
+                if !word.is_free() {
+                    // Reserved by a `compute` of another home while its closure runs: no entry
+                    // to move and no slot to take, so an entry further on moves.
+                    contended = true;
+                    continue;
+                }
                 // Freed meanwhile, and nearer the home: nothing to move.
                 return Ok(from);
             };
@@ -242,13 +211,6 @@ pub(super) enum Pending<K, V> {
 }
 
 impl<K, V> Pending<K, V> {
-    fn key_hash(&self) -> u64 {
-        match self {
-            Self::Parts { hash, .. } => *hash,
-            Self::Built(entry) => entry.hash,
-        }
-    }
-
     pub(super) fn key(&self) -> &K {
         match self {
             Self::Parts { key, .. } => key,
@@ -257,23 +219,12 @@ impl<K, V> Pending<K, V> {
     }
 
     /// The entry, allocated the first time an attempt needs it.
-    fn into_entry(self) -> NodeBox<Entry<K, V>> {
+    pub(super) fn into_entry(self) -> NodeBox<Entry<K, V>> {
         match self {
             Self::Parts { hash, key, value } => Entry::boxed(hash, key, value),
             Self::Built(entry) => entry,
         }
     }
-}
-
-pub(super) enum InsertResult<K, V> {
-    /// The key was absent: this attempt linked its new entry.
-    Linked(*const Entry<K, V>),
-    /// The key was present: its entry replaced, the old value.
-    Replaced(V),
-    /// The key was present and the attempt only claims an absent key: its value.
-    Exists(V),
-    NeedResize(Pending<K, V>),
-    Retry(Pending<K, V>),
 }
 
 /// Where [`place`](HopscotchMap::place) put a word.

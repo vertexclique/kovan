@@ -7,11 +7,14 @@
 // `after` and `tick` are native-only (see the crate's platform notes).
 #![cfg_attr(target_arch = "wasm32", allow(dead_code))]
 
-use std::ptr;
-use std::sync::atomic::{AtomicPtr, AtomicU64, Ordering};
-use std::task::Waker;
-use std::thread;
-use std::time::{Duration, Instant};
+use crate::Instant;
+use crate::thread;
+use crate::time::now_for;
+use core::ptr;
+use core::sync::atomic::{AtomicPtr, Ordering};
+use core::task::Waker;
+use core::time::Duration;
+use kovan::AtomicU64;
 
 /// A runtime's timer, for the channels of [`after`](crate::after) and
 /// [`tick`](crate::tick): called with a due instant and a task's waker, it
@@ -56,6 +59,18 @@ fn nanos(d: Duration) -> u64 {
     u64::try_from(d.as_nanos()).map_or(NEVER, |n| if n >= DONE { NEVER } else { n })
 }
 
+/// What a receive that found no message due waits for. One read of the due
+/// time answers it: read twice, a message another receiver takes between the
+/// two reads as one that never comes due.
+pub(crate) enum Next {
+    /// An `after` whose message was taken: the channel is over.
+    Over,
+    /// No message ever comes due.
+    Never,
+    /// The next message is due then.
+    At(Instant),
+}
+
 pub(crate) struct Clock {
     /// The due times count nanoseconds from here.
     start: Instant,
@@ -96,7 +111,7 @@ impl Clock {
         if due >= DONE {
             return None;
         }
-        let now = nanos(Instant::now().saturating_duration_since(self.start));
+        let now = nanos(now_for(self.start).saturating_duration_since(self.start));
         loop {
             if due >= DONE || now < due {
                 return None;
@@ -118,11 +133,23 @@ impl Clock {
         }
     }
 
+    /// What comes next, from one read of the due time.
+    pub(crate) fn next(&self) -> Next {
+        match self.due.load(Ordering::Relaxed) {
+            DONE => Next::Over,
+            NEVER => Next::Never,
+            due => self
+                .start
+                .checked_add(Duration::from_nanos(due))
+                .map_or(Next::Never, Next::At),
+        }
+    }
+
     /// When the next message is due; `None` if never.
     pub(crate) fn due(&self) -> Option<Instant> {
-        match self.due.load(Ordering::Relaxed) {
-            NEVER | DONE => None,
-            due => self.start.checked_add(Duration::from_nanos(due)),
+        match self.next() {
+            Next::At(due) => Some(due),
+            Next::Over | Next::Never => None,
         }
     }
 
@@ -136,7 +163,7 @@ impl Clock {
 
     /// Whether a message is due by now.
     pub(crate) fn is_due(&self) -> bool {
-        self.due().is_some_and(|due| Instant::now() >= due)
+        self.due().is_some_and(|due| now_for(due) >= due)
     }
 
     /// Sleeps on the calling thread until it takes a message (the instant
@@ -147,14 +174,19 @@ impl Clock {
             if let Some(at) = self.take() {
                 return Some(at);
             }
-            if self.due.load(Ordering::Relaxed) == DONE {
-                return None;
-            }
-            let now = Instant::now();
+            // A message another receiver takes after this read was due, so
+            // the sleep below ends at once and the next round finds the
+            // channel over.
+            let due = match self.next() {
+                Next::Over => return None,
+                Next::Never => None,
+                Next::At(due) => Some(due),
+            };
+            let now = now_for(self.start);
             if deadline.is_some_and(|deadline| now >= deadline) {
                 return None;
             }
-            let until = match (self.due(), deadline) {
+            let until = match (due, deadline) {
                 (Some(due), Some(deadline)) => Some(due.min(deadline)),
                 (due, deadline) => due.or(deadline),
             };

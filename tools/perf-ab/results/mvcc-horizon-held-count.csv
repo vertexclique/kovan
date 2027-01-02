@@ -1,0 +1,9 @@
+workload,counter,after
+mvcc-watermark,cycles:u,1541787833
+mvcc-watermark,instructions:u,3481659513
+mvcc-watermark-flight,cycles:u,4164137041
+mvcc-watermark-flight,instructions:u,10192660761
+mvcc-horizon,cycles:u,1101644400
+mvcc-horizon,instructions:u,3202654124
+mvcc-horizon-held,cycles:u,1100723224
+mvcc-horizon-held,instructions:u,3209654042

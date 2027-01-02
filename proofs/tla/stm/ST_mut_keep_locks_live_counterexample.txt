@@ -33,6 +33,7 @@ State 1: <Initial predicate>
 /\ ti = <<1, 1>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {}>>
@@ -40,7 +41,7 @@ State 1: <Initial predicate>
 /\ seen = <<{}, {}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 2: <TX line 642, col 13 to line 674, col 43 of module Stm>
+State 2: <TX line 679, col 13 to line 711, col 52 of module Stm>
 /\ done = {}
 /\ lk = <<FALSE, FALSE>>
 /\ ln = <<0, 0>>
@@ -71,6 +72,7 @@ State 2: <TX line 642, col 13 to line 674, col 43 of module Stm>
 /\ ti = <<1, 1>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {}>>
@@ -78,7 +80,7 @@ State 2: <TX line 642, col 13 to line 674, col 43 of module Stm>
 /\ seen = <<{}, {}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 3: <TX line 642, col 13 to line 674, col 43 of module Stm>
+State 3: <OP line 713, col 13 to line 912, col 81 of module Stm>
 /\ done = {}
 /\ lk = <<FALSE, FALSE>>
 /\ ln = <<0, 0>>
@@ -90,9 +92,9 @@ State 3: <TX line 642, col 13 to line 674, col 43 of module Stm>
 /\ pos = (1 :> 0 @@ 2 :> 0 @@ 113 :> -1 @@ 114 :> -1 @@ 222 :> -1)
 /\ clock = 0
 /\ rset = <<<<-1, -1>>, <<-1, -1>>>>
-/\ pc = (0 :> "RC1" @@ 1 :> "OP" @@ 2 :> "OP")
+/\ pc = (0 :> "RC1" @@ 1 :> "RD2" @@ 2 :> "TX")
 /\ cx = <<0, 0>>
-/\ pinned = <<TRUE, TRUE>>
+/\ pinned = <<TRUE, FALSE>>
 /\ dec = <<FALSE, FALSE>>
 /\ data = <<1, 2>>
 /\ gone = <<FALSE, FALSE>>
@@ -109,6 +111,7 @@ State 3: <TX line 642, col 13 to line 674, col 43 of module Stm>
 /\ ti = <<1, 1>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {}>>
@@ -116,7 +119,7 @@ State 3: <TX line 642, col 13 to line 674, col 43 of module Stm>
 /\ seen = <<{}, {}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 4: <OP line 676, col 13 to line 875, col 75 of module Stm>
+State 4: <TX line 679, col 13 to line 711, col 52 of module Stm>
 /\ done = {}
 /\ lk = <<FALSE, FALSE>>
 /\ ln = <<0, 0>>
@@ -147,6 +150,7 @@ State 4: <OP line 676, col 13 to line 875, col 75 of module Stm>
 /\ ti = <<1, 1>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {}>>
@@ -154,10 +158,10 @@ State 4: <OP line 676, col 13 to line 875, col 75 of module Stm>
 /\ seen = <<{}, {}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 5: <OP line 676, col 13 to line 875, col 75 of module Stm>
+State 5: <RD2 line 914, col 14 to line 921, col 34 of module Stm>
 /\ done = {}
 /\ lk = <<FALSE, FALSE>>
-/\ ln = <<0, 0>>
+/\ ln = <<1, 0>>
 /\ lv = <<0, 0>>
 /\ made = {}
 /\ before = <<{}, {}>>
@@ -166,7 +170,7 @@ State 5: <OP line 676, col 13 to line 875, col 75 of module Stm>
 /\ pos = (1 :> 0 @@ 2 :> 0 @@ 113 :> -1 @@ 114 :> -1 @@ 222 :> -1)
 /\ clock = 0
 /\ rset = <<<<-1, -1>>, <<-1, -1>>>>
-/\ pc = (0 :> "RC1" @@ 1 :> "RD2" @@ 2 :> "RD2")
+/\ pc = (0 :> "RC1" @@ 1 :> "RD3" @@ 2 :> "OP")
 /\ cx = <<0, 0>>
 /\ pinned = <<TRUE, TRUE>>
 /\ dec = <<FALSE, FALSE>>
@@ -185,6 +189,7 @@ State 5: <OP line 676, col 13 to line 875, col 75 of module Stm>
 /\ ti = <<1, 1>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {}>>
@@ -192,7 +197,7 @@ State 5: <OP line 676, col 13 to line 875, col 75 of module Stm>
 /\ seen = <<{}, {}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 6: <RD2 line 877, col 14 to line 883, col 78 of module Stm>
+State 6: <OP line 713, col 13 to line 912, col 81 of module Stm>
 /\ done = {}
 /\ lk = <<FALSE, FALSE>>
 /\ ln = <<1, 0>>
@@ -223,6 +228,7 @@ State 6: <RD2 line 877, col 14 to line 883, col 78 of module Stm>
 /\ ti = <<1, 1>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {}>>
@@ -230,7 +236,7 @@ State 6: <RD2 line 877, col 14 to line 883, col 78 of module Stm>
 /\ seen = <<{}, {}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 7: <RD2 line 877, col 14 to line 883, col 78 of module Stm>
+State 7: <RD2 line 914, col 14 to line 921, col 34 of module Stm>
 /\ done = {}
 /\ lk = <<FALSE, FALSE>>
 /\ ln = <<1, 1>>
@@ -261,6 +267,7 @@ State 7: <RD2 line 877, col 14 to line 883, col 78 of module Stm>
 /\ ti = <<1, 1>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {}>>
@@ -268,7 +275,7 @@ State 7: <RD2 line 877, col 14 to line 883, col 78 of module Stm>
 /\ seen = <<{}, {}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 8: <RD3 line 885, col 14 to line 925, col 77 of module Stm>
+State 8: <RD3 line 923, col 14 to line 964, col 38 of module Stm>
 /\ done = {}
 /\ lk = <<FALSE, FALSE>>
 /\ ln = <<1, 1>>
@@ -279,8 +286,8 @@ State 8: <RD3 line 885, col 14 to line 925, col 77 of module Stm>
 /\ wset = <<<<0, 0>>, <<0, 0>>>>
 /\ pos = (1 :> 0 @@ 2 :> 0 @@ 113 :> -1 @@ 114 :> -1 @@ 222 :> -1)
 /\ clock = 0
-/\ rset = <<<<-1, -1>>, <<0, -1>>>>
-/\ pc = (0 :> "RC1" @@ 1 :> "RD3" @@ 2 :> "RD4")
+/\ rset = <<<<0, -1>>, <<-1, -1>>>>
+/\ pc = (0 :> "RC1" @@ 1 :> "RD4" @@ 2 :> "RD3")
 /\ cx = <<0, 0>>
 /\ pinned = <<TRUE, TRUE>>
 /\ dec = <<FALSE, FALSE>>
@@ -299,6 +306,7 @@ State 8: <RD3 line 885, col 14 to line 925, col 77 of module Stm>
 /\ ti = <<1, 1>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {}>>
@@ -306,86 +314,10 @@ State 8: <RD3 line 885, col 14 to line 925, col 77 of module Stm>
 /\ seen = <<{}, {}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 9: <RD4 line 927, col 14 to line 947, col 42 of module Stm>
+State 9: <RD3 line 923, col 14 to line 964, col 38 of module Stm>
 /\ done = {}
 /\ lk = <<FALSE, FALSE>>
-/\ ln = <<1, 0>>
-/\ lv = <<0, 0>>
-/\ made = {}
-/\ before = <<{}, {}>>
-/\ cur = <<0, 0>>
-/\ wset = <<<<0, 0>>, <<0, 0>>>>
-/\ pos = (1 :> 0 @@ 2 :> 0 @@ 113 :> -1 @@ 114 :> -1 @@ 222 :> -1)
-/\ clock = 0
-/\ rset = <<<<-1, -1>>, <<0, -1>>>>
-/\ pc = (0 :> "RC1" @@ 1 :> "RD3" @@ 2 :> "OP")
-/\ cx = <<0, 0>>
-/\ pinned = <<TRUE, TRUE>>
-/\ dec = <<FALSE, FALSE>>
-/\ data = <<1, 2>>
-/\ gone = <<FALSE, FALSE>>
-/\ drops = (1 :> 0 @@ 2 :> 0 @@ 113 :> 0 @@ 114 :> 0 @@ 222 :> 0)
-/\ holders = (1 :> {} @@ 2 :> {} @@ 113 :> {} @@ 114 :> {} @@ 222 :> {})
-/\ ev = {}
-/\ fired = <<{}, {}>>
-/\ pubs = <<0, 0>>
-/\ rv = <<0, 0>>
-/\ ver = <<0, 0>>
-/\ nst = (1 :> "live" @@ 2 :> "live" @@ 113 :> "none" @@ 114 :> "none" @@ 222 :> "none")
-/\ tc = {}
-/\ first = <<TRUE, TRUE>>
-/\ ti = <<1, 2>>
-/\ tj = <<1, 1>>
-/\ errs = {}
-/\ ul = <<{}, {}>>
-/\ commits = {}
-/\ lkd = <<{}, {}>>
-/\ wv = <<0, 0>>
-/\ seen = <<{}, {<<1, 1>>}>>
-/\ hold = <<{1, 2}, {1, 2}>>
-
-State 10: <OP line 676, col 13 to line 875, col 75 of module Stm>
-/\ done = {}
-/\ lk = <<FALSE, FALSE>>
-/\ ln = <<1, 0>>
-/\ lv = <<0, 0>>
-/\ made = {}
-/\ before = <<{}, {}>>
-/\ cur = <<0, 0>>
-/\ wset = <<<<0, 0>>, <<0, 0>>>>
-/\ pos = (1 :> 0 @@ 2 :> 0 @@ 113 :> -1 @@ 114 :> -1 @@ 222 :> -1)
-/\ clock = 0
-/\ rset = <<<<-1, -1>>, <<0, -1>>>>
-/\ pc = (0 :> "RC1" @@ 1 :> "RD3" @@ 2 :> "RD2")
-/\ cx = <<0, 0>>
-/\ pinned = <<TRUE, TRUE>>
-/\ dec = <<FALSE, FALSE>>
-/\ data = <<1, 2>>
-/\ gone = <<FALSE, FALSE>>
-/\ drops = (1 :> 0 @@ 2 :> 0 @@ 113 :> 0 @@ 114 :> 0 @@ 222 :> 0)
-/\ holders = (1 :> {} @@ 2 :> {} @@ 113 :> {} @@ 114 :> {} @@ 222 :> {})
-/\ ev = {}
-/\ fired = <<{}, {}>>
-/\ pubs = <<0, 0>>
-/\ rv = <<0, 0>>
-/\ ver = <<0, 0>>
-/\ nst = (1 :> "live" @@ 2 :> "live" @@ 113 :> "none" @@ 114 :> "none" @@ 222 :> "none")
-/\ tc = {}
-/\ first = <<TRUE, TRUE>>
-/\ ti = <<1, 2>>
-/\ tj = <<1, 1>>
-/\ errs = {}
-/\ ul = <<{}, {}>>
-/\ commits = {}
-/\ lkd = <<{}, {}>>
-/\ wv = <<0, 0>>
-/\ seen = <<{}, {<<1, 1>>}>>
-/\ hold = <<{1, 2}, {1, 2}>>
-
-State 11: <RD3 line 885, col 14 to line 925, col 77 of module Stm>
-/\ done = {}
-/\ lk = <<FALSE, FALSE>>
-/\ ln = <<1, 0>>
+/\ ln = <<1, 1>>
 /\ lv = <<0, 0>>
 /\ made = {}
 /\ before = <<{}, {}>>
@@ -394,7 +326,7 @@ State 11: <RD3 line 885, col 14 to line 925, col 77 of module Stm>
 /\ pos = (1 :> 0 @@ 2 :> 0 @@ 113 :> -1 @@ 114 :> -1 @@ 222 :> -1)
 /\ clock = 0
 /\ rset = <<<<0, -1>>, <<0, -1>>>>
-/\ pc = (0 :> "RC1" @@ 1 :> "RD4" @@ 2 :> "RD2")
+/\ pc = (0 :> "RC1" @@ 1 :> "RD4" @@ 2 :> "RD4")
 /\ cx = <<0, 0>>
 /\ pinned = <<TRUE, TRUE>>
 /\ dec = <<FALSE, FALSE>>
@@ -410,20 +342,21 @@ State 11: <RD3 line 885, col 14 to line 925, col 77 of module Stm>
 /\ nst = (1 :> "live" @@ 2 :> "live" @@ 113 :> "none" @@ 114 :> "none" @@ 222 :> "none")
 /\ tc = {}
 /\ first = <<TRUE, TRUE>>
-/\ ti = <<1, 2>>
+/\ ti = <<1, 1>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {}>>
 /\ wv = <<0, 0>>
-/\ seen = <<{}, {<<1, 1>>}>>
+/\ seen = <<{}, {}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 12: <RD4 line 927, col 14 to line 947, col 42 of module Stm>
+State 10: <RD4 line 966, col 14 to line 986, col 48 of module Stm>
 /\ done = {}
 /\ lk = <<FALSE, FALSE>>
-/\ ln = <<0, 0>>
+/\ ln = <<0, 1>>
 /\ lv = <<0, 0>>
 /\ made = {}
 /\ before = <<{}, {}>>
@@ -432,82 +365,6 @@ State 12: <RD4 line 927, col 14 to line 947, col 42 of module Stm>
 /\ pos = (1 :> 0 @@ 2 :> 0 @@ 113 :> -1 @@ 114 :> -1 @@ 222 :> -1)
 /\ clock = 0
 /\ rset = <<<<0, -1>>, <<0, -1>>>>
-/\ pc = (0 :> "RC1" @@ 1 :> "OP" @@ 2 :> "RD2")
-/\ cx = <<0, 0>>
-/\ pinned = <<TRUE, TRUE>>
-/\ dec = <<FALSE, FALSE>>
-/\ data = <<1, 2>>
-/\ gone = <<FALSE, FALSE>>
-/\ drops = (1 :> 0 @@ 2 :> 0 @@ 113 :> 0 @@ 114 :> 0 @@ 222 :> 0)
-/\ holders = (1 :> {} @@ 2 :> {} @@ 113 :> {} @@ 114 :> {} @@ 222 :> {})
-/\ ev = {}
-/\ fired = <<{}, {}>>
-/\ pubs = <<0, 0>>
-/\ rv = <<0, 0>>
-/\ ver = <<0, 0>>
-/\ nst = (1 :> "live" @@ 2 :> "live" @@ 113 :> "none" @@ 114 :> "none" @@ 222 :> "none")
-/\ tc = {}
-/\ first = <<TRUE, TRUE>>
-/\ ti = <<2, 2>>
-/\ tj = <<1, 1>>
-/\ errs = {}
-/\ ul = <<{}, {}>>
-/\ commits = {}
-/\ lkd = <<{}, {}>>
-/\ wv = <<0, 0>>
-/\ seen = <<{<<1, 1>>}, {<<1, 1>>}>>
-/\ hold = <<{1, 2}, {1, 2}>>
-
-State 13: <RD2 line 877, col 14 to line 883, col 78 of module Stm>
-/\ done = {}
-/\ lk = <<FALSE, FALSE>>
-/\ ln = <<0, 2>>
-/\ lv = <<0, 0>>
-/\ made = {}
-/\ before = <<{}, {}>>
-/\ cur = <<0, 0>>
-/\ wset = <<<<0, 0>>, <<0, 0>>>>
-/\ pos = (1 :> 0 @@ 2 :> 0 @@ 113 :> -1 @@ 114 :> -1 @@ 222 :> -1)
-/\ clock = 0
-/\ rset = <<<<0, -1>>, <<0, -1>>>>
-/\ pc = (0 :> "RC1" @@ 1 :> "OP" @@ 2 :> "RD3")
-/\ cx = <<0, 0>>
-/\ pinned = <<TRUE, TRUE>>
-/\ dec = <<FALSE, FALSE>>
-/\ data = <<1, 2>>
-/\ gone = <<FALSE, FALSE>>
-/\ drops = (1 :> 0 @@ 2 :> 0 @@ 113 :> 0 @@ 114 :> 0 @@ 222 :> 0)
-/\ holders = (1 :> {} @@ 2 :> {} @@ 113 :> {} @@ 114 :> {} @@ 222 :> {})
-/\ ev = {}
-/\ fired = <<{}, {}>>
-/\ pubs = <<0, 0>>
-/\ rv = <<0, 0>>
-/\ ver = <<0, 0>>
-/\ nst = (1 :> "live" @@ 2 :> "live" @@ 113 :> "none" @@ 114 :> "none" @@ 222 :> "none")
-/\ tc = {}
-/\ first = <<TRUE, TRUE>>
-/\ ti = <<2, 2>>
-/\ tj = <<1, 1>>
-/\ errs = {}
-/\ ul = <<{}, {}>>
-/\ commits = {}
-/\ lkd = <<{}, {}>>
-/\ wv = <<0, 0>>
-/\ seen = <<{<<1, 1>>}, {<<1, 1>>}>>
-/\ hold = <<{1, 2}, {1, 2}>>
-
-State 14: <RD3 line 885, col 14 to line 925, col 77 of module Stm>
-/\ done = {}
-/\ lk = <<FALSE, FALSE>>
-/\ ln = <<0, 2>>
-/\ lv = <<0, 0>>
-/\ made = {}
-/\ before = <<{}, {}>>
-/\ cur = <<0, 0>>
-/\ wset = <<<<0, 0>>, <<0, 0>>>>
-/\ pos = (1 :> 0 @@ 2 :> 0 @@ 113 :> -1 @@ 114 :> -1 @@ 222 :> -1)
-/\ clock = 0
-/\ rset = <<<<0, -1>>, <<0, 0>>>>
 /\ pc = (0 :> "RC1" @@ 1 :> "OP" @@ 2 :> "RD4")
 /\ cx = <<0, 0>>
 /\ pinned = <<TRUE, TRUE>>
@@ -524,20 +381,21 @@ State 14: <RD3 line 885, col 14 to line 925, col 77 of module Stm>
 /\ nst = (1 :> "live" @@ 2 :> "live" @@ 113 :> "none" @@ 114 :> "none" @@ 222 :> "none")
 /\ tc = {}
 /\ first = <<TRUE, TRUE>>
-/\ ti = <<2, 2>>
+/\ ti = <<2, 1>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {}>>
 /\ wv = <<0, 0>>
-/\ seen = <<{<<1, 1>>}, {<<1, 1>>}>>
+/\ seen = <<{<<1, 1>>}, {}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 15: <OP line 676, col 13 to line 875, col 75 of module Stm>
+State 11: <OP line 713, col 13 to line 912, col 81 of module Stm>
 /\ done = {}
 /\ lk = <<FALSE, FALSE>>
-/\ ln = <<0, 2>>
+/\ ln = <<0, 1>>
 /\ lv = <<0, 0>>
 /\ made = {}
 /\ before = <<{}, {}>>
@@ -545,7 +403,7 @@ State 15: <OP line 676, col 13 to line 875, col 75 of module Stm>
 /\ wset = <<<<0, 0>>, <<0, 0>>>>
 /\ pos = (1 :> 0 @@ 2 :> 0 @@ 113 :> -1 @@ 114 :> -1 @@ 222 :> -1)
 /\ clock = 0
-/\ rset = <<<<0, -1>>, <<0, 0>>>>
+/\ rset = <<<<0, -1>>, <<0, -1>>>>
 /\ pc = (0 :> "RC1" @@ 1 :> "RD2" @@ 2 :> "RD4")
 /\ cx = <<0, 0>>
 /\ pinned = <<TRUE, TRUE>>
@@ -562,20 +420,21 @@ State 15: <OP line 676, col 13 to line 875, col 75 of module Stm>
 /\ nst = (1 :> "live" @@ 2 :> "live" @@ 113 :> "none" @@ 114 :> "none" @@ 222 :> "none")
 /\ tc = {}
 /\ first = <<TRUE, TRUE>>
-/\ ti = <<2, 2>>
+/\ ti = <<2, 1>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {}>>
 /\ wv = <<0, 0>>
-/\ seen = <<{<<1, 1>>}, {<<1, 1>>}>>
+/\ seen = <<{<<1, 1>>}, {}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 16: <RD2 line 877, col 14 to line 883, col 78 of module Stm>
+State 12: <RD4 line 966, col 14 to line 986, col 48 of module Stm>
 /\ done = {}
 /\ lk = <<FALSE, FALSE>>
-/\ ln = <<2, 2>>
+/\ ln = <<0, 0>>
 /\ lv = <<0, 0>>
 /\ made = {}
 /\ before = <<{}, {}>>
@@ -583,8 +442,8 @@ State 16: <RD2 line 877, col 14 to line 883, col 78 of module Stm>
 /\ wset = <<<<0, 0>>, <<0, 0>>>>
 /\ pos = (1 :> 0 @@ 2 :> 0 @@ 113 :> -1 @@ 114 :> -1 @@ 222 :> -1)
 /\ clock = 0
-/\ rset = <<<<0, -1>>, <<0, 0>>>>
-/\ pc = (0 :> "RC1" @@ 1 :> "RD3" @@ 2 :> "RD4")
+/\ rset = <<<<0, -1>>, <<0, -1>>>>
+/\ pc = (0 :> "RC1" @@ 1 :> "RD2" @@ 2 :> "OP")
 /\ cx = <<0, 0>>
 /\ pinned = <<TRUE, TRUE>>
 /\ dec = <<FALSE, FALSE>>
@@ -603,6 +462,7 @@ State 16: <RD2 line 877, col 14 to line 883, col 78 of module Stm>
 /\ ti = <<2, 2>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {}>>
@@ -610,7 +470,163 @@ State 16: <RD2 line 877, col 14 to line 883, col 78 of module Stm>
 /\ seen = <<{<<1, 1>>}, {<<1, 1>>}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 17: <RD3 line 885, col 14 to line 925, col 77 of module Stm>
+State 13: <OP line 713, col 13 to line 912, col 81 of module Stm>
+/\ done = {}
+/\ lk = <<FALSE, FALSE>>
+/\ ln = <<0, 0>>
+/\ lv = <<0, 0>>
+/\ made = {}
+/\ before = <<{}, {}>>
+/\ cur = <<0, 0>>
+/\ wset = <<<<0, 0>>, <<0, 0>>>>
+/\ pos = (1 :> 0 @@ 2 :> 0 @@ 113 :> -1 @@ 114 :> -1 @@ 222 :> -1)
+/\ clock = 0
+/\ rset = <<<<0, -1>>, <<0, -1>>>>
+/\ pc = (0 :> "RC1" @@ 1 :> "RD2" @@ 2 :> "RD2")
+/\ cx = <<0, 0>>
+/\ pinned = <<TRUE, TRUE>>
+/\ dec = <<FALSE, FALSE>>
+/\ data = <<1, 2>>
+/\ gone = <<FALSE, FALSE>>
+/\ drops = (1 :> 0 @@ 2 :> 0 @@ 113 :> 0 @@ 114 :> 0 @@ 222 :> 0)
+/\ holders = (1 :> {} @@ 2 :> {} @@ 113 :> {} @@ 114 :> {} @@ 222 :> {})
+/\ ev = {}
+/\ fired = <<{}, {}>>
+/\ pubs = <<0, 0>>
+/\ rv = <<0, 0>>
+/\ ver = <<0, 0>>
+/\ nst = (1 :> "live" @@ 2 :> "live" @@ 113 :> "none" @@ 114 :> "none" @@ 222 :> "none")
+/\ tc = {}
+/\ first = <<TRUE, TRUE>>
+/\ ti = <<2, 2>>
+/\ tj = <<1, 1>>
+/\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
+/\ ul = <<{}, {}>>
+/\ commits = {}
+/\ lkd = <<{}, {}>>
+/\ wv = <<0, 0>>
+/\ seen = <<{<<1, 1>>}, {<<1, 1>>}>>
+/\ hold = <<{1, 2}, {1, 2}>>
+
+State 14: <RD2 line 914, col 14 to line 921, col 34 of module Stm>
+/\ done = {}
+/\ lk = <<FALSE, FALSE>>
+/\ ln = <<0, 2>>
+/\ lv = <<0, 0>>
+/\ made = {}
+/\ before = <<{}, {}>>
+/\ cur = <<0, 0>>
+/\ wset = <<<<0, 0>>, <<0, 0>>>>
+/\ pos = (1 :> 0 @@ 2 :> 0 @@ 113 :> -1 @@ 114 :> -1 @@ 222 :> -1)
+/\ clock = 0
+/\ rset = <<<<0, -1>>, <<0, -1>>>>
+/\ pc = (0 :> "RC1" @@ 1 :> "RD2" @@ 2 :> "RD3")
+/\ cx = <<0, 0>>
+/\ pinned = <<TRUE, TRUE>>
+/\ dec = <<FALSE, FALSE>>
+/\ data = <<1, 2>>
+/\ gone = <<FALSE, FALSE>>
+/\ drops = (1 :> 0 @@ 2 :> 0 @@ 113 :> 0 @@ 114 :> 0 @@ 222 :> 0)
+/\ holders = (1 :> {} @@ 2 :> {} @@ 113 :> {} @@ 114 :> {} @@ 222 :> {})
+/\ ev = {}
+/\ fired = <<{}, {}>>
+/\ pubs = <<0, 0>>
+/\ rv = <<0, 0>>
+/\ ver = <<0, 0>>
+/\ nst = (1 :> "live" @@ 2 :> "live" @@ 113 :> "none" @@ 114 :> "none" @@ 222 :> "none")
+/\ tc = {}
+/\ first = <<TRUE, TRUE>>
+/\ ti = <<2, 2>>
+/\ tj = <<1, 1>>
+/\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
+/\ ul = <<{}, {}>>
+/\ commits = {}
+/\ lkd = <<{}, {}>>
+/\ wv = <<0, 0>>
+/\ seen = <<{<<1, 1>>}, {<<1, 1>>}>>
+/\ hold = <<{1, 2}, {1, 2}>>
+
+State 15: <RD2 line 914, col 14 to line 921, col 34 of module Stm>
+/\ done = {}
+/\ lk = <<FALSE, FALSE>>
+/\ ln = <<2, 2>>
+/\ lv = <<0, 0>>
+/\ made = {}
+/\ before = <<{}, {}>>
+/\ cur = <<0, 0>>
+/\ wset = <<<<0, 0>>, <<0, 0>>>>
+/\ pos = (1 :> 0 @@ 2 :> 0 @@ 113 :> -1 @@ 114 :> -1 @@ 222 :> -1)
+/\ clock = 0
+/\ rset = <<<<0, -1>>, <<0, -1>>>>
+/\ pc = (0 :> "RC1" @@ 1 :> "RD3" @@ 2 :> "RD3")
+/\ cx = <<0, 0>>
+/\ pinned = <<TRUE, TRUE>>
+/\ dec = <<FALSE, FALSE>>
+/\ data = <<1, 2>>
+/\ gone = <<FALSE, FALSE>>
+/\ drops = (1 :> 0 @@ 2 :> 0 @@ 113 :> 0 @@ 114 :> 0 @@ 222 :> 0)
+/\ holders = (1 :> {} @@ 2 :> {} @@ 113 :> {} @@ 114 :> {} @@ 222 :> {})
+/\ ev = {}
+/\ fired = <<{}, {}>>
+/\ pubs = <<0, 0>>
+/\ rv = <<0, 0>>
+/\ ver = <<0, 0>>
+/\ nst = (1 :> "live" @@ 2 :> "live" @@ 113 :> "none" @@ 114 :> "none" @@ 222 :> "none")
+/\ tc = {}
+/\ first = <<TRUE, TRUE>>
+/\ ti = <<2, 2>>
+/\ tj = <<1, 1>>
+/\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
+/\ ul = <<{}, {}>>
+/\ commits = {}
+/\ lkd = <<{}, {}>>
+/\ wv = <<0, 0>>
+/\ seen = <<{<<1, 1>>}, {<<1, 1>>}>>
+/\ hold = <<{1, 2}, {1, 2}>>
+
+State 16: <RD3 line 923, col 14 to line 964, col 38 of module Stm>
+/\ done = {}
+/\ lk = <<FALSE, FALSE>>
+/\ ln = <<2, 2>>
+/\ lv = <<0, 0>>
+/\ made = {}
+/\ before = <<{}, {}>>
+/\ cur = <<0, 0>>
+/\ wset = <<<<0, 0>>, <<0, 0>>>>
+/\ pos = (1 :> 0 @@ 2 :> 0 @@ 113 :> -1 @@ 114 :> -1 @@ 222 :> -1)
+/\ clock = 0
+/\ rset = <<<<0, 0>>, <<0, -1>>>>
+/\ pc = (0 :> "RC1" @@ 1 :> "RD4" @@ 2 :> "RD3")
+/\ cx = <<0, 0>>
+/\ pinned = <<TRUE, TRUE>>
+/\ dec = <<FALSE, FALSE>>
+/\ data = <<1, 2>>
+/\ gone = <<FALSE, FALSE>>
+/\ drops = (1 :> 0 @@ 2 :> 0 @@ 113 :> 0 @@ 114 :> 0 @@ 222 :> 0)
+/\ holders = (1 :> {} @@ 2 :> {} @@ 113 :> {} @@ 114 :> {} @@ 222 :> {})
+/\ ev = {}
+/\ fired = <<{}, {}>>
+/\ pubs = <<0, 0>>
+/\ rv = <<0, 0>>
+/\ ver = <<0, 0>>
+/\ nst = (1 :> "live" @@ 2 :> "live" @@ 113 :> "none" @@ 114 :> "none" @@ 222 :> "none")
+/\ tc = {}
+/\ first = <<TRUE, TRUE>>
+/\ ti = <<2, 2>>
+/\ tj = <<1, 1>>
+/\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
+/\ ul = <<{}, {}>>
+/\ commits = {}
+/\ lkd = <<{}, {}>>
+/\ wv = <<0, 0>>
+/\ seen = <<{<<1, 1>>}, {<<1, 1>>}>>
+/\ hold = <<{1, 2}, {1, 2}>>
+
+State 17: <RD3 line 923, col 14 to line 964, col 38 of module Stm>
 /\ done = {}
 /\ lk = <<FALSE, FALSE>>
 /\ ln = <<2, 2>>
@@ -641,6 +657,7 @@ State 17: <RD3 line 885, col 14 to line 925, col 77 of module Stm>
 /\ ti = <<2, 2>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {}>>
@@ -648,7 +665,7 @@ State 17: <RD3 line 885, col 14 to line 925, col 77 of module Stm>
 /\ seen = <<{<<1, 1>>}, {<<1, 1>>}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 18: <RD4 line 927, col 14 to line 947, col 42 of module Stm>
+State 18: <RD4 line 966, col 14 to line 986, col 48 of module Stm>
 /\ done = {}
 /\ lk = <<FALSE, FALSE>>
 /\ ln = <<2, 0>>
@@ -679,6 +696,7 @@ State 18: <RD4 line 927, col 14 to line 947, col 42 of module Stm>
 /\ ti = <<2, 3>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {}>>
@@ -686,7 +704,7 @@ State 18: <RD4 line 927, col 14 to line 947, col 42 of module Stm>
 /\ seen = <<{<<1, 1>>}, {<<1, 1>>, <<2, 2>>}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 19: <RD4 line 927, col 14 to line 947, col 42 of module Stm>
+State 19: <RD4 line 966, col 14 to line 986, col 48 of module Stm>
 /\ done = {}
 /\ lk = <<FALSE, FALSE>>
 /\ ln = <<0, 0>>
@@ -717,6 +735,7 @@ State 19: <RD4 line 927, col 14 to line 947, col 42 of module Stm>
 /\ ti = <<5, 3>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {}>>
@@ -724,7 +743,7 @@ State 19: <RD4 line 927, col 14 to line 947, col 42 of module Stm>
 /\ seen = <<{<<1, 1>>, <<2, 2>>}, {<<1, 1>>, <<2, 2>>}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 20: <OP line 676, col 13 to line 875, col 75 of module Stm>
+State 20: <OP line 713, col 13 to line 912, col 81 of module Stm>
 /\ done = {}
 /\ lk = <<FALSE, FALSE>>
 /\ ln = <<0, 0>>
@@ -755,6 +774,7 @@ State 20: <OP line 676, col 13 to line 875, col 75 of module Stm>
 /\ ti = <<5, 3>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {}>>
@@ -762,9 +782,9 @@ State 20: <OP line 676, col 13 to line 875, col 75 of module Stm>
 /\ seen = <<{<<1, 1>>, <<2, 2>>}, {<<1, 1>>, <<2, 2>>}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 21: <LK2 line 995, col 14 to line 1060, col 73 of module Stm>
-/\ done = {}
-/\ lk = <<TRUE, FALSE>>
+State 21: <OP line 713, col 13 to line 912, col 81 of module Stm>
+/\ done = {<<2, 1>>}
+/\ lk = <<FALSE, FALSE>>
 /\ ln = <<0, 0>>
 /\ lv = <<0, 0>>
 /\ made = {113, 114}
@@ -773,10 +793,10 @@ State 21: <LK2 line 995, col 14 to line 1060, col 73 of module Stm>
 /\ wset = <<<<113, 114>>, <<0, 0>>>>
 /\ pos = (1 :> 0 @@ 2 :> 0 @@ 113 :> -1 @@ 114 :> -1 @@ 222 :> -1)
 /\ clock = 0
-/\ rset = <<<<0, 0>>, <<0, 0>>>>
-/\ pc = (0 :> "RC1" @@ 1 :> "LK1" @@ 2 :> "OP")
-/\ cx = <<2, 0>>
-/\ pinned = <<TRUE, TRUE>>
+/\ rset = <<<<0, 0>>, <<-1, -1>>>>
+/\ pc = (0 :> "RC1" @@ 1 :> "LK2" @@ 2 :> "TX")
+/\ cx = <<1, 0>>
+/\ pinned = <<TRUE, FALSE>>
 /\ dec = <<FALSE, FALSE>>
 /\ data = <<1, 2>>
 /\ gone = <<FALSE, FALSE>>
@@ -791,16 +811,20 @@ State 21: <LK2 line 995, col 14 to line 1060, col 73 of module Stm>
 /\ tc = {}
 /\ first = <<TRUE, TRUE>>
 /\ ti = <<5, 3>>
-/\ tj = <<1, 1>>
+/\ tj = <<1, 2>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
-/\ commits = {}
-/\ lkd = <<{1}, {}>>
+/\ commits = { [ reads |-> {<<1, 1>>, <<2, 2>>},
+    writes |-> {},
+    tx |-> <<2, 1>>,
+    before |-> {} ] }
+/\ lkd = <<{}, {}>>
 /\ wv = <<0, 0>>
-/\ seen = <<{<<1, 1>>, <<2, 2>>}, {<<1, 1>>, <<2, 2>>}>>
+/\ seen = <<{<<1, 1>>, <<2, 2>>}, {}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 22: <OP line 676, col 13 to line 875, col 75 of module Stm>
+State 22: <LK2 line 1035, col 14 to line 1100, col 79 of module Stm>
 /\ done = {<<2, 1>>}
 /\ lk = <<TRUE, FALSE>>
 /\ ln = <<0, 0>>
@@ -831,6 +855,7 @@ State 22: <OP line 676, col 13 to line 875, col 75 of module Stm>
 /\ ti = <<5, 3>>
 /\ tj = <<1, 2>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = { [ reads |-> {<<1, 1>>, <<2, 2>>},
     writes |-> {},
@@ -841,7 +866,7 @@ State 22: <OP line 676, col 13 to line 875, col 75 of module Stm>
 /\ seen = <<{<<1, 1>>, <<2, 2>>}, {}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 23: <TX line 642, col 13 to line 674, col 43 of module Stm>
+State 23: <TX line 679, col 13 to line 711, col 52 of module Stm>
 /\ done = {<<2, 1>>}
 /\ lk = <<TRUE, FALSE>>
 /\ ln = <<0, 0>>
@@ -872,6 +897,7 @@ State 23: <TX line 642, col 13 to line 674, col 43 of module Stm>
 /\ ti = <<5, 1>>
 /\ tj = <<1, 2>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = { [ reads |-> {<<1, 1>>, <<2, 2>>},
     writes |-> {},
@@ -882,7 +908,7 @@ State 23: <TX line 642, col 13 to line 674, col 43 of module Stm>
 /\ seen = <<{<<1, 1>>, <<2, 2>>}, {}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 24: <OP line 676, col 13 to line 875, col 75 of module Stm>
+State 24: <OP line 713, col 13 to line 912, col 81 of module Stm>
 /\ done = {<<2, 1>>}
 /\ lk = <<TRUE, FALSE>>
 /\ ln = <<0, 0>>
@@ -913,6 +939,7 @@ State 24: <OP line 676, col 13 to line 875, col 75 of module Stm>
 /\ ti = <<5, 1>>
 /\ tj = <<1, 2>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = { [ reads |-> {<<1, 1>>, <<2, 2>>},
     writes |-> {},
@@ -923,7 +950,7 @@ State 24: <OP line 676, col 13 to line 875, col 75 of module Stm>
 /\ seen = <<{<<1, 1>>, <<2, 2>>}, {}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 25: <RD2 line 877, col 14 to line 883, col 78 of module Stm>
+State 25: <RD2 line 914, col 14 to line 921, col 34 of module Stm>
 /\ done = {<<2, 1>>}
 /\ lk = <<TRUE, FALSE>>
 /\ ln = <<0, 2>>
@@ -954,6 +981,7 @@ State 25: <RD2 line 877, col 14 to line 883, col 78 of module Stm>
 /\ ti = <<5, 1>>
 /\ tj = <<1, 2>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = { [ reads |-> {<<1, 1>>, <<2, 2>>},
     writes |-> {},
@@ -964,7 +992,7 @@ State 25: <RD2 line 877, col 14 to line 883, col 78 of module Stm>
 /\ seen = <<{<<1, 1>>, <<2, 2>>}, {}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 26: <RD3 line 885, col 14 to line 925, col 77 of module Stm>
+State 26: <RD3 line 923, col 14 to line 964, col 38 of module Stm>
 /\ done = {<<2, 1>>}
 /\ lk = <<TRUE, FALSE>>
 /\ ln = <<0, 2>>
@@ -995,6 +1023,7 @@ State 26: <RD3 line 885, col 14 to line 925, col 77 of module Stm>
 /\ ti = <<5, 1>>
 /\ tj = <<1, 2>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = { [ reads |-> {<<1, 1>>, <<2, 2>>},
     writes |-> {},
@@ -1005,7 +1034,7 @@ State 26: <RD3 line 885, col 14 to line 925, col 77 of module Stm>
 /\ seen = <<{<<1, 1>>, <<2, 2>>}, {}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 27: <RD4 line 927, col 14 to line 947, col 42 of module Stm>
+State 27: <RD4 line 966, col 14 to line 986, col 48 of module Stm>
 /\ done = {<<2, 1>>}
 /\ lk = <<TRUE, FALSE>>
 /\ ln = <<0, 0>>
@@ -1036,6 +1065,7 @@ State 27: <RD4 line 927, col 14 to line 947, col 42 of module Stm>
 /\ ti = <<5, 3>>
 /\ tj = <<1, 2>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = { [ reads |-> {<<1, 1>>, <<2, 2>>},
     writes |-> {},
@@ -1046,7 +1076,7 @@ State 27: <RD4 line 927, col 14 to line 947, col 42 of module Stm>
 /\ seen = <<{<<1, 1>>, <<2, 2>>}, {<<2, 2>>}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 28: <OP line 676, col 13 to line 875, col 75 of module Stm>
+State 28: <OP line 713, col 13 to line 912, col 81 of module Stm>
 /\ done = {<<2, 1>>}
 /\ lk = <<TRUE, FALSE>>
 /\ ln = <<0, 0>>
@@ -1077,6 +1107,7 @@ State 28: <OP line 676, col 13 to line 875, col 75 of module Stm>
 /\ ti = <<5, 3>>
 /\ tj = <<1, 2>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = { [ reads |-> {<<1, 1>>, <<2, 2>>},
     writes |-> {},
@@ -1087,7 +1118,7 @@ State 28: <OP line 676, col 13 to line 875, col 75 of module Stm>
 /\ seen = <<{<<1, 1>>, <<2, 2>>}, {<<2, 2>>}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 29: <LK2 line 995, col 14 to line 1060, col 73 of module Stm>
+State 29: <LK2 line 1035, col 14 to line 1100, col 79 of module Stm>
 /\ done = {<<2, 1>>}
 /\ lk = <<TRUE, TRUE>>
 /\ ln = <<0, 0>>
@@ -1118,6 +1149,7 @@ State 29: <LK2 line 995, col 14 to line 1060, col 73 of module Stm>
 /\ ti = <<5, 3>>
 /\ tj = <<1, 2>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = { [ reads |-> {<<1, 1>>, <<2, 2>>},
     writes |-> {},
@@ -1128,7 +1160,7 @@ State 29: <LK2 line 995, col 14 to line 1060, col 73 of module Stm>
 /\ seen = <<{<<1, 1>>, <<2, 2>>}, {<<2, 2>>}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 30: <CK line 1062, col 13 to line 1094, col 51 of module Stm>
+State 30: <LK1 line 988, col 14 to line 1033, col 38 of module Stm>
 /\ done = {<<2, 1>>}
 /\ lk = <<TRUE, TRUE>>
 /\ ln = <<0, 0>>
@@ -1136,44 +1168,41 @@ State 30: <CK line 1062, col 13 to line 1094, col 51 of module Stm>
 /\ made = {113, 114, 222}
 /\ before = <<{}, {<<2, 1>>}>>
 /\ cur = <<0, 0>>
-/\ wset = <<<<113, 114>>, <<0, 222>>>>
-/\ pos = (1 :> 0 @@ 2 :> 0 @@ 113 :> -1 @@ 114 :> -1 @@ 222 :> 1)
-/\ clock = 1
-/\ rset = <<<<0, 0>>, <<-1, 0>>>>
-/\ pc = (0 :> "RC1" @@ 1 :> "LK1" @@ 2 :> "PB1")
-/\ cx = <<2, 2>>
-/\ pinned = <<TRUE, TRUE>>
-/\ dec = <<FALSE, TRUE>>
+/\ wset = <<<<0, 0>>, <<0, 222>>>>
+/\ pos = (1 :> 0 @@ 2 :> 0 @@ 113 :> -1 @@ 114 :> -1 @@ 222 :> -1)
+/\ clock = 0
+/\ rset = <<<<-1, -1>>, <<-1, 0>>>>
+/\ pc = (0 :> "RC1" @@ 1 :> "TX" @@ 2 :> "CK")
+/\ cx = <<0, 2>>
+/\ pinned = <<FALSE, TRUE>>
+/\ dec = <<FALSE, FALSE>>
 /\ data = <<1, 2>>
 /\ gone = <<FALSE, FALSE>>
-/\ drops = (1 :> 0 @@ 2 :> 0 @@ 113 :> 0 @@ 114 :> 0 @@ 222 :> 0)
+/\ drops = (1 :> 0 @@ 2 :> 0 @@ 113 :> 1 @@ 114 :> 1 @@ 222 :> 0)
 /\ holders = (1 :> {} @@ 2 :> {} @@ 113 :> {} @@ 114 :> {} @@ 222 :> {})
 /\ ev = {}
 /\ fired = <<{}, {}>>
-/\ pubs = <<0, 1>>
+/\ pubs = <<0, 0>>
 /\ rv = <<0, 0>>
 /\ ver = <<0, 0>>
 /\ nst = (1 :> "live" @@ 2 :> "live" @@ 113 :> "none" @@ 114 :> "none" @@ 222 :> "none")
-/\ tc = {<<<<2, 1>>, <<2, 2>>>>}
-/\ first = <<TRUE, TRUE>>
+/\ tc = {}
+/\ first = <<FALSE, TRUE>>
 /\ ti = <<5, 3>>
 /\ tj = <<1, 2>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
-/\ commits = { [ reads |-> {<<2, 2>>},
-    writes |-> {<<2, 222>>},
-    tx |-> <<2, 2>>,
-    before |-> {<<2, 1>>} ],
-  [ reads |-> {<<1, 1>>, <<2, 2>>},
+/\ commits = { [ reads |-> {<<1, 1>>, <<2, 2>>},
     writes |-> {},
     tx |-> <<2, 1>>,
     before |-> {} ] }
-/\ lkd = <<{1}, {2}>>
-/\ wv = <<0, 1>>
-/\ seen = <<{<<1, 1>>, <<2, 2>>}, {<<2, 2>>}>>
+/\ lkd = <<{}, {2}>>
+/\ wv = <<0, 0>>
+/\ seen = <<{}, {<<2, 2>>}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 31: <LK1 line 949, col 14 to line 993, col 77 of module Stm>
+State 31: <CK line 1102, col 13 to line 1134, col 56 of module Stm>
 /\ done = {<<2, 1>>}
 /\ lk = <<TRUE, TRUE>>
 /\ ln = <<0, 0>>
@@ -1204,6 +1233,7 @@ State 31: <LK1 line 949, col 14 to line 993, col 77 of module Stm>
 /\ ti = <<5, 3>>
 /\ tj = <<1, 2>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = { [ reads |-> {<<2, 2>>},
     writes |-> {<<2, 222>>},
@@ -1218,7 +1248,7 @@ State 31: <LK1 line 949, col 14 to line 993, col 77 of module Stm>
 /\ seen = <<{}, {<<2, 2>>}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 32: <PB1 line 1131, col 14 to line 1148, col 40 of module Stm>
+State 32: <PB1 line 1171, col 14 to line 1185, col 54 of module Stm>
 /\ done = {<<2, 1>>}
 /\ lk = <<TRUE, TRUE>>
 /\ ln = <<0, 0>>
@@ -1237,14 +1267,14 @@ State 32: <PB1 line 1131, col 14 to line 1148, col 40 of module Stm>
 /\ data = <<1, 222>>
 /\ gone = <<FALSE, FALSE>>
 /\ drops = (1 :> 0 @@ 2 :> 0 @@ 113 :> 1 @@ 114 :> 1 @@ 222 :> 0)
-/\ holders = (1 :> {} @@ 2 :> {2} @@ 113 :> {} @@ 114 :> {} @@ 222 :> {})
+/\ holders = (1 :> {} @@ 2 :> {} @@ 113 :> {} @@ 114 :> {} @@ 222 :> {})
 /\ ev = {}
 /\ fired = <<{}, {}>>
 /\ pubs = <<0, 1>>
 /\ rv = <<0, 0>>
 /\ ver = <<0, 0>>
 /\ nst = ( 1 :> "live" @@
-  2 :> "retired" @@
+  2 :> "unlinked" @@
   113 :> "none" @@
   114 :> "none" @@
   222 :> "live" )
@@ -1253,6 +1283,7 @@ State 32: <PB1 line 1131, col 14 to line 1148, col 40 of module Stm>
 /\ ti = <<5, 3>>
 /\ tj = <<1, 2>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 2>>>>
 /\ ul = <<{}, {}>>
 /\ commits = { [ reads |-> {<<2, 2>>},
     writes |-> {<<2, 222>>},
@@ -1267,7 +1298,57 @@ State 32: <PB1 line 1131, col 14 to line 1148, col 40 of module Stm>
 /\ seen = <<{}, {<<2, 2>>}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 33: <PB2 line 1150, col 14 to line 1180, col 63 of module Stm>
+State 33: <PB2 line 1187, col 14 to line 1234, col 63 of module Stm>
+/\ done = {<<2, 1>>}
+/\ lk = <<TRUE, FALSE>>
+/\ ln = <<0, 0>>
+/\ lv = <<0, 0>>
+/\ made = {113, 114, 222}
+/\ before = <<{}, {<<2, 1>>}>>
+/\ cur = <<0, 0>>
+/\ wset = <<<<0, 0>>, <<0, 222>>>>
+/\ pos = (1 :> 0 @@ 2 :> 0 @@ 113 :> -1 @@ 114 :> -1 @@ 222 :> 1)
+/\ clock = 1
+/\ rset = <<<<-1, -1>>, <<-1, 0>>>>
+/\ pc = (0 :> "RC1" @@ 1 :> "TX" @@ 2 :> "RT")
+/\ cx = <<0, 2>>
+/\ pinned = <<FALSE, TRUE>>
+/\ dec = <<FALSE, TRUE>>
+/\ data = <<1, 222>>
+/\ gone = <<FALSE, FALSE>>
+/\ drops = (1 :> 0 @@ 2 :> 0 @@ 113 :> 1 @@ 114 :> 1 @@ 222 :> 0)
+/\ holders = (1 :> {} @@ 2 :> {} @@ 113 :> {} @@ 114 :> {} @@ 222 :> {})
+/\ ev = {}
+/\ fired = <<{}, {}>>
+/\ pubs = <<0, 1>>
+/\ rv = <<0, 0>>
+/\ ver = <<0, 1>>
+/\ nst = ( 1 :> "live" @@
+  2 :> "unlinked" @@
+  113 :> "none" @@
+  114 :> "none" @@
+  222 :> "live" )
+/\ tc = {<<<<2, 1>>, <<2, 2>>>>}
+/\ first = <<FALSE, TRUE>>
+/\ ti = <<5, 3>>
+/\ tj = <<1, 2>>
+/\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 2>>>>
+/\ ul = <<{}, {}>>
+/\ commits = { [ reads |-> {<<2, 2>>},
+    writes |-> {<<2, 222>>},
+    tx |-> <<2, 2>>,
+    before |-> {<<2, 1>>} ],
+  [ reads |-> {<<1, 1>>, <<2, 2>>},
+    writes |-> {},
+    tx |-> <<2, 1>>,
+    before |-> {} ] }
+/\ lkd = <<{}, {}>>
+/\ wv = <<0, 1>>
+/\ seen = <<{}, {<<2, 2>>}>>
+/\ hold = <<{1, 2}, {1, 2}>>
+
+State 34: <RT line 1236, col 13 to line 1268, col 67 of module Stm>
 /\ done = {<<2, 1>>}
 /\ lk = <<TRUE, FALSE>>
 /\ ln = <<0, 0>>
@@ -1302,6 +1383,7 @@ State 33: <PB2 line 1150, col 14 to line 1180, col 63 of module Stm>
 /\ ti = <<5, 3>>
 /\ tj = <<1, 2>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = { [ reads |-> {<<2, 2>>},
     writes |-> {<<2, 222>>},
@@ -1316,7 +1398,7 @@ State 33: <PB2 line 1150, col 14 to line 1180, col 63 of module Stm>
 /\ seen = <<{}, {<<2, 2>>}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 34: <FIN line 1182, col 14 to line 1216, col 57 of module Stm>
+State 35: <FIN line 1270, col 14 to line 1304, col 62 of module Stm>
 /\ done = {<<2, 1>>, <<2, 2>>}
 /\ lk = <<TRUE, FALSE>>
 /\ ln = <<0, 0>>
@@ -1351,6 +1433,7 @@ State 34: <FIN line 1182, col 14 to line 1216, col 57 of module Stm>
 /\ ti = <<5, 3>>
 /\ tj = <<1, 3>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = { [ reads |-> {<<2, 2>>},
     writes |-> {<<2, 222>>},
@@ -1365,21 +1448,21 @@ State 34: <FIN line 1182, col 14 to line 1216, col 57 of module Stm>
 /\ seen = <<{}, {}>>
 /\ hold = <<{1, 2}, {1, 2}>>
 
-State 35: <TX line 642, col 13 to line 674, col 43 of module Stm>
+State 36: <TX line 679, col 13 to line 711, col 52 of module Stm>
 /\ done = {<<2, 1>>, <<2, 2>>}
 /\ lk = <<TRUE, FALSE>>
 /\ ln = <<0, 0>>
 /\ lv = <<0, 0>>
 /\ made = {113, 114, 222}
-/\ before = <<{}, {<<2, 1>>}>>
+/\ before = <<{<<2, 1>>, <<2, 2>>}, {<<2, 1>>}>>
 /\ cur = <<0, 0>>
 /\ wset = <<<<0, 0>>, <<0, 0>>>>
 /\ pos = (1 :> 0 @@ 2 :> 0 @@ 113 :> -1 @@ 114 :> -1 @@ 222 :> 1)
 /\ clock = 1
 /\ rset = <<<<-1, -1>>, <<-1, -1>>>>
-/\ pc = (0 :> "RC1" @@ 1 :> "TX" @@ 2 :> "Done")
+/\ pc = (0 :> "RC1" @@ 1 :> "OP" @@ 2 :> "TX")
 /\ cx = <<0, 0>>
-/\ pinned = <<FALSE, FALSE>>
+/\ pinned = <<TRUE, FALSE>>
 /\ dec = <<FALSE, TRUE>>
 /\ data = <<1, 222>>
 /\ gone = <<FALSE, FALSE>>
@@ -1388,7 +1471,7 @@ State 35: <TX line 642, col 13 to line 674, col 43 of module Stm>
 /\ ev = {}
 /\ fired = <<{}, {}>>
 /\ pubs = <<0, 1>>
-/\ rv = <<0, 0>>
+/\ rv = <<1, 0>>
 /\ ver = <<0, 1>>
 /\ nst = ( 1 :> "live" @@
   2 :> "retired" @@
@@ -1397,9 +1480,10 @@ State 35: <TX line 642, col 13 to line 674, col 43 of module Stm>
   222 :> "live" )
 /\ tc = {<<<<2, 1>>, <<2, 2>>>>}
 /\ first = <<FALSE, TRUE>>
-/\ ti = <<5, 3>>
+/\ ti = <<1, 3>>
 /\ tj = <<1, 3>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = { [ reads |-> {<<2, 2>>},
     writes |-> {<<2, 222>>},
@@ -1412,23 +1496,23 @@ State 35: <TX line 642, col 13 to line 674, col 43 of module Stm>
 /\ lkd = <<{}, {}>>
 /\ wv = <<0, 0>>
 /\ seen = <<{}, {}>>
-/\ hold = <<{1, 2}, {}>>
+/\ hold = <<{1, 2}, {1, 2}>>
 
-State 36: <RC1 line 1262, col 8 to line 1274, col 36 of module Stm>
+State 37: <RC1 line 1351, col 8 to line 1363, col 42 of module Stm>
 /\ done = {<<2, 1>>, <<2, 2>>}
 /\ lk = <<TRUE, FALSE>>
 /\ ln = <<0, 0>>
 /\ lv = <<0, 0>>
 /\ made = {113, 114, 222}
-/\ before = <<{}, {<<2, 1>>}>>
+/\ before = <<{<<2, 1>>, <<2, 2>>}, {<<2, 1>>}>>
 /\ cur = <<0, 0>>
 /\ wset = <<<<0, 0>>, <<0, 0>>>>
 /\ pos = (1 :> 0 @@ 2 :> 0 @@ 113 :> -1 @@ 114 :> -1 @@ 222 :> 1)
 /\ clock = 1
 /\ rset = <<<<-1, -1>>, <<-1, -1>>>>
-/\ pc = (0 :> "RC1" @@ 1 :> "TX" @@ 2 :> "Done")
+/\ pc = (0 :> "RC1" @@ 1 :> "OP" @@ 2 :> "TX")
 /\ cx = <<0, 0>>
-/\ pinned = <<FALSE, FALSE>>
+/\ pinned = <<TRUE, FALSE>>
 /\ dec = <<FALSE, TRUE>>
 /\ data = <<1, 222>>
 /\ gone = <<FALSE, FALSE>>
@@ -1437,14 +1521,15 @@ State 36: <RC1 line 1262, col 8 to line 1274, col 36 of module Stm>
 /\ ev = {}
 /\ fired = <<{}, {}>>
 /\ pubs = <<0, 1>>
-/\ rv = <<0, 0>>
+/\ rv = <<1, 0>>
 /\ ver = <<0, 1>>
 /\ nst = (1 :> "live" @@ 2 :> "freed" @@ 113 :> "none" @@ 114 :> "none" @@ 222 :> "live")
 /\ tc = {<<<<2, 1>>, <<2, 2>>>>}
 /\ first = <<FALSE, TRUE>>
-/\ ti = <<5, 3>>
+/\ ti = <<1, 3>>
 /\ tj = <<1, 3>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = { [ reads |-> {<<2, 2>>},
     writes |-> {<<2, 222>>},
@@ -1457,9 +1542,9 @@ State 36: <RC1 line 1262, col 8 to line 1274, col 36 of module Stm>
 /\ lkd = <<{}, {}>>
 /\ wv = <<0, 0>>
 /\ seen = <<{}, {}>>
-/\ hold = <<{1, 2}, {}>>
+/\ hold = <<{1, 2}, {1, 2}>>
 
-State 37: <TX line 642, col 13 to line 674, col 43 of module Stm>
+State 38: <TX line 679, col 13 to line 711, col 52 of module Stm>
 /\ done = {<<2, 1>>, <<2, 2>>}
 /\ lk = <<TRUE, FALSE>>
 /\ ln = <<0, 0>>
@@ -1490,6 +1575,7 @@ State 37: <TX line 642, col 13 to line 674, col 43 of module Stm>
 /\ ti = <<1, 3>>
 /\ tj = <<1, 3>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = { [ reads |-> {<<2, 2>>},
     writes |-> {<<2, 222>>},
@@ -1504,7 +1590,7 @@ State 37: <TX line 642, col 13 to line 674, col 43 of module Stm>
 /\ seen = <<{}, {}>>
 /\ hold = <<{1, 2}, {}>>
 
-State 38: <OP line 676, col 13 to line 875, col 75 of module Stm>
+State 39: <OP line 713, col 13 to line 912, col 81 of module Stm>
 /\ done = {<<2, 1>>, <<2, 2>>}
 /\ lk = <<TRUE, FALSE>>
 /\ ln = <<0, 0>>
@@ -1535,6 +1621,7 @@ State 38: <OP line 676, col 13 to line 875, col 75 of module Stm>
 /\ ti = <<1, 3>>
 /\ tj = <<1, 3>>
 /\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = { [ reads |-> {<<2, 2>>},
     writes |-> {<<2, 222>>},
@@ -1549,7 +1636,53 @@ State 38: <OP line 676, col 13 to line 875, col 75 of module Stm>
 /\ seen = <<{}, {}>>
 /\ hold = <<{1, 2}, {}>>
 
-Back to state 37: <TX line 642, col 13 to line 674, col 43 of module Stm>
+State 40: <TX line 679, col 13 to line 711, col 52 of module Stm>
+/\ done = {<<2, 1>>, <<2, 2>>}
+/\ lk = <<TRUE, FALSE>>
+/\ ln = <<0, 0>>
+/\ lv = <<0, 0>>
+/\ made = {113, 114, 222}
+/\ before = <<{<<2, 1>>, <<2, 2>>}, {<<2, 1>>}>>
+/\ cur = <<0, 0>>
+/\ wset = <<<<0, 0>>, <<0, 0>>>>
+/\ pos = (1 :> 0 @@ 2 :> 0 @@ 113 :> -1 @@ 114 :> -1 @@ 222 :> 1)
+/\ clock = 1
+/\ rset = <<<<-1, -1>>, <<-1, -1>>>>
+/\ pc = (0 :> "RC1" @@ 1 :> "OP" @@ 2 :> "Done")
+/\ cx = <<0, 0>>
+/\ pinned = <<TRUE, FALSE>>
+/\ dec = <<FALSE, TRUE>>
+/\ data = <<1, 222>>
+/\ gone = <<FALSE, FALSE>>
+/\ drops = (1 :> 0 @@ 2 :> 1 @@ 113 :> 1 @@ 114 :> 1 @@ 222 :> 0)
+/\ holders = (1 :> {} @@ 2 :> {} @@ 113 :> {} @@ 114 :> {} @@ 222 :> {})
+/\ ev = {}
+/\ fired = <<{}, {}>>
+/\ pubs = <<0, 1>>
+/\ rv = <<1, 0>>
+/\ ver = <<0, 1>>
+/\ nst = (1 :> "live" @@ 2 :> "freed" @@ 113 :> "none" @@ 114 :> "none" @@ 222 :> "live")
+/\ tc = {<<<<2, 1>>, <<2, 2>>>>}
+/\ first = <<FALSE, TRUE>>
+/\ ti = <<1, 3>>
+/\ tj = <<1, 3>>
+/\ errs = {}
+/\ wold = <<<<0, 0>>, <<0, 0>>>>
+/\ ul = <<{}, {}>>
+/\ commits = { [ reads |-> {<<2, 2>>},
+    writes |-> {<<2, 222>>},
+    tx |-> <<2, 2>>,
+    before |-> {<<2, 1>>} ],
+  [ reads |-> {<<1, 1>>, <<2, 2>>},
+    writes |-> {},
+    tx |-> <<2, 1>>,
+    before |-> {} ] }
+/\ lkd = <<{}, {}>>
+/\ wv = <<0, 0>>
+/\ seen = <<{}, {}>>
+/\ hold = <<{1, 2}, {}>>
 
-Finished checking temporal properties in 00s at 2026-10-24 03:02:53
-9170 states generated, 4150 distinct states found, 0 states left on queue.
+Back to state 39: <OP line 713, col 13 to line 912, col 81 of module Stm>
+
+Finished checking temporal properties in 00s at 2026-12-24 18:13:42
+10532 states generated, 4826 distinct states found, 0 states left on queue.

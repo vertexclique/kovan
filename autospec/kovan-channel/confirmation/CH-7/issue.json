@@ -1,0 +1,32 @@
+{
+  "id": "CH-7",
+  "title": "`select!` drops a message that the pattern of its arm does not match",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "cause": "The arm's pattern sits inside the test of whether a message came: if let Some(pattern) = rx.try_recv().",
+  "trigger": "A select! arm with a pattern that can fail to match",
+  "consequence": "A message the pattern does not match is taken out of the channel and dropped.",
+  "sites": [
+    "kovan-channel/src/select.rs:48",
+    "kovan-channel/src/select.rs:96",
+    "kovan-channel/src/select.rs:110"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "if let Some($name) = $rx.try_recv()"
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-channel/src/select.rs"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/tests/test_bug7_select_drops_what_its_pattern_refuses.rs",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt"
+  ]
+}

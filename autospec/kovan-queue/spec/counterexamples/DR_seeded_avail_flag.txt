@@ -1,0 +1,26 @@
+Invariant OnlyPublished is violated
+  1  init
+  2  p1:      idle -> pn_claim
+  3  p1:  pn_claim -> pn_list   claim=0
+  4  p1:   pn_list -> pn_gate
+  5  p1:   pn_gate -> pn_gate   k:=2; min:=-1
+  6  p1:   pn_gate -> pn_write  k:=1; min:=1000
+  7  p1:  pn_write -> pn_pub    slot[0]=0
+  8  p1:    pn_pub -> idle      published={0}; avail[0]=0
+  9  p1:      idle -> pn_claim
+ 10  p1:  pn_claim -> pn_list   claim=1; seq:=1
+ 11  p1:   pn_list -> pn_gate
+ 12  p1:   pn_gate -> pn_gate   k:=2; min:=-1
+ 13  p1:   pn_gate -> pn_write  k:=1; min:=1000
+ 14  p1:  pn_write -> pn_pub    slot[1]=1
+ 15  p1:    pn_pub -> idle      published={0, 1}; avail[1]=1
+ 16  p2:      idle -> pn_claim
+ 17  p2:  pn_claim -> pn_list   claim=2; seq:=2
+ 18  c1:  ws_alert -> ws_cursor
+ 19  c1: ws_cursor -> cb_check  a:=2
+ 20  c1:  cb_check -> cb_check  s:=1
+ 21  c1:  cb_check -> cb_check  s:=2
+ 22  c1:  cb_check -> cr_read   s:=0
+ 23  c1:   cr_read -> cr_read   handled[c1]=1; next:=1
+ 24  c1:   cr_read -> cr_read   handled[c1]=2; next:=2
+ 25  c1:   cr_read -> cr_set    bad={event, unpublished}; handled[c1]=3; next:=3

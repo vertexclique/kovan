@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "id": "D-5",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "origin_run": "kovan-map-pr54-db65b61",
+  "source_revision": "5f215e7745063ca178f1e88e0cda2191dc59163e",
+  "reusable": true,
+  "title": "A HopscotchMap shrink that does not fit drops its copies under every home guard: a destructor that writes to the map waits for its own thread",
+  "cause": "try_resize frees the half-filled new table, and with it the copies of the entries, while it holds the latch and every home guard of the old table.",
+  "trigger": "A remove takes the map below a quarter of its capacity, and the copy into half the buckets finds a neighborhood full; the destructor of a copied value (or key) writes to the map.",
+  "consequence": "The thread waits for itself, for good, and so does every other writer of the map.",
+  "sites": [
+    "kovan-map/src/hopscotch/resize.rs:HopscotchMap::try_resize"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "A destructor of a key or a value may call the map: nothing in its documentation forbids it."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/resize.rs",
+      "start": "    pub(super) fn try_resize(&self, new_capacity: usize) {",
+      "end": "    fn copy_into(&self, old: &Table<K, V>, new: &Table<K, V>, guard: &kovan::Guard) -> bool {",
+      "sha256": "b5ea91c52228f3457c604e603708627ac9ebbb9c8507aa2ee5f6b992784449ab"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/resize.rs",
+      "start": "struct Undo<'a, K: 'static, V: 'static> {",
+      "end": "impl<K: 'static, V: 'static> Drop for Undo<'_, K, V> {",
+      "sha256": "50b8daee12ff2410f8fabc15f4f5099add36f0b7a179a759631350fc953fed86"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmation/D-5/investigation.md",
+      "path": "spec/persistent-findings/evidence/D-5/confirmation/D-5/investigation.md",
+      "sha256": "b0568e7d8af91fe52ddf584d7ae361a7548e1bc07cb67ae8ab50bc3e8404fbc5"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-5/repro/results/tally.txt",
+      "sha256": "3d2d23178a358a770674552076da173324e0d3d986daab6c5369a7f40bdac92b"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-5/repro/tests/common/mod.rs",
+      "sha256": "f7cf45ab1b378ba9d8654210749ec78d30f1633b4b4d2ed4ea068b8e826fe907"
+    },
+    {
+      "original": "repro/tests/test_bug5_hopscotch_destructors_under_every_guard.rs",
+      "path": "spec/persistent-findings/evidence/D-5/repro/tests/test_bug5_hopscotch_destructors_under_every_guard.rs",
+      "sha256": "df4a9600dd44830f90c0745382b14d4bd2f38f9f3ee56e390413813c2ded5fa5"
+    }
+  ]
+}

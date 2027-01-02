@@ -1,0 +1,128 @@
+{
+  "id": "D-9",
+  "title": "A resize asked for late replaces a table that has grown since by a smaller one",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "A write works out the new capacity from the table it wrote to, lets its guard go, and only then takes the latch; try_resize refuses only a capacity equal to the current one.",
+  "trigger": "A write that finds the table too full is held up between that finding and the latch, while other writes grow the table by more than one doubling.",
+  "consequence": "A table of the right size is replaced by one that is much too small (4,096 buckets by 128 with 2,000 entries in the reproduction), and the next writes copy everything up again. No entry is lost.",
+  "sites": [
+    "kovan-map/src/hashmap.rs:HashMap::landed",
+    "kovan-map/src/hashmap/resize.rs:HashMap::try_resize",
+    "kovan-map/src/hopscotch.rs:HopscotchMap::insert_impl",
+    "kovan-map/src/hopscotch/resize.rs:HopscotchMap::try_resize"
+  ],
+  "actions": [
+    "CountIn",
+    "ResizeLatch",
+    "ResizeTable"
+  ],
+  "invariants": [
+    "ResizeDirection"
+  ],
+  "premises": [
+    "A thread may be held up at any point, for any length of time."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-map/src/hashmap.rs",
+      "start": "    fn landed(&self, table: TableRef<K, V>, guard: Guard) {",
+      "end": "    fn unlink<Q>("
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hashmap/resize.rs",
+      "start": "    pub(super) fn try_resize(&self, new_capacity: usize) {",
+      "end": "    fn freeze(link: &Atomic<Node<K, V>>, guard: &Guard) -> *mut Node<K, V> {"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch.rs",
+      "start": "    fn insert_impl<R>(",
+      "end": "    pub fn get_or_insert(&self, key: K, value: V) -> V {"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/resize.rs",
+      "start": "    pub(super) fn try_resize(&self, new_capacity: usize) {",
+      "end": "    fn copy_into(&self, old: &Table<K, V>, new: &Table<K, V>, guard: &kovan::Guard) -> bool {"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/chained_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/chained_write.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/chained_read.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/chained_table.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/MC_hunt_stale_resize.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/chained/MC_fix_stale_resize.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_write.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_move.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_read.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_table.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC_hunt_stale_resize.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC_fix_stale_resize.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmation/D-9/investigation.md",
+    "repro/results/tally.txt",
+    "repro/tests/common/mod.rs",
+    "repro/tests/test_bug9_late_grow_shrinks_the_table.rs",
+    "spec/counterexamples/chained-MC_hunt_stale_resize.txt",
+    "spec/counterexamples/hopscotch-MC_hunt_stale_resize.txt"
+  ]
+}

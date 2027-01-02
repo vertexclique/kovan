@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "D-3",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "origin_run": "kovan-map-pr54-db65b61",
+  "source_revision": "5f215e7745063ca178f1e88e0cda2191dc59163e",
+  "reusable": true,
+  "title": "HashMap is covariant in K and V, so safe code can read a value back as a type it is not",
+  "cause": "The table is type-erased and the only field that names the types is PhantomData<(K, V)>, which is covariant, although insert writes a V through a shared reference.",
+  "trigger": "A &HashMap<K, V> is used where a map of a supertype of V (or K) is expected, which the compiler allows; a value of the supertype is inserted through it and read back through the original map.",
+  "consequence": "Safe code holds a value under a type it does not have: in the reproduction a &'static str that points into the memory of a freed String.",
+  "sites": [
+    "kovan-map/src/hashmap.rs:HashMap"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "The compiler derives a type's variance from its fields; a raw or erased pointer field adds none."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-map/src/hashmap.rs",
+      "start": "pub struct HashMap<K: 'static, V: 'static, S = FixedState> {",
+      "end": "    _marker: core::marker::PhantomData<(K, V)>,",
+      "sha256": "4c6bed7376f25c34473be35a377c110417fbf6ee4070e53077958c4426295830"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmation/D-3/investigation.md",
+      "path": "spec/persistent-findings/evidence/D-3/confirmation/D-3/investigation.md",
+      "sha256": "4382d4761458b452387b51002e51f6e30275f59e14a9ff449fd15f99b6226edc"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-3/repro/results/tally.txt",
+      "sha256": "3d2d23178a358a770674552076da173324e0d3d986daab6c5369a7f40bdac92b"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-3/repro/tests/common/mod.rs",
+      "sha256": "f7cf45ab1b378ba9d8654210749ec78d30f1633b4b4d2ed4ea068b8e826fe907"
+    },
+    {
+      "original": "repro/tests/test_bug3_value_type_narrowed_through_a_shared_map.rs",
+      "path": "spec/persistent-findings/evidence/D-3/repro/tests/test_bug3_value_type_narrowed_through_a_shared_map.rs",
+      "sha256": "e987003d902aa6ecec64bf45e163ab227815d46ef2c91f9e3ed8a4c3f84edd4d"
+    },
+    {
+      "original": "repro/src/lib.rs",
+      "path": "spec/persistent-findings/evidence/D-3/repro/src/lib.rs",
+      "sha256": "b238f906ff61de340e57345a6d93aa0032b7df1db8eedb6826179cd3f304cca6"
+    }
+  ]
+}

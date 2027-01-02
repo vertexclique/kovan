@@ -1,0 +1,28 @@
+Invariant Serializable is violated
+  1  init
+  2  t2#1   Begin(t2)      idle -> run
+  3  t1#1   Begin(t1)      idle -> run
+  4  t1#1   LoadWord(t1,1) run -> ld_ptr; x=1
+  5  t1#1   LoadPtr(t1)    ld_ptr -> ld_again; ptr=1
+  6  t1#1   LoadAgain(t1)  ld_again -> run; rs={[i: 1, ver: 0]}
+  7  t1#1   LoadWord(t1,2) run -> ld_ptr; x=2
+  8  t1#1   LoadPtr(t1)    ld_ptr -> ld_again; ptr=1
+  9  t1#1   LoadAgain(t1)  ld_again -> run; rs={[i: 1, ver: 0], [i: 1, ver: 0]}
+ 10  t2#1   LoadWord(t2,2) run -> ld_ptr; x=2
+ 11  t1#1   EndOk(t1,{1})  run -> lk_load; x=1; ws={1}; todo={2}
+ 12  t2#1   LoadPtr(t2)    ld_ptr -> ld_again; ptr=1
+ 13  t2#1   LoadAgain(t2)  ld_again -> run; rs=[2: [i: 1, ver: 0]]
+ 14  t2#1   LoadWord(t2,1) run -> ld_ptr; x=1
+ 15  t2#1   LoadPtr(t2)    ld_ptr -> ld_again; ptr=1
+ 16  t2#1   LoadAgain(t2)  ld_again -> run; rs={[i: 1, ver: 0], [i: 1, ver: 0]}
+ 17  t2#1   EndOk(t2,{2})  run -> lk_load; x=2; ws={2}; todo={1}
+ 18  t2#1   LockLoad(t2)   lk_load -> lk_cas
+ 19  t2#1   LockCas(t2)    lk_cas -> clk; held={2}; word[2]=0 locked
+ 20  t2#1   ClockBump(t2)  clk -> val; wv=1; clock=1
+ 21  t1#1   LockLoad(t1)   lk_load -> lk_cas
+ 22  t1#1   LockCas(t1)    lk_cas -> clk; held={1}; word[1]=0 locked
+ 23  t1#1   ClockBump(t1)  clk -> val; wv=2; clock=2
+ 24  t1#1   Validate(t1)   val -> swap; x=1; word[2] read as 0, an old value (1 of 2)
+ 25  t1#1   Swap(t1)       swap -> unlock; node[1]=t1#1
+ 26  t2#1   Validate(t2)   val -> swap; x=2; word[1] read as 0, an old value (1 of 2)
+ 27  t2#1   Swap(t2)       swap -> unlock; node[2]=t2#1

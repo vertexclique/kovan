@@ -1,0 +1,75 @@
+{
+  "id": "CH-11",
+  "title": "A receive on a timeout channel can wait for good when another receiver takes the message",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "The due word is loaded once for each question, and due() answers None both for never and for taken.",
+  "trigger": "Two receivers of one after channel: one takes the message between the other's look for the end and its look for the due time",
+  "consequence": "A recv, recv_async or select! that lost the message to another receiver waits without a limit on a channel that is disconnected.",
+  "sites": [
+    "kovan-channel/src/flavors/clock.rs:145-166",
+    "kovan-channel/src/flavors/clock.rs:133-135",
+    "kovan-channel/src/flavors/bounded.rs:726-743",
+    "kovan-channel/src/select.rs:162",
+    "kovan-channel/src/select.rs:179-190"
+  ],
+  "actions": [],
+  "invariants": [
+    "NoLostWakeup"
+  ],
+  "premises": [
+    "the due word is loaded once for each question, and due() answers None both for never and for taken"
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-channel/src/flavors/bounded.rs"
+    },
+    {
+      "root": "source",
+      "path": "kovan-channel/src/flavors/clock.rs"
+    },
+    {
+      "root": "source",
+      "path": "kovan-channel/src/select.rs"
+    },
+    {
+      "root": "work",
+      "path": "spec/clock.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/clock_hunt_taken_recv.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/clock_hunt_taken_async.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/clock_hunt_taken_select.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/clock_fix_taken_recv.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/clock_fix_taken_async.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/clock_fix_taken_select.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/tests/test_bug11_a_clock_receive_outwaits_its_message.rs",
+    "spec/counterexamples/clock_hunt_taken_recv.txt",
+    "spec/counterexamples/clock_hunt_taken_async.txt",
+    "spec/counterexamples/clock_hunt_taken_select.txt",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt"
+  ]
+}

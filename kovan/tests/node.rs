@@ -3,12 +3,17 @@
 //! global allocator tells whether a steady state still calls into the
 //! global allocator.
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "support/local.rs"]
+mod local;
+
 use kovan::{
     Atomic, RetiredNode, Shared, alloc_node, alloc_node_uninit, drop_node, flush, free_node, pin,
     retire_node,
 };
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -18,6 +23,7 @@ struct Counting;
 thread_local! {
     static COUNTING: Cell<bool> = const { Cell::new(false) };
     static ALLOCS: Cell<usize> = const { Cell::new(0) };
+    static FREES: Cell<usize> = const { Cell::new(0) };
 }
 
 // SAFETY: forwards every call to `System`; the counters are thread-local
@@ -33,6 +39,11 @@ unsafe impl GlobalAlloc for Counting {
         unsafe { System.alloc(layout) }
     }
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        let _ = COUNTING.try_with(|on| {
+            if on.get() {
+                FREES.with(|n| n.set(n.get() + 1));
+            }
+        });
         // SAFETY: forwarded.
         unsafe { System.dealloc(ptr, layout) }
     }
@@ -48,6 +59,13 @@ fn allocations_of(f: impl FnOnce()) -> usize {
     f();
     COUNTING.with(|on| on.set(false));
     ALLOCS.with(|n| n.get())
+}
+
+/// The allocations `f` makes on this thread and does not free again.
+fn allocations_kept_by(f: impl FnOnce()) -> isize {
+    FREES.with(|n| n.set(0));
+    let made = allocations_of(f);
+    made as isize - FREES.with(|n| n.get()) as isize
 }
 
 #[repr(C)]
@@ -199,6 +217,72 @@ struct Big {
 struct Aligned {
     retired: RetiredNode,
     value: u64,
+}
+
+/// Its destructor panics, with no message printed.
+struct Bomb;
+
+impl Drop for Bomb {
+    fn drop(&mut self) {
+        std::panic::resume_unwind(Box::new(()));
+    }
+}
+
+/// The field after the one that panics: it counts its drops.
+struct After(Arc<AtomicUsize>);
+
+impl Drop for After {
+    fn drop(&mut self) {
+        self.0.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+#[repr(C)]
+struct Armed {
+    retired: RetiredNode,
+    bomb: Bomb,
+    after: After,
+}
+
+/// A value's destructor that panics unwinds out of `drop_node` with the node
+/// freed and the fields after the one that panicked dropped. The node was
+/// left allocated: a block of its magazine class under `recycle`, a `Box`
+/// without, lost each time (`Atom`'s drop, `NodeBox`'s, and under `recycle`
+/// every retired node whose destructor panics go through `drop_node`).
+#[test]
+fn a_node_whose_destructor_panics_is_freed() {
+    let drops = Arc::new(AtomicUsize::new(0));
+    let mut last: *mut Armed = std::ptr::null_mut();
+    let mut round = || {
+        let node = alloc_node(Armed {
+            retired: RetiredNode::new(),
+            bomb: Bomb,
+            after: After(drops.clone()),
+        });
+        if cfg!(feature = "recycle") && !last.is_null() {
+            // The cache hands back the block it was given last.
+            assert_eq!(node, last, "the block did not go back to the cache");
+        }
+        last = node;
+        // SAFETY: a fresh node no other thread reaches.
+        let unwound = catch_unwind(AssertUnwindSafe(|| unsafe { drop_node(node) }));
+        assert!(unwound.is_err(), "the destructor's panic did not go on");
+    };
+    // Warm up: under `recycle` the first rounds fill this thread's magazines.
+    for _ in 0..100 {
+        round();
+    }
+    let kept = allocations_kept_by(|| {
+        for _ in 0..100 {
+            round();
+        }
+    });
+    assert_eq!(kept, 0, "nodes whose destructor panicked were not freed");
+    assert_eq!(
+        drops.load(Ordering::Relaxed),
+        200,
+        "the field after the one that panicked is dropped once a node"
+    );
 }
 
 #[test]

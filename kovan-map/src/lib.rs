@@ -30,6 +30,13 @@
 //! map.insert(1, std::rc::Rc::new(1));
 //! ```
 //!
+//! # Without `std`
+//!
+//! With `default-features = false, features = ["no-std"]` the crate needs an allocator and no
+//! standard library (`std` is on by default, and wins if both are on); the program names each thread's state with `kovan::local!` (see kovan's crate docs). Both maps,
+//! `new` and `with_capacity` included, are there, with the same hashing. A thread that waits for
+//! another calls [`kovan::yield_now`].
+//!
 //! # Example
 //!
 //! ```rust
@@ -76,7 +83,7 @@
 #![warn(missing_docs)]
 #![no_std]
 
-#[cfg(feature = "std")]
+#[cfg(any(feature = "std", not(feature = "no-std"), test))]
 extern crate std;
 
 mod hashmap;
@@ -85,7 +92,72 @@ mod maybe_send;
 mod sync;
 #[cfg(test)]
 mod test_support;
+// The std-free unit tests keep their threads' state in thread-locals of `std`, as kovan's do.
+#[cfg(all(test, feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod test_local;
+
+/// Drops every item `iter` has left and then runs `then`: also when an item's destructor
+/// panics, after which the items past it are dropped first.
+#[inline]
+pub(crate) fn drain_then<I: Iterator>(iter: &mut I, then: fn(&mut I)) {
+    struct Rest<'a, I: Iterator>(&'a mut I, fn(&mut I));
+    impl<I: Iterator> Drop for Rest<'_, I> {
+        fn drop(&mut self) {
+            while self.0.next().is_some() {}
+            (self.1)(self.0);
+        }
+    }
+    let rest = Rest(&mut *iter, then);
+    while rest.0.next().is_some() {}
+    core::mem::forget(rest);
+    then(iter);
+}
 
 pub use hashmap::*;
+
+/// The buckets of a table asked for `capacity`: `capacity` rounded up to a
+/// power of two, at least `least`. Both maps size every table here.
+///
+/// # Panics
+///
+/// When no power of two holds `capacity`. An unchecked rounding wraps to 0
+/// there, and the least capacity would take the place of the one asked for.
+fn buckets_for(capacity: usize, least: usize) -> usize {
+    match capacity.checked_next_power_of_two() {
+        Some(buckets) => buckets.max(least),
+        None => too_large(capacity),
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn too_large(capacity: usize) -> ! {
+    panic!("a capacity of {capacity} buckets is too large: no power of two holds it")
+}
+
+/// A resize a write asks for once it let its guard go: of the table of `from` buckets, the one
+/// the write was made in, to `to` buckets. A request is given up when another resize replaced
+/// that table first: its `to` was worked out for a table the map no longer has, and a write that
+/// finds the new table too full or too empty asks again.
+#[derive(Clone, Copy)]
+struct Resize {
+    from: usize,
+    to: usize,
+}
+
+impl Resize {
+    /// To twice the buckets of a table of `from`.
+    #[inline(always)]
+    fn grow(from: usize) -> Self {
+        Self { from, to: from * 2 }
+    }
+
+    /// To half the buckets of a table of `from`.
+    #[inline(always)]
+    fn shrink(from: usize) -> Self {
+        Self { from, to: from / 2 }
+    }
+}
 pub use hopscotch::*;
 pub use maybe_send::MaybeSend;

@@ -1,0 +1,33 @@
+Temporal property AllDone was violated
+  1  init
+  2  c1:  ws_alert -> ws_cursor
+  3  p1:      idle -> pn_claim
+  4  p1:  pn_claim -> pn_list   claim=0
+  5  p1:   pn_list -> pn_gate
+  6  p1:   pn_gate -> pn_write
+  7  p1:  pn_write -> pn_pub    slot[0]=0
+  8  p1:    pn_pub -> idle      published={0}; avail[0]=0
+  9  p1:      idle -> pn_claim
+ 10  p1:  pn_claim -> pn_list   claim=1; seq:=1
+ 11  c1: ws_cursor -> cb_check  a:=1
+ 12  c1:  cb_check -> cb_check  s:=1
+ 13  p1:   pn_list -> pn_gate
+ 14  p1:   pn_gate -> pn_write
+ 15  p1:  pn_write -> pn_pub    slot[1]=1
+ 16  p1:    pn_pub -> idle      published={0, 1}; avail[1]=1
+ 17  c1:  cb_check -> cr_read   s:=0
+ 18  p1:      idle -> pn_claim
+ 19  p1:  pn_claim -> pn_list   claim=2; seq:=2
+ 20  c1:   cr_read -> cr_read   handled[c1]=1; next:=1
+ 21  c1:   cr_read -> cr_set    handled[c1]=2; next:=2
+ 22  c1:    cr_set -> ws_alert  cseq[c1]=1; a:=0
+ 23  p1:   pn_list -> idle      gave={2}
+ 24  m:      idle -> cl_alert
+ 25  m:  cl_alert -> cl_next   alerted[c1]=TRUE
+ 26  m:   cl_next -> cl_join
+ 27  c1:  ws_alert -> wa_cursor
+ 28  c1: wa_cursor -> cb_check  bad={alert}; a:=2; s:=2
+ 29  c1:  cb_check -> cr_set    a:=1; s:=0
+ 30  c1:    cr_set -> ws_alert  a:=0
+ 31  c1:  ws_alert -> wa_cursor
+     Back to state 28: <MCNext line 29, col 29 to line 29, col 60 of module MC_disruptor>

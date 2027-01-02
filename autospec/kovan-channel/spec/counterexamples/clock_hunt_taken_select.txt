@@ -1,0 +1,27 @@
+Invariant NoLostWakeup is violated
+  1  init
+  2  1:       "idle" -> "sl_take"    loc[1].op="select"; loc[1].ret="first"
+  3  1:    "sl_take" -> "tk_load"    loc[1].ret="sl_took"
+  4  1:    "tk_load" -> "tk_now"     loc[1].d=1
+  5  1:     "tk_now" -> "sl_took"    loc[1].d=0
+  6  1:    "sl_took" -> "sl_disc"
+  7  1:    "sl_disc" -> "sl_disc_due"
+  8  1: "sl_disc_due" -> "sl_disc_now" loc[1].d=1
+  9  1: "sl_disc_now" -> "sl_reg"     loc[1].d=0
+ 10  2:       "idle" -> "tk_load"    loc[2].op="try"; loc[2].ret="first"
+ 11  1:     "sl_reg" -> "sl_reg_due"
+ 12  2:    "tk_load" -> "tk_now"     loc[2].d=1
+ 13  1: "sl_reg_due" -> "sl_reg_now" loc[1].d=1
+ 14  1: "sl_reg_now" -> "sl_live"    loc[1].d=0
+ 15  1:    "sl_live" -> "sl_empty"   loc[1].live=TRUE
+ 16  1:   "sl_empty" -> "sl_empty_now" loc[1].d=1
+ 17  1: "sl_empty_now" -> "sl_disc2"   loc[1].d=0
+ 18  1:   "sl_disc2" -> "sl_disc2_due"
+ 19  -: now=1
+ 20  2:     "tk_now" -> "tk_swap"    loc[2].n=1
+ 21  2:    "tk_swap" -> "first"      loc[2].d=0; loc[2].n=0; loc[2].msg=1; due=1000; given={1}
+ 22  1: "sl_disc2_due" -> "sl_quit"
+ 23  1:    "sl_quit" -> "sl_due"     loc[1].live=FALSE
+ 24  1:     "sl_due" -> "wt_sleep"
+ 25  2:      "first" -> "op_end"     loc[2].res="msg"
+ 26  2:     "op_end" -> "idle"       loc[2].op="none"; loc[2].ret="none"; loc[2].res="none"; loc[2].msg=NULL

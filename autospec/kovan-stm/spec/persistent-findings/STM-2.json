@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "id": "STM-2",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-stm-pr53-8eba37a",
+  "source_revision": "8eba37a47734e7b9b3ebaa04d07c72f3f6629885",
+  "reusable": true,
+  "title": "A panic inside a commit leaves variables locked for good, with part of the transaction published",
+  "cause": "Nothing in the loop that publishes the write set runs when a panic passes through it: the remaining entries are dropped with their variables' lock bits set.",
+  "trigger": "A panic leaves a retire inside a commit: a panicking destructor where kovan is built without its std feature, or, with it, a retire that finds no thread ID.",
+  "consequence": "The variable being published and every later one of the write set stay locked for good; those before it have their new values.",
+  "sites": [
+    "kovan-stm/src/transaction.rs:Write::commit",
+    "kovan-stm/src/transaction.rs:Transaction::commit"
+  ],
+  "actions": [
+    "RetirePanics"
+  ],
+  "invariants": [
+    "LockOwned"
+  ],
+  "premises": [
+    "kovan catches the panic of a destructor only with its std feature.",
+    "kovan-stm's manifest turns that feature on today.",
+    "The second way needs the state after a caught thread-ID panic (D-1 in autospec/kovan/confirmed-bugs.md)."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-stm/src/transaction.rs",
+      "start": "    fn commit(self: Box<Self>, version: u64) {",
+      "end": "type WriteEntry = Box<dyn PendingWrite>;",
+      "sha256": "fba38a097c70cf5c5a305a75cfef86a255a4b2afded8457002a630c9ed4dd727"
+    },
+    {
+      "root": "source",
+      "path": "kovan-stm/src/transaction.rs",
+      "start": "        // 4. Commit Writes",
+      "end": "        // 5. Success",
+      "sha256": "4fbbe3af1ad74c296932b02df21551b7ff07055b595ca11a673daf70a6afdb32"
+    },
+    {
+      "root": "source",
+      "path": "kovan-stm/src/transaction.rs",
+      "start": "impl<'a> Drop for Transaction<'a> {",
+      "end": "    /// Schedule a side-effect (I/O) to run ONLY if the transaction commits successfully.",
+      "sha256": "19cf7962698a90de8207f1c541dd22f00ff969a57ac07a8442b2c63391453d65"
+    },
+    {
+      "root": "source",
+      "path": "kovan/src/reclaim.rs",
+      "start": "pub(crate) unsafe fn free_batch_list(mut list: *mut RetiredNode) {",
+      "end": "/// How deep `free_batch_list` nests on a thread, for the tests that a",
+      "sha256": "123d25fcdc1b1eb991e808f1853dc1ddfa9d62483ff12b6ed5b49271cb5d6015"
+    },
+    {
+      "root": "source",
+      "path": "kovan-stm/Cargo.toml",
+      "sha256": "9fb222107d2309616e14c012f12dd762a7ddda9879e694d2e5ce3674b411675e"
+    },
+    {
+      "root": "work",
+      "path": "spec/stm_state.tla",
+      "sha256": "685d5b9ce7f15ce66b147f17f295f3c8b27e6beed3b4e5e014c7f9576515f694"
+    },
+    {
+      "root": "work",
+      "path": "spec/stm_run.tla",
+      "sha256": "cb2317d11a40b9bf6880bde6536d41d5c251a6756def43ccfc668dfaf708ecc3"
+    },
+    {
+      "root": "work",
+      "path": "spec/stm_commit.tla",
+      "sha256": "4ed7ccb2be7ca35a192883829f99de4f0f9904845cc3c76b03234f8f094e2350"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla",
+      "sha256": "f3331e777ba06115e9136dd144dd322aa5b461fbec5eb8ce2ea3e290d6ef1c73"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla",
+      "sha256": "706aac2ef9d190da0fcb1507f920cae8d73b5dffea61f0994bc2e470a34ba2c5"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_dtor_panic.cfg",
+      "sha256": "9c184015a26c9b2d7bc293867b6134c27bc95778224886477deb7bdae3cf98bb"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmed-bugs.md",
+      "path": "spec/persistent-findings/evidence/STM-2/confirmed-bugs.md",
+      "sha256": "3e7a3c6dac722db52aebbd2fefb2b81509101e461be05d131d5424782d5cf9d4"
+    },
+    {
+      "original": "repro/tests/test_bug2_panic_crosses_a_commit.rs",
+      "path": "spec/persistent-findings/evidence/STM-2/repro/tests/test_bug2_panic_crosses_a_commit.rs",
+      "sha256": "5e588ea1ef610c318b55fc28ee3d225a332d37afccf3def4d61978f88df4f86a"
+    },
+    {
+      "original": "repro/tests/control_with_every_id_handed_out.rs",
+      "path": "spec/persistent-findings/evidence/STM-2/repro/tests/control_with_every_id_handed_out.rs",
+      "sha256": "4f19b6c1da0a648f8d69493ded1ef26739711d6e8a377ad2f0590c06eb5e7ff8"
+    },
+    {
+      "original": "repro/std_free/run.sh",
+      "path": "spec/persistent-findings/evidence/STM-2/repro/std_free/run.sh",
+      "sha256": "9bcfb5abb60e477a5251d15096ffd79e23ae1663741e8c5980a778d5c3107c90"
+    },
+    {
+      "original": "spec/counterexamples/MC_hunt_dtor_panic.txt",
+      "path": "spec/persistent-findings/evidence/STM-2/spec/counterexamples/MC_hunt_dtor_panic.txt",
+      "sha256": "8c3fb911a9f304584963cb41a7c23f4e5e6c6184b9986043ebbaebb0b3d0ac96"
+    },
+    {
+      "original": "traces/findings/panics-1.json",
+      "path": "spec/persistent-findings/evidence/STM-2/traces/findings/panics-1.json",
+      "sha256": "4332657f19c44502c86e3eb2bae6accd33c40174b56155181775dcbd0375785d"
+    },
+    {
+      "original": "repro/src/lib.rs",
+      "path": "spec/persistent-findings/evidence/STM-2/repro/src/lib.rs",
+      "sha256": "7238e72c6da46f8f575e8a0fad7bd11644b661952395c4bb39d7fd3fdd0bd147"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/STM-2/repro/tests/common/mod.rs",
+      "sha256": "8a0e8487006aea7fc2670e4d464d281ee9e6fc65d043a466c1707a25464f5e3b"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/STM-2/repro/results/tally.txt",
+      "sha256": "c109a79a5f9d49e3833e41fb24a7428e369f021c161eeafb67a019f03a8b6e91"
+    }
+  ]
+}

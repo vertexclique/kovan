@@ -32,6 +32,11 @@ The steps are the model's labels, one atomic step of the code each (`README.md`,
 * an exit: `EX1` (twice when it claims a tid), `ExitMark`, `ExitMarkS`, `ExitLeave`, the
   traversal, `ExitLeave2`, the rounds, `EX12b` with the release (`RL0`, `TidRelease`), `EX13`.
 
+Three terms of `OpBound` are not stated here. The passes of a claim once every tid was handed out
+(`RescanCtl`): that part of the claim is lock-free, so its bound counts the other threads' claims.
+And two sums of terms that are stated: the exit with no tid (`ExitNoIdCtl`), and the exit a live
+guard put off (`OwedCtl`, and the operation `exheld`).
+
 The numbers are derived in `proofs/tla/reclaim/README.md` ("The step bounds") from the loops of
 the code, and `perObject` below is the `PerObject` constant of `Reclaim.tla`.
 

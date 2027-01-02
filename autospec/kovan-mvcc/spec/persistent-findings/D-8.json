@@ -1,0 +1,121 @@
+{
+  "version": 1,
+  "id": "D-8",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-mvcc-db65b61",
+  "source_revision": "a1aa601c2fa44ac73de4c68e1274a179233c03f0",
+  "reusable": true,
+  "title": "A transaction min_active_ts_bounded leaves out reads \"no value\" instead of an error",
+  "cause": "read answers None when no commit record is at or below its timestamp, whether the key never had one or a collection removed it.",
+  "trigger": "A program collects at min_active_ts_bounded while a transaction older than max_age still reads.",
+  "consequence": "The transaction's snapshot loses keys without an error: Ok(None) for a key it read a value of before.",
+  "sites": [
+    "kovan-mvcc/src/percolator.rs:ActiveTxnRegistry::min_active_ts_bounded",
+    "kovan-mvcc/src/percolator.rs:Txn::read"
+  ],
+  "actions": [
+    "GcLoad",
+    "GcWalk",
+    "GcMark",
+    "GcWrites",
+    "RdRec"
+  ],
+  "invariants": [
+    "SnapshotRead"
+  ],
+  "premises": [
+    "Nothing in the crate calls min_active_ts_bounded: the program passes its answer to Storage::gc_writes and Storage::gc_data.",
+    "Its document says why it leaves transactions out, not what they read afterwards."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "impl ActiveTxnRegistry {",
+      "end": "impl Default for ActiveTxnRegistry {",
+      "sha256": "2b32c2314e9a4f291a0d3d1568a7441177f2cb53f03baab0be16a449c2d2d661"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    pub fn read(&self, key: impl AsRef<[u8]>) -> Result<Option<Vec<u8>>, MvccError> {",
+      "end": "    pub fn write(&mut self, key: impl AsRef<[u8]>, value: Vec<u8>) -> Result<(), MvccError> {",
+      "sha256": "2223f41da9fda1d5acb830434369549284166d1f655e1510ea3daa0c61c2e6b5"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/storage.rs",
+      "start": "    fn gc_writes(&self, key: &[u8], watermark: u64) -> usize {",
+      "end": "        remove_below(&mut map_mutex.lock(), keep_start)",
+      "sha256": "8ef69a0a9ca9133ccc26be6c8239a26193e921bbfa7a14b570c7cb4791ee45a7"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_state.tla",
+      "sha256": "05c473c0c49d6e1110f308a2444f3813795062bf9aed491a7995d926f519c7d3"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_txn.tla",
+      "sha256": "1e111b5325b5902e1e0f28196639b367c45415b23366cbb4854b7e44a5388288"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_env.tla",
+      "sha256": "7eee3d5a938a57af1b3948d05c7ab8c104ca36106d4b312552842fb24529975c"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla",
+      "sha256": "36b72a766f2783147273fd3583d905b21f54bfa7d7f26677d78389d727b971e5"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla",
+      "sha256": "d390ffdc5763d943a7c498f5d1282c2c33e9718a2c515afa1b1fd46b3c88aa01"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_max_age.cfg",
+      "sha256": "47a80e4a6f6d20afce1919ee72d358e339821f3593a2d9cde6b75ac97382004d"
+    },
+    {
+      "root": "work",
+      "path": "spec/counterexamples/MC_hunt_max_age.txt",
+      "sha256": "4c5794111dec06c8cc507d553f0801b0ebbfd0743d722dd917f1d5918354b75f"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmed-bugs.md",
+      "path": "spec/persistent-findings/evidence/D-8/confirmed-bugs.md",
+      "sha256": "c58bb937a41c0e5e511244b96eb8db522f89fadb874eac325663881663b2b471"
+    },
+    {
+      "original": "repro/src/lib.rs",
+      "path": "spec/persistent-findings/evidence/D-8/repro/src/lib.rs",
+      "sha256": "fceb0ee941751af833fad074df9ee536c1ffc35b6cb5a9a5922b34076fdcaf95"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-8/repro/tests/common/mod.rs",
+      "sha256": "c740851dd985df86af93dccc15ef83db57dbd4b35d71b227c746a924241e7945"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-8/repro/results/tally.txt",
+      "sha256": "bc36c61a8b58e84b8332a7c3a5db7ffc3c8ad06453479319214ce10f909b42f5"
+    },
+    {
+      "original": "repro/tests/test_bug8_aged_reader_reads_none.rs",
+      "path": "spec/persistent-findings/evidence/D-8/repro/tests/test_bug8_aged_reader_reads_none.rs",
+      "sha256": "a77f85848e6407f7c5b4ca1f6c36563a106e7736175da2a355a6c55893e94341"
+    },
+    {
+      "original": "repro/tests/controls.rs",
+      "path": "spec/persistent-findings/evidence/D-8/repro/tests/controls.rs",
+      "sha256": "6629337f5da59d6d9b28a684f7f804b8407d9ed31811174e69fc60af8c65aab6"
+    }
+  ]
+}

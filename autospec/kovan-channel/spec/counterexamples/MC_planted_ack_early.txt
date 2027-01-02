@@ -1,0 +1,16 @@
+Invariant AckedOnlyIfTaken is violated
+  1  init
+  2  1:       "idle" -> "bs_gone"    vst=[101 |-> "new"]; loc[1].op="send"; loc[1].v=101; loc[1].c=1
+  3  1:    "bs_gone" -> "bs_len"
+  4  2:       "idle" -> "tr_head"    loc[2].op="recv"; loc[2].c=1
+  5  1:     "bs_len" -> "bs_reserve"
+  6  1: "bs_reserve" -> "bs_ticket"  len[1]=1
+  7  1:  "bs_ticket" -> "qs_tail"    sent[1]=1; loc[1].tkt=0
+  8  1:    "qs_tail" -> "qs_next"    loc[1].tl=0
+  9  1:    "qs_next" -> "qs_link"
+ 10  2:    "tr_head" -> "tr_tail"    loc[2].h=0
+ 11  1:    "qs_link" -> "qs_swing"   vst[101]="in"; nxt[1][0]=101; nxt[1][101]=NULL
+ 12  2:    "tr_tail" -> "tr_next"    loc[2].tl=0
+ 13  1:   "qs_swing" -> "bs_sent"    tail[1]=101; loc[1].tl=NULL
+ 14  1:    "bs_sent" -> "no_count"   loc[1].l=<<1, "R">>
+ 15  1:   "no_count" -> "op_end"     loc[1].l=NULL

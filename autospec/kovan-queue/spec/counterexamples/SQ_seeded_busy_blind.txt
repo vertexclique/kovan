@@ -1,0 +1,14 @@
+Invariant BusyTruthful is violated
+  1  init
+  2  t1:      idle -> pu_tseg   op:=push
+  3  t1:   pu_tseg -> pu_claim  prot[t1]={1}; tail:=1
+  4  t1:  pu_claim -> pu_write  tw[i]=1; tail:=NULL; seg:=1
+  5  t1:  pu_write -> pu_land   nval[1]=[0:TRUE]
+  6  t1:   pu_land -> idle      ncell[1]=[0:F]; bal=1; prot[t1]={}; maxdone=0
+  7  t2:      idle -> po_v1     op:=try
+  8  t2:     po_v1 -> po_v2     s:=0
+  9  t2:     po_v2 -> pp_hseg   s:=-1
+ 10  t2:   pp_hseg -> pp_v1     prot[t2]={1}; seg:=1
+ 11  t2:     pp_v1 -> pp_v2     s:=0
+ 12  t2:     pp_v2 -> tp_state
+ 13  t2:  tp_state -> idle      bad={busy}; prot[t2]={}

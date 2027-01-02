@@ -110,13 +110,13 @@
 //! that knows only the segment's layout, and the queue needs no `T: 'static`
 //! bound (the proof is on the private `Header` type).
 
-use std::cell::UnsafeCell;
-use std::error::Error;
-use std::fmt;
-use std::marker::PhantomData;
-use std::mem::MaybeUninit;
-use std::ptr;
-use std::sync::atomic::Ordering::{Relaxed, SeqCst};
+use core::cell::UnsafeCell;
+use core::error::Error;
+use core::fmt;
+use core::marker::PhantomData;
+use core::mem::MaybeUninit;
+use core::ptr;
+use core::sync::atomic::Ordering::{Relaxed, SeqCst};
 
 use crate::utils::CacheAligned;
 use kovan::{
@@ -129,10 +129,12 @@ use kovan::{
 // crate's Cargo.toml). The claim words and the cell states are this queue's
 // own atomics, swapped here so every claim, every cell read-modify-write and
 // every word read is a scheduling point of the checker too.
+#[cfg(not(feature = "shuttle"))]
+use core::sync::atomic::AtomicUsize;
+#[cfg(not(feature = "shuttle"))]
+use kovan::AtomicU64;
 #[cfg(feature = "shuttle")]
 use shuttle::sync::atomic::{AtomicU64, AtomicUsize};
-#[cfg(not(feature = "shuttle"))]
-use std::sync::atomic::{AtomicU64, AtomicUsize};
 
 /// Cells per segment. Kept at the size of the earlier design, so an empty
 /// queue takes about the memory it took before.
@@ -931,15 +933,60 @@ impl<T> SegQueue<T> {
 }
 
 /// One step of a bounded spin. Under shuttle, an explicit yield, so the
-/// scheduler gives the producer being waited for a turn.
+/// scheduler gives the producer being waited for a turn. Without `std`,
+/// [`kovan::yield_now`], so that a producer of lower priority on the same core
+/// gets to run.
 #[inline(always)]
 fn spin_hint() {
     #[cfg(feature = "shuttle")]
     shuttle::hint::spin_loop();
-    #[cfg(not(feature = "shuttle"))]
-    std::hint::spin_loop();
+    #[cfg(all(
+        any(feature = "std", not(feature = "no-std")),
+        not(feature = "shuttle")
+    ))]
+    core::hint::spin_loop();
+    #[cfg(all(feature = "no-std", not(feature = "std")))]
+    kovan::yield_now();
 }
 
+/// What the drop of a queue has still to do: drop the values from cell `cell`
+/// of segment `seg` on, and free the segments from `seg` on.
+struct Rest<T> {
+    seg: *mut Segment<T>,
+    cell: usize,
+}
+
+impl<T> Rest<T> {
+    fn free(&mut self) {
+        while !self.seg.is_null() {
+            while self.cell < SEGMENT_SIZE {
+                // SAFETY: a linked segment no other thread can reach.
+                let cell = unsafe { &(*self.seg).cells[self.cell] };
+                // Passed before its value is dropped, which may panic.
+                self.cell += 1;
+                if cell.state.load(Relaxed) == FULL {
+                    // SAFETY: `FULL` means initialised and not moved out.
+                    unsafe { ptr::drop_in_place((*cell.value.get()).as_mut_ptr()) };
+                }
+            }
+            // SAFETY: as above.
+            let next = unsafe { (*self.seg).next.load_mut() };
+            // SAFETY: unreachable now, and its values were dropped above.
+            unsafe { free_segment::<T>(self.seg.cast()) };
+            self.seg = next;
+            self.cell = 0;
+        }
+    }
+}
+
+impl<T> Drop for Rest<T> {
+    fn drop(&mut self) {
+        self.free();
+    }
+}
+
+/// If a value's destructor panics, the others are still dropped, the segments
+/// freed, and the panic continues.
 impl<T> Drop for SegQueue<T> {
     fn drop(&mut self) {
         // `&mut self`: no operation is in progress and no other thread can
@@ -947,22 +994,33 @@ impl<T> Drop for SegQueue<T> {
         // linked and was never retired (a segment is retired only after the
         // head pointer moved past it, and kovan frees those on its own,
         // holding no value). A cell holds a value exactly when its state is
-        // `FULL`: dropping those drops every remaining value once.
-        let guard = pin();
-        let mut seg = self.head.seg.load(SeqCst, &guard).as_raw();
-        while !seg.is_null() {
-            // SAFETY: a linked segment no other thread can reach.
-            let s = unsafe { &*seg };
-            let next = s.next.load(SeqCst, &guard).as_raw();
-            for cell in &s.cells {
-                if cell.state.load(Relaxed) == FULL {
-                    // SAFETY: `FULL` means initialised and not moved out.
-                    unsafe { ptr::drop_in_place((*cell.value.get()).as_mut_ptr()) };
-                }
-            }
-            // SAFETY: unreachable now, and its values were dropped above.
-            unsafe { free_segment::<T>(seg.cast()) };
-            seg = next;
-        }
+        // `FULL`: dropping those drops every remaining value once. No pin, so
+        // the drop needs no thread ID.
+        let mut rest = Rest {
+            seg: self.head.seg.load_mut(),
+            cell: 0,
+        };
+        // A value's destructor that panics unwinds through `rest`, whose drop
+        // goes on from the cell after it.
+        rest.free();
+    }
+}
+
+#[cfg(all(test, not(feature = "shuttle")))]
+mod tests {
+    use super::*;
+
+    /// A pop that meets a claimed cell with no value re-reads it `PATIENCE`
+    /// times, then takes it out of play. Without `std` each re-read is a wait.
+    #[test]
+    fn a_pop_waits_a_bounded_time_for_a_claimed_cell() {
+        let queue = SegQueue::<u32>::new();
+        // What a push that has not written its value yet leaves behind.
+        queue.tail.word.fetch_add(1, SeqCst);
+        #[cfg(all(feature = "no-std", not(feature = "std")))]
+        let before = crate::test_local::yields();
+        assert_eq!(queue.pop(), None);
+        #[cfg(all(feature = "no-std", not(feature = "std")))]
+        assert_eq!(crate::test_local::yields() - before, PATIENCE);
     }
 }

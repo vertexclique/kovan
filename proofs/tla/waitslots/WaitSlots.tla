@@ -24,6 +24,15 @@
 (* again). The disconnect stores its flag, then notify_all: each slot       *)
 (* swapped empty, and each entry found notified.                            *)
 (*                                                                          *)
+(* A ticketed waiter (a rendezvous send, waiting for its own value to be    *)
+(* taken) registers under the number of its event, and no ticket is drawn.  *)
+(* Its notifier counts one more event, whose number is the count before,    *)
+(* then (after the fence) notify_ticket: the count's load (0: nobody to     *)
+(* wake), a scan of every slot, one load each, for the entry of that        *)
+(* number, the compare-and-swap that takes it out (lost: it went with its   *)
+(* owner), one fewer in the count, and try_notify. No other entry is        *)
+(* touched: no other waiter could use the wakeup, or pass it on.            *)
+(*                                                                          *)
 (* Every step is sequentially consistent, so the SeqCst fences between a    *)
 (* registration and its recheck, and between a publish and its notify, are *)
 (* no steps of their own. A slot's load and its compare-and-swap are two    *)
@@ -37,8 +46,10 @@ EXTENDS Integers, FiniteSets, Sequences, TLC
 
 CONSTANTS
     Waiters,    \* waiter ids (1 .. 9)
+    TWaiters,   \* ticketed waiter ids (among 1 .. 9, none of Waiters), each for its own event
     Notifiers,  \* notifier ids, each publishing Sends events (10 .. 19)
     Discs,      \* {} or one id that disconnects (20 ..)
+    TNotifiers, \* ticket notifier ids, each counting Sends events (30 ..)
     K,          \* slots
     Wants,      \* receives each waiter makes
     Sends,      \* events each notifier publishes
@@ -49,8 +60,10 @@ CONSTANTS
 NULL == 0
 Slots == 1 .. K
 Sig(w, r) == w * 100 + r
-SigIds == {Sig(w, r) : w \in Waiters, r \in 1 .. Rounds}
+SigIds == {Sig(w, r) : w \in Waiters \cup TWaiters, r \in 1 .. Rounds}
 Owner(s) == s \div 100
+\* A ticketed waiter's event, numbered from 0 in the order of the ids.
+Ev(w) == Cardinality({v \in TWaiters : v < w})
 
 \* no_count: a registration does not count itself, so a notify finds 0 and wakes nobody.
 MutNoCount == Mutation = "no_count"
@@ -64,6 +77,11 @@ MutNoPassOn == Mutation = "no_pass_on"
 MutDecFirst == Mutation = "decrement_first"
 \* scan_stops_short: notify_one's scan stops one entry before the count it loaded.
 MutShort == Mutation = "scan_stops_short"
+\* ticket_scan_counted: notify_ticket's scan stops once it has seen as many entries as the count
+\* it loaded, as notify_one's does.
+MutTicketCounted == Mutation = "ticket_scan_counted"
+\* ticket_any_entry: notify_ticket takes the first entry it meets, whatever its ticket.
+MutTicketAny == Mutation = "ticket_any_entry"
 
 (* --algorithm WaitSlots
 variables
@@ -73,6 +91,7 @@ variables
     count = 0,
     sst = [s \in SigIds |-> "waiting"],
     avail = 0,
+    taken = 0,
     disc = FALSE,
     bound = FALSE,
     fits = TRUE;
@@ -217,6 +236,91 @@ NP: \* publish, then (the fence) notify_one
     end if;
 end process;
 
+\* A ticketed waiter: bounded.rs's wait_taken.
+process TW \in TWaiters
+variables tr = 0, tmine = NULL, ti = 1, tseen = NULL, tat = 0;
+begin
+TR: \* its event counted, or the disconnect: done; else a fresh signal under its event's number,
+    \* and the count
+    if taken > Ev(self) \/ disc then
+        goto TF;
+    elsif tr >= Rounds then
+        bound := TRUE;
+        goto TF;
+    else
+        tr := tr + 1 || tmine := Sig(self, tr + 1) || ticket[Sig(self, tr + 1)] := Ev(self)
+            || count := count + 1 || ti := 1;
+    end if;
+TL: \* the scan: slot ti's load
+    if ti > K then
+        fits := FALSE;
+        goto TF;
+    else
+        tseen := slot[ti];
+    end if;
+TC: \* the compare-and-swap of an empty slot, or one whose entry no longer waits
+    if (tseen = NULL \/ Stale(tseen)) /\ slot[ti] = tseen then
+        slot[ti] := tmine || tat := ti || count := count - (IF tseen = NULL THEN 0 ELSE 1);
+    else
+        ti := ti + 1;
+        goto TL;
+    end if;
+TK: \* the fence, the recheck: its event counted, or the disconnect: the entry abandoned
+    if taken > Ev(self) \/ disc then
+        call Abandon(tmine, tat);
+        goto TF;
+    end if;
+TP: \* park until notified, then the check again
+    await sst[tmine] # "waiting";
+    goto TR;
+TF:
+    skip;
+end process;
+
+\* A ticket notifier: a rendezvous receiver's receives, each from its count of the value taken.
+process TN \in TNotifiers
+variables tk = 0, tj = 1, tf = NULL, tpres = 0, tsaw = 0, tsent = 0;
+begin
+TN1: \* one more event, and its number: the count before
+    if tsent >= Sends then
+        goto TN6;
+    else
+        tk := taken || taken := taken + 1 || tsent := tsent + 1
+            || tj := 1 || tf := NULL || tpres := 0 || tsaw := 0;
+    end if;
+TN2: \* (the fence) notify_ticket: count.load (0: nobody to wake)
+    if count = 0 then
+        goto TN1;
+    else
+        tpres := count;
+    end if;
+TN3: \* the scan: slot tj's load; the entry of that number, or the next slot, to the last one
+     \* (ticket_scan_counted: until it has seen as many entries as the count said;
+     \* ticket_any_entry: the first entry it meets)
+    if tj > K \/ (MutTicketCounted /\ tsaw >= tpres) then
+        goto TN1;
+    elsif slot[tj] # NULL /\ (ticket[slot[tj]] = tk \/ MutTicketAny) then
+        tf := slot[tj];
+    else
+        tsaw := tsaw + (IF slot[tj] = NULL THEN 0 ELSE 1) || tj := tj + 1;
+        goto TN3;
+    end if;
+TN4: \* the compare-and-swap that takes it, then the count (lost: it went with its owner, who has
+     \* looked again)
+    if slot[tj] = tf then
+        slot[tj] := NULL || count := count - 1;
+    else
+        goto TN1;
+    end if;
+TN5: \* try_notify
+    if sst[tf] = "waiting" then
+        sst[tf] := "notified";
+    end if;
+    goto TN1;
+TN6:
+    skip;
+end process;
+
 process D \in Discs
 variables di = 1;
 begin
@@ -234,23 +338,25 @@ end process;
 
 end algorithm; *)
 \* BEGIN TRANSLATION
-\* Process variable seen of process W at line 149 col 49 changed to seen_
+\* Process variable seen of process W at line 168 col 49 changed to seen_
 CONSTANT defaultInitValue
-VARIABLES slot, ticket, tickets, count, sst, avail, disc, bound, fits, pc, 
-          stack
+VARIABLES slot, ticket, tickets, count, sst, avail, taken, disc, bound, fits, 
+          pc, stack
 
 (* define statement *)
 Stale(e) == e # NULL /\ sst[e] # "waiting"
 Entries == {i \in Slots : slot[i] # NULL}
 
 VARIABLES ni, best, bi, pres, seen, bs, bslot, done, r, mine, wi, seen_, at, 
-          timed, sent, di
+          timed, sent, tr, tmine, ti, tseen, tat, tk, tj, tf, tpres, tsaw, 
+          tsent, di
 
-vars == << slot, ticket, tickets, count, sst, avail, disc, bound, fits, pc, 
-           stack, ni, best, bi, pres, seen, bs, bslot, done, r, mine, wi, 
-           seen_, at, timed, sent, di >>
+vars == << slot, ticket, tickets, count, sst, avail, taken, disc, bound, fits, 
+           pc, stack, ni, best, bi, pres, seen, bs, bslot, done, r, mine, wi, 
+           seen_, at, timed, sent, tr, tmine, ti, tseen, tat, tk, tj, tf, 
+           tpres, tsaw, tsent, di >>
 
-ProcSet == (Waiters) \cup (Notifiers) \cup (Discs)
+ProcSet == (Waiters) \cup (Notifiers) \cup (TWaiters) \cup (TNotifiers) \cup (Discs)
 
 Init == (* Global variables *)
         /\ slot = [i \in Slots |-> NULL]
@@ -259,6 +365,7 @@ Init == (* Global variables *)
         /\ count = 0
         /\ sst = [s \in SigIds |-> "waiting"]
         /\ avail = 0
+        /\ taken = 0
         /\ disc = FALSE
         /\ bound = FALSE
         /\ fits = TRUE
@@ -281,11 +388,26 @@ Init == (* Global variables *)
         /\ timed = [self \in Waiters |-> FALSE]
         (* Process N *)
         /\ sent = [self \in Notifiers |-> 0]
+        (* Process TW *)
+        /\ tr = [self \in TWaiters |-> 0]
+        /\ tmine = [self \in TWaiters |-> NULL]
+        /\ ti = [self \in TWaiters |-> 1]
+        /\ tseen = [self \in TWaiters |-> NULL]
+        /\ tat = [self \in TWaiters |-> 0]
+        (* Process TN *)
+        /\ tk = [self \in TNotifiers |-> 0]
+        /\ tj = [self \in TNotifiers |-> 1]
+        /\ tf = [self \in TNotifiers |-> NULL]
+        /\ tpres = [self \in TNotifiers |-> 0]
+        /\ tsaw = [self \in TNotifiers |-> 0]
+        /\ tsent = [self \in TNotifiers |-> 0]
         (* Process D *)
         /\ di = [self \in Discs |-> 1]
         /\ stack = [self \in ProcSet |-> << >>]
         /\ pc = [self \in ProcSet |-> CASE self \in Waiters -> "WR"
                                         [] self \in Notifiers -> "NP"
+                                        [] self \in TWaiters -> "TR"
+                                        [] self \in TNotifiers -> "TN1"
                                         [] self \in Discs -> "DS"]
 
 NO1(self) == /\ pc[self] = "NO1"
@@ -304,9 +426,10 @@ NO1(self) == /\ pc[self] = "NO1"
                            /\ seen' = [seen EXCEPT ![self] = 0]
                         /\ pc' = [pc EXCEPT ![self] = "NO2"]
                         /\ stack' = stack
-             /\ UNCHANGED << slot, ticket, tickets, count, sst, avail, disc, 
-                             bound, fits, bs, bslot, done, r, mine, wi, seen_, 
-                             at, timed, sent, di >>
+             /\ UNCHANGED << slot, ticket, tickets, count, sst, avail, taken, 
+                             disc, bound, fits, bs, bslot, done, r, mine, wi, 
+                             seen_, at, timed, sent, tr, tmine, ti, tseen, tat, 
+                             tk, tj, tf, tpres, tsaw, tsent, di >>
 
 NO2(self) == /\ pc[self] = "NO2"
              /\ IF ni[self] <= K /\ seen[self] < pres[self] - (IF MutShort THEN 1 ELSE 0)
@@ -334,9 +457,10 @@ NO2(self) == /\ pc[self] = "NO2"
                               ELSE /\ pc' = [pc EXCEPT ![self] = "NO3"]
                                    /\ UNCHANGED << stack, ni, best, bi, pres, 
                                                    seen >>
-             /\ UNCHANGED << slot, ticket, tickets, count, sst, avail, disc, 
-                             bound, fits, bs, bslot, done, r, mine, wi, seen_, 
-                             at, timed, sent, di >>
+             /\ UNCHANGED << slot, ticket, tickets, count, sst, avail, taken, 
+                             disc, bound, fits, bs, bslot, done, r, mine, wi, 
+                             seen_, at, timed, sent, tr, tmine, ti, tseen, tat, 
+                             tk, tj, tf, tpres, tsaw, tsent, di >>
 
 NO3(self) == /\ pc[self] = "NO3"
              /\ IF MutDecFirst
@@ -344,9 +468,11 @@ NO3(self) == /\ pc[self] = "NO3"
                    ELSE /\ TRUE
                         /\ count' = count
              /\ pc' = [pc EXCEPT ![self] = "NO4"]
-             /\ UNCHANGED << slot, ticket, tickets, sst, avail, disc, bound, 
-                             fits, stack, ni, best, bi, pres, seen, bs, bslot, 
-                             done, r, mine, wi, seen_, at, timed, sent, di >>
+             /\ UNCHANGED << slot, ticket, tickets, sst, avail, taken, disc, 
+                             bound, fits, stack, ni, best, bi, pres, seen, bs, 
+                             bslot, done, r, mine, wi, seen_, at, timed, sent, 
+                             tr, tmine, ti, tseen, tat, tk, tj, tf, tpres, 
+                             tsaw, tsent, di >>
 
 NO4(self) == /\ pc[self] = "NO4"
              /\ IF slot[bi[self]] = best[self]
@@ -359,9 +485,11 @@ NO4(self) == /\ pc[self] = "NO4"
                                    /\ count' = count
                         /\ pc' = [pc EXCEPT ![self] = "NO1"]
                         /\ slot' = slot
-             /\ UNCHANGED << ticket, tickets, sst, avail, disc, bound, fits, 
-                             stack, ni, best, bi, pres, seen, bs, bslot, done, 
-                             r, mine, wi, seen_, at, timed, sent, di >>
+             /\ UNCHANGED << ticket, tickets, sst, avail, taken, disc, bound, 
+                             fits, stack, ni, best, bi, pres, seen, bs, bslot, 
+                             done, r, mine, wi, seen_, at, timed, sent, tr, 
+                             tmine, ti, tseen, tat, tk, tj, tf, tpres, tsaw, 
+                             tsent, di >>
 
 NO5(self) == /\ pc[self] = "NO5"
              /\ IF sst[best[self]] = "waiting"
@@ -375,9 +503,10 @@ NO5(self) == /\ pc[self] = "NO5"
                         /\ stack' = [stack EXCEPT ![self] = Tail(stack[self])]
                    ELSE /\ pc' = [pc EXCEPT ![self] = "NO1"]
                         /\ UNCHANGED << sst, stack, ni, best, bi, pres, seen >>
-             /\ UNCHANGED << slot, ticket, tickets, count, avail, disc, bound, 
-                             fits, bs, bslot, done, r, mine, wi, seen_, at, 
-                             timed, sent, di >>
+             /\ UNCHANGED << slot, ticket, tickets, count, avail, taken, disc, 
+                             bound, fits, bs, bslot, done, r, mine, wi, seen_, 
+                             at, timed, sent, tr, tmine, ti, tseen, tat, tk, 
+                             tj, tf, tpres, tsaw, tsent, di >>
 
 NotifyOne(self) == NO1(self) \/ NO2(self) \/ NO3(self) \/ NO4(self)
                       \/ NO5(self)
@@ -389,9 +518,11 @@ AB1(self) == /\ pc[self] = "AB1"
                    ELSE /\ TRUE
                         /\ UNCHANGED << slot, count >>
              /\ pc' = [pc EXCEPT ![self] = "AB2"]
-             /\ UNCHANGED << ticket, tickets, sst, avail, disc, bound, fits, 
-                             stack, ni, best, bi, pres, seen, bs, bslot, done, 
-                             r, mine, wi, seen_, at, timed, sent, di >>
+             /\ UNCHANGED << ticket, tickets, sst, avail, taken, disc, bound, 
+                             fits, stack, ni, best, bi, pres, seen, bs, bslot, 
+                             done, r, mine, wi, seen_, at, timed, sent, tr, 
+                             tmine, ti, tseen, tat, tk, tj, tf, tpres, tsaw, 
+                             tsent, di >>
 
 AB2(self) == /\ pc[self] = "AB2"
              /\ IF sst[bs[self]] = "waiting"
@@ -423,9 +554,10 @@ AB2(self) == /\ pc[self] = "AB2"
                                    /\ pc' = [pc EXCEPT ![self] = "NO1"]
                                    /\ UNCHANGED << bs, bslot >>
                         /\ sst' = sst
-             /\ UNCHANGED << slot, ticket, tickets, count, avail, disc, bound, 
-                             fits, done, r, mine, wi, seen_, at, timed, sent, 
-                             di >>
+             /\ UNCHANGED << slot, ticket, tickets, count, avail, taken, disc, 
+                             bound, fits, done, r, mine, wi, seen_, at, timed, 
+                             sent, tr, tmine, ti, tseen, tat, tk, tj, tf, 
+                             tpres, tsaw, tsent, di >>
 
 Abandon(self) == AB1(self) \/ AB2(self)
 
@@ -448,8 +580,10 @@ WR(self) == /\ pc[self] = "WR"
                                      /\ wi' = [wi EXCEPT ![self] = 1]
                                   /\ pc' = [pc EXCEPT ![self] = "WL"]
                                   /\ bound' = bound
-            /\ UNCHANGED << slot, sst, avail, disc, fits, stack, ni, best, bi, 
-                            pres, seen, bs, bslot, done, seen_, at, sent, di >>
+            /\ UNCHANGED << slot, sst, avail, taken, disc, fits, stack, ni, 
+                            best, bi, pres, seen, bs, bslot, done, seen_, at, 
+                            sent, tr, tmine, ti, tseen, tat, tk, tj, tf, tpres, 
+                            tsaw, tsent, di >>
 
 WL(self) == /\ pc[self] = "WL"
             /\ IF wi[self] > K
@@ -459,9 +593,11 @@ WL(self) == /\ pc[self] = "WL"
                   ELSE /\ seen_' = [seen_ EXCEPT ![self] = slot[wi[self]]]
                        /\ pc' = [pc EXCEPT ![self] = "WC"]
                        /\ fits' = fits
-            /\ UNCHANGED << slot, ticket, tickets, count, sst, avail, disc, 
-                            bound, stack, ni, best, bi, pres, seen, bs, bslot, 
-                            done, r, mine, wi, at, timed, sent, di >>
+            /\ UNCHANGED << slot, ticket, tickets, count, sst, avail, taken, 
+                            disc, bound, stack, ni, best, bi, pres, seen, bs, 
+                            bslot, done, r, mine, wi, at, timed, sent, tr, 
+                            tmine, ti, tseen, tat, tk, tj, tf, tpres, tsaw, 
+                            tsent, di >>
 
 WC(self) == /\ pc[self] = "WC"
             /\ IF (seen_[self] = NULL \/ Stale(seen_[self]) \/ MutTakeLive) /\ slot[wi[self]] = seen_[self]
@@ -473,9 +609,10 @@ WC(self) == /\ pc[self] = "WC"
                   ELSE /\ wi' = [wi EXCEPT ![self] = wi[self] + 1]
                        /\ pc' = [pc EXCEPT ![self] = "WL"]
                        /\ UNCHANGED << slot, count, at >>
-            /\ UNCHANGED << ticket, tickets, sst, avail, disc, bound, fits, 
-                            stack, ni, best, bi, pres, seen, bs, bslot, done, 
-                            r, mine, seen_, timed, sent, di >>
+            /\ UNCHANGED << ticket, tickets, sst, avail, taken, disc, bound, 
+                            fits, stack, ni, best, bi, pres, seen, bs, bslot, 
+                            done, r, mine, seen_, timed, sent, tr, tmine, ti, 
+                            tseen, tat, tk, tj, tf, tpres, tsaw, tsent, di >>
 
 WK(self) == /\ pc[self] = "WK"
             /\ IF avail > 0
@@ -502,9 +639,10 @@ WK(self) == /\ pc[self] = "WK"
                              ELSE /\ pc' = [pc EXCEPT ![self] = "WP"]
                                   /\ UNCHANGED << stack, bs, bslot, done >>
                        /\ avail' = avail
-            /\ UNCHANGED << slot, ticket, tickets, count, sst, disc, bound, 
-                            fits, ni, best, bi, pres, seen, r, mine, wi, seen_, 
-                            at, timed, sent, di >>
+            /\ UNCHANGED << slot, ticket, tickets, count, sst, taken, disc, 
+                            bound, fits, ni, best, bi, pres, seen, r, mine, wi, 
+                            seen_, at, timed, sent, tr, tmine, ti, tseen, tat, 
+                            tk, tj, tf, tpres, tsaw, tsent, di >>
 
 WP(self) == /\ pc[self] = "WP"
             /\ \/ /\ sst[mine[self]] # "waiting"
@@ -512,9 +650,11 @@ WP(self) == /\ pc[self] = "WP"
                \/ /\ Deadline
                   /\ timed' = [timed EXCEPT ![self] = TRUE]
             /\ pc' = [pc EXCEPT ![self] = "WA"]
-            /\ UNCHANGED << slot, ticket, tickets, count, sst, avail, disc, 
-                            bound, fits, stack, ni, best, bi, pres, seen, bs, 
-                            bslot, done, r, mine, wi, seen_, at, sent, di >>
+            /\ UNCHANGED << slot, ticket, tickets, count, sst, avail, taken, 
+                            disc, bound, fits, stack, ni, best, bi, pres, seen, 
+                            bs, bslot, done, r, mine, wi, seen_, at, sent, tr, 
+                            tmine, ti, tseen, tat, tk, tj, tf, tpres, tsaw, 
+                            tsent, di >>
 
 WA(self) == /\ pc[self] = "WA"
             /\ IF timed[self]
@@ -528,9 +668,10 @@ WA(self) == /\ pc[self] = "WA"
                        /\ pc' = [pc EXCEPT ![self] = "AB1"]
                   ELSE /\ pc' = [pc EXCEPT ![self] = "WT"]
                        /\ UNCHANGED << stack, bs, bslot >>
-            /\ UNCHANGED << slot, ticket, tickets, count, sst, avail, disc, 
-                            bound, fits, ni, best, bi, pres, seen, done, r, 
-                            mine, wi, seen_, at, timed, sent, di >>
+            /\ UNCHANGED << slot, ticket, tickets, count, sst, avail, taken, 
+                            disc, bound, fits, ni, best, bi, pres, seen, done, 
+                            r, mine, wi, seen_, at, timed, sent, tr, tmine, ti, 
+                            tseen, tat, tk, tj, tf, tpres, tsaw, tsent, di >>
 
 WT(self) == /\ pc[self] = "WT"
             /\ IF avail > 0
@@ -542,17 +683,20 @@ WT(self) == /\ pc[self] = "WT"
                                   /\ done' = done
                        /\ avail' = avail
             /\ pc' = [pc EXCEPT ![self] = "WR"]
-            /\ UNCHANGED << slot, ticket, tickets, count, sst, disc, bound, 
-                            fits, stack, ni, best, bi, pres, seen, bs, bslot, 
-                            r, mine, wi, seen_, at, timed, sent, di >>
+            /\ UNCHANGED << slot, ticket, tickets, count, sst, taken, disc, 
+                            bound, fits, stack, ni, best, bi, pres, seen, bs, 
+                            bslot, r, mine, wi, seen_, at, timed, sent, tr, 
+                            tmine, ti, tseen, tat, tk, tj, tf, tpres, tsaw, 
+                            tsent, di >>
 
 Finish(self) == /\ pc[self] = "Finish"
                 /\ TRUE
                 /\ pc' = [pc EXCEPT ![self] = "Done"]
-                /\ UNCHANGED << slot, ticket, tickets, count, sst, avail, disc, 
-                                bound, fits, stack, ni, best, bi, pres, seen, 
-                                bs, bslot, done, r, mine, wi, seen_, at, timed, 
-                                sent, di >>
+                /\ UNCHANGED << slot, ticket, tickets, count, sst, avail, 
+                                taken, disc, bound, fits, stack, ni, best, bi, 
+                                pres, seen, bs, bslot, done, r, mine, wi, 
+                                seen_, at, timed, sent, tr, tmine, ti, tseen, 
+                                tat, tk, tj, tf, tpres, tsaw, tsent, di >>
 
 W(self) == WR(self) \/ WL(self) \/ WC(self) \/ WK(self) \/ WP(self)
               \/ WA(self) \/ WT(self) \/ Finish(self)
@@ -578,18 +722,192 @@ NP(self) == /\ pc[self] = "NP"
                   ELSE /\ pc' = [pc EXCEPT ![self] = "Done"]
                        /\ UNCHANGED << avail, stack, ni, best, bi, pres, seen, 
                                        sent >>
-            /\ UNCHANGED << slot, ticket, tickets, count, sst, disc, bound, 
-                            fits, bs, bslot, done, r, mine, wi, seen_, at, 
-                            timed, di >>
+            /\ UNCHANGED << slot, ticket, tickets, count, sst, taken, disc, 
+                            bound, fits, bs, bslot, done, r, mine, wi, seen_, 
+                            at, timed, tr, tmine, ti, tseen, tat, tk, tj, tf, 
+                            tpres, tsaw, tsent, di >>
 
 N(self) == NP(self)
+
+TR(self) == /\ pc[self] = "TR"
+            /\ IF taken > Ev(self) \/ disc
+                  THEN /\ pc' = [pc EXCEPT ![self] = "TF"]
+                       /\ UNCHANGED << ticket, count, bound, tr, tmine, ti >>
+                  ELSE /\ IF tr[self] >= Rounds
+                             THEN /\ bound' = TRUE
+                                  /\ pc' = [pc EXCEPT ![self] = "TF"]
+                                  /\ UNCHANGED << ticket, count, tr, tmine, ti >>
+                             ELSE /\ /\ count' = count + 1
+                                     /\ ti' = [ti EXCEPT ![self] = 1]
+                                     /\ ticket' = [ticket EXCEPT ![Sig(self, tr[self] + 1)] = Ev(self)]
+                                     /\ tmine' = [tmine EXCEPT ![self] = Sig(self, tr[self] + 1)]
+                                     /\ tr' = [tr EXCEPT ![self] = tr[self] + 1]
+                                  /\ pc' = [pc EXCEPT ![self] = "TL"]
+                                  /\ bound' = bound
+            /\ UNCHANGED << slot, tickets, sst, avail, taken, disc, fits, 
+                            stack, ni, best, bi, pres, seen, bs, bslot, done, 
+                            r, mine, wi, seen_, at, timed, sent, tseen, tat, 
+                            tk, tj, tf, tpres, tsaw, tsent, di >>
+
+TL(self) == /\ pc[self] = "TL"
+            /\ IF ti[self] > K
+                  THEN /\ fits' = FALSE
+                       /\ pc' = [pc EXCEPT ![self] = "TF"]
+                       /\ tseen' = tseen
+                  ELSE /\ tseen' = [tseen EXCEPT ![self] = slot[ti[self]]]
+                       /\ pc' = [pc EXCEPT ![self] = "TC"]
+                       /\ fits' = fits
+            /\ UNCHANGED << slot, ticket, tickets, count, sst, avail, taken, 
+                            disc, bound, stack, ni, best, bi, pres, seen, bs, 
+                            bslot, done, r, mine, wi, seen_, at, timed, sent, 
+                            tr, tmine, ti, tat, tk, tj, tf, tpres, tsaw, tsent, 
+                            di >>
+
+TC(self) == /\ pc[self] = "TC"
+            /\ IF (tseen[self] = NULL \/ Stale(tseen[self])) /\ slot[ti[self]] = tseen[self]
+                  THEN /\ /\ count' = count - (IF tseen[self] = NULL THEN 0 ELSE 1)
+                          /\ slot' = [slot EXCEPT ![ti[self]] = tmine[self]]
+                          /\ tat' = [tat EXCEPT ![self] = ti[self]]
+                       /\ pc' = [pc EXCEPT ![self] = "TK"]
+                       /\ ti' = ti
+                  ELSE /\ ti' = [ti EXCEPT ![self] = ti[self] + 1]
+                       /\ pc' = [pc EXCEPT ![self] = "TL"]
+                       /\ UNCHANGED << slot, count, tat >>
+            /\ UNCHANGED << ticket, tickets, sst, avail, taken, disc, bound, 
+                            fits, stack, ni, best, bi, pres, seen, bs, bslot, 
+                            done, r, mine, wi, seen_, at, timed, sent, tr, 
+                            tmine, tseen, tk, tj, tf, tpres, tsaw, tsent, di >>
+
+TK(self) == /\ pc[self] = "TK"
+            /\ IF taken > Ev(self) \/ disc
+                  THEN /\ /\ bs' = [bs EXCEPT ![self] = tmine[self]]
+                          /\ bslot' = [bslot EXCEPT ![self] = tat[self]]
+                          /\ stack' = [stack EXCEPT ![self] = << [ procedure |->  "Abandon",
+                                                                   pc        |->  "TF",
+                                                                   bs        |->  bs[self],
+                                                                   bslot     |->  bslot[self] ] >>
+                                                               \o stack[self]]
+                       /\ pc' = [pc EXCEPT ![self] = "AB1"]
+                  ELSE /\ pc' = [pc EXCEPT ![self] = "TP"]
+                       /\ UNCHANGED << stack, bs, bslot >>
+            /\ UNCHANGED << slot, ticket, tickets, count, sst, avail, taken, 
+                            disc, bound, fits, ni, best, bi, pres, seen, done, 
+                            r, mine, wi, seen_, at, timed, sent, tr, tmine, ti, 
+                            tseen, tat, tk, tj, tf, tpres, tsaw, tsent, di >>
+
+TP(self) == /\ pc[self] = "TP"
+            /\ sst[tmine[self]] # "waiting"
+            /\ pc' = [pc EXCEPT ![self] = "TR"]
+            /\ UNCHANGED << slot, ticket, tickets, count, sst, avail, taken, 
+                            disc, bound, fits, stack, ni, best, bi, pres, seen, 
+                            bs, bslot, done, r, mine, wi, seen_, at, timed, 
+                            sent, tr, tmine, ti, tseen, tat, tk, tj, tf, tpres, 
+                            tsaw, tsent, di >>
+
+TF(self) == /\ pc[self] = "TF"
+            /\ TRUE
+            /\ pc' = [pc EXCEPT ![self] = "Done"]
+            /\ UNCHANGED << slot, ticket, tickets, count, sst, avail, taken, 
+                            disc, bound, fits, stack, ni, best, bi, pres, seen, 
+                            bs, bslot, done, r, mine, wi, seen_, at, timed, 
+                            sent, tr, tmine, ti, tseen, tat, tk, tj, tf, tpres, 
+                            tsaw, tsent, di >>
+
+TW(self) == TR(self) \/ TL(self) \/ TC(self) \/ TK(self) \/ TP(self)
+               \/ TF(self)
+
+TN1(self) == /\ pc[self] = "TN1"
+             /\ IF tsent[self] >= Sends
+                   THEN /\ pc' = [pc EXCEPT ![self] = "TN6"]
+                        /\ UNCHANGED << taken, tk, tj, tf, tpres, tsaw, tsent >>
+                   ELSE /\ /\ taken' = taken + 1
+                           /\ tf' = [tf EXCEPT ![self] = NULL]
+                           /\ tj' = [tj EXCEPT ![self] = 1]
+                           /\ tk' = [tk EXCEPT ![self] = taken]
+                           /\ tpres' = [tpres EXCEPT ![self] = 0]
+                           /\ tsaw' = [tsaw EXCEPT ![self] = 0]
+                           /\ tsent' = [tsent EXCEPT ![self] = tsent[self] + 1]
+                        /\ pc' = [pc EXCEPT ![self] = "TN2"]
+             /\ UNCHANGED << slot, ticket, tickets, count, sst, avail, disc, 
+                             bound, fits, stack, ni, best, bi, pres, seen, bs, 
+                             bslot, done, r, mine, wi, seen_, at, timed, sent, 
+                             tr, tmine, ti, tseen, tat, di >>
+
+TN2(self) == /\ pc[self] = "TN2"
+             /\ IF count = 0
+                   THEN /\ pc' = [pc EXCEPT ![self] = "TN1"]
+                        /\ tpres' = tpres
+                   ELSE /\ tpres' = [tpres EXCEPT ![self] = count]
+                        /\ pc' = [pc EXCEPT ![self] = "TN3"]
+             /\ UNCHANGED << slot, ticket, tickets, count, sst, avail, taken, 
+                             disc, bound, fits, stack, ni, best, bi, pres, 
+                             seen, bs, bslot, done, r, mine, wi, seen_, at, 
+                             timed, sent, tr, tmine, ti, tseen, tat, tk, tj, 
+                             tf, tsaw, tsent, di >>
+
+TN3(self) == /\ pc[self] = "TN3"
+             /\ IF tj[self] > K \/ (MutTicketCounted /\ tsaw[self] >= tpres[self])
+                   THEN /\ pc' = [pc EXCEPT ![self] = "TN1"]
+                        /\ UNCHANGED << tj, tf, tsaw >>
+                   ELSE /\ IF slot[tj[self]] # NULL /\ (ticket[slot[tj[self]]] = tk[self] \/ MutTicketAny)
+                              THEN /\ tf' = [tf EXCEPT ![self] = slot[tj[self]]]
+                                   /\ pc' = [pc EXCEPT ![self] = "TN4"]
+                                   /\ UNCHANGED << tj, tsaw >>
+                              ELSE /\ /\ tj' = [tj EXCEPT ![self] = tj[self] + 1]
+                                      /\ tsaw' = [tsaw EXCEPT ![self] = tsaw[self] + (IF slot[tj[self]] = NULL THEN 0 ELSE 1)]
+                                   /\ pc' = [pc EXCEPT ![self] = "TN3"]
+                                   /\ tf' = tf
+             /\ UNCHANGED << slot, ticket, tickets, count, sst, avail, taken, 
+                             disc, bound, fits, stack, ni, best, bi, pres, 
+                             seen, bs, bslot, done, r, mine, wi, seen_, at, 
+                             timed, sent, tr, tmine, ti, tseen, tat, tk, tpres, 
+                             tsent, di >>
+
+TN4(self) == /\ pc[self] = "TN4"
+             /\ IF slot[tj[self]] = tf[self]
+                   THEN /\ /\ count' = count - 1
+                           /\ slot' = [slot EXCEPT ![tj[self]] = NULL]
+                        /\ pc' = [pc EXCEPT ![self] = "TN5"]
+                   ELSE /\ pc' = [pc EXCEPT ![self] = "TN1"]
+                        /\ UNCHANGED << slot, count >>
+             /\ UNCHANGED << ticket, tickets, sst, avail, taken, disc, bound, 
+                             fits, stack, ni, best, bi, pres, seen, bs, bslot, 
+                             done, r, mine, wi, seen_, at, timed, sent, tr, 
+                             tmine, ti, tseen, tat, tk, tj, tf, tpres, tsaw, 
+                             tsent, di >>
+
+TN5(self) == /\ pc[self] = "TN5"
+             /\ IF sst[tf[self]] = "waiting"
+                   THEN /\ sst' = [sst EXCEPT ![tf[self]] = "notified"]
+                   ELSE /\ TRUE
+                        /\ sst' = sst
+             /\ pc' = [pc EXCEPT ![self] = "TN1"]
+             /\ UNCHANGED << slot, ticket, tickets, count, avail, taken, disc, 
+                             bound, fits, stack, ni, best, bi, pres, seen, bs, 
+                             bslot, done, r, mine, wi, seen_, at, timed, sent, 
+                             tr, tmine, ti, tseen, tat, tk, tj, tf, tpres, 
+                             tsaw, tsent, di >>
+
+TN6(self) == /\ pc[self] = "TN6"
+             /\ TRUE
+             /\ pc' = [pc EXCEPT ![self] = "Done"]
+             /\ UNCHANGED << slot, ticket, tickets, count, sst, avail, taken, 
+                             disc, bound, fits, stack, ni, best, bi, pres, 
+                             seen, bs, bslot, done, r, mine, wi, seen_, at, 
+                             timed, sent, tr, tmine, ti, tseen, tat, tk, tj, 
+                             tf, tpres, tsaw, tsent, di >>
+
+TN(self) == TN1(self) \/ TN2(self) \/ TN3(self) \/ TN4(self) \/ TN5(self)
+               \/ TN6(self)
 
 DS(self) == /\ pc[self] = "DS"
             /\ disc' = TRUE
             /\ pc' = [pc EXCEPT ![self] = "DA"]
-            /\ UNCHANGED << slot, ticket, tickets, count, sst, avail, bound, 
-                            fits, stack, ni, best, bi, pres, seen, bs, bslot, 
-                            done, r, mine, wi, seen_, at, timed, sent, di >>
+            /\ UNCHANGED << slot, ticket, tickets, count, sst, avail, taken, 
+                            bound, fits, stack, ni, best, bi, pres, seen, bs, 
+                            bslot, done, r, mine, wi, seen_, at, timed, sent, 
+                            tr, tmine, ti, tseen, tat, tk, tj, tf, tpres, tsaw, 
+                            tsent, di >>
 
 DA(self) == /\ pc[self] = "DA"
             /\ IF di[self] <= K
@@ -603,9 +921,10 @@ DA(self) == /\ pc[self] = "DA"
                        /\ pc' = [pc EXCEPT ![self] = "DA"]
                   ELSE /\ pc' = [pc EXCEPT ![self] = "Done"]
                        /\ UNCHANGED << slot, count, sst, di >>
-            /\ UNCHANGED << ticket, tickets, avail, disc, bound, fits, stack, 
-                            ni, best, bi, pres, seen, bs, bslot, done, r, mine, 
-                            wi, seen_, at, timed, sent >>
+            /\ UNCHANGED << ticket, tickets, avail, taken, disc, bound, fits, 
+                            stack, ni, best, bi, pres, seen, bs, bslot, done, 
+                            r, mine, wi, seen_, at, timed, sent, tr, tmine, ti, 
+                            tseen, tat, tk, tj, tf, tpres, tsaw, tsent >>
 
 D(self) == DS(self) \/ DA(self)
 
@@ -616,6 +935,8 @@ Terminating == /\ \A self \in ProcSet: pc[self] = "Done"
 Next == (\E self \in ProcSet: NotifyOne(self) \/ Abandon(self))
            \/ (\E self \in Waiters: W(self))
            \/ (\E self \in Notifiers: N(self))
+           \/ (\E self \in TWaiters: TW(self))
+           \/ (\E self \in TNotifiers: TN(self))
            \/ (\E self \in Discs: D(self))
            \/ Terminating
 
@@ -629,10 +950,14 @@ Termination == <>(\A self \in ProcSet: pc[self] = "Done")
 \* No lost wakeup: when no step is left but waits for a notify that does not come, no parked
 \* waiter could go on (an event available, or the disconnect).
 Parked(t) == pc[t] = "WP" /\ sst[mine[t]] = "waiting" /\ ~Deadline
-Quiet == \A t \in Waiters \cup Notifiers \cup Discs : pc[t] = "Done" \/ (t \in Waiters /\ Parked(t))
-NoLostWakeup == Quiet => \A t \in Waiters : Parked(t) => (avail = 0 /\ ~disc)
+TParked(t) == pc[t] = "TP" /\ sst[tmine[t]] = "waiting"
+Quiet == /\ \A t \in Waiters \cup Notifiers \cup Discs : pc[t] = "Done" \/ (t \in Waiters /\ Parked(t))
+         /\ \A t \in TWaiters \cup TNotifiers : pc[t] = "Done" \/ (t \in TWaiters /\ TParked(t))
+NoLostWakeup == Quiet => /\ \A t \in Waiters : Parked(t) => (avail = 0 /\ ~disc)
+                         /\ \A t \in TWaiters : TParked(t) => (taken <= Ev(t) /\ ~disc)
 \* A waiter holds at most one entry: the slots in use are never more than the waiters.
-OneEntryPerWaiter == \A t \in Waiters : Cardinality({i \in Entries : Owner(slot[i]) = t}) <= 1
+OneEntryPerWaiter ==
+    \A t \in Waiters \cup TWaiters : Cardinality({i \in Entries : Owner(slot[i]) = t}) <= 1
 \* The count never undercounts the entries, so a notify that reads 0 has nobody to wake.
 CountCovers == count >= Cardinality(Entries)
 \* A scan always finds a slot among K.

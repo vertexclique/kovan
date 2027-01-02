@@ -1,0 +1,209 @@
+{
+  "D-1": {
+    "id": "D-1",
+    "title": "HashMap::get_or_insert clones the value of the node it linked while its guard may not protect that node",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-map/src/hashmap.rs:HashMap::claim",
+      "kovan-map/src/hashmap/walk.rs:HashMap::find"
+    ],
+    "actions": [
+      "FindRetire",
+      "Link",
+      "ReadOwn",
+      "UnlinkRetire"
+    ],
+    "invariants": [
+      "NoUnprotectedRead"
+    ],
+    "reusable": true,
+    "cause": "The walk of get_or_insert retires a node it unlinked. A retire that advances the epoch makes the thread's next allocation a node of the new epoch, and when the unlinked node was the last of its chain nothing is loaded through the guard befo"
+  },
+  "D-10": {
+    "id": "D-10",
+    "title": "A HopscotchMap insert waits for the closure of a compute of another home",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-map/src/hopscotch/displace.rs:HopscotchMap::move_toward",
+      "kovan-map/src/hopscotch/conditional.rs:HopscotchMap::compute"
+    ],
+    "actions": [
+      "PlaceCas",
+      "Probe",
+      "MoveLoad"
+    ],
+    "invariants": [
+      "NoWaitForReserved",
+      "WritersReturn"
+    ],
+    "reusable": true,
+    "cause": "move_toward takes the slot a compute has reserved for a free one, because the reserved word is no entry: it moves nothing, the insert fails to take the slot and starts over."
+  },
+  "D-11": {
+    "id": "D-11",
+    "title": "A HopscotchMap lookup may miss a present key after a compute reused the slot the key moved out of",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-map/src/hopscotch/displace.rs:HopscotchMap::link_in",
+      "kovan-map/src/hopscotch/conditional.rs:Reservation::fill",
+      "kovan-map/src/hopscotch/table.rs:Table::lookup"
+    ],
+    "actions": [],
+    "invariants": [],
+    "reusable": true,
+    "cause": "The compare-exchange that claims a slot releases and does not acquire, and a compute fills its slot with a plain store, so a lookup that reads the compute's entry learns nothing of the move that emptied the slot: the move stamp it reads nex"
+  },
+  "D-12": {
+    "id": "D-12",
+    "title": "A map asked for more than 2^63 buckets is made with 64",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-map/src/hashmap/table.rs:TableRef::alloc",
+      "kovan-map/src/hopscotch/table.rs:Table::new"
+    ],
+    "actions": [],
+    "invariants": [],
+    "reusable": true,
+    "cause": "Both tables round the capacity with next_power_of_two, which wraps to 0 in a build without overflow checks, and then take the least table."
+  },
+  "D-13": {
+    "id": "D-13",
+    "title": "During HopscotchMap::clear a walk yields a key that get no longer finds",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-map/src/hopscotch.rs:HopscotchMap::clear"
+    ],
+    "actions": [
+      "ClearSlot",
+      "ClearBits",
+      "IterSlot"
+    ],
+    "invariants": [
+      "WalkValues"
+    ],
+    "reusable": true,
+    "cause": "clear empties slot i and then clears the hop bits of home i, whose entries can sit up to slot i + 31, which it has not emptied yet."
+  },
+  "D-2": {
+    "id": "D-2",
+    "title": "After a V::clone that panics in HashMap::get_or_insert, len and is_empty leave out an entry the map holds",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-map/src/hashmap.rs:HashMap::claim"
+    ],
+    "actions": [
+      "Link",
+      "ReadOwn"
+    ],
+    "invariants": [
+      "CountExact"
+    ],
+    "reusable": true,
+    "cause": "get_or_insert clones the value for its caller after the entry is linked and before the entry is counted; a panic of the clone leaves by the line between the two."
+  },
+  "D-3": {
+    "id": "D-3",
+    "title": "HashMap is covariant in K and V, so safe code can read a value back as a type it is not",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-map/src/hashmap.rs:HashMap"
+    ],
+    "actions": [],
+    "invariants": [],
+    "reusable": true,
+    "cause": "The table is type-erased and the only field that names the types is PhantomData<(K, V)>, which is covariant, although insert writes a V through a shared reference."
+  },
+  "D-4": {
+    "id": "D-4",
+    "title": "A HopscotchMap claim that loses drops its key and value under the home guard: a destructor that writes to the map waits for its own thread",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-map/src/hopscotch/displace.rs:HopscotchMap::try_insert",
+      "kovan-map/src/hopscotch/table.rs:Table::replace_held"
+    ],
+    "actions": [],
+    "invariants": [],
+    "reusable": true,
+    "cause": "try_insert drops the losing call's key and value where it finds the key present, before its caller releases the home guard."
+  },
+  "D-5": {
+    "id": "D-5",
+    "title": "A HopscotchMap shrink that does not fit drops its copies under every home guard: a destructor that writes to the map waits for its own thread",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-map/src/hopscotch/resize.rs:HopscotchMap::try_resize"
+    ],
+    "actions": [],
+    "invariants": [],
+    "reusable": true,
+    "cause": "try_resize frees the half-filled new table, and with it the copies of the entries, while it holds the latch and every home guard of the old table."
+  },
+  "D-6": {
+    "id": "D-6",
+    "title": "A clear or a resize of HashMap runs destructors while it holds the latch: one that clears the map waits for its own thread",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-map/src/hashmap/resize.rs:HashMap::clear",
+      "kovan-map/src/hashmap/resize.rs:HashMap::try_resize"
+    ],
+    "actions": [],
+    "invariants": [],
+    "reusable": true,
+    "cause": "try_resize and clear of the chained map drop their guard, which may run destructors of retired values, in the line before they release the latch."
+  },
+  "D-7": {
+    "id": "D-7",
+    "title": "A pin() that panics in a clear or a resize leaves the map's latch taken for good",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-map/src/hashmap/resize.rs:HashMap::clear",
+      "kovan-map/src/hashmap/resize.rs:HashMap::try_resize",
+      "kovan-map/src/hopscotch.rs:HopscotchMap::clear",
+      "kovan-map/src/hopscotch/resize.rs:HopscotchMap::try_resize"
+    ],
+    "actions": [],
+    "invariants": [],
+    "reusable": true,
+    "cause": "clear and try_resize of both maps take the latch and then pin; the pin panics when every thread ID is in use, and nothing releases the latch on that way out."
+  },
+  "D-8": {
+    "id": "D-8",
+    "title": "The 33rd key of one hash makes HopscotchMap double its table without end",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-map/src/hopscotch.rs:HopscotchMap::insert_impl",
+      "kovan-map/src/hopscotch/displace.rs:HopscotchMap::displace"
+    ],
+    "actions": [
+      "Probe",
+      "ResizeLatch",
+      "Publish"
+    ],
+    "invariants": [
+      "Termination"
+    ],
+    "reusable": true,
+    "cause": "A home's entries live in the 32 slots from it, and an insert that finds no slot doubles the table and tries again, with no bound; keys of one hash share their home at every size."
+  },
+  "D-9": {
+    "id": "D-9",
+    "title": "A resize asked for late replaces a table that has grown since by a smaller one",
+    "status": "REPRODUCED",
+    "sites": [
+      "kovan-map/src/hashmap.rs:HashMap::landed",
+      "kovan-map/src/hashmap/resize.rs:HashMap::try_resize",
+      "kovan-map/src/hopscotch.rs:HopscotchMap::insert_impl",
+      "kovan-map/src/hopscotch/resize.rs:HopscotchMap::try_resize"
+    ],
+    "actions": [
+      "CountIn",
+      "ResizeLatch",
+      "ResizeTable"
+    ],
+    "invariants": [
+      "ResizeDirection"
+    ],
+    "reusable": true,
+    "cause": "A write works out the new capacity from the table it wrote to, lets its guard go, and only then takes the latch; try_resize refuses only a capacity equal to the current one."
+  }
+}

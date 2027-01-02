@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "id": "D-11",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "origin_run": "kovan-mvcc-db65b61",
+  "source_revision": "a1aa601c2fa44ac73de4c68e1274a179233c03f0",
+  "reusable": true,
+  "title": "A transaction that ends on a thread without a kovan thread ID ends the process, or stays registered for good",
+  "cause": "The first map operation of commit() or of Drop panics in kovan's pin; the transaction's own maps (its write buffer, its read set) are then dropped while unwinding, and the drop of a HopscotchMap pins again. Without such a map the panic reaches the caller and nothing has unregistered the transaction.",
+  "trigger": "A transaction begun on one thread is committed or dropped on another that never used kovan, while all 65,536 thread IDs are in use.",
+  "consequence": "With a buffered write, or at the Serializable level, the process aborts. Without, the registration stays and gc_watermark never passes its start_ts again.",
+  "sites": [
+    "kovan-mvcc/src/percolator.rs:Txn::commit",
+    "kovan-mvcc/src/percolator.rs:Txn::drop",
+    "kovan-map/src/hopscotch.rs:HopscotchMap::drop"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "The panic of a claim without an ID is meant to be caught (the comment at kovan/src/slot.rs:804-805), and is one at every other use of kovan.",
+    "Txn is Send, so it can end on a thread that never used kovan."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    pub fn commit(mut self) -> Result<u64, MvccError> {",
+      "end": "    fn prewrite(&mut self, primary_key: &[u8]) -> Result<(), MvccError> {",
+      "sha256": "5f4698283af34c5cbd285addc5b8fe2cc2141f76d271c98867774efd39b56c1d"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    fn rollback(&self) {",
+      "end": "            self.active_txns.unregister(self.txn_id);",
+      "sha256": "2e8d4082cc58c1fd833ef740f1fe89071343617b19bcc6aa6313b1d1caeadec6"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch.rs",
+      "start": "impl<K, V, S> Drop for HopscotchMap<K, V, S> {",
+      "end": "        kovan::flush_pending();",
+      "sha256": "d22810544810196a219fd785956e1c251f68c46447d830152c4668e3a85d7c60"
+    },
+    {
+      "root": "source",
+      "path": "kovan/src/slot.rs",
+      "start": "        // CAS loop: only increment on success so the counter stays valid",
+      "end": "                \"kovan: exceeded maximum thread count ({})\",",
+      "sha256": "32c157dc2b51ca7b11dbf871c160e332b4abf646b3cba3625654a4f0649859b2"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmed-bugs.md",
+      "path": "spec/persistent-findings/evidence/D-11/confirmed-bugs.md",
+      "sha256": "c58bb937a41c0e5e511244b96eb8db522f89fadb874eac325663881663b2b471"
+    },
+    {
+      "original": "repro/src/lib.rs",
+      "path": "spec/persistent-findings/evidence/D-11/repro/src/lib.rs",
+      "sha256": "fceb0ee941751af833fad074df9ee536c1ffc35b6cb5a9a5922b34076fdcaf95"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-11/repro/tests/common/mod.rs",
+      "sha256": "c740851dd985df86af93dccc15ef83db57dbd4b35d71b227c746a924241e7945"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-11/repro/results/tally.txt",
+      "sha256": "bc36c61a8b58e84b8332a7c3a5db7ffc3c8ad06453479319214ce10f909b42f5"
+    },
+    {
+      "original": "repro/tests/test_bug11_ends_without_a_thread_id.rs",
+      "path": "spec/persistent-findings/evidence/D-11/repro/tests/test_bug11_ends_without_a_thread_id.rs",
+      "sha256": "635e9f484eb04a662cbeb82f2b71143953d2dd631425807713d057bcc8cfaa46"
+    },
+    {
+      "original": "repro/tests/controls.rs",
+      "path": "spec/persistent-findings/evidence/D-11/repro/tests/controls.rs",
+      "sha256": "6629337f5da59d6d9b28a684f7f804b8407d9ed31811174e69fc60af8c65aab6"
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "id": "D-11",
+  "title": "A HopscotchMap lookup may miss a present key after a compute reused the slot the key moved out of",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "cause": "The compare-exchange that claims a slot releases and does not acquire, and a compute fills its slot with a plain store, so a lookup that reads the compute's entry learns nothing of the move that emptied the slot: the move stamp it reads next may be the old one, and it takes its miss for final.",
+  "trigger": "An entry comes to a slot and moves out of it again between a compute's look at the slot and its claim; a lookup of that entry's key began before the move and reads the slot after the compute filled it.",
+  "consequence": "get answers None for a key that was in the map from before the call to after it.",
+  "sites": [
+    "kovan-map/src/hopscotch/displace.rs:HopscotchMap::link_in",
+    "kovan-map/src/hopscotch/conditional.rs:Reservation::fill",
+    "kovan-map/src/hopscotch/table.rs:Table::lookup"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "The rules of the language decide which value an atomic load may return.",
+    "x86-64, ARMv8, RISC-V and POWER forbid the outcome for the instructions these orders compile to (by reasoning on their memory models, not by a run)."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/displace.rs",
+      "start": "    fn link_in(",
+      "end": "    fn displace(table: &Table<K, V>, home: usize, guard: &kovan::Guard) -> Freed {"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/conditional.rs",
+      "start": "    fn fill(self, entry: NodeBox<Entry<K, V>>) {",
+      "end": "impl<K, V> Drop for Reservation<'_, '_, K, V> {"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/table.rs",
+      "start": "    pub(super) fn lookup<'g, Q>(",
+      "end": "    pub(super) fn find<'g, Q>("
+    }
+  ],
+  "evidence": [
+    "confirmation/D-11/investigation.md",
+    "repro/results/tally.txt",
+    "repro/gated/patch.py",
+    "repro/gated/run.sh",
+    "repro/gated/tests/test_bug11_claim_does_not_learn_of_the_move.rs"
+  ]
+}

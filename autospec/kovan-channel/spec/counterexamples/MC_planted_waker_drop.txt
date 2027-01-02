@@ -1,0 +1,69 @@
+Invariant NoLostWakeup is violated
+  1  init
+  2  1:       "idle" -> "us_gone"    vst=[101 |-> "new"]; loc[1].op="send"; loc[1].v=101; loc[1].c=1
+  3  1:    "us_gone" -> "qs_tail"
+  4  2:       "idle" -> "po_begin"   sig=[<<2, 1>> |-> [st |-> "W", bits |-> 0, async |-> TRUE, cell |-> NULL]]; loc[2].op="recv_async"; loc[2].c=1; loc[2].sg=<<2, 1>>
+  5  2:   "po_begin" -> "tr_head"
+  6  3:       "idle" -> "tr_head"    loc[3].op="try_recv"; loc[3].c=1
+  7  2:    "tr_head" -> "tr_tail"    loc[2].h=0
+  8  1:    "qs_tail" -> "qs_next"    loc[1].tl=0
+  9  2:    "tr_tail" -> "tr_next"    loc[2].tl=0
+ 10  2:    "tr_next" -> "ra_got"     loc[2].h=NULL; loc[2].tl=NULL
+ 11  2:     "ra_got" -> "ra_disc"
+ 12  2:    "ra_disc" -> "ar_start"   loc[2].l=<<1, "R">>; loc[2].second=TRUE
+ 13  2:   "ar_start" -> "aw_take"
+ 14  1:    "qs_next" -> "qs_link"
+ 15  2:    "aw_take" -> "aw_back"    sig[<<2, 1>>].bits=1
+ 16  2:    "aw_back" -> "ar_list"    sig[<<2, 1>>].bits=0; sig[<<2, 1>>].cell=1
+ 17  2:    "ar_list" -> "rg_count"   loc[2].queued=TRUE
+ 18  1:    "qs_link" -> "qs_swing"   vst[101]="in"; nxt[1][0]=101; nxt[1][101]=NULL
+ 19  2:   "rg_count" -> "rg_ticket"  count[<<1, "R">>]=1
+ 20  1:   "qs_swing" -> "us_sent"    tail[1]=101; loc[1].tl=NULL
+ 21  1:    "us_sent" -> "no_count"   loc[1].l=<<1, "R">>
+ 22  2:  "rg_ticket" -> "rg_slot"    tick[<<1, "R">>]=1; loc[2].i=1
+ 23  2:    "rg_slot" -> "rg_take"
+ 24  3:    "tr_head" -> "tr_tail"    loc[3].h=0
+ 25  3:    "tr_tail" -> "tr_next"    loc[3].tl=101
+ 26  2:    "rg_take" -> "ra_again"   slot[<<1, "R">>][1]=[sg |-> <<2, 1>>, tk |-> 0]; loc[2].i=0; loc[2].l=NULL; loc[2].at=1
+ 27  2:   "ra_again" -> "tr_head"
+ 28  3:    "tr_next" -> "tr_take"    loc[3].n=101
+ 29  3:    "tr_take" -> "op_end"     head[1]=101; ret={<<1, 0>>}; vst[101]="out"; loc[3].h=NULL; loc[3].tl=NULL; loc[3].n=NULL; loc[3].msg=101; loc[3].got={101}
+ 30  3:     "op_end" -> "idle"       loc[3].op="none"; loc[3].c=NULL; loc[3].msg=NULL; loc[3].got={}
+ 31  2:    "tr_head" -> "tr_tail"    loc[2].h=101
+ 32  2:    "tr_tail" -> "tr_next"    loc[2].tl=101
+ 33  2:    "tr_next" -> "ra_got"     loc[2].h=NULL; loc[2].tl=NULL
+ 34  2:     "ra_got" -> "ra_disc"
+ 35  2:    "ra_disc" -> "pending"
+ 36  2:    "pending" -> "po_begin"
+ 37  2:   "po_begin" -> "tr_head"    loc[2].second=FALSE
+ 38  2:    "tr_head" -> "tr_tail"    loc[2].h=101
+ 39  2:    "tr_tail" -> "tr_next"    loc[2].tl=101
+ 40  2:    "tr_next" -> "ra_got"     loc[2].h=NULL; loc[2].tl=NULL
+ 41  2:     "ra_got" -> "ra_disc"
+ 42  2:    "ra_disc" -> "ar_start"   loc[2].l=<<1, "R">>; loc[2].second=TRUE
+ 43  2:   "ar_start" -> "aw_take"    loc[2].l=NULL
+ 44  2:    "aw_take" -> "aw_back"    sig[<<2, 1>>].bits=1
+ 45  1:   "no_count" -> "no_slot"    loc[1].i=1; loc[1].pres=1
+ 46  1:    "no_slot" -> "no_take"    loc[1].old=[i |-> 1, e |-> [sg |-> <<2, 1>>, tk |-> 0]]; loc[1].seen=1
+ 47  1:    "no_take" -> "no_uncount" slot[<<1, "R">>][1]=NULL; loc[1].old=NULL; loc[1].ws=<<2, 1>>
+ 48  1: "no_uncount" -> "no_try"     count[<<1, "R">>]=0
+ 49  1:     "no_try" -> "wk_or"      sig[<<2, 1>>].st="N"
+ 50  1:      "wk_or" -> "op_end"     sig[<<2, 1>>].bits=3; loc[1].i=0; loc[1].l=NULL; loc[1].ws=NULL; loc[1].seen=0; loc[1].pres=0
+ 51  1:     "op_end" -> "idle"       loc[1].op="none"; loc[1].v=NULL; loc[1].c=NULL
+ 52  1:       "idle" -> "us_gone"    vst[102]="new"; loc[1].op="send"; loc[1].v=102; loc[1].c=1
+ 53  1:    "us_gone" -> "qs_tail"
+ 54  1:    "qs_tail" -> "qs_next"    loc[1].tl=101
+ 55  1:    "qs_next" -> "qs_link"
+ 56  2:    "aw_back" -> "aw_deliver"
+ 57  2: "aw_deliver" -> "ra_again"   sig[<<2, 1>>].bits=0; sig[<<2, 1>>].cell=NULL
+ 58  2:   "ra_again" -> "tr_head"
+ 59  2:    "tr_head" -> "tr_tail"    loc[2].h=101
+ 60  2:    "tr_tail" -> "tr_next"    loc[2].tl=101
+ 61  2:    "tr_next" -> "ra_got"     loc[2].h=NULL; loc[2].tl=NULL
+ 62  2:     "ra_got" -> "ra_disc"
+ 63  2:    "ra_disc" -> "pending"
+ 64  1:    "qs_link" -> "qs_swing"   vst[102]="in"; nxt[1][101]=102; nxt[1][102]=NULL
+ 65  1:   "qs_swing" -> "us_sent"    tail[1]=102; loc[1].tl=NULL
+ 66  1:    "us_sent" -> "no_count"   loc[1].l=<<1, "R">>
+ 67  1:   "no_count" -> "op_end"     loc[1].l=NULL
+ 68  1:     "op_end" -> "idle"       loc[1].op="none"; loc[1].v=NULL; loc[1].c=NULL

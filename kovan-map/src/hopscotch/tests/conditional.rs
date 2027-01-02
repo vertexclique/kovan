@@ -399,7 +399,12 @@ fn a_resize_waits_for_the_closure() {
     arrival.recv_timeout(MEET).expect("the closure runs");
     let (resizer, resizer_arrival, resizer_release) = {
         let map = Arc::clone(&map);
-        stopped_at(Point::ResizerMetHeldGuard, move || map.try_resize(128))
+        stopped_at(Point::ResizerMetHeldGuard, move || {
+            map.try_resize(crate::Resize {
+                from: map.capacity(),
+                to: 128,
+            })
+        })
     };
     resizer_arrival
         .recv_timeout(MEET)

@@ -3,21 +3,16 @@
 //! a Rollback record blinded, two GC passes that dropped a live version, and a
 //! GC watermark that passed a transaction while it began or committed.
 
-use kovan_mvcc::{
-    BackoffAction, BackoffStrategy, InMemoryStorage, IsolationLevel, KovanMVCC,
-    LocalTimestampOracle, LockInfo, LockType, MvccError, Storage, TimestampOracle, Value,
-    WriteInfo,
-};
-use std::sync::{Arc, Mutex, OnceLock};
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
 
-/// A backoff that gives up at the first lock it meets.
-struct GiveUp;
+mod support;
 
-impl BackoffStrategy for GiveUp {
-    fn backoff(&self, _attempt: u32) -> BackoffAction {
-        BackoffAction::Abort
-    }
-}
+use kovan_mvcc::{IsolationLevel, KovanMVCC, LockInfo, LockType, MvccError, WriteInfo, WriteKind};
+use std::sync::Arc;
+use support::GiveUp;
+use support::stage::{Call, Out, Stage, after};
 
 fn lock_of(txn_id: u128, start_ts: u64, key: &[u8]) -> LockInfo {
     LockInfo {
@@ -27,6 +22,26 @@ fn lock_of(txn_id: u128, start_ts: u64, key: &[u8]) -> LockInfo {
         lock_type: LockType::Put,
         short_value: None,
     }
+}
+
+/// A Rollback record on `key`, above every record it holds. The crate writes none since
+/// 0.2.7; a storage can still hold one, so it is put the way the trait allows: under a lock.
+fn rollback_record(db: &KovanMVCC, key: &[u8]) {
+    rollback_record_at(db, key, db.ts_oracle().get_timestamp());
+}
+
+/// A Rollback record on `key` at the timestamp `rolled_back`.
+fn rollback_record_at(db: &KovanMVCC, key: &[u8], rolled_back: u64) {
+    let storage = db.storage();
+    storage
+        .put_lock(key, lock_of(7, rolled_back, key))
+        .expect("the key is free");
+    let record = WriteInfo {
+        start_ts: rolled_back,
+        kind: WriteKind::Rollback,
+    };
+    storage.put_write(key, rolled_back, record);
+    storage.delete_lock(key);
 }
 
 #[test]
@@ -60,23 +75,12 @@ fn a_rollback_record_does_not_hide_a_commit_from_ssi() {
     let mut t2 = db.begin();
     t2.write("x", b"t2".to_vec()).unwrap();
     t2.commit().unwrap();
-    // T3 prewrites x and fails its own validation, leaving a Rollback record on
-    // x above T2's commit.
-    let mut t3 = db.begin_with_isolation(IsolationLevel::Serializable);
-    assert_eq!(t3.read("z").unwrap(), None);
-    let mut t4 = db.begin();
-    t4.write("z", b"t4".to_vec()).unwrap();
-    t4.commit().unwrap();
-    t3.write("x", b"t3".to_vec()).unwrap();
-    assert!(matches!(
-        t3.commit(),
-        Err(MvccError::SerializationFailure { .. })
-    ));
+    rollback_record(&db, b"x");
     // T1 read x before T2 wrote it, so it must not commit as if T2 had not.
     t1.write("y", b"t1".to_vec()).unwrap();
     match t1.commit() {
         Err(MvccError::SerializationFailure { key, .. }) => assert_eq!(key, b"x"),
-        other => panic!("T2's commit of x was hidden by T3's Rollback record: {other:?}"),
+        other => panic!("T2's commit of x was hidden by the Rollback record: {other:?}"),
     }
 }
 
@@ -86,20 +90,41 @@ fn gc_writes_keeps_the_commit_under_a_rollback_record() {
     let mut setup = db.begin();
     setup.write("k1", b"v".to_vec()).unwrap();
     setup.commit().unwrap();
-    // T1 fails its validation and leaves a Rollback record on k1.
-    let mut t1 = db.begin_with_isolation(IsolationLevel::Serializable);
-    assert_eq!(t1.read("k2").unwrap(), None);
-    let mut t2 = db.begin();
-    t2.write("k2", b"t2".to_vec()).unwrap();
-    t2.commit().unwrap();
-    t1.write("k1", b"t1".to_vec()).unwrap();
-    assert!(t1.commit().is_err());
+    rollback_record(&db, b"k1");
     let t3 = db.begin_with_isolation(IsolationLevel::RepeatableRead);
     let watermark = db.gc_watermark();
     assert!(watermark <= t3.start_ts());
     db.storage().gc_writes(b"k1", watermark);
     db.storage().gc_data(b"k1", watermark);
     assert_eq!(t3.read("k1").unwrap().as_deref(), Some(&b"v"[..]));
+}
+
+#[test]
+fn a_write_over_a_rollback_record_at_or_after_its_start_says_so() {
+    let db = KovanMVCC::new();
+    // Below the writer's start_ts the record is in nobody's way.
+    rollback_record(&db, b"k");
+    let mut above = db.begin();
+    above.write("k", b"v".to_vec()).unwrap();
+    above.commit().expect("the record is below start_ts");
+    // After it, and at it, the commit is refused with the record's own error, and gives its
+    // lock back.
+    for at_start in [false, true] {
+        let mut writer = db.begin();
+        writer.write("k", b"w".to_vec()).unwrap();
+        if at_start {
+            rollback_record_at(&db, b"k", writer.start_ts());
+        } else {
+            rollback_record(&db, b"k");
+        }
+        match writer.commit() {
+            Err(MvccError::RollbackRecord { key }) => assert_eq!(key, b"k"),
+            other => panic!("a Rollback record at or after start_ts ({at_start}): {other:?}"),
+        }
+        assert!(db.storage().get_lock(b"k").is_none());
+        let reader = db.begin_with_isolation(IsolationLevel::RepeatableRead);
+        assert_eq!(reader.read("k").unwrap().as_deref(), Some(&b"v"[..]));
+    }
 }
 
 #[test]
@@ -128,139 +153,51 @@ fn gc_data_keeps_the_committed_data_under_a_prewrite() {
     assert!(reader.start_ts() > writer);
 }
 
-/// An oracle that runs a hook once it has its answer, before it returns it:
-/// what other threads do between a transaction's timestamp and its next step.
-struct HookedOracle {
-    inner: LocalTimestampOracle,
-    hook: OnceLock<Box<dyn Fn() + Send + Sync>>,
-}
-
-impl TimestampOracle for HookedOracle {
-    fn get_timestamp(&self) -> u64 {
-        let ts = self.inner.get_timestamp();
-        if let Some(hook) = self.hook.get() {
-            hook();
-        }
-        ts
-    }
-}
-
 #[test]
 fn a_gc_watermark_taken_while_a_transaction_begins_stays_below_it() {
-    let oracle = Arc::new(HookedOracle {
-        inner: LocalTimestampOracle::new(),
-        hook: OnceLock::new(),
-    });
-    let db = Arc::new(KovanMVCC::with_oracle(oracle.clone()));
+    let stage = Stage::new();
+    let db = Arc::new(stage.db());
     let mut setup = db.begin();
     setup.write("k", b"v".to_vec()).unwrap();
     setup.commit().unwrap();
-    // Once the first transaction's start_ts is taken, before begin returns:
-    // a second transaction begins whole, then a GC takes its watermark.
-    let seen = Arc::new(Mutex::new(Vec::new()));
-    let later = Arc::new(Mutex::new(None));
-    {
-        let (db, seen, later) = (Arc::downgrade(&db), seen.clone(), later.clone());
-        let fired = std::sync::atomic::AtomicBool::new(false);
-        let _ = oracle.hook.set(Box::new(move || {
-            if fired.swap(true, std::sync::atomic::Ordering::SeqCst) {
-                return;
-            }
-            if let Some(db) = db.upgrade() {
-                *later.lock().unwrap() =
-                    Some(db.begin_with_isolation(IsolationLevel::RepeatableRead));
-                seen.lock().unwrap().push(db.gc_watermark());
-            }
-        }));
-    }
+    // Once the first transaction's start_ts is taken, before begin returns: a second
+    // transaction begins whole, then a GC takes its watermark.
+    let seen = Out::new();
+    let (out, again) = (seen.clone(), db.clone());
+    stage.at(after(Call::Oracle), move || {
+        let later = again.begin_with_isolation(IsolationLevel::RepeatableRead);
+        out.put((again.gc_watermark(), later));
+    });
     let txn = db.begin_with_isolation(IsolationLevel::RepeatableRead);
-    let seen = seen.lock().unwrap();
-    assert_eq!(seen.len(), 1);
+    let (watermark, later) = seen.take();
     assert!(
-        seen[0] <= txn.start_ts(),
-        "watermark {} passed start_ts {}",
-        seen[0],
+        watermark <= txn.start_ts(),
+        "watermark {watermark} passed start_ts {}",
         txn.start_ts()
     );
-    // The hook's transaction holds the database, which holds the oracle,
-    // which holds the hook: the test breaks that cycle so all of it drops.
-    drop(later.lock().unwrap().take());
-}
-
-/// A storage that runs a hook as a prewrite writes its data: a GC that runs
-/// while a transaction commits.
-struct HookedStorage {
-    inner: InMemoryStorage,
-    hook: OnceLock<Box<dyn Fn() + Send + Sync>>,
-}
-
-impl Storage for HookedStorage {
-    fn get_lock(&self, key: &[u8]) -> Option<LockInfo> {
-        self.inner.get_lock(key)
-    }
-    fn put_lock(&self, key: &[u8], lock: LockInfo) -> Result<(), MvccError> {
-        self.inner.put_lock(key, lock)
-    }
-    fn delete_lock(&self, key: &[u8]) {
-        self.inner.delete_lock(key)
-    }
-    fn get_latest_write(&self, key: &[u8], ts: u64) -> Option<(u64, WriteInfo)> {
-        self.inner.get_latest_write(key, ts)
-    }
-    fn get_latest_commit(&self, key: &[u8], ts: u64) -> Option<(u64, WriteInfo)> {
-        self.inner.get_latest_commit(key, ts)
-    }
-    fn put_write(&self, key: &[u8], commit_ts: u64, info: WriteInfo) {
-        self.inner.put_write(key, commit_ts, info)
-    }
-    fn get_data(&self, key: &[u8], start_ts: u64) -> Option<Value> {
-        self.inner.get_data(key, start_ts)
-    }
-    fn put_data(&self, key: &[u8], start_ts: u64, value: Value) {
-        self.inner.put_data(key, start_ts, value);
-        if let Some(hook) = self.hook.get() {
-            hook();
-        }
-    }
-    fn delete_data(&self, key: &[u8], start_ts: u64) {
-        self.inner.delete_data(key, start_ts)
-    }
-    fn gc_writes(&self, key: &[u8], watermark: u64) -> usize {
-        self.inner.gc_writes(key, watermark)
-    }
-    fn gc_data(&self, key: &[u8], watermark: u64) -> usize {
-        self.inner.gc_data(key, watermark)
-    }
+    drop((txn, later));
+    stage.finish(&[&db]);
 }
 
 #[test]
 fn a_gc_watermark_taken_while_a_transaction_commits_stays_below_it() {
-    let storage = Arc::new(HookedStorage {
-        inner: InMemoryStorage::new(),
-        hook: OnceLock::new(),
-    });
-    let db = Arc::new(KovanMVCC::with_storage(storage.clone()));
-    let seen = Arc::new(Mutex::new(Vec::new()));
-    {
-        let (db, seen) = (Arc::downgrade(&db), seen.clone());
-        let _ = storage.hook.set(Box::new(move || {
-            if let Some(db) = db.upgrade() {
-                seen.lock().unwrap().push(db.gc_watermark());
-            }
-        }));
-    }
+    let stage = Stage::new();
+    let db = Arc::new(stage.db());
     let mut txn = db.begin_with_isolation(IsolationLevel::RepeatableRead);
     let start_ts = txn.start_ts();
-    // A later transaction is open while the first commits.
-    let _later = db.begin_with_isolation(IsolationLevel::RepeatableRead);
+    // A later transaction is open while the first commits, and a GC takes its watermark
+    // as the prewrite has written its data.
+    let later = db.begin_with_isolation(IsolationLevel::RepeatableRead);
+    let seen = Out::new();
+    let (out, again) = (seen.clone(), db.clone());
+    stage.at(after(Call::PutData), move || out.put(again.gc_watermark()));
     txn.write("k", b"v".to_vec()).unwrap();
     txn.commit().unwrap();
-    let seen = seen.lock().unwrap();
-    assert!(!seen.is_empty(), "the prewrite wrote its data");
-    for w in seen.iter() {
-        assert!(
-            *w <= start_ts,
-            "watermark {w} passed the prewrite at {start_ts}"
-        );
-    }
+    let watermark = seen.take();
+    assert!(
+        watermark <= start_ts,
+        "watermark {watermark} passed the prewrite at {start_ts}"
+    );
+    drop(later);
+    stage.finish(&[&db]);
 }

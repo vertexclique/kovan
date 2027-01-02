@@ -31,6 +31,7 @@ State 1: <Initial predicate>
 /\ ti = <<1, 1>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0>>, <<0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {}>>
@@ -38,7 +39,7 @@ State 1: <Initial predicate>
 /\ seen = <<{}, {}>>
 /\ hold = <<{1}, {1}>>
 
-State 2: <TX line 642, col 13 to line 674, col 43 of module Stm>
+State 2: <TX line 679, col 13 to line 711, col 52 of module Stm>
 /\ done = {}
 /\ lk = <<FALSE>>
 /\ ln = <<0, 0>>
@@ -69,6 +70,7 @@ State 2: <TX line 642, col 13 to line 674, col 43 of module Stm>
 /\ ti = <<1, 1>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0>>, <<0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {}>>
@@ -76,7 +78,7 @@ State 2: <TX line 642, col 13 to line 674, col 43 of module Stm>
 /\ seen = <<{}, {}>>
 /\ hold = <<{1}, {1}>>
 
-State 3: <OP line 676, col 13 to line 875, col 75 of module Stm>
+State 3: <OP line 713, col 13 to line 912, col 81 of module Stm>
 /\ done = {}
 /\ lk = <<FALSE>>
 /\ ln = <<0, 0>>
@@ -107,6 +109,7 @@ State 3: <OP line 676, col 13 to line 875, col 75 of module Stm>
 /\ ti = <<1, 1>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0>>, <<0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {}>>
@@ -114,7 +117,7 @@ State 3: <OP line 676, col 13 to line 875, col 75 of module Stm>
 /\ seen = <<{}, {}>>
 /\ hold = <<{1}, {1}>>
 
-State 4: <RD2 line 877, col 14 to line 883, col 78 of module Stm>
+State 4: <RD2 line 914, col 14 to line 921, col 34 of module Stm>
 /\ done = {}
 /\ lk = <<FALSE>>
 /\ ln = <<1, 0>>
@@ -145,6 +148,7 @@ State 4: <RD2 line 877, col 14 to line 883, col 78 of module Stm>
 /\ ti = <<1, 1>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0>>, <<0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {}>>
@@ -152,7 +156,7 @@ State 4: <RD2 line 877, col 14 to line 883, col 78 of module Stm>
 /\ seen = <<{}, {}>>
 /\ hold = <<{1}, {1}>>
 
-State 5: <RD3 line 885, col 14 to line 925, col 77 of module Stm>
+State 5: <RD3 line 923, col 14 to line 964, col 38 of module Stm>
 /\ done = {}
 /\ lk = <<FALSE>>
 /\ ln = <<1, 0>>
@@ -183,6 +187,7 @@ State 5: <RD3 line 885, col 14 to line 925, col 77 of module Stm>
 /\ ti = <<1, 1>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0>>, <<0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {}>>
@@ -190,7 +195,7 @@ State 5: <RD3 line 885, col 14 to line 925, col 77 of module Stm>
 /\ seen = <<{}, {}>>
 /\ hold = <<{1}, {1}>>
 
-State 6: <RD4 line 927, col 14 to line 947, col 42 of module Stm>
+State 6: <RD4 line 966, col 14 to line 986, col 48 of module Stm>
 /\ done = {}
 /\ lk = <<FALSE>>
 /\ ln = <<0, 0>>
@@ -221,6 +226,7 @@ State 6: <RD4 line 927, col 14 to line 947, col 42 of module Stm>
 /\ ti = <<2, 1>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0>>, <<0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {}>>
@@ -228,7 +234,7 @@ State 6: <RD4 line 927, col 14 to line 947, col 42 of module Stm>
 /\ seen = <<{<<1, 1>>}, {}>>
 /\ hold = <<{1}, {1}>>
 
-State 7: <TX line 642, col 13 to line 674, col 43 of module Stm>
+State 7: <TX line 679, col 13 to line 711, col 52 of module Stm>
 /\ done = {}
 /\ lk = <<FALSE>>
 /\ ln = <<0, 0>>
@@ -259,6 +265,7 @@ State 7: <TX line 642, col 13 to line 674, col 43 of module Stm>
 /\ ti = <<2, 2>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0>>, <<0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {}>>
@@ -266,7 +273,7 @@ State 7: <TX line 642, col 13 to line 674, col 43 of module Stm>
 /\ seen = <<{<<1, 1>>}, {}>>
 /\ hold = <<{1}, {1}>>
 
-State 8: <OP line 676, col 13 to line 875, col 75 of module Stm>
+State 8: <OP line 713, col 13 to line 912, col 81 of module Stm>
 /\ done = {}
 /\ lk = <<FALSE>>
 /\ ln = <<0, 0>>
@@ -297,6 +304,7 @@ State 8: <OP line 676, col 13 to line 875, col 75 of module Stm>
 /\ ti = <<2, 2>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0>>, <<0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {}>>
@@ -304,7 +312,7 @@ State 8: <OP line 676, col 13 to line 875, col 75 of module Stm>
 /\ seen = <<{<<1, 1>>}, {}>>
 /\ hold = <<{1}, {1}>>
 
-State 9: <LK2 line 995, col 14 to line 1060, col 73 of module Stm>
+State 9: <LK2 line 1035, col 14 to line 1100, col 79 of module Stm>
 /\ done = {}
 /\ lk = <<TRUE>>
 /\ ln = <<0, 0>>
@@ -335,6 +343,7 @@ State 9: <LK2 line 995, col 14 to line 1060, col 73 of module Stm>
 /\ ti = <<2, 2>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0>>, <<0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {1}>>
@@ -342,7 +351,7 @@ State 9: <LK2 line 995, col 14 to line 1060, col 73 of module Stm>
 /\ seen = <<{<<1, 1>>}, {}>>
 /\ hold = <<{1}, {1}>>
 
-State 10: <OP line 676, col 13 to line 875, col 75 of module Stm>
+State 10: <OP line 713, col 13 to line 912, col 81 of module Stm>
 /\ done = {}
 /\ lk = <<TRUE>>
 /\ ln = <<0, 0>>
@@ -373,6 +382,7 @@ State 10: <OP line 676, col 13 to line 875, col 75 of module Stm>
 /\ ti = <<2, 2>>
 /\ tj = <<1, 1>>
 /\ errs = {}
+/\ wold = <<<<0>>, <<0>>>>
 /\ ul = <<{}, {}>>
 /\ commits = {}
 /\ lkd = <<{}, {1}>>
@@ -380,4 +390,4 @@ State 10: <OP line 676, col 13 to line 875, col 75 of module Stm>
 /\ seen = <<{}, {}>>
 /\ hold = <<{1}, {1}>>
 
-107 states generated, 75 distinct states found, 21 states left on queue.
+102 states generated, 69 distinct states found, 17 states left on queue.

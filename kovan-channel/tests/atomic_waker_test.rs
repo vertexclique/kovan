@@ -3,6 +3,13 @@
 //! `AsyncSignal`'s public `register`/`notify`/`is_notified` API, since the
 //! `AtomicWaker` type itself is a private implementation detail.
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "support/clock.rs"]
+mod clock;
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 use futures::executor::block_on;
 use futures::future::poll_fn;
 use futures::task::noop_waker;

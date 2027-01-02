@@ -1,0 +1,17 @@
+Invariant NoSelfDoom is violated
+  1  init
+  2  t1#1   Begin(t1)      top transaction, run
+  3  t1     Nest(t1)       nested transaction, begin
+  4  t1#2   Begin(t1)      begin -> run
+  5  t1#2   LoadWord(t1,1) run -> ld_ptr; x=1
+  6  t1#2   LoadPtr(t1)    ld_ptr -> ld_again; ptr=Fresh
+  7  t1#2   LoadAgain(t1)  ld_again -> run; rs={[ver: 0, node: Fresh]}
+  8  t1#2   EndOk(t1,{1})  run -> lk_load; x=1; ws={1}
+  9  t1#2   LockLoad(t1)   lk_load -> lk_cas
+ 10  t1#2   LockCas(t1)    lk_cas -> clk; held={1}; word[1]=0 locked
+ 11  t1#2   ClockBump(t1)  clk -> swap; x=1; wv=1; clock=1
+ 12  t1#2   Swap(t1)       swap -> retire; olds={{1, Fresh}}; node[1]=t1#2
+ 13  t1#2   Retire(t1)     retire -> unlock; retired: variable 1's node Fresh
+ 14  t1#2   Unlock(t1)     unlock -> fin; word[1]=1
+ 15  t1#2   CommitEnd(t1)  nested transaction over
+ 16  t1#1   LoadWord(t1,1) run -> rb; *** undone by itself

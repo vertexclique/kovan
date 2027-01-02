@@ -1,0 +1,13 @@
+Invariant WatermarkSound is violated
+  1  init
+  2  a1:   off -> bg_reg1           tx.a1.lvl=RR
+  3  gc:   idle -> walk             gc.bound=-1
+  4  gc:   walk -> walk             gc.seen={a1}
+  5  a1:   bg_reg1 -> bg_ts         active.a1=0
+  6  a1:   bg_ts -> bg_max          oracle=1; tx.a1.start=1
+  7  gc:   walk -> mark             gc.seen={a1, b1}
+  8  b1:   off -> bg_reg1           tx.b1.lvl=RR
+  9  b1:   bg_reg1 -> bg_ts         active.b1=0
+ 10  b1:   bg_ts -> bg_max          oracle=2; tx.b1.start=2
+ 11  b1:   bg_max -> bg_reg2        issued=2
+ 12  gc:   mark -> run              gc.top=2; gc.bound=0; gc.seen={}; gc.w=2

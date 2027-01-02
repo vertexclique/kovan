@@ -1,0 +1,47 @@
+{
+  "id": "D-7",
+  "title": "Rollback records above a key's latest commit are never collected",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "cause": "gc_writes removes what lies below the latest commit at or below the watermark; Rollback records above it stay, and all of them when the key was never committed.",
+  "trigger": "Serializable transactions that write a key are refused at validation again and again, while the key is seldom or never committed.",
+  "consequence": "Memory and the time of every read of the key grow with the number of refused commits, for good.",
+  "sites": [
+    "kovan-mvcc/src/storage.rs:InMemoryStorage::gc_writes",
+    "kovan-mvcc/src/storage.rs:InMemoryStorage::get_latest_commit",
+    "kovan-mvcc/src/percolator.rs:Txn::rollback"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "The trait's document: gc_writes removes write records with commit_ts < watermark, keeping the latest visible version. A Rollback record is no version."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    fn rollback(&self) {",
+      "end": "            self.active_txns.unregister(self.txn_id);"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/storage.rs",
+      "start": "    fn gc_writes(&self, key: &[u8], watermark: u64) -> usize {",
+      "end": "        remove_below(&mut map_mutex.lock(), keep_start)"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/storage.rs",
+      "start": "    fn get_latest_commit(&self, key: &[u8], ts: u64) -> Option<(u64, WriteInfo)> {",
+      "end": "    fn put_data(&self, key: &[u8], start_ts: u64, value: Value) {"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt",
+    "repro/tests/test_bug7_rollback_records_stay.rs",
+    "repro/tests/controls.rs"
+  ]
+}

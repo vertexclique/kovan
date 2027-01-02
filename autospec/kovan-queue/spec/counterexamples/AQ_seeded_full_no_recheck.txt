@@ -1,0 +1,19 @@
+Invariant FullTruthful is violated
+  1  init
+  2  t1:      idle -> pu_tail
+  3  t1:   pu_tail -> pu_stamp  pos:=28
+  4  t1:  pu_stamp -> pu_cas
+  5  t1:    pu_cas -> pu_val    tail=29; np=1
+  6  t1:    pu_val -> pu_set    val[0]=0
+  7  t1:    pu_set -> idle      stamp[0]=29
+  8  t1:      idle -> pu_tail
+  9  t1:   pu_tail -> pu_stamp  pos:=29
+ 10  t1:  pu_stamp -> pu_cas
+ 11  t1:    pu_cas -> pu_val    tail=0; np=2; saw[t1]={full}; n:=1
+ 12  t2:      idle -> po_head
+ 13  t2:   po_head -> po_stamp  pos:=28
+ 14  t2:  po_stamp -> po_cas
+ 15  t2:    po_cas -> po_val    nq=1; head=29
+ 16  t3:      idle -> pu_tail
+ 17  t3:   pu_tail -> pu_stamp
+ 18  t3:  pu_stamp -> idle      bad={push_full}

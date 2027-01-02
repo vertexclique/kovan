@@ -1,0 +1,18 @@
+[package]
+name = "kovan-channel-autospec-repro"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99"
+license = "Apache-2.0"
+publish = false
+description = "Reproductions of the defects the Specular check of kovan-channel recorded (autospec/kovan-channel/confirmed-bugs.md)"
+
+[dev-dependencies]
+kovan = { path = "../../../kovan" }
+kovan-channel = { path = "../../../kovan-channel" }
+
+[target.'cfg(all(target_os = "linux", target_arch = "x86_64"))'.dev-dependencies]
+libc = "0.2"
+
+# Not a member of the kovan workspace.
+[workspace]

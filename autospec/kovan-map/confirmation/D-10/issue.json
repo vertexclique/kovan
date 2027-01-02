@@ -1,0 +1,102 @@
+{
+  "id": "D-10",
+  "title": "A HopscotchMap insert waits for the closure of a compute of another home",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "move_toward takes the slot a compute has reserved for a free one, because the reserved word is no entry: it moves nothing, the insert fails to take the slot and starts over.",
+  "trigger": "A compute of an absent key has reserved a slot and runs its closure; an insert of another home, whose neighborhood is full, has to displace an entry through that slot, although another entry could be moved.",
+  "consequence": "The insert repeats its search until the closure returns, however long that takes.",
+  "sites": [
+    "kovan-map/src/hopscotch/displace.rs:HopscotchMap::move_toward",
+    "kovan-map/src/hopscotch/conditional.rs:HopscotchMap::compute"
+  ],
+  "actions": [
+    "PlaceCas",
+    "Probe",
+    "MoveLoad"
+  ],
+  "invariants": [
+    "NoWaitForReserved",
+    "WritersReturn"
+  ],
+  "premises": [
+    "The closure of a compute may run for any length of time."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/displace.rs",
+      "start": "    fn move_toward(table: &Table<K, V>, free: usize, guard: &kovan::Guard) -> Result<usize, Freed> {",
+      "end": "    fn move_entry("
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/displace.rs",
+      "start": "    pub(super) fn place(",
+      "end": "    fn link_in("
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/conditional.rs",
+      "start": "    pub fn compute<F>(&self, key: K, f: F) -> Option<V>",
+      "end": "    pub(super) fn remove_where<Q>(&self, key: &Q, pred: impl FnOnce(&V) -> bool) -> Option<V>"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_write.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_move.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_read.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/hop_table.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC_hunt_reserved.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC_hunt_reserved_live.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC_hunt_reserved_wide_live.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC_fix_reserved.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/hopscotch/MC_fix_reserved_wide_live.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmation/D-10/investigation.md",
+    "repro/results/tally.txt",
+    "repro/tests/common/mod.rs",
+    "repro/tests/test_bug10_insert_waits_for_a_compute_of_another_home.rs",
+    "spec/counterexamples/hopscotch-MC_hunt_reserved.txt",
+    "spec/counterexamples/hopscotch-MC_hunt_reserved_live.txt",
+    "spec/counterexamples/hopscotch-MC_hunt_reserved_wide_live.txt"
+  ]
+}

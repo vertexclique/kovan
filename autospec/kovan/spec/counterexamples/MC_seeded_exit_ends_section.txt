@@ -1,0 +1,34 @@
+Invariant GuardImpliesActive is violated
+  1  init
+  2  ?:          ? -> ?          phase=(t1 :> "done" @@ t2 :> "run")
+  3  t2:     "idle" -> "ct_start" h[t2].pin=1
+  4  t2: "ct_start" -> "gl_load"  
+  5  t2:  "gl_load" -> "at_handed" h[t2].global="before"
+  6  t2: "at_handed" -> "at_word"  
+  7  t2:  "at_word" -> "at_fresh" 
+  8  t2: "at_fresh" -> "pg_load"  
+  9  t2:  "pg_load" -> "at_cas"   
+ 10  t2:   "at_cas" -> "ct_done"  nextTid=1
+ 11  t2:  "ct_done" -> "en_act"   h[t2].tid=0; h[t2].sentinel="registered"
+ 12  t2:   "en_act" -> "ac_tag"   
+ 13  t2:   "ac_tag" -> "ac_xchg"  tagged=(0 :> FALSE @@ 1 :> TRUE)
+ 14  t2:  "ac_xchg" -> "en_epoch" first=(0 :> EMPTY @@ 1 :> INV)
+ 15  t2: "en_epoch" -> "en_cold"  
+ 16  t2:  "en_cold" -> "en_cold2" 
+ 17  t2: "en_cold2" -> "up_first" 
+ 18  t2: "up_first" -> "up_store" 
+ 19  t2: "up_store" -> "tn_epoch" era=(0 :> 1 @@ 1 :> 0); h[t2].cBirth=1; h[t2].cEpoch=1
+ 20  t2: "tn_epoch" -> "en_done"  
+ 21  t2:  "en_done" -> "idle"     guards=(t1 :> {} @@ t2 :> {1})
+ 22  t2:     "idle" -> "cu_start" phase=(t1 :> "done" @@ t2 :> "post"); h[t2].sentinel="gone"; h[t2].exitTok=1
+ 23  t2: "cu_start" -> "cu_claimed" h[t2].pin=0; h[t2].exited=TRUE; h[t2].recl=TRUE
+ 24  t2: "cu_claimed" -> "lv_mark"  
+ 25  t2:  "lv_mark" -> "lv_xchg"  tagged=(0 :> TRUE @@ 1 :> TRUE)
+ 26  t2:  "lv_xchg" -> "cu_left"  first=(0 :> INV @@ 1 :> INV)
+ 27  t2:  "cu_left" -> "cu_place" 
+ 28  t2: "cu_place" -> "pa_loop"  
+ 29  t2:  "pa_loop" -> "pa_drain" 
+ 30  t2: "pa_drain" -> "pa_check" 
+ 31  t2: "pa_check" -> "cu_settle" 
+ 32  t2: "cu_settle" -> "ex_done"  released={0}; h[t2].tid=NULL; h[t2].recl=FALSE; h[t2].cEpoch=0
+ 33  t2:  "ex_done" -> "idle"     

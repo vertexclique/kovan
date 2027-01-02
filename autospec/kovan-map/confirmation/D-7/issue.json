@@ -1,0 +1,46 @@
+{
+  "id": "D-7",
+  "title": "A pin() that panics in a clear or a resize leaves the map's latch taken for good",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "cause": "clear and try_resize of both maps take the latch and then pin; the pin panics when every thread ID is in use, and nothing releases the latch on that way out.",
+  "trigger": "All 65,536 thread IDs are in use; a thread that has none calls clear, and the caller catches the panic. A resize has the same order, but its thread has an ID from the write that asked for it, except in a thread-local destructor that runs after kovan's own exit.",
+  "consequence": "Every write and every clear of the hopscotch map, and every clear of the chained map, waits for good, also when IDs are free again; the chained map never resizes again.",
+  "sites": [
+    "kovan-map/src/hashmap/resize.rs:HashMap::clear",
+    "kovan-map/src/hashmap/resize.rs:HashMap::try_resize",
+    "kovan-map/src/hopscotch.rs:HopscotchMap::clear",
+    "kovan-map/src/hopscotch/resize.rs:HopscotchMap::try_resize"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "kovan reports the want of a thread ID as a panic of pin that a caller may catch."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-map/src/hashmap/resize.rs",
+      "start": "    pub(super) fn try_resize(&self, new_capacity: usize) {",
+      "end": "    fn freeze(link: &Atomic<Node<K, V>>, guard: &Guard) -> *mut Node<K, V> {"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch.rs",
+      "start": "    pub fn clear(&self) {",
+      "end": "    pub fn contains_key<Q>(&self, key: &Q) -> bool"
+    },
+    {
+      "root": "source",
+      "path": "kovan-map/src/hopscotch/resize.rs",
+      "start": "    pub(super) fn try_resize(&self, new_capacity: usize) {",
+      "end": "    fn copy_into(&self, old: &Table<K, V>, new: &Table<K, V>, guard: &kovan::Guard) -> bool {"
+    }
+  ],
+  "evidence": [
+    "confirmation/D-7/investigation.md",
+    "repro/results/tally.txt",
+    "repro/tests/common/mod.rs",
+    "repro/tests/test_bug7_latch_kept_after_a_caught_id_panic.rs"
+  ]
+}

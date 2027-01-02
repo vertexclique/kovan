@@ -4,9 +4,24 @@
 //! sequencer sized 1000 while its ring held 1024 indexed its availability
 //! record with the mask 999, so events 0 and 8 shared an entry, event 0
 //! never read as published, and the consumer and then the producer stalled
-//! for good; a size of 0 underflowed the mask.
+//! for good; a size of 0 underflowed the mask. A size above the largest power
+//! of two is refused where the ring, the sequencer or the queue is made: the
+//! rounding wrapped to 0 in a release build, a ring with no slot whose mask
+//! let every index through.
 
-use kovan_queue::disruptor::{Disruptor, EventHandler};
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+#[path = "support/start.rs"]
+mod start;
+
+use kovan_queue::array_queue::ArrayQueue;
+use kovan_queue::disruptor::{
+    BusySpinWaitStrategy, Disruptor, EventHandler, MultiProducerSequencer, RingBuffer, Sequencer,
+    SingleProducerSequencer,
+};
+use start::start;
+use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc;
@@ -47,7 +62,7 @@ fn run(size: usize, multi: bool, events: u64) -> Option<(u64, u64)> {
             sum: Arc::clone(&sum),
             seen: Arc::clone(&seen),
         });
-        let mut producer = disruptor.start();
+        let mut producer = start(disruptor);
         for value in 1..=events {
             producer.publish(|e| e.value = value);
         }
@@ -71,4 +86,52 @@ fn every_size_hands_out_every_event_with_either_sequencer() {
             );
         }
     }
+}
+
+/// The least size no power of two holds.
+const TOO_LARGE: usize = usize::MAX / 2 + 2;
+
+/// Whether `make` panicked saying that its size is too large.
+fn said_too_large<R>(make: impl FnOnce() -> R) -> bool {
+    match panic::catch_unwind(AssertUnwindSafe(make)) {
+        Ok(_) => false,
+        Err(panic) => panic
+            .downcast_ref::<String>()
+            .is_some_and(|said| said.contains("slots is too large")),
+    }
+}
+
+#[test]
+fn a_size_no_power_of_two_holds_is_refused_where_it_is_given() {
+    let wait = Arc::new(BusySpinWaitStrategy);
+    assert!(
+        said_too_large(|| SingleProducerSequencer::new(TOO_LARGE, wait.clone())),
+        "the sequencer of one producer"
+    );
+    assert!(
+        said_too_large(|| MultiProducerSequencer::new(TOO_LARGE, wait.clone())),
+        "the sequencer of many producers"
+    );
+    let sequencer: Arc<dyn Sequencer> = Arc::new(SingleProducerSequencer::new(8, wait));
+    assert!(
+        said_too_large(|| RingBuffer::new(|| (), TOO_LARGE, sequencer)),
+        "the ring"
+    );
+    for multi in [false, true] {
+        assert!(
+            said_too_large(|| {
+                let builder = Disruptor::builder(|| ()).buffer_size(TOO_LARGE);
+                if multi {
+                    builder.multi_producer().build()
+                } else {
+                    builder.build()
+                }
+            }),
+            "the builder, multi producer {multi}"
+        );
+    }
+    assert!(
+        said_too_large(|| ArrayQueue::<()>::new(TOO_LARGE)),
+        "the array queue"
+    );
 }

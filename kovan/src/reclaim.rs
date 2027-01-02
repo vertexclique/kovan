@@ -63,8 +63,7 @@ pub(crate) const MAX_CACHE: usize = 12;
 ///   a reader, an exiting thread), from inside any kovan call that
 ///   reclaims: `retire`, `pin`, `flush`, a guard drop, thread exit.
 /// - Not panic. A panic is caught and discarded under `std` and the node is
-///   leaked; without `std` it unwinds out of kovan's reclamation code and
-///   leaks the rest of the batch.
+///   leaked; without `std` it cannot be caught, and it ends the program.
 /// - Keep the free list's critical sections to the push and the pop. Never
 ///   hold its lock across a call into kovan: that call may run `dealloc` on
 ///   the same thread, which would then wait on a lock it already holds.
@@ -334,21 +333,42 @@ pub(crate) unsafe fn free_batch_list(mut list: *mut RetiredNode) {
             if let Some(d) = destructor {
                 // If the destructor panics, continue freeing remaining nodes
                 // to prevent memory leaks. The panic payload is discarded.
-                // On no_std, panicking destructors will leak remaining nodes.
-                #[cfg(feature = "std")]
+                #[cfg(any(feature = "std", not(feature = "no-std")))]
                 {
                     let _result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                         unsafe { d(curr) };
                     }));
                 }
-                #[cfg(not(feature = "std"))]
-                {
-                    unsafe { d(curr) };
-                }
+                // Without `std` a panic cannot be caught, and one that unwound
+                // from here would leave the thread's handle mid-reclamation.
+                // The destructor runs behind a frame no panic passes: one that
+                // panics ends the program.
+                #[cfg(all(feature = "no-std", not(feature = "std")))]
+                unsafe {
+                    run_or_abort(d, curr)
+                };
             }
             curr = next;
         }
     }
+}
+
+/// Runs a destructor behind a frame that no panic passes: a panic that
+/// reaches the end of an `extern "C"` function ends the program. Never
+/// called from another language, so its Rust types are fine.
+///
+/// # Safety
+///
+/// As the destructor's own: `node` is its node, and the caller owns it alone.
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[allow(improper_ctypes_definitions)]
+#[inline]
+unsafe extern "C" fn run_or_abort(
+    destructor: crate::retired::DestructorFn,
+    node: *mut RetiredNode,
+) {
+    // SAFETY: forwarded from the caller.
+    unsafe { destructor(node) }
 }
 
 /// How deep `free_batch_list` nests on a thread, for the tests that a

@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "id": "D-9",
+  "status": "REPRODUCED",
+  "source": "code-review",
+  "origin_run": "kovan-mvcc-db65b61",
+  "source_revision": "a1aa601c2fa44ac73de4c68e1274a179233c03f0",
+  "reusable": true,
+  "title": "A key once written is never forgotten",
+  "cause": "Nothing removes an entry of the two outer maps, and gc_writes keeps a key's latest commit also when it is a Delete below the watermark.",
+  "trigger": "Keys are written, deleted and collected, each once.",
+  "consequence": "844 bytes a key stay for good; memory grows with the number of keys ever used.",
+  "sites": [
+    "kovan-mvcc/src/storage.rs:InMemoryStorage::put_write",
+    "kovan-mvcc/src/storage.rs:InMemoryStorage::put_data",
+    "kovan-mvcc/src/storage.rs:InMemoryStorage::gc_writes"
+  ],
+  "actions": [],
+  "invariants": [],
+  "premises": [
+    "The trait's document says that the latest visible version is kept; it does not say that a deleted key keeps its entries."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/storage.rs",
+      "start": "    fn put_write(&self, key: &[u8], commit_ts: u64, info: WriteInfo) {",
+      "end": "    /// Find the latest write with commit_ts <= ts",
+      "sha256": "f8467cdb65d3a3986a24dfeb532174c2ea9742b9fac9290aa2e50cb0a85a037f"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/storage.rs",
+      "start": "    fn gc_writes(&self, key: &[u8], watermark: u64) -> usize {",
+      "end": "        remove_below(&mut map_mutex.lock(), keep_start)",
+      "sha256": "8ef69a0a9ca9133ccc26be6c8239a26193e921bbfa7a14b570c7cb4791ee45a7"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmed-bugs.md",
+      "path": "spec/persistent-findings/evidence/D-9/confirmed-bugs.md",
+      "sha256": "c58bb937a41c0e5e511244b96eb8db522f89fadb874eac325663881663b2b471"
+    },
+    {
+      "original": "repro/src/lib.rs",
+      "path": "spec/persistent-findings/evidence/D-9/repro/src/lib.rs",
+      "sha256": "fceb0ee941751af833fad074df9ee536c1ffc35b6cb5a9a5922b34076fdcaf95"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-9/repro/tests/common/mod.rs",
+      "sha256": "c740851dd985df86af93dccc15ef83db57dbd4b35d71b227c746a924241e7945"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-9/repro/results/tally.txt",
+      "sha256": "bc36c61a8b58e84b8332a7c3a5db7ffc3c8ad06453479319214ce10f909b42f5"
+    },
+    {
+      "original": "repro/tests/test_bug9_deleted_keys_stay.rs",
+      "path": "spec/persistent-findings/evidence/D-9/repro/tests/test_bug9_deleted_keys_stay.rs",
+      "sha256": "4324d4e57c1ee7b7594c30b71db96956db649f81fe99dd21d37fd485064d9aa8"
+    },
+    {
+      "original": "repro/tests/controls.rs",
+      "path": "spec/persistent-findings/evidence/D-9/repro/tests/controls.rs",
+      "sha256": "6629337f5da59d6d9b28a684f7f804b8407d9ed31811174e69fc60af8c65aab6"
+    }
+  ]
+}

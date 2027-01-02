@@ -1,0 +1,83 @@
+{
+  "id": "D-3",
+  "title": "A publish that panics for want of a thread ID loses its claimed slot",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "Both sequencers claim the sequence before they load the list of gating sequences, and that load pins, which can panic.",
+  "trigger": "A thread without a thread ID publishes while all 65,536 IDs are in use, and the caller catches the panic and keeps the producer.",
+  "consequence": "One producer: the next publish hands the handlers an event that nobody wrote. Many producers: no later event is handled and the drop never returns.",
+  "sites": [
+    "kovan-queue/src/disruptor.rs:SingleProducerSequencer::next",
+    "kovan-queue/src/disruptor.rs:MultiProducerSequencer::next"
+  ],
+  "actions": [
+    "LoadList"
+  ],
+  "invariants": [
+    "OnlyPublished",
+    "AlertStops",
+    "AllDone"
+  ],
+  "premises": [
+    "Atom::load pins, and pin panics when no thread ID is left.",
+    "The panic is meant to be caught (kovan/src/slot.rs:804-805)."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl Sequencer for SingleProducerSequencer {",
+      "end": "/// Multi Producer Sequencer."
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl Sequencer for MultiProducerSequencer {",
+      "end": "/// Strategy for waiting for a sequence to be available."
+    },
+    {
+      "root": "source",
+      "path": "kovan-queue/src/disruptor.rs",
+      "start": "impl<T> Producer<T> {",
+      "end": "impl<T> Drop for Producer<T> {"
+    },
+    {
+      "root": "work",
+      "path": "spec/disruptor.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_disruptor.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_claim_panic_single.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_claim_panic_multi.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_hunt_live_claim_panic.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_claim_panic_single.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/DR_fixed_claim_panic_multi.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmation/D-3/investigation.md",
+    "repro/results/tally.txt",
+    "repro/tests/test_bug3_lost_claim_one_producer.rs",
+    "repro/tests/test_bug3_lost_claim_many_producers.rs",
+    "repro/tests/common/mod.rs",
+    "spec/counterexamples/DR_hunt_claim_panic_single.txt",
+    "spec/counterexamples/DR_hunt_claim_panic_multi.txt",
+    "spec/counterexamples/DR_hunt_live_claim_panic.txt"
+  ]
+}

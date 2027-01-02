@@ -1,0 +1,18 @@
+Invariant LenExact is violated
+  1  init
+  2  t1:      idle -> pu_tseg   op:=push
+  3  t1:   pu_tseg -> pu_claim  prot[t1]={1}; tail:=1
+  4  t1:  pu_claim -> pu_write  tw[i]=1; tail:=NULL; seg:=1
+  5  t1:  pu_write -> pu_land   nval[1]=[0:TRUE]
+  6  t1:   pu_land -> idle      ncell[1]=[0:F]; bal=1; prot[t1]={}; maxdone=0
+  7  t1:      idle -> pu_tseg   op:=push; floor:=0
+  8  t1:   pu_tseg -> pu_claim  prot[t1]={1}; tail:=1
+  9  t1:  pu_claim -> pu_next   tw[i]=2; s:=0; seg:=1
+ 10  t1:   pu_next -> pu_link   ncell[2]=[0:F]; nval[2]=[0:TRUE]; nst[2]=priv; nid[2]=1; spare:=2
+ 11  t1:   pu_link -> aw_load   bal=2; prot[t1]={1, 2}; nst[2]=linked; nnext[1]=2; seg:=NULL; nxt:=2; to:=fin; at:=1; spare:=NULL
+ 12  t1:   aw_load -> aw_cas    w:=[a:0 i:2]
+ 13  t1:    aw_cas -> at_cas    tw[a]=1; tw[i]=1; w:=[a:-1 i:0]; s:=-1
+ 14  t1:    at_cas -> idle      prot[t1]={}; maxdone=1; tp=2
+ 15  t3:      idle -> ln_1      op:=len
+ 16  t3:      ln_1 -> ln_2      s:=0
+ 17  t3:      ln_2 -> idle      bad={len}

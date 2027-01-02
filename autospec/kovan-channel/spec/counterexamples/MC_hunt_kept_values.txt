@@ -1,0 +1,27 @@
+Invariant NothingKept is violated
+  1  init
+  2  1:       "idle" -> "bs_gone"    vst=[101 |-> "new"]; loc[1].op="send"; loc[1].v=101; loc[1].c=1
+  3  2:       "idle" -> "tr_head"    loc[2].op="try_recv"; loc[2].c=1
+  4  1:    "bs_gone" -> "bs_len"
+  5  1:     "bs_len" -> "bs_reserve"
+  6  2:    "tr_head" -> "tr_tail"    loc[2].h=0
+  7  2:    "tr_tail" -> "tr_next"    loc[2].tl=0
+  8  2:    "tr_next" -> "op_end"     loc[2].h=NULL; loc[2].tl=NULL
+  9  2:     "op_end" -> "idle"       loc[2].op="none"; loc[2].c=NULL
+ 10  2:       "idle" -> "dr_count"   loc[2].op="drop_rx"; loc[2].c=1
+ 11  1: "bs_reserve" -> "qs_tail"    len[1]=1
+ 12  1:    "qs_tail" -> "qs_next"    loc[1].tl=0
+ 13  1:    "qs_next" -> "qs_link"
+ 14  1:    "qs_link" -> "qs_swing"   vst[101]="in"; nxt[1][0]=101; nxt[1][101]=NULL
+ 15  2:   "dr_count" -> "dr_gone"    rc[1]=0
+ 16  1:   "qs_swing" -> "bs_sent"    tail[1]=101; loc[1].tl=NULL
+ 17  1:    "bs_sent" -> "no_count"   loc[1].l=<<1, "R">>
+ 18  1:   "no_count" -> "op_end"     loc[1].l=NULL
+ 19  1:     "op_end" -> "idle"       loc[1].op="none"; loc[1].v=NULL; loc[1].c=NULL
+ 20  1:       "idle" -> "bs_gone"    vst[102]="new"; loc[1].op="send"; loc[1].v=102; loc[1].c=1
+ 21  2:    "dr_gone" -> "na_count"   gone[1]=TRUE; loc[2].l=<<1, "S">>
+ 22  1:    "bs_gone" -> "op_end"     vst[102]="dropped"; loc[1].res="dropped"
+ 23  1:     "op_end" -> "idle"       loc[1].op="none"; loc[1].v=NULL; loc[1].c=NULL; loc[1].res="none"
+ 24  2:   "na_count" -> "dr_acks"    loc[2].l=NULL
+ 25  2:    "dr_acks" -> "op_end"
+ 26  2:     "op_end" -> "idle"       loc[2].op="none"; loc[2].c=NULL

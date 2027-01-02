@@ -1,0 +1,61 @@
+Invariant NoLostWakeup is violated
+  1  init
+  2  p1:      idle -> pn_claim
+  3  p1:  pn_claim -> pn_list   claim=0
+  4  p1:   pn_list -> pn_gate
+  5  p1:   pn_gate -> pn_gate   k:=2; min:=-1
+  6  p1:   pn_gate -> pn_write  k:=1; min:=1000
+  7  p1:  pn_write -> pn_pub    slot[0]=0
+  8  p1:    pn_pub -> sg_lock   cursor=0; published={0}
+  9  p1:   sg_lock -> sg_notify mutex=p1
+ 10  p1: sg_notify -> sg_unlock
+ 11  p1: sg_unlock -> idle      mutex=NONE
+ 12  p1:      idle -> pn_claim
+ 13  p1:  pn_claim -> pn_list   claim=1; seq:=1
+ 14  p1:   pn_list -> pn_gate
+ 15  p1:   pn_gate -> pn_gate   k:=2; min:=-1
+ 16  p1:   pn_gate -> pn_write  k:=1; min:=1000
+ 17  p1:  pn_write -> pn_pub    slot[1]=1
+ 18  p1:    pn_pub -> sg_lock   cursor=1; published={0, 1}
+ 19  p1:   sg_lock -> sg_notify mutex=p1
+ 20  p1: sg_notify -> sg_unlock
+ 21  p1: sg_unlock -> idle      mutex=NONE
+ 22  p1:      idle -> pn_claim
+ 23  p1:  pn_claim -> pn_list   claim=2; seq:=2
+ 24  c1:  wb_first -> cr_read   a:=1
+ 25  p1:   pn_list -> pn_gate
+ 26  c1:   cr_read -> cr_read   handled[c1]=1; next:=1
+ 27  c1:   cr_read -> cr_set    handled[c1]=2; next:=2
+ 28  c1:    cr_set -> wb_first  cseq[c1]=1; a:=0
+ 29  p1:   pn_gate -> pn_gate   k:=2; min:=1
+ 30  c2:  wb_first -> cr_read   a:=1
+ 31  c2:   cr_read -> cr_read   handled[c2]=1; next:=1
+ 32  c2:   cr_read -> cr_set    handled[c2]=2; next:=2
+ 33  c2:    cr_set -> wb_first  cseq[c2]=1; a:=0
+ 34  p1:   pn_gate -> pn_write  k:=1; min:=1000
+ 35  p1:  pn_write -> pn_pub    slot[0]=2
+ 36  p1:    pn_pub -> sg_lock   cursor=2; published={0, 1, 2}
+ 37  p1:   sg_lock -> sg_notify mutex=p1
+ 38  p1: sg_notify -> sg_unlock
+ 39  p1: sg_unlock -> idle      mutex=NONE
+ 40  p1:      idle -> pn_claim
+ 41  p1:  pn_claim -> pn_list   claim=3; seq:=3
+ 42  p1:   pn_list -> pn_gate
+ 43  p1:   pn_gate -> pn_gate   k:=2; min:=1
+ 44  p1:   pn_gate -> pn_write  k:=1; min:=1000
+ 45  p1:  pn_write -> pn_pub    slot[1]=3
+ 46  p1:    pn_pub -> sg_lock   cursor=3; published={0, 1, 2, 3}
+ 47  p1:   sg_lock -> sg_notify mutex=p1
+ 48  p1: sg_notify -> sg_unlock
+ 49  c1:  wb_first -> cr_read   a:=3
+ 50  p1: sg_unlock -> idle      mutex=NONE
+ 51  c1:   cr_read -> cr_read   handled[c1]=3; next:=3
+ 52  c1:   cr_read -> cr_set    handled[c1]=4; next:=4
+ 53  c1:    cr_set -> wb_first  cseq[c1]=3; a:=0
+ 54  c1:  wb_first -> wb_lock
+ 55  c1:   wb_lock -> wb_cond   mutex=c1
+ 56  c1:   wb_cond -> wb_alert
+ 57  c1:  wb_alert -> wb_sleep
+ 58  c1:  wb_sleep -> wb_asleep asleep={c1}; mutex=NONE
+ 59  m:      idle -> cl_alert
+ 60  m:  cl_alert -> cl_next   alerted[c1]=TRUE

@@ -17,11 +17,12 @@ State 1: <Initial predicate>
 /\ dt = <<0, 0>>
 /\ tacc = <<0, 0>>
 /\ ef = <<0, 0>>
-/\ sep = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) @@
-  1 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) )
+/\ sep = ( 0 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) )
 /\ el = <<0, 0>>
 /\ ep = 1
 /\ sex = <<0, 0>>
+/\ eout = <<FALSE, FALSE>>
 /\ fc = <<0, 0>>
 /\ sfi = <<0, 0>>
 /\ ff = <<0, 0>>
@@ -34,6 +35,7 @@ State 1: <Initial predicate>
 /\ hm = <<0, 0>>
 /\ hce = <<0, 0>>
 /\ hx = <<0, 0>>
+/\ late = <<FALSE, FALSE>>
 /\ pce = <<0, 0>>
 /\ ix = <<0, 0>>
 /\ bfst = <<0, 0>>
@@ -46,6 +48,7 @@ State 1: <Initial predicate>
 /\ la = <<0, 0>>
 /\ lc = <<0, 0>>
 /\ le = <<0, 0>>
+/\ lg = <<0, 0>>
 /\ lp = <<0, 0>>
 /\ fst = ( 0 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) @@
   1 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) )
@@ -58,8 +61,12 @@ State 1: <Initial predicate>
 /\ spe = <<0, 0>>
 /\ pa = <<0, 0>>
 /\ pc = <<"TH2", "TH2">>
+/\ pe = <<0, 0>>
+/\ pg = <<0, 0>>
+/\ pl = <<0, 0>>
 /\ spr = <<FALSE, FALSE>>
 /\ sps = <<0, 0>>
+/\ pt = <<0, 0>>
 /\ plc = <<FALSE, FALSE>>
 /\ sre = <<0, 0>>
 /\ rf = <<0, 0>>
@@ -71,17 +78,21 @@ State 1: <Initial predicate>
 /\ hme = <<0, 0>>
 /\ rt = <<0, 0>>
 /\ rv = <<0, 0>>
+/\ dera = <<0, 0>>
 /\ hmx = <<0, 0>>
 /\ sk = <<0, 0>>
 /\ ssq = <<0, 0>>
 /\ rlate = <<{}, {}>>
 /\ tf = <<0, 0>>
 /\ tg = <<0, 0>>
+/\ rbh = <<0, 0>>
 /\ tt = <<0, 0>>
 /\ hoh = <<0, 0>>
 /\ hol = <<0, 0>>
 /\ sub = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ uc = <<0, 0>>
+/\ ue = <<0, 0>>
+/\ ug = <<0, 0>>
 /\ ul = <<0, 0>>
 /\ swas = <<FALSE, FALSE>>
 /\ hps = <<0, 0>>
@@ -93,6 +104,7 @@ State 1: <Initial predicate>
 /\ pool = {}
 /\ rel = {}
 /\ res = (0 :> [lo |-> 0, hi |-> 0] @@ 1 :> [lo |-> 0, hi |-> 0])
+/\ xe = <<0, 0>>
 /\ xf = <<0, 0>>
 /\ xl = <<0, 0>>
 /\ xr = <<0, 0>>
@@ -101,6 +113,7 @@ State 1: <Initial predicate>
 /\ nalloc = 1
 /\ inlist = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ aseen = <<{}, {}>>
+/\ gds = <<{}, {}>>
 /\ flst = <<0, 0>>
 /\ rpad = <<0, 0>>
 /\ rmx = <<0, 0>>
@@ -108,6 +121,7 @@ State 1: <Initial predicate>
 /\ rok = <<TRUE, TRUE>>
 /\ pinc = <<0, 0>>
 /\ tdo = <<FALSE, FALSE>>
+/\ exd = <<FALSE, FALSE>>
 /\ ewas = <<FALSE, FALSE>>
 /\ rsi = <<0, 0>>
 /\ rsj = <<0, 0>>
@@ -137,7 +151,7 @@ State 1: <Initial predicate>
 /\ rprv = <<0, 0>>
 /\ trf = <<0, 0>>
 
-State 2: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
+State 2: <StepW line 8251, col 13 to line 8251, col 56 of module Reclaim>
 /\ tcache = <<0, 0>>
 /\ cbe = <<0, 0>>
 /\ ah = <<0, 0>>
@@ -154,11 +168,12 @@ State 2: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ dt = <<0, 0>>
 /\ tacc = <<0, 0>>
 /\ ef = <<0, 0>>
-/\ sep = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) @@
-  1 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) )
+/\ sep = ( 0 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) )
 /\ el = <<0, 0>>
 /\ ep = 1
 /\ sex = <<0, 0>>
+/\ eout = <<FALSE, FALSE>>
 /\ fc = <<0, 0>>
 /\ sfi = <<0, 0>>
 /\ ff = <<0, 0>>
@@ -171,6 +186,7 @@ State 2: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hm = <<0, 0>>
 /\ hce = <<0, 0>>
 /\ hx = <<0, 0>>
+/\ late = <<FALSE, FALSE>>
 /\ pce = <<0, 0>>
 /\ ix = <<0, 0>>
 /\ bfst = <<0, 0>>
@@ -183,6 +199,7 @@ State 2: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ la = <<0, 0>>
 /\ lc = <<0, 0>>
 /\ le = <<0, 0>>
+/\ lg = <<0, 0>>
 /\ lp = <<0, 0>>
 /\ fst = ( 0 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) @@
   1 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) )
@@ -195,8 +212,12 @@ State 2: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ spe = <<0, 0>>
 /\ pa = <<0, 0>>
 /\ pc = <<"PN1", "TH2">>
+/\ pe = <<0, 0>>
+/\ pg = <<0, 0>>
+/\ pl = <<0, 0>>
 /\ spr = <<FALSE, FALSE>>
 /\ sps = <<0, 0>>
+/\ pt = <<0, 0>>
 /\ plc = <<FALSE, FALSE>>
 /\ sre = <<0, 0>>
 /\ rf = <<0, 0>>
@@ -208,17 +229,21 @@ State 2: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hme = <<0, 0>>
 /\ rt = <<0, 0>>
 /\ rv = <<0, 0>>
+/\ dera = <<0, 0>>
 /\ hmx = <<0, 0>>
 /\ sk = <<0, 0>>
 /\ ssq = <<0, 0>>
 /\ rlate = <<{}, {}>>
 /\ tf = <<0, 0>>
 /\ tg = <<0, 0>>
+/\ rbh = <<0, 0>>
 /\ tt = <<0, 0>>
 /\ hoh = <<0, 0>>
 /\ hol = <<0, 0>>
 /\ sub = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ uc = <<0, 0>>
+/\ ue = <<0, 0>>
+/\ ug = <<0, 0>>
 /\ ul = <<0, 0>>
 /\ swas = <<FALSE, FALSE>>
 /\ hps = <<0, 0>>
@@ -230,6 +255,7 @@ State 2: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ pool = {}
 /\ rel = {}
 /\ res = (0 :> [lo |-> 0, hi |-> 0] @@ 1 :> [lo |-> 0, hi |-> 0])
+/\ xe = <<0, 0>>
 /\ xf = <<0, 0>>
 /\ xl = <<0, 0>>
 /\ xr = <<0, 0>>
@@ -238,6 +264,7 @@ State 2: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ nalloc = 1
 /\ inlist = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ aseen = <<{}, {}>>
+/\ gds = <<{}, {}>>
 /\ flst = <<0, 0>>
 /\ rpad = <<0, 0>>
 /\ rmx = <<0, 0>>
@@ -245,6 +272,7 @@ State 2: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ rok = <<TRUE, TRUE>>
 /\ pinc = <<0, 0>>
 /\ tdo = <<FALSE, FALSE>>
+/\ exd = <<FALSE, FALSE>>
 /\ ewas = <<FALSE, FALSE>>
 /\ rsi = <<0, 0>>
 /\ rsj = <<0, 0>>
@@ -269,12 +297,20 @@ State 2: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ fci = <<0, 0>>
 /\ errs = {}
 /\ lpi = <<0, 0>>
-/\ stack = <<<<[pc |-> "TH2", procedure |-> "Pin", pce |-> 0, pa |-> 0]>>, <<>>>>
+/\ stack = << << [ pc |-> "TH2",
+        procedure |-> "Pin",
+        pt |-> 0,
+        pg |-> 0,
+        pce |-> 0,
+        pa |-> 0,
+        pl |-> 0,
+        pe |-> 0 ] >>,
+   <<>> >>
 /\ blst = <<0, 0>>
 /\ rprv = <<0, 0>>
 /\ trf = <<0, 0>>
 
-State 3: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
+State 3: <StepW line 8251, col 13 to line 8251, col 56 of module Reclaim>
 /\ tcache = <<0, 0>>
 /\ cbe = <<0, 0>>
 /\ ah = <<0, 0>>
@@ -291,11 +327,12 @@ State 3: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ dt = <<0, 0>>
 /\ tacc = <<0, 0>>
 /\ ef = <<0, 0>>
-/\ sep = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) @@
-  1 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) )
+/\ sep = ( 0 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) )
 /\ el = <<0, 0>>
 /\ ep = 1
 /\ sex = <<0, 0>>
+/\ eout = <<FALSE, FALSE>>
 /\ fc = <<0, 0>>
 /\ sfi = <<0, 0>>
 /\ ff = <<0, 0>>
@@ -308,7 +345,8 @@ State 3: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hm = <<0, 0>>
 /\ hce = <<0, 0>>
 /\ hx = <<0, 0>>
-/\ pce = <<1, 0>>
+/\ late = <<FALSE, FALSE>>
+/\ pce = <<0, 0>>
 /\ ix = <<0, 0>>
 /\ bfst = <<0, 0>>
 /\ hep = <<0, 0>>
@@ -320,6 +358,7 @@ State 3: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ la = <<0, 0>>
 /\ lc = <<0, 0>>
 /\ le = <<0, 0>>
+/\ lg = <<0, 0>>
 /\ lp = <<0, 0>>
 /\ fst = ( 0 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) @@
   1 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) )
@@ -330,10 +369,14 @@ State 3: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ dwas = <<FALSE, FALSE>>
 /\ lcnt = <<0, 0>>
 /\ spe = <<0, 0>>
-/\ pa = <<2, 0>>
+/\ pa = <<0, 0>>
 /\ pc = <<"AT0", "TH2">>
+/\ pe = <<0, 0>>
+/\ pg = <<0, 0>>
+/\ pl = <<0, 0>>
 /\ spr = <<FALSE, FALSE>>
 /\ sps = <<0, 0>>
+/\ pt = <<0, 0>>
 /\ plc = <<FALSE, FALSE>>
 /\ sre = <<0, 0>>
 /\ rf = <<0, 0>>
@@ -345,17 +388,21 @@ State 3: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hme = <<0, 0>>
 /\ rt = <<0, 0>>
 /\ rv = <<0, 0>>
+/\ dera = <<0, 0>>
 /\ hmx = <<0, 0>>
 /\ sk = <<0, 0>>
 /\ ssq = <<0, 0>>
 /\ rlate = <<{}, {}>>
 /\ tf = <<0, 0>>
 /\ tg = <<0, 0>>
+/\ rbh = <<0, 0>>
 /\ tt = <<0, 0>>
 /\ hoh = <<0, 0>>
 /\ hol = <<0, 0>>
 /\ sub = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ uc = <<0, 0>>
+/\ ue = <<0, 0>>
+/\ ug = <<0, 0>>
 /\ ul = <<0, 0>>
 /\ swas = <<FALSE, FALSE>>
 /\ hps = <<0, 0>>
@@ -367,6 +414,7 @@ State 3: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ pool = {}
 /\ rel = {}
 /\ res = (0 :> [lo |-> 0, hi |-> 0] @@ 1 :> [lo |-> 0, hi |-> 0])
+/\ xe = <<0, 0>>
 /\ xf = <<0, 0>>
 /\ xl = <<0, 0>>
 /\ xr = <<0, 0>>
@@ -375,6 +423,7 @@ State 3: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ nalloc = 1
 /\ inlist = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ aseen = <<{}, {}>>
+/\ gds = <<{}, {}>>
 /\ flst = <<0, 0>>
 /\ rpad = <<0, 0>>
 /\ rmx = <<0, 0>>
@@ -382,6 +431,7 @@ State 3: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ rok = <<TRUE, TRUE>>
 /\ pinc = <<1, 0>>
 /\ tdo = <<FALSE, FALSE>>
+/\ exd = <<FALSE, FALSE>>
 /\ ewas = <<FALSE, FALSE>>
 /\ rsi = <<0, 0>>
 /\ rsj = <<0, 0>>
@@ -406,14 +456,21 @@ State 3: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ fci = <<0, 0>>
 /\ errs = {}
 /\ lpi = <<0, 0>>
-/\ stack = << << [pc |-> "PNU", procedure |-> "AllocTid", ah |-> 0, aseen |-> {}],
-      [pc |-> "TH2", procedure |-> "Pin", pce |-> 0, pa |-> 0] >>,
+/\ stack = << << [pc |-> "PNE", procedure |-> "AllocTid", ah |-> 0, aseen |-> {}],
+      [ pc |-> "TH2",
+        procedure |-> "Pin",
+        pt |-> 0,
+        pg |-> 0,
+        pce |-> 0,
+        pa |-> 0,
+        pl |-> 0,
+        pe |-> 0 ] >>,
    <<>> >>
 /\ blst = <<0, 0>>
 /\ rprv = <<0, 0>>
 /\ trf = <<0, 0>>
 
-State 4: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
+State 4: <StepW line 8251, col 13 to line 8251, col 56 of module Reclaim>
 /\ tcache = <<0, 0>>
 /\ cbe = <<0, 0>>
 /\ ah = <<0, 0>>
@@ -430,11 +487,12 @@ State 4: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ dt = <<0, 0>>
 /\ tacc = <<0, 0>>
 /\ ef = <<0, 0>>
-/\ sep = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) @@
-  1 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) )
+/\ sep = ( 0 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) )
 /\ el = <<0, 0>>
 /\ ep = 1
 /\ sex = <<0, 0>>
+/\ eout = <<FALSE, FALSE>>
 /\ fc = <<0, 0>>
 /\ sfi = <<0, 0>>
 /\ ff = <<0, 0>>
@@ -447,7 +505,8 @@ State 4: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hm = <<0, 0>>
 /\ hce = <<0, 0>>
 /\ hx = <<0, 0>>
-/\ pce = <<1, 0>>
+/\ late = <<FALSE, FALSE>>
+/\ pce = <<0, 0>>
 /\ ix = <<0, 0>>
 /\ bfst = <<0, 0>>
 /\ hep = <<0, 0>>
@@ -459,6 +518,7 @@ State 4: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ la = <<0, 0>>
 /\ lc = <<0, 0>>
 /\ le = <<0, 0>>
+/\ lg = <<0, 0>>
 /\ lp = <<0, 0>>
 /\ fst = ( 0 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) @@
   1 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) )
@@ -469,10 +529,14 @@ State 4: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ dwas = <<FALSE, FALSE>>
 /\ lcnt = <<0, 0>>
 /\ spe = <<0, 0>>
-/\ pa = <<2, 0>>
+/\ pa = <<0, 0>>
 /\ pc = <<"TidClaim", "TH2">>
+/\ pe = <<0, 0>>
+/\ pg = <<0, 0>>
+/\ pl = <<0, 0>>
 /\ spr = <<FALSE, FALSE>>
 /\ sps = <<0, 0>>
+/\ pt = <<0, 0>>
 /\ plc = <<FALSE, FALSE>>
 /\ sre = <<0, 0>>
 /\ rf = <<0, 0>>
@@ -484,17 +548,21 @@ State 4: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hme = <<0, 0>>
 /\ rt = <<0, 0>>
 /\ rv = <<0, 0>>
+/\ dera = <<0, 0>>
 /\ hmx = <<0, 0>>
 /\ sk = <<0, 0>>
 /\ ssq = <<0, 0>>
 /\ rlate = <<{}, {}>>
 /\ tf = <<0, 0>>
 /\ tg = <<0, 0>>
+/\ rbh = <<0, 0>>
 /\ tt = <<0, 0>>
 /\ hoh = <<0, 0>>
 /\ hol = <<0, 0>>
 /\ sub = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ uc = <<0, 0>>
+/\ ue = <<0, 0>>
+/\ ug = <<0, 0>>
 /\ ul = <<0, 0>>
 /\ swas = <<FALSE, FALSE>>
 /\ hps = <<0, 0>>
@@ -506,6 +574,7 @@ State 4: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ pool = {}
 /\ rel = {}
 /\ res = (0 :> [lo |-> 0, hi |-> 0] @@ 1 :> [lo |-> 0, hi |-> 0])
+/\ xe = <<0, 0>>
 /\ xf = <<0, 0>>
 /\ xl = <<0, 0>>
 /\ xr = <<0, 0>>
@@ -514,6 +583,7 @@ State 4: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ nalloc = 1
 /\ inlist = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ aseen = <<{}, {}>>
+/\ gds = <<{}, {}>>
 /\ flst = <<0, 0>>
 /\ rpad = <<0, 0>>
 /\ rmx = <<0, 0>>
@@ -521,6 +591,7 @@ State 4: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ rok = <<TRUE, TRUE>>
 /\ pinc = <<1, 0>>
 /\ tdo = <<FALSE, FALSE>>
+/\ exd = <<FALSE, FALSE>>
 /\ ewas = <<FALSE, FALSE>>
 /\ rsi = <<0, 0>>
 /\ rsj = <<0, 0>>
@@ -545,14 +616,21 @@ State 4: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ fci = <<0, 0>>
 /\ errs = {}
 /\ lpi = <<0, 0>>
-/\ stack = << << [pc |-> "PNU", procedure |-> "AllocTid", ah |-> 0, aseen |-> {}],
-      [pc |-> "TH2", procedure |-> "Pin", pce |-> 0, pa |-> 0] >>,
+/\ stack = << << [pc |-> "PNE", procedure |-> "AllocTid", ah |-> 0, aseen |-> {}],
+      [ pc |-> "TH2",
+        procedure |-> "Pin",
+        pt |-> 0,
+        pg |-> 0,
+        pce |-> 0,
+        pa |-> 0,
+        pl |-> 0,
+        pe |-> 0 ] >>,
    <<>> >>
 /\ blst = <<0, 0>>
 /\ rprv = <<0, 0>>
 /\ trf = <<0, 0>>
 
-State 5: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
+State 5: <StepW line 8251, col 13 to line 8251, col 56 of module Reclaim>
 /\ tcache = <<0, 0>>
 /\ cbe = <<0, 0>>
 /\ ah = <<0, 0>>
@@ -569,11 +647,12 @@ State 5: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ dt = <<0, 0>>
 /\ tacc = <<0, 0>>
 /\ ef = <<0, 0>>
-/\ sep = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) @@
-  1 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) )
+/\ sep = ( 0 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) )
 /\ el = <<0, 0>>
 /\ ep = 1
 /\ sex = <<0, 0>>
+/\ eout = <<FALSE, FALSE>>
 /\ fc = <<0, 0>>
 /\ sfi = <<0, 0>>
 /\ ff = <<0, 0>>
@@ -586,7 +665,8 @@ State 5: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hm = <<0, 0>>
 /\ hce = <<0, 0>>
 /\ hx = <<0, 0>>
-/\ pce = <<1, 0>>
+/\ late = <<FALSE, FALSE>>
+/\ pce = <<0, 0>>
 /\ ix = <<0, 0>>
 /\ bfst = <<0, 0>>
 /\ hep = <<0, 0>>
@@ -598,6 +678,7 @@ State 5: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ la = <<0, 0>>
 /\ lc = <<0, 0>>
 /\ le = <<0, 0>>
+/\ lg = <<0, 0>>
 /\ lp = <<0, 0>>
 /\ fst = ( 0 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) @@
   1 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) )
@@ -608,10 +689,14 @@ State 5: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ dwas = <<FALSE, FALSE>>
 /\ lcnt = <<0, 0>>
 /\ spe = <<0, 0>>
-/\ pa = <<2, 0>>
+/\ pa = <<0, 0>>
 /\ pc = <<"TidFresh", "TH2">>
+/\ pe = <<0, 0>>
+/\ pg = <<0, 0>>
+/\ pl = <<0, 0>>
 /\ spr = <<FALSE, FALSE>>
 /\ sps = <<0, 0>>
+/\ pt = <<0, 0>>
 /\ plc = <<FALSE, FALSE>>
 /\ sre = <<0, 0>>
 /\ rf = <<0, 0>>
@@ -623,17 +708,21 @@ State 5: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hme = <<0, 0>>
 /\ rt = <<0, 0>>
 /\ rv = <<0, 0>>
+/\ dera = <<0, 0>>
 /\ hmx = <<0, 0>>
 /\ sk = <<0, 0>>
 /\ ssq = <<0, 0>>
 /\ rlate = <<{}, {}>>
 /\ tf = <<0, 0>>
 /\ tg = <<0, 0>>
+/\ rbh = <<0, 0>>
 /\ tt = <<0, 0>>
 /\ hoh = <<0, 0>>
 /\ hol = <<0, 0>>
 /\ sub = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ uc = <<0, 0>>
+/\ ue = <<0, 0>>
+/\ ug = <<0, 0>>
 /\ ul = <<0, 0>>
 /\ swas = <<FALSE, FALSE>>
 /\ hps = <<0, 0>>
@@ -645,6 +734,7 @@ State 5: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ pool = {}
 /\ rel = {}
 /\ res = (0 :> [lo |-> 0, hi |-> 0] @@ 1 :> [lo |-> 0, hi |-> 0])
+/\ xe = <<0, 0>>
 /\ xf = <<0, 0>>
 /\ xl = <<0, 0>>
 /\ xr = <<0, 0>>
@@ -653,6 +743,7 @@ State 5: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ nalloc = 1
 /\ inlist = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ aseen = <<{}, {}>>
+/\ gds = <<{}, {}>>
 /\ flst = <<0, 0>>
 /\ rpad = <<0, 0>>
 /\ rmx = <<0, 0>>
@@ -660,6 +751,7 @@ State 5: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ rok = <<TRUE, TRUE>>
 /\ pinc = <<1, 0>>
 /\ tdo = <<FALSE, FALSE>>
+/\ exd = <<FALSE, FALSE>>
 /\ ewas = <<FALSE, FALSE>>
 /\ rsi = <<0, 0>>
 /\ rsj = <<0, 0>>
@@ -684,14 +776,21 @@ State 5: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ fci = <<0, 0>>
 /\ errs = {}
 /\ lpi = <<0, 0>>
-/\ stack = << << [pc |-> "PNU", procedure |-> "AllocTid", ah |-> 0, aseen |-> {}],
-      [pc |-> "TH2", procedure |-> "Pin", pce |-> 0, pa |-> 0] >>,
+/\ stack = << << [pc |-> "PNE", procedure |-> "AllocTid", ah |-> 0, aseen |-> {}],
+      [ pc |-> "TH2",
+        procedure |-> "Pin",
+        pt |-> 0,
+        pg |-> 0,
+        pce |-> 0,
+        pa |-> 0,
+        pl |-> 0,
+        pe |-> 0 ] >>,
    <<>> >>
 /\ blst = <<0, 0>>
 /\ rprv = <<0, 0>>
 /\ trf = <<0, 0>>
 
-State 6: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
+State 6: <StepW line 8251, col 13 to line 8251, col 56 of module Reclaim>
 /\ tcache = <<0, 0>>
 /\ cbe = <<0, 0>>
 /\ ah = <<0, 0>>
@@ -708,11 +807,12 @@ State 6: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ dt = <<0, 0>>
 /\ tacc = <<0, 0>>
 /\ ef = <<0, 0>>
-/\ sep = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) @@
-  1 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) )
+/\ sep = ( 0 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) )
 /\ el = <<0, 0>>
 /\ ep = 1
 /\ sex = <<0, 0>>
+/\ eout = <<FALSE, FALSE>>
 /\ fc = <<0, 0>>
 /\ sfi = <<0, 0>>
 /\ ff = <<0, 0>>
@@ -725,7 +825,8 @@ State 6: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hm = <<0, 0>>
 /\ hce = <<0, 0>>
 /\ hx = <<0, 0>>
-/\ pce = <<1, 0>>
+/\ late = <<FALSE, FALSE>>
+/\ pce = <<0, 0>>
 /\ ix = <<0, 0>>
 /\ bfst = <<0, 0>>
 /\ hep = <<0, 0>>
@@ -737,6 +838,7 @@ State 6: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ la = <<0, 0>>
 /\ lc = <<0, 0>>
 /\ le = <<0, 0>>
+/\ lg = <<0, 0>>
 /\ lp = <<0, 0>>
 /\ fst = ( 0 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) @@
   1 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) )
@@ -747,10 +849,14 @@ State 6: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ dwas = <<FALSE, FALSE>>
 /\ lcnt = <<0, 0>>
 /\ spe = <<0, 0>>
-/\ pa = <<2, 0>>
+/\ pa = <<0, 0>>
 /\ pc = <<"TidFresh2", "TH2">>
+/\ pe = <<0, 0>>
+/\ pg = <<0, 0>>
+/\ pl = <<0, 0>>
 /\ spr = <<FALSE, FALSE>>
 /\ sps = <<0, 0>>
+/\ pt = <<0, 0>>
 /\ plc = <<FALSE, FALSE>>
 /\ sre = <<0, 0>>
 /\ rf = <<0, 0>>
@@ -762,17 +868,21 @@ State 6: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hme = <<0, 0>>
 /\ rt = <<0, 0>>
 /\ rv = <<0, 0>>
+/\ dera = <<0, 0>>
 /\ hmx = <<0, 0>>
 /\ sk = <<0, 0>>
 /\ ssq = <<0, 0>>
 /\ rlate = <<{}, {}>>
 /\ tf = <<0, 0>>
 /\ tg = <<0, 0>>
+/\ rbh = <<0, 0>>
 /\ tt = <<0, 0>>
 /\ hoh = <<0, 0>>
 /\ hol = <<0, 0>>
 /\ sub = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ uc = <<0, 0>>
+/\ ue = <<0, 0>>
+/\ ug = <<0, 0>>
 /\ ul = <<0, 0>>
 /\ swas = <<FALSE, FALSE>>
 /\ hps = <<0, 0>>
@@ -784,6 +894,7 @@ State 6: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ pool = {}
 /\ rel = {}
 /\ res = (0 :> [lo |-> 0, hi |-> 0] @@ 1 :> [lo |-> 0, hi |-> 0])
+/\ xe = <<0, 0>>
 /\ xf = <<0, 0>>
 /\ xl = <<0, 0>>
 /\ xr = <<0, 0>>
@@ -792,6 +903,7 @@ State 6: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ nalloc = 1
 /\ inlist = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ aseen = <<{}, {}>>
+/\ gds = <<{}, {}>>
 /\ flst = <<0, 0>>
 /\ rpad = <<0, 0>>
 /\ rmx = <<0, 0>>
@@ -799,6 +911,7 @@ State 6: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ rok = <<TRUE, TRUE>>
 /\ pinc = <<1, 0>>
 /\ tdo = <<FALSE, FALSE>>
+/\ exd = <<FALSE, FALSE>>
 /\ ewas = <<FALSE, FALSE>>
 /\ rsi = <<0, 0>>
 /\ rsj = <<0, 0>>
@@ -823,14 +936,21 @@ State 6: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ fci = <<0, 0>>
 /\ errs = {}
 /\ lpi = <<0, 0>>
-/\ stack = << << [pc |-> "PNU", procedure |-> "AllocTid", ah |-> 0, aseen |-> {}],
-      [pc |-> "TH2", procedure |-> "Pin", pce |-> 0, pa |-> 0] >>,
+/\ stack = << << [pc |-> "PNE", procedure |-> "AllocTid", ah |-> 0, aseen |-> {}],
+      [ pc |-> "TH2",
+        procedure |-> "Pin",
+        pt |-> 0,
+        pg |-> 0,
+        pce |-> 0,
+        pa |-> 0,
+        pl |-> 0,
+        pe |-> 0 ] >>,
    <<>> >>
 /\ blst = <<0, 0>>
 /\ rprv = <<0, 0>>
 /\ trf = <<0, 0>>
 
-State 7: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
+State 7: <StepW line 8251, col 13 to line 8251, col 56 of module Reclaim>
 /\ tcache = <<0, 0>>
 /\ cbe = <<0, 0>>
 /\ ah = <<0, 0>>
@@ -847,11 +967,12 @@ State 7: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ dt = <<0, 0>>
 /\ tacc = <<0, 0>>
 /\ ef = <<0, 0>>
-/\ sep = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) @@
-  1 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) )
+/\ sep = ( 0 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) )
 /\ el = <<0, 0>>
 /\ ep = 1
 /\ sex = <<0, 0>>
+/\ eout = <<FALSE, FALSE>>
 /\ fc = <<0, 0>>
 /\ sfi = <<0, 0>>
 /\ ff = <<0, 0>>
@@ -864,7 +985,8 @@ State 7: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hm = <<0, 0>>
 /\ hce = <<0, 0>>
 /\ hx = <<0, 0>>
-/\ pce = <<1, 0>>
+/\ late = <<FALSE, FALSE>>
+/\ pce = <<0, 0>>
 /\ ix = <<0, 0>>
 /\ bfst = <<0, 0>>
 /\ hep = <<0, 0>>
@@ -876,6 +998,7 @@ State 7: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ la = <<0, 0>>
 /\ lc = <<0, 0>>
 /\ le = <<0, 0>>
+/\ lg = <<0, 0>>
 /\ lp = <<0, 0>>
 /\ fst = ( 0 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) @@
   1 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) )
@@ -886,10 +1009,14 @@ State 7: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ dwas = <<FALSE, FALSE>>
 /\ lcnt = <<0, 0>>
 /\ spe = <<0, 0>>
-/\ pa = <<2, 0>>
-/\ pc = <<"PNU", "TH2">>
+/\ pa = <<0, 0>>
+/\ pc = <<"PNE", "TH2">>
+/\ pe = <<0, 0>>
+/\ pg = <<0, 0>>
+/\ pl = <<0, 0>>
 /\ spr = <<FALSE, FALSE>>
 /\ sps = <<0, 0>>
+/\ pt = <<0, 0>>
 /\ plc = <<FALSE, FALSE>>
 /\ sre = <<0, 0>>
 /\ rf = <<0, 0>>
@@ -901,17 +1028,21 @@ State 7: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hme = <<0, 0>>
 /\ rt = <<0, 0>>
 /\ rv = <<0, 0>>
+/\ dera = <<0, 0>>
 /\ hmx = <<0, 0>>
 /\ sk = <<0, 0>>
 /\ ssq = <<0, 0>>
 /\ rlate = <<{}, {}>>
 /\ tf = <<0, 0>>
 /\ tg = <<0, 0>>
+/\ rbh = <<0, 0>>
 /\ tt = <<0, 0>>
 /\ hoh = <<0, 0>>
 /\ hol = <<0, 0>>
 /\ sub = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ uc = <<0, 0>>
+/\ ue = <<0, 0>>
+/\ ug = <<0, 0>>
 /\ ul = <<0, 0>>
 /\ swas = <<FALSE, FALSE>>
 /\ hps = <<0, 0>>
@@ -923,6 +1054,7 @@ State 7: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ pool = {}
 /\ rel = {}
 /\ res = (0 :> [lo |-> 0, hi |-> 0] @@ 1 :> [lo |-> 0, hi |-> 0])
+/\ xe = <<0, 0>>
 /\ xf = <<0, 0>>
 /\ xl = <<0, 0>>
 /\ xr = <<0, 0>>
@@ -931,6 +1063,7 @@ State 7: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ nalloc = 1
 /\ inlist = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ aseen = <<{}, {}>>
+/\ gds = <<{}, {}>>
 /\ flst = <<0, 0>>
 /\ rpad = <<0, 0>>
 /\ rmx = <<0, 0>>
@@ -938,6 +1071,7 @@ State 7: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ rok = <<TRUE, TRUE>>
 /\ pinc = <<1, 0>>
 /\ tdo = <<FALSE, FALSE>>
+/\ exd = <<FALSE, FALSE>>
 /\ ewas = <<FALSE, FALSE>>
 /\ rsi = <<0, 0>>
 /\ rsj = <<0, 0>>
@@ -962,163 +1096,27 @@ State 7: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ fci = <<0, 0>>
 /\ errs = {}
 /\ lpi = <<0, 0>>
-/\ stack = <<<<[pc |-> "TH2", procedure |-> "Pin", pce |-> 0, pa |-> 0]>>, <<>>>>
-/\ blst = <<0, 0>>
-/\ rprv = <<0, 0>>
-/\ trf = <<0, 0>>
-
-State 8: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
-/\ tcache = <<0, 0>>
-/\ cbe = <<0, 0>>
-/\ ah = <<0, 0>>
-/\ inr = <<FALSE, FALSE>>
-/\ fil = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
-/\ sce = <<0, 0>>
-/\ ce = <<1, 0>>
-/\ lvl = <<0, 0>>
-/\ fl2 = <<0, 0>>
-/\ di = <<0, 0>>
-/\ dl = <<0, 0>>
-/\ dn = <<0, 0>>
-/\ cep = <<0, 0>>
-/\ dt = <<0, 0>>
-/\ tacc = <<0, 0>>
-/\ ef = <<0, 0>>
-/\ sep = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) @@
-  1 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) )
-/\ el = <<0, 0>>
-/\ ep = 1
-/\ sex = <<0, 0>>
-/\ fc = <<0, 0>>
-/\ sfi = <<0, 0>>
-/\ ff = <<0, 0>>
-/\ fl = <<0, 0>>
-/\ detaching = (0 :> {} @@ 1 :> {})
-/\ fnx = <<0, 0>>
-/\ nnx = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ he = <<0, 0>>
-/\ hh = <<0, 0>>
-/\ hm = <<0, 0>>
-/\ hce = <<0, 0>>
-/\ hx = <<0, 0>>
-/\ pce = <<1, 0>>
-/\ ix = <<0, 0>>
-/\ bfst = <<0, 0>>
-/\ hep = <<0, 0>>
-/\ tloc = <<0, 0>>
-/\ kl = <<0, 0>>
-/\ kt = <<0, 0>>
-/\ nro = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ bcnt = <<0, 0>>
-/\ la = <<0, 0>>
-/\ lc = <<0, 0>>
-/\ le = <<0, 0>>
-/\ lp = <<0, 0>>
-/\ fst = ( 0 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) @@
-  1 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) )
-/\ fsv = <<0, 0>>
-/\ nst = <<"live", "free", "free", "free", "free", "free", "free", "free">>
-/\ nn = <<0, 0>>
-/\ radj = <<0, 0>>
-/\ dwas = <<FALSE, FALSE>>
-/\ lcnt = <<0, 0>>
-/\ spe = <<0, 0>>
-/\ pa = <<2, 0>>
-/\ pc = <<"DU1", "TH2">>
-/\ spr = <<FALSE, FALSE>>
-/\ sps = <<0, 0>>
-/\ plc = <<FALSE, FALSE>>
-/\ sre = <<0, 0>>
-/\ rf = <<0, 0>>
-/\ plk = 0
-/\ ri = <<0, 0>>
-/\ rl = <<0, 0>>
-/\ rn = <<0, 0>>
-/\ rr = <<0, 0>>
-/\ hme = <<0, 0>>
-/\ rt = <<0, 0>>
-/\ rv = <<0, 0>>
-/\ hmx = <<0, 0>>
-/\ sk = <<0, 0>>
-/\ ssq = <<0, 0>>
-/\ rlate = <<{}, {}>>
-/\ tf = <<0, 0>>
-/\ tg = <<0, 0>>
-/\ tt = <<0, 0>>
-/\ hoh = <<0, 0>>
-/\ hol = <<0, 0>>
-/\ sub = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
-/\ uc = <<0, 0>>
-/\ ul = <<0, 0>>
-/\ swas = <<FALSE, FALSE>>
-/\ hps = <<0, 0>>
-/\ rf0 = <<0, 0>>
-/\ ecnt = <<0, 0>>
-/\ wc = <<0, 0>>
-/\ wf = <<<<>>, <<>>>>
-/\ wn = <<0, 0>>
-/\ pool = {}
-/\ rel = {}
-/\ res = (0 :> [lo |-> 0, hi |-> 0] @@ 1 :> [lo |-> 0, hi |-> 0])
-/\ xf = <<0, 0>>
-/\ xl = <<0, 0>>
-/\ xr = <<0, 0>>
-/\ xx = <<0, 0>>
-/\ hsq = <<0, 0>>
-/\ nalloc = 1
-/\ inlist = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
-/\ aseen = <<{}, {}>>
-/\ flst = <<0, 0>>
-/\ rpad = <<0, 0>>
-/\ rmx = <<0, 0>>
-/\ ntid = 1
-/\ rok = <<TRUE, TRUE>>
-/\ pinc = <<1, 0>>
-/\ tdo = <<FALSE, FALSE>>
-/\ ewas = <<FALSE, FALSE>>
-/\ rsi = <<0, 0>>
-/\ rsj = <<0, 0>>
-/\ acl = <<0, 0>>
-/\ tid = <<0, -1>>
-/\ opi = <<1, 0>>
-/\ adv = <<0, 0>>
-/\ lkT = FALSE
-/\ slow = 0
-/\ acnt = <<0, 0>>
-/\ twas = <<FALSE, FALSE>>
-/\ cell = <<1>>
-/\ dlo = <<0, 0>>
-/\ afr = <<0, 0>>
-/\ tlc = <<0, 0>>
-/\ ninc = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ held = <<{}, {}>>
-/\ nbe = <<1, 0, 0, 0, 0, 0, 0, 0>>
-/\ nbl = <<0, 0, 0, 0, 0, 0, 0, 0>>
-/\ tnx = <<0, 0>>
-/\ rmin = <<0, 0>>
-/\ fci = <<0, 0>>
-/\ errs = {}
-/\ lpi = <<0, 0>>
-/\ stack = << << [ pc |-> "PNC",
-        procedure |-> "DoUpdate",
-        ce |-> 0,
-        ix |-> 0,
-        dt |-> 0,
-        dlo |-> 0 ],
-      [pc |-> "TH2", procedure |-> "Pin", pce |-> 0, pa |-> 0] >>,
+/\ stack = << << [ pc |-> "TH2",
+        procedure |-> "Pin",
+        pt |-> 0,
+        pg |-> 0,
+        pce |-> 0,
+        pa |-> 0,
+        pl |-> 0,
+        pe |-> 0 ] >>,
    <<>> >>
 /\ blst = <<0, 0>>
 /\ rprv = <<0, 0>>
 /\ trf = <<0, 0>>
 
-State 9: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
+State 8: <StepW line 8251, col 13 to line 8251, col 56 of module Reclaim>
 /\ tcache = <<0, 0>>
 /\ cbe = <<0, 0>>
 /\ ah = <<0, 0>>
 /\ inr = <<FALSE, FALSE>>
 /\ fil = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ sce = <<0, 0>>
-/\ ce = <<1, 0>>
+/\ ce = <<0, 0>>
 /\ lvl = <<0, 0>>
 /\ fl2 = <<0, 0>>
 /\ di = <<0, 0>>
@@ -1128,11 +1126,12 @@ State 9: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ dt = <<0, 0>>
 /\ tacc = <<0, 0>>
 /\ ef = <<0, 0>>
-/\ sep = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) @@
-  1 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) )
+/\ sep = ( 0 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) )
 /\ el = <<0, 0>>
 /\ ep = 1
 /\ sex = <<0, 0>>
+/\ eout = <<FALSE, FALSE>>
 /\ fc = <<0, 0>>
 /\ sfi = <<0, 0>>
 /\ ff = <<0, 0>>
@@ -1145,7 +1144,8 @@ State 9: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hm = <<0, 0>>
 /\ hce = <<0, 0>>
 /\ hx = <<0, 0>>
-/\ pce = <<1, 0>>
+/\ late = <<FALSE, FALSE>>
+/\ pce = <<0, 0>>
 /\ ix = <<0, 0>>
 /\ bfst = <<0, 0>>
 /\ hep = <<0, 0>>
@@ -1157,6 +1157,7 @@ State 9: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ la = <<0, 0>>
 /\ lc = <<0, 0>>
 /\ le = <<0, 0>>
+/\ lg = <<0, 0>>
 /\ lp = <<0, 0>>
 /\ fst = ( 0 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) @@
   1 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) )
@@ -1167,10 +1168,14 @@ State 9: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ dwas = <<FALSE, FALSE>>
 /\ lcnt = <<0, 0>>
 /\ spe = <<0, 0>>
-/\ pa = <<2, 0>>
-/\ pc = <<"DU2", "TH2">>
+/\ pa = <<0, 0>>
+/\ pc = <<"PNE2", "TH2">>
+/\ pe = <<-2, 0>>
+/\ pg = <<0, 0>>
+/\ pl = <<0, 0>>
 /\ spr = <<FALSE, FALSE>>
 /\ sps = <<0, 0>>
+/\ pt = <<0, 0>>
 /\ plc = <<FALSE, FALSE>>
 /\ sre = <<0, 0>>
 /\ rf = <<0, 0>>
@@ -1182,17 +1187,21 @@ State 9: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hme = <<0, 0>>
 /\ rt = <<0, 0>>
 /\ rv = <<0, 0>>
+/\ dera = <<0, 0>>
 /\ hmx = <<0, 0>>
 /\ sk = <<0, 0>>
 /\ ssq = <<0, 0>>
 /\ rlate = <<{}, {}>>
 /\ tf = <<0, 0>>
 /\ tg = <<0, 0>>
+/\ rbh = <<0, 0>>
 /\ tt = <<0, 0>>
 /\ hoh = <<0, 0>>
 /\ hol = <<0, 0>>
 /\ sub = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ uc = <<0, 0>>
+/\ ue = <<0, 0>>
+/\ ug = <<0, 0>>
 /\ ul = <<0, 0>>
 /\ swas = <<FALSE, FALSE>>
 /\ hps = <<0, 0>>
@@ -1204,6 +1213,7 @@ State 9: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ pool = {}
 /\ rel = {}
 /\ res = (0 :> [lo |-> 0, hi |-> 0] @@ 1 :> [lo |-> 0, hi |-> 0])
+/\ xe = <<0, 0>>
 /\ xf = <<0, 0>>
 /\ xl = <<0, 0>>
 /\ xr = <<0, 0>>
@@ -1212,6 +1222,7 @@ State 9: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ nalloc = 1
 /\ inlist = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ aseen = <<{}, {}>>
+/\ gds = <<{}, {}>>
 /\ flst = <<0, 0>>
 /\ rpad = <<0, 0>>
 /\ rmx = <<0, 0>>
@@ -1219,6 +1230,7 @@ State 9: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ rok = <<TRUE, TRUE>>
 /\ pinc = <<1, 0>>
 /\ tdo = <<FALSE, FALSE>>
+/\ exd = <<FALSE, FALSE>>
 /\ ewas = <<FALSE, FALSE>>
 /\ rsi = <<0, 0>>
 /\ rsj = <<0, 0>>
@@ -1243,26 +1255,27 @@ State 9: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ fci = <<0, 0>>
 /\ errs = {}
 /\ lpi = <<0, 0>>
-/\ stack = << << [ pc |-> "PNC",
-        procedure |-> "DoUpdate",
-        ce |-> 0,
-        ix |-> 0,
-        dt |-> 0,
-        dlo |-> 0 ],
-      [pc |-> "TH2", procedure |-> "Pin", pce |-> 0, pa |-> 0] >>,
+/\ stack = << << [ pc |-> "TH2",
+        procedure |-> "Pin",
+        pt |-> 0,
+        pg |-> 0,
+        pce |-> 0,
+        pa |-> 0,
+        pl |-> 0,
+        pe |-> 0 ] >>,
    <<>> >>
 /\ blst = <<0, 0>>
 /\ rprv = <<0, 0>>
 /\ trf = <<0, 0>>
 
-State 10: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
+State 9: <StepW line 8251, col 13 to line 8251, col 56 of module Reclaim>
 /\ tcache = <<0, 0>>
 /\ cbe = <<0, 0>>
 /\ ah = <<0, 0>>
 /\ inr = <<FALSE, FALSE>>
 /\ fil = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ sce = <<0, 0>>
-/\ ce = <<1, 0>>
+/\ ce = <<0, 0>>
 /\ lvl = <<0, 0>>
 /\ fl2 = <<0, 0>>
 /\ di = <<0, 0>>
@@ -1272,11 +1285,12 @@ State 10: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ dt = <<0, 0>>
 /\ tacc = <<0, 0>>
 /\ ef = <<0, 0>>
-/\ sep = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) @@
-  1 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) )
+/\ sep = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) )
 /\ el = <<0, 0>>
 /\ ep = 1
 /\ sex = <<0, 0>>
+/\ eout = <<FALSE, FALSE>>
 /\ fc = <<0, 0>>
 /\ sfi = <<0, 0>>
 /\ ff = <<0, 0>>
@@ -1289,6 +1303,484 @@ State 10: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hm = <<0, 0>>
 /\ hce = <<0, 0>>
 /\ hx = <<0, 0>>
+/\ late = <<FALSE, FALSE>>
+/\ pce = <<0, 0>>
+/\ ix = <<0, 0>>
+/\ bfst = <<0, 0>>
+/\ hep = <<0, 0>>
+/\ tloc = <<0, 0>>
+/\ kl = <<0, 0>>
+/\ kt = <<0, 0>>
+/\ nro = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ bcnt = <<0, 0>>
+/\ la = <<0, 0>>
+/\ lc = <<0, 0>>
+/\ le = <<0, 0>>
+/\ lg = <<0, 0>>
+/\ lp = <<0, 0>>
+/\ fst = ( 0 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) )
+/\ fsv = <<0, 0>>
+/\ nst = <<"live", "free", "free", "free", "free", "free", "free", "free">>
+/\ nn = <<0, 0>>
+/\ radj = <<0, 0>>
+/\ dwas = <<FALSE, FALSE>>
+/\ lcnt = <<0, 0>>
+/\ spe = <<0, 0>>
+/\ pa = <<0, 0>>
+/\ pc = <<"PNX", "TH2">>
+/\ pe = <<-2, 0>>
+/\ pg = <<0, 0>>
+/\ pl = <<0, 0>>
+/\ spr = <<FALSE, FALSE>>
+/\ sps = <<0, 0>>
+/\ pt = <<0, 0>>
+/\ plc = <<FALSE, FALSE>>
+/\ sre = <<0, 0>>
+/\ rf = <<0, 0>>
+/\ plk = 0
+/\ ri = <<0, 0>>
+/\ rl = <<0, 0>>
+/\ rn = <<0, 0>>
+/\ rr = <<0, 0>>
+/\ hme = <<0, 0>>
+/\ rt = <<0, 0>>
+/\ rv = <<0, 0>>
+/\ dera = <<0, 0>>
+/\ hmx = <<0, 0>>
+/\ sk = <<0, 0>>
+/\ ssq = <<0, 0>>
+/\ rlate = <<{}, {}>>
+/\ tf = <<0, 0>>
+/\ tg = <<0, 0>>
+/\ rbh = <<0, 0>>
+/\ tt = <<0, 0>>
+/\ hoh = <<0, 0>>
+/\ hol = <<0, 0>>
+/\ sub = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ uc = <<0, 0>>
+/\ ue = <<0, 0>>
+/\ ug = <<0, 0>>
+/\ ul = <<0, 0>>
+/\ swas = <<FALSE, FALSE>>
+/\ hps = <<0, 0>>
+/\ rf0 = <<0, 0>>
+/\ ecnt = <<0, 0>>
+/\ wc = <<0, 0>>
+/\ wf = <<<<>>, <<>>>>
+/\ wn = <<0, 0>>
+/\ pool = {}
+/\ rel = {}
+/\ res = (0 :> [lo |-> 0, hi |-> 0] @@ 1 :> [lo |-> 0, hi |-> 0])
+/\ xe = <<0, 0>>
+/\ xf = <<0, 0>>
+/\ xl = <<0, 0>>
+/\ xr = <<0, 0>>
+/\ xx = <<0, 0>>
+/\ hsq = <<0, 0>>
+/\ nalloc = 1
+/\ inlist = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ aseen = <<{}, {}>>
+/\ gds = <<{}, {}>>
+/\ flst = <<0, 0>>
+/\ rpad = <<0, 0>>
+/\ rmx = <<0, 0>>
+/\ ntid = 1
+/\ rok = <<TRUE, TRUE>>
+/\ pinc = <<1, 0>>
+/\ tdo = <<FALSE, FALSE>>
+/\ exd = <<FALSE, FALSE>>
+/\ ewas = <<FALSE, FALSE>>
+/\ rsi = <<0, 0>>
+/\ rsj = <<0, 0>>
+/\ acl = <<0, 0>>
+/\ tid = <<0, -1>>
+/\ opi = <<1, 0>>
+/\ adv = <<0, 0>>
+/\ lkT = FALSE
+/\ slow = 0
+/\ acnt = <<0, 0>>
+/\ twas = <<FALSE, FALSE>>
+/\ cell = <<1>>
+/\ dlo = <<0, 0>>
+/\ afr = <<0, 0>>
+/\ tlc = <<0, 0>>
+/\ ninc = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ held = <<{}, {}>>
+/\ nbe = <<1, 0, 0, 0, 0, 0, 0, 0>>
+/\ nbl = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ tnx = <<0, 0>>
+/\ rmin = <<0, 0>>
+/\ fci = <<0, 0>>
+/\ errs = {}
+/\ lpi = <<0, 0>>
+/\ stack = << << [ pc |-> "TH2",
+        procedure |-> "Pin",
+        pt |-> 0,
+        pg |-> 0,
+        pce |-> 0,
+        pa |-> 0,
+        pl |-> 0,
+        pe |-> 0 ] >>,
+   <<>> >>
+/\ blst = <<0, 0>>
+/\ rprv = <<0, 0>>
+/\ trf = <<0, 0>>
+
+State 10: <StepW line 8251, col 13 to line 8251, col 56 of module Reclaim>
+/\ tcache = <<0, 0>>
+/\ cbe = <<0, 0>>
+/\ ah = <<0, 0>>
+/\ inr = <<FALSE, FALSE>>
+/\ fil = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ sce = <<0, 0>>
+/\ ce = <<0, 0>>
+/\ lvl = <<0, 0>>
+/\ fl2 = <<0, 0>>
+/\ di = <<0, 0>>
+/\ dl = <<0, 0>>
+/\ dn = <<0, 0>>
+/\ cep = <<0, 0>>
+/\ dt = <<0, 0>>
+/\ tacc = <<0, 0>>
+/\ ef = <<0, 0>>
+/\ sep = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) )
+/\ el = <<0, 0>>
+/\ ep = 1
+/\ sex = <<0, 0>>
+/\ eout = <<FALSE, FALSE>>
+/\ fc = <<0, 0>>
+/\ sfi = <<0, 0>>
+/\ ff = <<0, 0>>
+/\ fl = <<0, 0>>
+/\ detaching = (0 :> {} @@ 1 :> {})
+/\ fnx = <<0, 0>>
+/\ nnx = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ he = <<0, 0>>
+/\ hh = <<0, 0>>
+/\ hm = <<0, 0>>
+/\ hce = <<0, 0>>
+/\ hx = <<0, 0>>
+/\ late = <<FALSE, FALSE>>
+/\ pce = <<0, 0>>
+/\ ix = <<0, 0>>
+/\ bfst = <<0, 0>>
+/\ hep = <<0, 0>>
+/\ tloc = <<0, 0>>
+/\ kl = <<0, 0>>
+/\ kt = <<0, 0>>
+/\ nro = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ bcnt = <<0, 0>>
+/\ la = <<0, 0>>
+/\ lc = <<0, 0>>
+/\ le = <<0, 0>>
+/\ lg = <<0, 0>>
+/\ lp = <<0, 0>>
+/\ fst = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) )
+/\ fsv = <<0, 0>>
+/\ nst = <<"live", "free", "free", "free", "free", "free", "free", "free">>
+/\ nn = <<0, 0>>
+/\ radj = <<0, 0>>
+/\ dwas = <<FALSE, FALSE>>
+/\ lcnt = <<0, 0>>
+/\ spe = <<0, 0>>
+/\ pa = <<0, 0>>
+/\ pc = <<"PNX2", "TH2">>
+/\ pe = <<-2, 0>>
+/\ pg = <<0, 0>>
+/\ pl = <<-1, 0>>
+/\ spr = <<FALSE, FALSE>>
+/\ sps = <<0, 0>>
+/\ pt = <<0, 0>>
+/\ plc = <<FALSE, FALSE>>
+/\ sre = <<0, 0>>
+/\ rf = <<0, 0>>
+/\ plk = 0
+/\ ri = <<0, 0>>
+/\ rl = <<0, 0>>
+/\ rn = <<0, 0>>
+/\ rr = <<0, 0>>
+/\ hme = <<0, 0>>
+/\ rt = <<0, 0>>
+/\ rv = <<0, 0>>
+/\ dera = <<0, 0>>
+/\ hmx = <<0, 0>>
+/\ sk = <<0, 0>>
+/\ ssq = <<0, 0>>
+/\ rlate = <<{}, {}>>
+/\ tf = <<0, 0>>
+/\ tg = <<0, 0>>
+/\ rbh = <<0, 0>>
+/\ tt = <<0, 0>>
+/\ hoh = <<0, 0>>
+/\ hol = <<0, 0>>
+/\ sub = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ uc = <<0, 0>>
+/\ ue = <<0, 0>>
+/\ ug = <<0, 0>>
+/\ ul = <<0, 0>>
+/\ swas = <<FALSE, FALSE>>
+/\ hps = <<0, 0>>
+/\ rf0 = <<0, 0>>
+/\ ecnt = <<0, 0>>
+/\ wc = <<0, 0>>
+/\ wf = <<<<>>, <<>>>>
+/\ wn = <<0, 0>>
+/\ pool = {}
+/\ rel = {}
+/\ res = (0 :> [lo |-> 0, hi |-> 0] @@ 1 :> [lo |-> 0, hi |-> 0])
+/\ xe = <<0, 0>>
+/\ xf = <<0, 0>>
+/\ xl = <<0, 0>>
+/\ xr = <<0, 0>>
+/\ xx = <<0, 0>>
+/\ hsq = <<0, 0>>
+/\ nalloc = 1
+/\ inlist = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ aseen = <<{}, {}>>
+/\ gds = <<{}, {}>>
+/\ flst = <<0, 0>>
+/\ rpad = <<0, 0>>
+/\ rmx = <<0, 0>>
+/\ ntid = 1
+/\ rok = <<TRUE, TRUE>>
+/\ pinc = <<1, 0>>
+/\ tdo = <<FALSE, FALSE>>
+/\ exd = <<FALSE, FALSE>>
+/\ ewas = <<FALSE, FALSE>>
+/\ rsi = <<0, 0>>
+/\ rsj = <<0, 0>>
+/\ acl = <<0, 0>>
+/\ tid = <<0, -1>>
+/\ opi = <<1, 0>>
+/\ adv = <<0, 0>>
+/\ lkT = FALSE
+/\ slow = 0
+/\ acnt = <<0, 0>>
+/\ twas = <<FALSE, FALSE>>
+/\ cell = <<1>>
+/\ dlo = <<0, 0>>
+/\ afr = <<0, 0>>
+/\ tlc = <<0, 0>>
+/\ ninc = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ held = <<{}, {}>>
+/\ nbe = <<1, 0, 0, 0, 0, 0, 0, 0>>
+/\ nbl = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ tnx = <<0, 0>>
+/\ rmin = <<0, 0>>
+/\ fci = <<0, 0>>
+/\ errs = {}
+/\ lpi = <<0, 0>>
+/\ stack = << << [ pc |-> "TH2",
+        procedure |-> "Pin",
+        pt |-> 0,
+        pg |-> 0,
+        pce |-> 0,
+        pa |-> 0,
+        pl |-> 0,
+        pe |-> 0 ] >>,
+   <<>> >>
+/\ blst = <<0, 0>>
+/\ rprv = <<0, 0>>
+/\ trf = <<0, 0>>
+
+State 11: <StepW line 8251, col 13 to line 8251, col 56 of module Reclaim>
+/\ tcache = <<0, 0>>
+/\ cbe = <<0, 0>>
+/\ ah = <<0, 0>>
+/\ inr = <<FALSE, FALSE>>
+/\ fil = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ sce = <<0, 0>>
+/\ ce = <<0, 0>>
+/\ lvl = <<0, 0>>
+/\ fl2 = <<0, 0>>
+/\ di = <<0, 0>>
+/\ dl = <<0, 0>>
+/\ dn = <<0, 0>>
+/\ cep = <<0, 0>>
+/\ dt = <<0, 0>>
+/\ tacc = <<0, 0>>
+/\ ef = <<0, 0>>
+/\ sep = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) )
+/\ el = <<0, 0>>
+/\ ep = 1
+/\ sex = <<0, 0>>
+/\ eout = <<FALSE, FALSE>>
+/\ fc = <<0, 0>>
+/\ sfi = <<0, 0>>
+/\ ff = <<0, 0>>
+/\ fl = <<0, 0>>
+/\ detaching = (0 :> {} @@ 1 :> {})
+/\ fnx = <<0, 0>>
+/\ nnx = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ he = <<0, 0>>
+/\ hh = <<0, 0>>
+/\ hm = <<0, 0>>
+/\ hce = <<0, 0>>
+/\ hx = <<0, 0>>
+/\ late = <<FALSE, FALSE>>
+/\ pce = <<0, 0>>
+/\ ix = <<0, 0>>
+/\ bfst = <<0, 0>>
+/\ hep = <<0, 0>>
+/\ tloc = <<0, 0>>
+/\ kl = <<0, 0>>
+/\ kt = <<0, 0>>
+/\ nro = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ bcnt = <<0, 0>>
+/\ la = <<0, 0>>
+/\ lc = <<0, 0>>
+/\ le = <<0, 0>>
+/\ lg = <<0, 0>>
+/\ lp = <<0, 0>>
+/\ fst = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) )
+/\ fsv = <<0, 0>>
+/\ nst = <<"live", "free", "free", "free", "free", "free", "free", "free">>
+/\ nn = <<0, 0>>
+/\ radj = <<0, 0>>
+/\ dwas = <<FALSE, FALSE>>
+/\ lcnt = <<0, 0>>
+/\ spe = <<0, 0>>
+/\ pa = <<0, 0>>
+/\ pc = <<"PNG", "TH2">>
+/\ pe = <<-2, 0>>
+/\ pg = <<0, 0>>
+/\ pl = <<-1, 0>>
+/\ spr = <<FALSE, FALSE>>
+/\ sps = <<0, 0>>
+/\ pt = <<0, 0>>
+/\ plc = <<FALSE, FALSE>>
+/\ sre = <<0, 0>>
+/\ rf = <<0, 0>>
+/\ plk = 0
+/\ ri = <<0, 0>>
+/\ rl = <<0, 0>>
+/\ rn = <<0, 0>>
+/\ rr = <<0, 0>>
+/\ hme = <<0, 0>>
+/\ rt = <<0, 0>>
+/\ rv = <<0, 0>>
+/\ dera = <<0, 0>>
+/\ hmx = <<0, 0>>
+/\ sk = <<0, 0>>
+/\ ssq = <<0, 0>>
+/\ rlate = <<{}, {}>>
+/\ tf = <<0, 0>>
+/\ tg = <<0, 0>>
+/\ rbh = <<0, 0>>
+/\ tt = <<0, 0>>
+/\ hoh = <<0, 0>>
+/\ hol = <<0, 0>>
+/\ sub = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ uc = <<0, 0>>
+/\ ue = <<0, 0>>
+/\ ug = <<0, 0>>
+/\ ul = <<0, 0>>
+/\ swas = <<FALSE, FALSE>>
+/\ hps = <<0, 0>>
+/\ rf0 = <<0, 0>>
+/\ ecnt = <<0, 0>>
+/\ wc = <<0, 0>>
+/\ wf = <<<<>>, <<>>>>
+/\ wn = <<0, 0>>
+/\ pool = {}
+/\ rel = {}
+/\ res = (0 :> [lo |-> 0, hi |-> 0] @@ 1 :> [lo |-> 0, hi |-> 0])
+/\ xe = <<0, 0>>
+/\ xf = <<0, 0>>
+/\ xl = <<0, 0>>
+/\ xr = <<0, 0>>
+/\ xx = <<0, 0>>
+/\ hsq = <<0, 0>>
+/\ nalloc = 1
+/\ inlist = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ aseen = <<{}, {}>>
+/\ gds = <<{}, {}>>
+/\ flst = <<0, 0>>
+/\ rpad = <<0, 0>>
+/\ rmx = <<0, 0>>
+/\ ntid = 1
+/\ rok = <<TRUE, TRUE>>
+/\ pinc = <<1, 0>>
+/\ tdo = <<FALSE, FALSE>>
+/\ exd = <<FALSE, FALSE>>
+/\ ewas = <<FALSE, FALSE>>
+/\ rsi = <<0, 0>>
+/\ rsj = <<0, 0>>
+/\ acl = <<0, 0>>
+/\ tid = <<0, -1>>
+/\ opi = <<1, 0>>
+/\ adv = <<0, 0>>
+/\ lkT = FALSE
+/\ slow = 0
+/\ acnt = <<0, 0>>
+/\ twas = <<FALSE, FALSE>>
+/\ cell = <<1>>
+/\ dlo = <<0, 0>>
+/\ afr = <<0, 0>>
+/\ tlc = <<0, 0>>
+/\ ninc = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ held = <<{}, {}>>
+/\ nbe = <<1, 0, 0, 0, 0, 0, 0, 0>>
+/\ nbl = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ tnx = <<0, 0>>
+/\ rmin = <<0, 0>>
+/\ fci = <<0, 0>>
+/\ errs = {}
+/\ lpi = <<0, 0>>
+/\ stack = << << [ pc |-> "TH2",
+        procedure |-> "Pin",
+        pt |-> 0,
+        pg |-> 0,
+        pce |-> 0,
+        pa |-> 0,
+        pl |-> 0,
+        pe |-> 0 ] >>,
+   <<>> >>
+/\ blst = <<0, 0>>
+/\ rprv = <<0, 0>>
+/\ trf = <<0, 0>>
+
+State 12: <StepW line 8251, col 13 to line 8251, col 56 of module Reclaim>
+/\ tcache = <<0, 0>>
+/\ cbe = <<0, 0>>
+/\ ah = <<0, 0>>
+/\ inr = <<FALSE, FALSE>>
+/\ fil = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ sce = <<0, 0>>
+/\ ce = <<0, 0>>
+/\ lvl = <<0, 0>>
+/\ fl2 = <<0, 0>>
+/\ di = <<0, 0>>
+/\ dl = <<0, 0>>
+/\ dn = <<0, 0>>
+/\ cep = <<0, 0>>
+/\ dt = <<0, 0>>
+/\ tacc = <<0, 0>>
+/\ ef = <<0, 0>>
+/\ sep = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) )
+/\ el = <<0, 0>>
+/\ ep = 1
+/\ sex = <<0, 0>>
+/\ eout = <<FALSE, FALSE>>
+/\ fc = <<0, 0>>
+/\ sfi = <<0, 0>>
+/\ ff = <<0, 0>>
+/\ fl = <<0, 0>>
+/\ detaching = (0 :> {} @@ 1 :> {})
+/\ fnx = <<0, 0>>
+/\ nnx = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ he = <<0, 0>>
+/\ hh = <<0, 0>>
+/\ hm = <<0, 0>>
+/\ hce = <<0, 0>>
+/\ hx = <<0, 0>>
+/\ late = <<FALSE, FALSE>>
 /\ pce = <<1, 0>>
 /\ ix = <<0, 0>>
 /\ bfst = <<0, 0>>
@@ -1301,6 +1793,325 @@ State 10: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ la = <<0, 0>>
 /\ lc = <<0, 0>>
 /\ le = <<0, 0>>
+/\ lg = <<0, 0>>
+/\ lp = <<0, 0>>
+/\ fst = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) )
+/\ fsv = <<0, 0>>
+/\ nst = <<"live", "free", "free", "free", "free", "free", "free", "free">>
+/\ nn = <<0, 0>>
+/\ radj = <<0, 0>>
+/\ dwas = <<FALSE, FALSE>>
+/\ lcnt = <<0, 0>>
+/\ spe = <<0, 0>>
+/\ pa = <<0, 0>>
+/\ pc = <<"PNT", "TH2">>
+/\ pe = <<-2, 0>>
+/\ pg = <<0, 0>>
+/\ pl = <<-1, 0>>
+/\ spr = <<FALSE, FALSE>>
+/\ sps = <<0, 0>>
+/\ pt = <<0, 0>>
+/\ plc = <<FALSE, FALSE>>
+/\ sre = <<0, 0>>
+/\ rf = <<0, 0>>
+/\ plk = 0
+/\ ri = <<0, 0>>
+/\ rl = <<0, 0>>
+/\ rn = <<0, 0>>
+/\ rr = <<0, 0>>
+/\ hme = <<0, 0>>
+/\ rt = <<0, 0>>
+/\ rv = <<0, 0>>
+/\ dera = <<0, 0>>
+/\ hmx = <<0, 0>>
+/\ sk = <<0, 0>>
+/\ ssq = <<0, 0>>
+/\ rlate = <<{}, {}>>
+/\ tf = <<0, 0>>
+/\ tg = <<0, 0>>
+/\ rbh = <<0, 0>>
+/\ tt = <<0, 0>>
+/\ hoh = <<0, 0>>
+/\ hol = <<0, 0>>
+/\ sub = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ uc = <<0, 0>>
+/\ ue = <<0, 0>>
+/\ ug = <<0, 0>>
+/\ ul = <<0, 0>>
+/\ swas = <<FALSE, FALSE>>
+/\ hps = <<0, 0>>
+/\ rf0 = <<0, 0>>
+/\ ecnt = <<0, 0>>
+/\ wc = <<0, 0>>
+/\ wf = <<<<>>, <<>>>>
+/\ wn = <<0, 0>>
+/\ pool = {}
+/\ rel = {}
+/\ res = (0 :> [lo |-> 0, hi |-> 0] @@ 1 :> [lo |-> 0, hi |-> 0])
+/\ xe = <<0, 0>>
+/\ xf = <<0, 0>>
+/\ xl = <<0, 0>>
+/\ xr = <<0, 0>>
+/\ xx = <<0, 0>>
+/\ hsq = <<0, 0>>
+/\ nalloc = 1
+/\ inlist = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ aseen = <<{}, {}>>
+/\ gds = <<{}, {}>>
+/\ flst = <<0, 0>>
+/\ rpad = <<0, 0>>
+/\ rmx = <<0, 0>>
+/\ ntid = 1
+/\ rok = <<TRUE, TRUE>>
+/\ pinc = <<1, 0>>
+/\ tdo = <<FALSE, FALSE>>
+/\ exd = <<FALSE, FALSE>>
+/\ ewas = <<FALSE, FALSE>>
+/\ rsi = <<0, 0>>
+/\ rsj = <<0, 0>>
+/\ acl = <<0, 0>>
+/\ tid = <<0, -1>>
+/\ opi = <<1, 0>>
+/\ adv = <<0, 0>>
+/\ lkT = FALSE
+/\ slow = 0
+/\ acnt = <<0, 0>>
+/\ twas = <<FALSE, FALSE>>
+/\ cell = <<1>>
+/\ dlo = <<0, 0>>
+/\ afr = <<0, 0>>
+/\ tlc = <<0, 0>>
+/\ ninc = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ held = <<{}, {}>>
+/\ nbe = <<1, 0, 0, 0, 0, 0, 0, 0>>
+/\ nbl = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ tnx = <<0, 0>>
+/\ rmin = <<0, 0>>
+/\ fci = <<0, 0>>
+/\ errs = {}
+/\ lpi = <<0, 0>>
+/\ stack = << << [ pc |-> "TH2",
+        procedure |-> "Pin",
+        pt |-> 0,
+        pg |-> 0,
+        pce |-> 0,
+        pa |-> 0,
+        pl |-> 0,
+        pe |-> 0 ] >>,
+   <<>> >>
+/\ blst = <<0, 0>>
+/\ rprv = <<0, 0>>
+/\ trf = <<0, 0>>
+
+State 13: <StepW line 8251, col 13 to line 8251, col 56 of module Reclaim>
+/\ tcache = <<0, 0>>
+/\ cbe = <<0, 0>>
+/\ ah = <<0, 0>>
+/\ inr = <<FALSE, FALSE>>
+/\ fil = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ sce = <<0, 0>>
+/\ ce = <<0, 0>>
+/\ lvl = <<0, 0>>
+/\ fl2 = <<0, 0>>
+/\ di = <<0, 0>>
+/\ dl = <<0, 0>>
+/\ dn = <<0, 0>>
+/\ cep = <<0, 0>>
+/\ dt = <<0, 0>>
+/\ tacc = <<0, 0>>
+/\ ef = <<0, 0>>
+/\ sep = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) )
+/\ el = <<0, 0>>
+/\ ep = 1
+/\ sex = <<0, 0>>
+/\ eout = <<FALSE, FALSE>>
+/\ fc = <<0, 0>>
+/\ sfi = <<0, 0>>
+/\ ff = <<0, 0>>
+/\ fl = <<0, 0>>
+/\ detaching = (0 :> {} @@ 1 :> {})
+/\ fnx = <<0, 0>>
+/\ nnx = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ he = <<0, 0>>
+/\ hh = <<0, 0>>
+/\ hm = <<0, 0>>
+/\ hce = <<0, 0>>
+/\ hx = <<0, 0>>
+/\ late = <<FALSE, FALSE>>
+/\ pce = <<1, 0>>
+/\ ix = <<0, 0>>
+/\ bfst = <<0, 0>>
+/\ hep = <<0, 0>>
+/\ tloc = <<0, 0>>
+/\ kl = <<0, 0>>
+/\ kt = <<0, 0>>
+/\ nro = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ bcnt = <<0, 0>>
+/\ la = <<0, 0>>
+/\ lc = <<0, 0>>
+/\ le = <<0, 0>>
+/\ lg = <<0, 0>>
+/\ lp = <<0, 0>>
+/\ fst = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) )
+/\ fsv = <<0, 0>>
+/\ nst = <<"live", "free", "free", "free", "free", "free", "free", "free">>
+/\ nn = <<0, 0>>
+/\ radj = <<0, 0>>
+/\ dwas = <<FALSE, FALSE>>
+/\ lcnt = <<0, 0>>
+/\ spe = <<0, 0>>
+/\ pa = <<0, 0>>
+/\ pc = <<"PNF", "TH2">>
+/\ pe = <<-2, 0>>
+/\ pg = <<0, 0>>
+/\ pl = <<-1, 0>>
+/\ spr = <<FALSE, FALSE>>
+/\ sps = <<0, 0>>
+/\ pt = <<0, 0>>
+/\ plc = <<FALSE, FALSE>>
+/\ sre = <<0, 0>>
+/\ rf = <<0, 0>>
+/\ plk = 0
+/\ ri = <<0, 0>>
+/\ rl = <<0, 0>>
+/\ rn = <<0, 0>>
+/\ rr = <<0, 0>>
+/\ hme = <<0, 0>>
+/\ rt = <<0, 0>>
+/\ rv = <<0, 0>>
+/\ dera = <<0, 0>>
+/\ hmx = <<0, 0>>
+/\ sk = <<0, 0>>
+/\ ssq = <<0, 0>>
+/\ rlate = <<{}, {}>>
+/\ tf = <<0, 0>>
+/\ tg = <<0, 0>>
+/\ rbh = <<0, 0>>
+/\ tt = <<0, 0>>
+/\ hoh = <<0, 0>>
+/\ hol = <<0, 0>>
+/\ sub = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ uc = <<0, 0>>
+/\ ue = <<0, 0>>
+/\ ug = <<0, 0>>
+/\ ul = <<0, 0>>
+/\ swas = <<FALSE, FALSE>>
+/\ hps = <<0, 0>>
+/\ rf0 = <<0, 0>>
+/\ ecnt = <<0, 0>>
+/\ wc = <<0, 0>>
+/\ wf = <<<<>>, <<>>>>
+/\ wn = <<0, 0>>
+/\ pool = {}
+/\ rel = {}
+/\ res = (0 :> [lo |-> 0, hi |-> 0] @@ 1 :> [lo |-> 0, hi |-> 0])
+/\ xe = <<0, 0>>
+/\ xf = <<0, 0>>
+/\ xl = <<0, 0>>
+/\ xr = <<0, 0>>
+/\ xx = <<0, 0>>
+/\ hsq = <<0, 0>>
+/\ nalloc = 1
+/\ inlist = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ aseen = <<{}, {}>>
+/\ gds = <<{}, {}>>
+/\ flst = <<0, 0>>
+/\ rpad = <<0, 0>>
+/\ rmx = <<0, 0>>
+/\ ntid = 1
+/\ rok = <<TRUE, TRUE>>
+/\ pinc = <<1, 0>>
+/\ tdo = <<FALSE, FALSE>>
+/\ exd = <<FALSE, FALSE>>
+/\ ewas = <<FALSE, FALSE>>
+/\ rsi = <<0, 0>>
+/\ rsj = <<0, 0>>
+/\ acl = <<0, 0>>
+/\ tid = <<0, -1>>
+/\ opi = <<1, 0>>
+/\ adv = <<0, 0>>
+/\ lkT = FALSE
+/\ slow = 0
+/\ acnt = <<0, 0>>
+/\ twas = <<FALSE, FALSE>>
+/\ cell = <<1>>
+/\ dlo = <<0, 0>>
+/\ afr = <<0, 0>>
+/\ tlc = <<0, 0>>
+/\ ninc = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ held = <<{}, {}>>
+/\ nbe = <<1, 0, 0, 0, 0, 0, 0, 0>>
+/\ nbl = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ tnx = <<0, 0>>
+/\ rmin = <<0, 0>>
+/\ fci = <<0, 0>>
+/\ errs = {}
+/\ lpi = <<0, 0>>
+/\ stack = << << [ pc |-> "TH2",
+        procedure |-> "Pin",
+        pt |-> 0,
+        pg |-> 0,
+        pce |-> 0,
+        pa |-> 0,
+        pl |-> 0,
+        pe |-> 0 ] >>,
+   <<>> >>
+/\ blst = <<0, 0>>
+/\ rprv = <<0, 0>>
+/\ trf = <<0, 0>>
+
+State 14: <StepW line 8251, col 13 to line 8251, col 56 of module Reclaim>
+/\ tcache = <<0, 0>>
+/\ cbe = <<0, 0>>
+/\ ah = <<0, 0>>
+/\ inr = <<FALSE, FALSE>>
+/\ fil = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ sce = <<0, 0>>
+/\ ce = <<0, 0>>
+/\ lvl = <<0, 0>>
+/\ fl2 = <<0, 0>>
+/\ di = <<0, 0>>
+/\ dl = <<0, 0>>
+/\ dn = <<0, 0>>
+/\ cep = <<0, 0>>
+/\ dt = <<0, 0>>
+/\ tacc = <<0, 0>>
+/\ ef = <<0, 0>>
+/\ sep = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) )
+/\ el = <<0, 0>>
+/\ ep = 1
+/\ sex = <<0, 0>>
+/\ eout = <<FALSE, FALSE>>
+/\ fc = <<0, 0>>
+/\ sfi = <<0, 0>>
+/\ ff = <<0, 0>>
+/\ fl = <<0, 0>>
+/\ detaching = (0 :> {} @@ 1 :> {})
+/\ fnx = <<0, 0>>
+/\ nnx = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ he = <<0, 0>>
+/\ hh = <<0, 0>>
+/\ hm = <<0, 0>>
+/\ hce = <<0, 0>>
+/\ hx = <<0, 0>>
+/\ late = <<FALSE, FALSE>>
+/\ pce = <<1, 0>>
+/\ ix = <<0, 0>>
+/\ bfst = <<0, 0>>
+/\ hep = <<0, 0>>
+/\ tloc = <<0, 0>>
+/\ kl = <<0, 0>>
+/\ kt = <<0, 0>>
+/\ nro = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ bcnt = <<0, 0>>
+/\ la = <<0, 0>>
+/\ lc = <<0, 0>>
+/\ le = <<0, 0>>
+/\ lg = <<0, 0>>
 /\ lp = <<0, 0>>
 /\ fst = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) @@
   1 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) )
@@ -1312,9 +2123,13 @@ State 10: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ lcnt = <<0, 0>>
 /\ spe = <<0, 0>>
 /\ pa = <<2, 0>>
-/\ pc = <<"DU3", "TH2">>
+/\ pc = <<"PNU", "TH2">>
+/\ pe = <<-2, 0>>
+/\ pg = <<0, 0>>
+/\ pl = <<0, 0>>
 /\ spr = <<FALSE, FALSE>>
 /\ sps = <<0, 0>>
+/\ pt = <<0, 0>>
 /\ plc = <<FALSE, FALSE>>
 /\ sre = <<0, 0>>
 /\ rf = <<0, 0>>
@@ -1326,17 +2141,21 @@ State 10: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hme = <<0, 0>>
 /\ rt = <<0, 0>>
 /\ rv = <<0, 0>>
+/\ dera = <<0, 0>>
 /\ hmx = <<0, 0>>
 /\ sk = <<0, 0>>
 /\ ssq = <<0, 0>>
 /\ rlate = <<{}, {}>>
 /\ tf = <<0, 0>>
 /\ tg = <<0, 0>>
+/\ rbh = <<0, 0>>
 /\ tt = <<0, 0>>
 /\ hoh = <<0, 0>>
 /\ hol = <<0, 0>>
 /\ sub = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ uc = <<0, 0>>
+/\ ue = <<0, 0>>
+/\ ug = <<0, 0>>
 /\ ul = <<0, 0>>
 /\ swas = <<FALSE, FALSE>>
 /\ hps = <<0, 0>>
@@ -1348,6 +2167,7 @@ State 10: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ pool = {}
 /\ rel = {}
 /\ res = (0 :> [lo |-> 0, hi |-> 0] @@ 1 :> [lo |-> 0, hi |-> 0])
+/\ xe = <<0, 0>>
 /\ xf = <<0, 0>>
 /\ xl = <<0, 0>>
 /\ xr = <<0, 0>>
@@ -1356,6 +2176,7 @@ State 10: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ nalloc = 1
 /\ inlist = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ aseen = <<{}, {}>>
+/\ gds = <<{}, {}>>
 /\ flst = <<0, 0>>
 /\ rpad = <<0, 0>>
 /\ rmx = <<0, 0>>
@@ -1363,6 +2184,7 @@ State 10: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ rok = <<TRUE, TRUE>>
 /\ pinc = <<1, 0>>
 /\ tdo = <<FALSE, FALSE>>
+/\ exd = <<FALSE, FALSE>>
 /\ ewas = <<FALSE, FALSE>>
 /\ rsi = <<0, 0>>
 /\ rsj = <<0, 0>>
@@ -1375,7 +2197,7 @@ State 10: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ acnt = <<0, 0>>
 /\ twas = <<FALSE, FALSE>>
 /\ cell = <<1>>
-/\ dlo = <<-1, 0>>
+/\ dlo = <<0, 0>>
 /\ afr = <<0, 0>>
 /\ tlc = <<0, 0>>
 /\ ninc = <<0, 0, 0, 0, 0, 0, 0, 0>>
@@ -1387,19 +2209,20 @@ State 10: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ fci = <<0, 0>>
 /\ errs = {}
 /\ lpi = <<0, 0>>
-/\ stack = << << [ pc |-> "PNC",
-        procedure |-> "DoUpdate",
-        ce |-> 0,
-        ix |-> 0,
-        dt |-> 0,
-        dlo |-> 0 ],
-      [pc |-> "TH2", procedure |-> "Pin", pce |-> 0, pa |-> 0] >>,
+/\ stack = << << [ pc |-> "TH2",
+        procedure |-> "Pin",
+        pt |-> 0,
+        pg |-> 0,
+        pce |-> 0,
+        pa |-> 0,
+        pl |-> 0,
+        pe |-> 0 ] >>,
    <<>> >>
 /\ blst = <<0, 0>>
 /\ rprv = <<0, 0>>
 /\ trf = <<0, 0>>
 
-State 11: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
+State 15: <StepW line 8251, col 13 to line 8251, col 56 of module Reclaim>
 /\ tcache = <<0, 0>>
 /\ cbe = <<0, 0>>
 /\ ah = <<0, 0>>
@@ -1416,11 +2239,12 @@ State 11: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ dt = <<0, 0>>
 /\ tacc = <<0, 0>>
 /\ ef = <<0, 0>>
-/\ sep = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) @@
-  1 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) )
+/\ sep = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) )
 /\ el = <<0, 0>>
 /\ ep = 1
 /\ sex = <<0, 0>>
+/\ eout = <<FALSE, FALSE>>
 /\ fc = <<0, 0>>
 /\ sfi = <<0, 0>>
 /\ ff = <<0, 0>>
@@ -1433,6 +2257,7 @@ State 11: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hm = <<0, 0>>
 /\ hce = <<0, 0>>
 /\ hx = <<0, 0>>
+/\ late = <<FALSE, FALSE>>
 /\ pce = <<1, 0>>
 /\ ix = <<0, 0>>
 /\ bfst = <<0, 0>>
@@ -1445,6 +2270,173 @@ State 11: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ la = <<0, 0>>
 /\ lc = <<0, 0>>
 /\ le = <<0, 0>>
+/\ lg = <<0, 0>>
+/\ lp = <<0, 0>>
+/\ fst = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) )
+/\ fsv = <<0, 0>>
+/\ nst = <<"live", "free", "free", "free", "free", "free", "free", "free">>
+/\ nn = <<0, 0>>
+/\ radj = <<0, 0>>
+/\ dwas = <<FALSE, FALSE>>
+/\ lcnt = <<0, 0>>
+/\ spe = <<0, 0>>
+/\ pa = <<2, 0>>
+/\ pc = <<"DU1", "TH2">>
+/\ pe = <<-2, 0>>
+/\ pg = <<0, 0>>
+/\ pl = <<0, 0>>
+/\ spr = <<FALSE, FALSE>>
+/\ sps = <<0, 0>>
+/\ pt = <<0, 0>>
+/\ plc = <<FALSE, FALSE>>
+/\ sre = <<0, 0>>
+/\ rf = <<0, 0>>
+/\ plk = 0
+/\ ri = <<0, 0>>
+/\ rl = <<0, 0>>
+/\ rn = <<0, 0>>
+/\ rr = <<0, 0>>
+/\ hme = <<0, 0>>
+/\ rt = <<0, 0>>
+/\ rv = <<0, 0>>
+/\ dera = <<0, 0>>
+/\ hmx = <<0, 0>>
+/\ sk = <<0, 0>>
+/\ ssq = <<0, 0>>
+/\ rlate = <<{}, {}>>
+/\ tf = <<0, 0>>
+/\ tg = <<0, 0>>
+/\ rbh = <<0, 0>>
+/\ tt = <<0, 0>>
+/\ hoh = <<0, 0>>
+/\ hol = <<0, 0>>
+/\ sub = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ uc = <<0, 0>>
+/\ ue = <<0, 0>>
+/\ ug = <<0, 0>>
+/\ ul = <<0, 0>>
+/\ swas = <<FALSE, FALSE>>
+/\ hps = <<0, 0>>
+/\ rf0 = <<0, 0>>
+/\ ecnt = <<0, 0>>
+/\ wc = <<0, 0>>
+/\ wf = <<<<>>, <<>>>>
+/\ wn = <<0, 0>>
+/\ pool = {}
+/\ rel = {}
+/\ res = (0 :> [lo |-> 0, hi |-> 0] @@ 1 :> [lo |-> 0, hi |-> 0])
+/\ xe = <<0, 0>>
+/\ xf = <<0, 0>>
+/\ xl = <<0, 0>>
+/\ xr = <<0, 0>>
+/\ xx = <<0, 0>>
+/\ hsq = <<0, 0>>
+/\ nalloc = 1
+/\ inlist = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ aseen = <<{}, {}>>
+/\ gds = <<{}, {}>>
+/\ flst = <<0, 0>>
+/\ rpad = <<0, 0>>
+/\ rmx = <<0, 0>>
+/\ ntid = 1
+/\ rok = <<TRUE, TRUE>>
+/\ pinc = <<1, 0>>
+/\ tdo = <<FALSE, FALSE>>
+/\ exd = <<FALSE, FALSE>>
+/\ ewas = <<FALSE, FALSE>>
+/\ rsi = <<0, 0>>
+/\ rsj = <<0, 0>>
+/\ acl = <<0, 0>>
+/\ tid = <<0, -1>>
+/\ opi = <<1, 0>>
+/\ adv = <<0, 0>>
+/\ lkT = FALSE
+/\ slow = 0
+/\ acnt = <<0, 0>>
+/\ twas = <<FALSE, FALSE>>
+/\ cell = <<1>>
+/\ dlo = <<0, 0>>
+/\ afr = <<0, 0>>
+/\ tlc = <<0, 0>>
+/\ ninc = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ held = <<{}, {}>>
+/\ nbe = <<1, 0, 0, 0, 0, 0, 0, 0>>
+/\ nbl = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ tnx = <<0, 0>>
+/\ rmin = <<0, 0>>
+/\ fci = <<0, 0>>
+/\ errs = {}
+/\ lpi = <<0, 0>>
+/\ stack = << << [ pc |-> "PNC",
+        procedure |-> "DoUpdate",
+        ce |-> 0,
+        ix |-> 0,
+        dt |-> 0,
+        dlo |-> 0,
+        dera |-> 0 ],
+      [ pc |-> "TH2",
+        procedure |-> "Pin",
+        pt |-> 0,
+        pg |-> 0,
+        pce |-> 0,
+        pa |-> 0,
+        pl |-> 0,
+        pe |-> 0 ] >>,
+   <<>> >>
+/\ blst = <<0, 0>>
+/\ rprv = <<0, 0>>
+/\ trf = <<0, 0>>
+
+State 16: <StepW line 8251, col 13 to line 8251, col 56 of module Reclaim>
+/\ tcache = <<0, 0>>
+/\ cbe = <<0, 0>>
+/\ ah = <<0, 0>>
+/\ inr = <<FALSE, FALSE>>
+/\ fil = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
+/\ sce = <<0, 0>>
+/\ ce = <<1, 0>>
+/\ lvl = <<0, 0>>
+/\ fl2 = <<0, 0>>
+/\ di = <<0, 0>>
+/\ dl = <<0, 0>>
+/\ dn = <<0, 0>>
+/\ cep = <<0, 0>>
+/\ dt = <<0, 0>>
+/\ tacc = <<0, 0>>
+/\ ef = <<0, 0>>
+/\ sep = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) )
+/\ el = <<0, 0>>
+/\ ep = 1
+/\ sex = <<0, 0>>
+/\ eout = <<FALSE, FALSE>>
+/\ fc = <<0, 0>>
+/\ sfi = <<0, 0>>
+/\ ff = <<0, 0>>
+/\ fl = <<0, 0>>
+/\ detaching = (0 :> {} @@ 1 :> {})
+/\ fnx = <<0, 0>>
+/\ nnx = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ he = <<0, 0>>
+/\ hh = <<0, 0>>
+/\ hm = <<0, 0>>
+/\ hce = <<0, 0>>
+/\ hx = <<0, 0>>
+/\ late = <<FALSE, FALSE>>
+/\ pce = <<1, 0>>
+/\ ix = <<0, 0>>
+/\ bfst = <<0, 0>>
+/\ hep = <<0, 0>>
+/\ tloc = <<0, 0>>
+/\ kl = <<0, 0>>
+/\ kt = <<0, 0>>
+/\ nro = <<0, 0, 0, 0, 0, 0, 0, 0>>
+/\ bcnt = <<0, 0>>
+/\ la = <<0, 0>>
+/\ lc = <<0, 0>>
+/\ le = <<0, 0>>
+/\ lg = <<0, 0>>
 /\ lp = <<0, 0>>
 /\ fst = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) @@
   1 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) )
@@ -1457,8 +2449,12 @@ State 11: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ spe = <<0, 0>>
 /\ pa = <<2, 0>>
 /\ pc = <<"DU4", "TH2">>
+/\ pe = <<-2, 0>>
+/\ pg = <<0, 0>>
+/\ pl = <<0, 0>>
 /\ spr = <<FALSE, FALSE>>
 /\ sps = <<0, 0>>
+/\ pt = <<0, 0>>
 /\ plc = <<FALSE, FALSE>>
 /\ sre = <<0, 0>>
 /\ rf = <<0, 0>>
@@ -1470,17 +2466,21 @@ State 11: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hme = <<0, 0>>
 /\ rt = <<0, 0>>
 /\ rv = <<0, 0>>
+/\ dera = <<0, 0>>
 /\ hmx = <<0, 0>>
 /\ sk = <<0, 0>>
 /\ ssq = <<0, 0>>
 /\ rlate = <<{}, {}>>
 /\ tf = <<0, 0>>
 /\ tg = <<0, 0>>
+/\ rbh = <<0, 0>>
 /\ tt = <<0, 0>>
 /\ hoh = <<0, 0>>
 /\ hol = <<0, 0>>
 /\ sub = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ uc = <<0, 0>>
+/\ ue = <<0, 0>>
+/\ ug = <<0, 0>>
 /\ ul = <<0, 0>>
 /\ swas = <<FALSE, FALSE>>
 /\ hps = <<0, 0>>
@@ -1492,6 +2492,7 @@ State 11: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ pool = {}
 /\ rel = {}
 /\ res = (0 :> [lo |-> 0, hi |-> 0] @@ 1 :> [lo |-> 0, hi |-> 0])
+/\ xe = <<0, 0>>
 /\ xf = <<0, 0>>
 /\ xl = <<0, 0>>
 /\ xr = <<0, 0>>
@@ -1500,6 +2501,7 @@ State 11: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ nalloc = 1
 /\ inlist = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ aseen = <<{}, {}>>
+/\ gds = <<{}, {}>>
 /\ flst = <<0, 0>>
 /\ rpad = <<0, 0>>
 /\ rmx = <<0, 0>>
@@ -1507,6 +2509,7 @@ State 11: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ rok = <<TRUE, TRUE>>
 /\ pinc = <<1, 0>>
 /\ tdo = <<FALSE, FALSE>>
+/\ exd = <<FALSE, FALSE>>
 /\ ewas = <<FALSE, FALSE>>
 /\ rsi = <<0, 0>>
 /\ rsj = <<0, 0>>
@@ -1519,7 +2522,7 @@ State 11: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ acnt = <<0, 0>>
 /\ twas = <<FALSE, FALSE>>
 /\ cell = <<1>>
-/\ dlo = <<-1, 0>>
+/\ dlo = <<0, 0>>
 /\ afr = <<0, 0>>
 /\ tlc = <<0, 0>>
 /\ ninc = <<0, 0, 0, 0, 0, 0, 0, 0>>
@@ -1536,14 +2539,22 @@ State 11: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
         ce |-> 0,
         ix |-> 0,
         dt |-> 0,
-        dlo |-> 0 ],
-      [pc |-> "TH2", procedure |-> "Pin", pce |-> 0, pa |-> 0] >>,
+        dlo |-> 0,
+        dera |-> 0 ],
+      [ pc |-> "TH2",
+        procedure |-> "Pin",
+        pt |-> 0,
+        pg |-> 0,
+        pce |-> 0,
+        pa |-> 0,
+        pl |-> 0,
+        pe |-> 0 ] >>,
    <<>> >>
 /\ blst = <<0, 0>>
 /\ rprv = <<0, 0>>
 /\ trf = <<0, 0>>
 
-State 12: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
+State 17: <StepW line 8251, col 13 to line 8251, col 56 of module Reclaim>
 /\ tcache = <<0, 0>>
 /\ cbe = <<1, 0>>
 /\ ah = <<0, 0>>
@@ -1560,11 +2571,12 @@ State 12: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ dt = <<0, 0>>
 /\ tacc = <<0, 0>>
 /\ ef = <<0, 0>>
-/\ sep = ( 0 :> (0 :> [lo |-> 1, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) @@
-  1 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) )
+/\ sep = ( 0 :> (0 :> [lo |-> 1, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) )
 /\ el = <<0, 0>>
 /\ ep = 1
 /\ sex = <<0, 0>>
+/\ eout = <<FALSE, FALSE>>
 /\ fc = <<0, 0>>
 /\ sfi = <<0, 0>>
 /\ ff = <<0, 0>>
@@ -1577,6 +2589,7 @@ State 12: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hm = <<0, 0>>
 /\ hce = <<0, 0>>
 /\ hx = <<0, 0>>
+/\ late = <<FALSE, FALSE>>
 /\ pce = <<1, 0>>
 /\ ix = <<0, 0>>
 /\ bfst = <<0, 0>>
@@ -1589,6 +2602,7 @@ State 12: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ la = <<0, 0>>
 /\ lc = <<0, 0>>
 /\ le = <<0, 0>>
+/\ lg = <<0, 0>>
 /\ lp = <<0, 0>>
 /\ fst = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) @@
   1 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) )
@@ -1601,8 +2615,12 @@ State 12: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ spe = <<0, 0>>
 /\ pa = <<2, 0>>
 /\ pc = <<"PNC", "TH2">>
+/\ pe = <<-2, 0>>
+/\ pg = <<0, 0>>
+/\ pl = <<0, 0>>
 /\ spr = <<FALSE, FALSE>>
 /\ sps = <<0, 0>>
+/\ pt = <<0, 0>>
 /\ plc = <<FALSE, FALSE>>
 /\ sre = <<0, 0>>
 /\ rf = <<0, 0>>
@@ -1614,17 +2632,21 @@ State 12: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hme = <<0, 0>>
 /\ rt = <<0, 0>>
 /\ rv = <<1, 0>>
+/\ dera = <<0, 0>>
 /\ hmx = <<0, 0>>
 /\ sk = <<0, 0>>
 /\ ssq = <<0, 0>>
 /\ rlate = <<{}, {}>>
 /\ tf = <<0, 0>>
 /\ tg = <<0, 0>>
+/\ rbh = <<0, 0>>
 /\ tt = <<0, 0>>
 /\ hoh = <<0, 0>>
 /\ hol = <<0, 0>>
 /\ sub = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ uc = <<0, 0>>
+/\ ue = <<0, 0>>
+/\ ug = <<0, 0>>
 /\ ul = <<0, 0>>
 /\ swas = <<FALSE, FALSE>>
 /\ hps = <<0, 0>>
@@ -1636,6 +2658,7 @@ State 12: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ pool = {}
 /\ rel = {}
 /\ res = (0 :> [lo |-> 0, hi |-> 0] @@ 1 :> [lo |-> 0, hi |-> 0])
+/\ xe = <<0, 0>>
 /\ xf = <<0, 0>>
 /\ xl = <<0, 0>>
 /\ xr = <<0, 0>>
@@ -1644,6 +2667,7 @@ State 12: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ nalloc = 1
 /\ inlist = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ aseen = <<{}, {}>>
+/\ gds = <<{}, {}>>
 /\ flst = <<0, 0>>
 /\ rpad = <<0, 0>>
 /\ rmx = <<0, 0>>
@@ -1651,6 +2675,7 @@ State 12: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ rok = <<TRUE, TRUE>>
 /\ pinc = <<1, 0>>
 /\ tdo = <<FALSE, FALSE>>
+/\ exd = <<FALSE, FALSE>>
 /\ ewas = <<FALSE, FALSE>>
 /\ rsi = <<0, 0>>
 /\ rsj = <<0, 0>>
@@ -1675,12 +2700,20 @@ State 12: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ fci = <<0, 0>>
 /\ errs = {}
 /\ lpi = <<0, 0>>
-/\ stack = <<<<[pc |-> "TH2", procedure |-> "Pin", pce |-> 0, pa |-> 0]>>, <<>>>>
+/\ stack = << << [ pc |-> "TH2",
+        procedure |-> "Pin",
+        pt |-> 0,
+        pg |-> 0,
+        pce |-> 0,
+        pa |-> 0,
+        pl |-> 0,
+        pe |-> 0 ] >>,
+   <<>> >>
 /\ blst = <<0, 0>>
 /\ rprv = <<0, 0>>
 /\ trf = <<0, 0>>
 
-State 13: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
+State 18: <StepW line 8251, col 13 to line 8251, col 56 of module Reclaim>
 /\ tcache = <<0, 0>>
 /\ cbe = <<1, 0>>
 /\ ah = <<0, 0>>
@@ -1697,11 +2730,12 @@ State 13: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ dt = <<0, 0>>
 /\ tacc = <<0, 0>>
 /\ ef = <<0, 0>>
-/\ sep = ( 0 :> (0 :> [lo |-> 1, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) @@
-  1 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) )
+/\ sep = ( 0 :> (0 :> [lo |-> 1, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) )
 /\ el = <<0, 0>>
 /\ ep = 1
 /\ sex = <<0, 0>>
+/\ eout = <<FALSE, FALSE>>
 /\ fc = <<0, 0>>
 /\ sfi = <<0, 0>>
 /\ ff = <<0, 0>>
@@ -1714,6 +2748,7 @@ State 13: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hm = <<0, 0>>
 /\ hce = <<0, 0>>
 /\ hx = <<0, 0>>
+/\ late = <<FALSE, FALSE>>
 /\ pce = <<0, 0>>
 /\ ix = <<0, 0>>
 /\ bfst = <<0, 0>>
@@ -1726,6 +2761,7 @@ State 13: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ la = <<0, 0>>
 /\ lc = <<0, 0>>
 /\ le = <<0, 0>>
+/\ lg = <<0, 0>>
 /\ lp = <<0, 0>>
 /\ fst = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) @@
   1 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) )
@@ -1738,8 +2774,12 @@ State 13: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ spe = <<0, 0>>
 /\ pa = <<0, 0>>
 /\ pc = <<"TH2", "TH2">>
+/\ pe = <<0, 0>>
+/\ pg = <<0, 0>>
+/\ pl = <<0, 0>>
 /\ spr = <<FALSE, FALSE>>
 /\ sps = <<0, 0>>
+/\ pt = <<0, 0>>
 /\ plc = <<FALSE, FALSE>>
 /\ sre = <<0, 0>>
 /\ rf = <<0, 0>>
@@ -1751,17 +2791,21 @@ State 13: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hme = <<0, 0>>
 /\ rt = <<0, 0>>
 /\ rv = <<0, 0>>
+/\ dera = <<0, 0>>
 /\ hmx = <<0, 0>>
 /\ sk = <<0, 0>>
 /\ ssq = <<0, 0>>
 /\ rlate = <<{}, {}>>
 /\ tf = <<0, 0>>
 /\ tg = <<0, 0>>
+/\ rbh = <<0, 0>>
 /\ tt = <<0, 0>>
 /\ hoh = <<0, 0>>
 /\ hol = <<0, 0>>
 /\ sub = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ uc = <<0, 0>>
+/\ ue = <<0, 0>>
+/\ ug = <<0, 0>>
 /\ ul = <<0, 0>>
 /\ swas = <<FALSE, FALSE>>
 /\ hps = <<0, 0>>
@@ -1773,6 +2817,7 @@ State 13: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ pool = {}
 /\ rel = {}
 /\ res = (0 :> [lo |-> 0, hi |-> 0] @@ 1 :> [lo |-> 0, hi |-> 0])
+/\ xe = <<0, 0>>
 /\ xf = <<0, 0>>
 /\ xl = <<0, 0>>
 /\ xr = <<0, 0>>
@@ -1781,6 +2826,7 @@ State 13: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ nalloc = 1
 /\ inlist = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ aseen = <<{}, {}>>
+/\ gds = <<{}, {}>>
 /\ flst = <<0, 0>>
 /\ rpad = <<0, 0>>
 /\ rmx = <<0, 0>>
@@ -1788,6 +2834,7 @@ State 13: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ rok = <<TRUE, TRUE>>
 /\ pinc = <<1, 0>>
 /\ tdo = <<FALSE, FALSE>>
+/\ exd = <<FALSE, FALSE>>
 /\ ewas = <<FALSE, FALSE>>
 /\ rsi = <<0, 0>>
 /\ rsj = <<0, 0>>
@@ -1817,7 +2864,7 @@ State 13: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ rprv = <<0, 0>>
 /\ trf = <<0, 0>>
 
-State 14: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
+State 19: <StepW line 8251, col 13 to line 8251, col 56 of module Reclaim>
 /\ tcache = <<0, 0>>
 /\ cbe = <<1, 0>>
 /\ ah = <<0, 0>>
@@ -1834,11 +2881,12 @@ State 14: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ dt = <<0, 0>>
 /\ tacc = <<0, 0>>
 /\ ef = <<0, 0>>
-/\ sep = ( 0 :> (0 :> [lo |-> 1, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) @@
-  1 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) )
+/\ sep = ( 0 :> (0 :> [lo |-> 1, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) )
 /\ el = <<0, 0>>
 /\ ep = 1
 /\ sex = <<0, 0>>
+/\ eout = <<FALSE, FALSE>>
 /\ fc = <<0, 0>>
 /\ sfi = <<0, 0>>
 /\ ff = <<0, 0>>
@@ -1851,6 +2899,7 @@ State 14: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hm = <<0, 0>>
 /\ hce = <<0, 0>>
 /\ hx = <<0, 0>>
+/\ late = <<FALSE, FALSE>>
 /\ pce = <<0, 0>>
 /\ ix = <<0, 0>>
 /\ bfst = <<0, 0>>
@@ -1863,6 +2912,7 @@ State 14: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ la = <<0, 0>>
 /\ lc = <<1, 0>>
 /\ le = <<0, 0>>
+/\ lg = <<0, 0>>
 /\ lp = <<0, 0>>
 /\ fst = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) @@
   1 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) )
@@ -1875,8 +2925,12 @@ State 14: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ spe = <<0, 0>>
 /\ pa = <<0, 0>>
 /\ pc = <<"LD1", "TH2">>
+/\ pe = <<0, 0>>
+/\ pg = <<0, 0>>
+/\ pl = <<0, 0>>
 /\ spr = <<FALSE, FALSE>>
 /\ sps = <<0, 0>>
+/\ pt = <<0, 0>>
 /\ plc = <<FALSE, FALSE>>
 /\ sre = <<0, 0>>
 /\ rf = <<0, 0>>
@@ -1888,17 +2942,21 @@ State 14: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hme = <<0, 0>>
 /\ rt = <<0, 0>>
 /\ rv = <<0, 0>>
+/\ dera = <<0, 0>>
 /\ hmx = <<0, 0>>
 /\ sk = <<0, 0>>
 /\ ssq = <<0, 0>>
 /\ rlate = <<{}, {}>>
 /\ tf = <<0, 0>>
 /\ tg = <<0, 0>>
+/\ rbh = <<0, 0>>
 /\ tt = <<0, 0>>
 /\ hoh = <<0, 0>>
 /\ hol = <<0, 0>>
 /\ sub = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ uc = <<0, 0>>
+/\ ue = <<0, 0>>
+/\ ug = <<0, 0>>
 /\ ul = <<0, 0>>
 /\ swas = <<FALSE, FALSE>>
 /\ hps = <<0, 0>>
@@ -1910,6 +2968,7 @@ State 14: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ pool = {}
 /\ rel = {}
 /\ res = (0 :> [lo |-> 0, hi |-> 0] @@ 1 :> [lo |-> 0, hi |-> 0])
+/\ xe = <<0, 0>>
 /\ xf = <<0, 0>>
 /\ xl = <<0, 0>>
 /\ xr = <<0, 0>>
@@ -1918,6 +2977,7 @@ State 14: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ nalloc = 1
 /\ inlist = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ aseen = <<{}, {}>>
+/\ gds = <<{}, {}>>
 /\ flst = <<0, 0>>
 /\ rpad = <<0, 0>>
 /\ rmx = <<0, 0>>
@@ -1925,6 +2985,7 @@ State 14: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ rok = <<TRUE, TRUE>>
 /\ pinc = <<1, 0>>
 /\ tdo = <<FALSE, FALSE>>
+/\ exd = <<FALSE, FALSE>>
 /\ ewas = <<FALSE, FALSE>>
 /\ rsi = <<0, 0>>
 /\ rsj = <<0, 0>>
@@ -1952,6 +3013,7 @@ State 14: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ stack = << << [ pc |-> "TH2",
         procedure |-> "Load",
         lc |-> 0,
+        lg |-> 0,
         lp |-> 0,
         lpi |-> 0,
         le |-> 0,
@@ -1961,7 +3023,7 @@ State 14: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ rprv = <<0, 0>>
 /\ trf = <<0, 0>>
 
-State 15: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
+State 20: <StepW line 8251, col 13 to line 8251, col 56 of module Reclaim>
 /\ tcache = <<0, 0>>
 /\ cbe = <<1, 0>>
 /\ ah = <<0, 0>>
@@ -1978,11 +3040,12 @@ State 15: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ dt = <<0, 0>>
 /\ tacc = <<0, 0>>
 /\ ef = <<0, 0>>
-/\ sep = ( 0 :> (0 :> [lo |-> 1, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) @@
-  1 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) )
+/\ sep = ( 0 :> (0 :> [lo |-> 1, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) )
 /\ el = <<0, 0>>
 /\ ep = 1
 /\ sex = <<0, 0>>
+/\ eout = <<FALSE, FALSE>>
 /\ fc = <<0, 0>>
 /\ sfi = <<0, 0>>
 /\ ff = <<0, 0>>
@@ -1995,6 +3058,7 @@ State 15: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hm = <<0, 0>>
 /\ hce = <<0, 0>>
 /\ hx = <<0, 0>>
+/\ late = <<FALSE, FALSE>>
 /\ pce = <<0, 0>>
 /\ ix = <<0, 0>>
 /\ bfst = <<0, 0>>
@@ -2007,6 +3071,7 @@ State 15: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ la = <<0, 0>>
 /\ lc = <<1, 0>>
 /\ le = <<0, 0>>
+/\ lg = <<0, 0>>
 /\ lp = <<1, 0>>
 /\ fst = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) @@
   1 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) )
@@ -2019,8 +3084,12 @@ State 15: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ spe = <<0, 0>>
 /\ pa = <<0, 0>>
 /\ pc = <<"LD2", "TH2">>
+/\ pe = <<0, 0>>
+/\ pg = <<0, 0>>
+/\ pl = <<0, 0>>
 /\ spr = <<FALSE, FALSE>>
 /\ sps = <<0, 0>>
+/\ pt = <<0, 0>>
 /\ plc = <<FALSE, FALSE>>
 /\ sre = <<0, 0>>
 /\ rf = <<0, 0>>
@@ -2032,17 +3101,21 @@ State 15: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hme = <<0, 0>>
 /\ rt = <<0, 0>>
 /\ rv = <<0, 0>>
+/\ dera = <<0, 0>>
 /\ hmx = <<0, 0>>
 /\ sk = <<0, 0>>
 /\ ssq = <<0, 0>>
 /\ rlate = <<{}, {}>>
 /\ tf = <<0, 0>>
 /\ tg = <<0, 0>>
+/\ rbh = <<0, 0>>
 /\ tt = <<0, 0>>
 /\ hoh = <<0, 0>>
 /\ hol = <<0, 0>>
 /\ sub = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ uc = <<0, 0>>
+/\ ue = <<0, 0>>
+/\ ug = <<0, 0>>
 /\ ul = <<0, 0>>
 /\ swas = <<FALSE, FALSE>>
 /\ hps = <<0, 0>>
@@ -2054,6 +3127,7 @@ State 15: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ pool = {}
 /\ rel = {}
 /\ res = (0 :> [lo |-> 0, hi |-> 0] @@ 1 :> [lo |-> 0, hi |-> 0])
+/\ xe = <<0, 0>>
 /\ xf = <<0, 0>>
 /\ xl = <<0, 0>>
 /\ xr = <<0, 0>>
@@ -2062,6 +3136,7 @@ State 15: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ nalloc = 1
 /\ inlist = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ aseen = <<{}, {}>>
+/\ gds = <<{}, {}>>
 /\ flst = <<0, 0>>
 /\ rpad = <<0, 0>>
 /\ rmx = <<0, 0>>
@@ -2069,6 +3144,7 @@ State 15: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ rok = <<TRUE, TRUE>>
 /\ pinc = <<1, 0>>
 /\ tdo = <<FALSE, FALSE>>
+/\ exd = <<FALSE, FALSE>>
 /\ ewas = <<FALSE, FALSE>>
 /\ rsi = <<0, 0>>
 /\ rsj = <<0, 0>>
@@ -2096,6 +3172,7 @@ State 15: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ stack = << << [ pc |-> "TH2",
         procedure |-> "Load",
         lc |-> 0,
+        lg |-> 0,
         lp |-> 0,
         lpi |-> 0,
         le |-> 0,
@@ -2105,7 +3182,7 @@ State 15: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ rprv = <<0, 0>>
 /\ trf = <<0, 0>>
 
-State 16: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
+State 21: <StepW line 8251, col 13 to line 8251, col 56 of module Reclaim>
 /\ tcache = <<0, 0>>
 /\ cbe = <<1, 0>>
 /\ ah = <<0, 0>>
@@ -2122,11 +3199,12 @@ State 16: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ dt = <<0, 0>>
 /\ tacc = <<0, 0>>
 /\ ef = <<0, 0>>
-/\ sep = ( 0 :> (0 :> [lo |-> 1, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) @@
-  1 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) )
+/\ sep = ( 0 :> (0 :> [lo |-> 1, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) )
 /\ el = <<0, 0>>
 /\ ep = 1
 /\ sex = <<0, 0>>
+/\ eout = <<FALSE, FALSE>>
 /\ fc = <<0, 0>>
 /\ sfi = <<0, 0>>
 /\ ff = <<0, 0>>
@@ -2139,6 +3217,7 @@ State 16: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hm = <<0, 0>>
 /\ hce = <<0, 0>>
 /\ hx = <<0, 0>>
+/\ late = <<FALSE, FALSE>>
 /\ pce = <<0, 0>>
 /\ ix = <<0, 0>>
 /\ bfst = <<0, 0>>
@@ -2151,6 +3230,7 @@ State 16: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ la = <<0, 0>>
 /\ lc = <<0, 0>>
 /\ le = <<0, 0>>
+/\ lg = <<0, 0>>
 /\ lp = <<0, 0>>
 /\ fst = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) @@
   1 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) )
@@ -2163,8 +3243,12 @@ State 16: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ spe = <<0, 0>>
 /\ pa = <<0, 0>>
 /\ pc = <<"TH2", "TH2">>
+/\ pe = <<0, 0>>
+/\ pg = <<0, 0>>
+/\ pl = <<0, 0>>
 /\ spr = <<FALSE, FALSE>>
 /\ sps = <<0, 0>>
+/\ pt = <<0, 0>>
 /\ plc = <<FALSE, FALSE>>
 /\ sre = <<0, 0>>
 /\ rf = <<0, 0>>
@@ -2176,17 +3260,21 @@ State 16: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hme = <<0, 0>>
 /\ rt = <<0, 0>>
 /\ rv = <<0, 0>>
+/\ dera = <<0, 0>>
 /\ hmx = <<0, 0>>
 /\ sk = <<0, 0>>
 /\ ssq = <<0, 0>>
 /\ rlate = <<{}, {}>>
 /\ tf = <<0, 0>>
 /\ tg = <<0, 0>>
+/\ rbh = <<0, 0>>
 /\ tt = <<0, 0>>
 /\ hoh = <<0, 0>>
 /\ hol = <<0, 0>>
 /\ sub = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ uc = <<0, 0>>
+/\ ue = <<0, 0>>
+/\ ug = <<0, 0>>
 /\ ul = <<0, 0>>
 /\ swas = <<FALSE, FALSE>>
 /\ hps = <<0, 0>>
@@ -2198,6 +3286,7 @@ State 16: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ pool = {}
 /\ rel = {}
 /\ res = (0 :> [lo |-> 0, hi |-> 0] @@ 1 :> [lo |-> 0, hi |-> 0])
+/\ xe = <<0, 0>>
 /\ xf = <<0, 0>>
 /\ xl = <<0, 0>>
 /\ xr = <<0, 0>>
@@ -2206,6 +3295,7 @@ State 16: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ nalloc = 1
 /\ inlist = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ aseen = <<{}, {}>>
+/\ gds = <<{}, {}>>
 /\ flst = <<0, 0>>
 /\ rpad = <<0, 0>>
 /\ rmx = <<0, 0>>
@@ -2213,6 +3303,7 @@ State 16: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ rok = <<TRUE, TRUE>>
 /\ pinc = <<1, 0>>
 /\ tdo = <<FALSE, FALSE>>
+/\ exd = <<FALSE, FALSE>>
 /\ ewas = <<FALSE, FALSE>>
 /\ rsi = <<0, 0>>
 /\ rsj = <<0, 0>>
@@ -2242,7 +3333,7 @@ State 16: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ rprv = <<0, 0>>
 /\ trf = <<0, 0>>
 
-State 17: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
+State 22: <StepW line 8251, col 13 to line 8251, col 56 of module Reclaim>
 /\ tcache = <<0, 0>>
 /\ cbe = <<1, 0>>
 /\ ah = <<0, 0>>
@@ -2259,11 +3350,12 @@ State 17: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ dt = <<0, 0>>
 /\ tacc = <<0, 0>>
 /\ ef = <<0, 0>>
-/\ sep = ( 0 :> (0 :> [lo |-> 1, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) @@
-  1 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) )
+/\ sep = ( 0 :> (0 :> [lo |-> 1, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) )
 /\ el = <<0, 0>>
 /\ ep = 1
 /\ sex = <<0, 0>>
+/\ eout = <<FALSE, FALSE>>
 /\ fc = <<0, 0>>
 /\ sfi = <<0, 0>>
 /\ ff = <<0, 0>>
@@ -2276,6 +3368,7 @@ State 17: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hm = <<0, 0>>
 /\ hce = <<0, 0>>
 /\ hx = <<0, 0>>
+/\ late = <<FALSE, FALSE>>
 /\ pce = <<0, 0>>
 /\ ix = <<0, 0>>
 /\ bfst = <<0, 0>>
@@ -2288,6 +3381,7 @@ State 17: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ la = <<0, 0>>
 /\ lc = <<0, 0>>
 /\ le = <<0, 0>>
+/\ lg = <<0, 0>>
 /\ lp = <<0, 0>>
 /\ fst = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) @@
   1 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) )
@@ -2300,8 +3394,12 @@ State 17: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ spe = <<0, 0>>
 /\ pa = <<0, 0>>
 /\ pc = <<"UP1", "TH2">>
+/\ pe = <<0, 0>>
+/\ pg = <<0, 0>>
+/\ pl = <<0, 0>>
 /\ spr = <<FALSE, FALSE>>
 /\ sps = <<0, 0>>
+/\ pt = <<0, 0>>
 /\ plc = <<FALSE, FALSE>>
 /\ sre = <<0, 0>>
 /\ rf = <<0, 0>>
@@ -2313,17 +3411,21 @@ State 17: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hme = <<0, 0>>
 /\ rt = <<0, 0>>
 /\ rv = <<0, 0>>
+/\ dera = <<0, 0>>
 /\ hmx = <<0, 0>>
 /\ sk = <<0, 0>>
 /\ ssq = <<0, 0>>
 /\ rlate = <<{}, {}>>
 /\ tf = <<0, 0>>
 /\ tg = <<0, 0>>
+/\ rbh = <<0, 0>>
 /\ tt = <<0, 0>>
 /\ hoh = <<0, 0>>
 /\ hol = <<0, 0>>
 /\ sub = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ uc = <<0, 0>>
+/\ ue = <<0, 0>>
+/\ ug = <<0, 0>>
 /\ ul = <<0, 0>>
 /\ swas = <<FALSE, FALSE>>
 /\ hps = <<0, 0>>
@@ -2335,6 +3437,7 @@ State 17: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ pool = {}
 /\ rel = {}
 /\ res = (0 :> [lo |-> 0, hi |-> 0] @@ 1 :> [lo |-> 0, hi |-> 0])
+/\ xe = <<0, 0>>
 /\ xf = <<0, 0>>
 /\ xl = <<0, 0>>
 /\ xr = <<0, 0>>
@@ -2343,6 +3446,7 @@ State 17: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ nalloc = 1
 /\ inlist = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ aseen = <<{}, {}>>
+/\ gds = <<{}, {}>>
 /\ flst = <<0, 0>>
 /\ rpad = <<0, 0>>
 /\ rmx = <<0, 0>>
@@ -2350,6 +3454,7 @@ State 17: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ rok = <<TRUE, TRUE>>
 /\ pinc = <<1, 0>>
 /\ tdo = <<FALSE, FALSE>>
+/\ exd = <<FALSE, FALSE>>
 /\ ewas = <<FALSE, FALSE>>
 /\ rsi = <<0, 0>>
 /\ rsj = <<0, 0>>
@@ -2374,12 +3479,13 @@ State 17: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ fci = <<0, 0>>
 /\ errs = {}
 /\ lpi = <<0, 0>>
-/\ stack = <<<<[pc |-> "TH2", procedure |-> "Unpin", ul |-> 0]>>, <<>>>>
+/\ stack = << <<[pc |-> "TH2", procedure |-> "Unpin", ug |-> 0, ul |-> 0, ue |-> 0]>>,
+   <<>> >>
 /\ blst = <<0, 0>>
 /\ rprv = <<0, 0>>
 /\ trf = <<0, 0>>
 
-State 18: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
+State 23: <StepW line 8251, col 13 to line 8251, col 56 of module Reclaim>
 /\ tcache = <<0, 0>>
 /\ cbe = <<1, 0>>
 /\ ah = <<0, 0>>
@@ -2396,11 +3502,12 @@ State 18: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ dt = <<0, 0>>
 /\ tacc = <<0, 0>>
 /\ ef = <<0, 0>>
-/\ sep = ( 0 :> (0 :> [lo |-> 1, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) @@
-  1 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> 0, hi |-> 0]) )
+/\ sep = ( 0 :> (0 :> [lo |-> 1, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) @@
+  1 :> (0 :> [lo |-> -2, hi |-> 0] @@ 2 :> [lo |-> -2, hi |-> 0]) )
 /\ el = <<0, 0>>
 /\ ep = 1
 /\ sex = <<0, 0>>
+/\ eout = <<FALSE, FALSE>>
 /\ fc = <<0, 0>>
 /\ sfi = <<0, 0>>
 /\ ff = <<0, 0>>
@@ -2413,6 +3520,7 @@ State 18: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hm = <<0, 0>>
 /\ hce = <<0, 0>>
 /\ hx = <<0, 0>>
+/\ late = <<FALSE, FALSE>>
 /\ pce = <<0, 0>>
 /\ ix = <<0, 0>>
 /\ bfst = <<0, 0>>
@@ -2425,6 +3533,7 @@ State 18: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ la = <<0, 0>>
 /\ lc = <<0, 0>>
 /\ le = <<0, 0>>
+/\ lg = <<0, 0>>
 /\ lp = <<0, 0>>
 /\ fst = ( 0 :> (0 :> [lo |-> 0, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) @@
   1 :> (0 :> [lo |-> -1, hi |-> 0] @@ 2 :> [lo |-> -1, hi |-> 0]) )
@@ -2437,8 +3546,12 @@ State 18: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ spe = <<0, 0>>
 /\ pa = <<0, 0>>
 /\ pc = <<"TH2", "TH2">>
+/\ pe = <<0, 0>>
+/\ pg = <<0, 0>>
+/\ pl = <<0, 0>>
 /\ spr = <<FALSE, FALSE>>
 /\ sps = <<0, 0>>
+/\ pt = <<0, 0>>
 /\ plc = <<FALSE, FALSE>>
 /\ sre = <<0, 0>>
 /\ rf = <<0, 0>>
@@ -2450,17 +3563,21 @@ State 18: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ hme = <<0, 0>>
 /\ rt = <<0, 0>>
 /\ rv = <<0, 0>>
+/\ dera = <<0, 0>>
 /\ hmx = <<0, 0>>
 /\ sk = <<0, 0>>
 /\ ssq = <<0, 0>>
 /\ rlate = <<{}, {}>>
 /\ tf = <<0, 0>>
 /\ tg = <<0, 0>>
+/\ rbh = <<0, 0>>
 /\ tt = <<0, 0>>
 /\ hoh = <<0, 0>>
 /\ hol = <<0, 0>>
 /\ sub = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ uc = <<0, 0>>
+/\ ue = <<0, 0>>
+/\ ug = <<0, 0>>
 /\ ul = <<0, 0>>
 /\ swas = <<FALSE, FALSE>>
 /\ hps = <<0, 0>>
@@ -2472,6 +3589,7 @@ State 18: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ pool = {}
 /\ rel = {}
 /\ res = (0 :> [lo |-> 0, hi |-> 0] @@ 1 :> [lo |-> 0, hi |-> 0])
+/\ xe = <<0, 0>>
 /\ xf = <<0, 0>>
 /\ xl = <<0, 0>>
 /\ xr = <<0, 0>>
@@ -2480,6 +3598,7 @@ State 18: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ nalloc = 1
 /\ inlist = <<FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE>>
 /\ aseen = <<{}, {}>>
+/\ gds = <<{}, {}>>
 /\ flst = <<0, 0>>
 /\ rpad = <<0, 0>>
 /\ rmx = <<0, 0>>
@@ -2487,6 +3606,7 @@ State 18: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ rok = <<TRUE, TRUE>>
 /\ pinc = <<0, 0>>
 /\ tdo = <<FALSE, FALSE>>
+/\ exd = <<FALSE, FALSE>>
 /\ ewas = <<FALSE, FALSE>>
 /\ rsi = <<0, 0>>
 /\ rsj = <<0, 0>>
@@ -2516,4 +3636,4 @@ State 18: <StepW line 6497, col 13 to line 6497, col 56 of module Reclaim>
 /\ rprv = <<0, 0>>
 /\ trf = <<0, 0>>
 
-358 states generated, 207 distinct states found, 27 states left on queue.
+678 states generated, 377 distinct states found, 37 states left on queue.

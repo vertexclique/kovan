@@ -1,0 +1,83 @@
+{
+  "id": "D-8",
+  "title": "A transaction min_active_ts_bounded leaves out reads \"no value\" instead of an error",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "read answers None when no commit record is at or below its timestamp, whether the key never had one or a collection removed it.",
+  "trigger": "A program collects at min_active_ts_bounded while a transaction older than max_age still reads.",
+  "consequence": "The transaction's snapshot loses keys without an error: Ok(None) for a key it read a value of before.",
+  "sites": [
+    "kovan-mvcc/src/percolator.rs:ActiveTxnRegistry::min_active_ts_bounded",
+    "kovan-mvcc/src/percolator.rs:Txn::read"
+  ],
+  "actions": [
+    "GcLoad",
+    "GcWalk",
+    "GcMark",
+    "GcWrites",
+    "RdRec"
+  ],
+  "invariants": [
+    "SnapshotRead"
+  ],
+  "premises": [
+    "Nothing in the crate calls min_active_ts_bounded: the program passes its answer to Storage::gc_writes and Storage::gc_data.",
+    "Its document says why it leaves transactions out, not what they read afterwards."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "impl ActiveTxnRegistry {",
+      "end": "impl Default for ActiveTxnRegistry {"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    pub fn read(&self, key: impl AsRef<[u8]>) -> Result<Option<Vec<u8>>, MvccError> {",
+      "end": "    pub fn write(&mut self, key: impl AsRef<[u8]>, value: Vec<u8>) -> Result<(), MvccError> {"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/storage.rs",
+      "start": "    fn gc_writes(&self, key: &[u8], watermark: u64) -> usize {",
+      "end": "        remove_below(&mut map_mutex.lock(), keep_start)"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_txn.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_env.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_max_age.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/counterexamples/MC_hunt_max_age.txt"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt",
+    "repro/tests/test_bug8_aged_reader_reads_none.rs",
+    "repro/tests/controls.rs"
+  ]
+}

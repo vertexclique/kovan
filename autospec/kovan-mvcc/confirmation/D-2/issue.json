@@ -1,0 +1,74 @@
+{
+  "id": "D-2",
+  "title": "A panic of the oracle inside begin() leaves a registration nobody owns",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "begin registers the transaction before it asks the oracle for start_ts, and the Txn whose Drop would unregister it is built after that.",
+  "trigger": "The oracle panics inside begin() or begin_with_isolation(), and the panic is caught or ends only its thread.",
+  "consequence": "gc_watermark never passes the registration's bound again: no later version is ever collected.",
+  "sites": [
+    "kovan-mvcc/src/percolator.rs:KovanMVCC::begin_with_isolation"
+  ],
+  "actions": [
+    "OpBegin",
+    "BgReg1",
+    "BgTs",
+    "Unwind"
+  ],
+  "invariants": [
+    "NoOrphanActive"
+  ],
+  "premises": [
+    "The entry's key is a random ID that begin alone knows, so the program cannot remove it."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    pub fn begin_with_isolation(&self, isolation_level: IsolationLevel) -> Txn {",
+      "end": "/// A transaction's buffered writes: key -> (lock type, value)."
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "impl ActiveTxnRegistry {",
+      "end": "impl Default for ActiveTxnRegistry {"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_txn.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_env.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_panic_begin.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/counterexamples/MC_hunt_panic_begin.txt"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt",
+    "repro/tests/test_bug2_begin_unwinds.rs",
+    "repro/tests/controls.rs"
+  ]
+}

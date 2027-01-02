@@ -4,12 +4,19 @@
 //! nothing panics, and every value is freed in the end, a channel dropped
 //! there included (its drop retires its nodes and flushes).
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "support/clock.rs"]
+mod clock;
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 #[path = "../../kovan/tests/support/thread_exit.rs"]
 mod thread_exit;
 
-use kovan_channel::{RecvDeadline, bounded, unbounded};
+use kovan_channel::{Instant, RecvDeadline, bounded, unbounded};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use thread_exit::{DEADLINE, Val, after_exit, alive, freed_down_to, live, lock};
 
 const MESSAGES: usize = 500;

@@ -10,6 +10,10 @@
 //! last one checks each conditional write against the same decision taken through std's entry
 //! API.
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 use kovan_map::{HashMap as KHashMap, HopscotchMap};
 use rapidhash::fast::RandomState as RapidState;
 use std::collections::HashMap as StdHashMap;

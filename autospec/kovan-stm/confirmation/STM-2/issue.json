@@ -1,0 +1,89 @@
+{
+  "id": "STM-2",
+  "title": "A panic inside a commit leaves variables locked for good, with part of the transaction published",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "Nothing in the loop that publishes the write set runs when a panic passes through it: the remaining entries are dropped with their variables' lock bits set.",
+  "trigger": "A panic leaves a retire inside a commit: a panicking destructor where kovan is built without its std feature, or, with it, a retire that finds no thread ID.",
+  "consequence": "The variable being published and every later one of the write set stay locked for good; those before it have their new values.",
+  "sites": [
+    "kovan-stm/src/transaction.rs:Write::commit",
+    "kovan-stm/src/transaction.rs:Transaction::commit"
+  ],
+  "actions": [
+    "RetirePanics"
+  ],
+  "invariants": [
+    "LockOwned"
+  ],
+  "premises": [
+    "kovan catches the panic of a destructor only with its std feature.",
+    "kovan-stm's manifest turns that feature on today.",
+    "The second way needs the state after a caught thread-ID panic (D-1 in autospec/kovan/confirmed-bugs.md)."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-stm/src/transaction.rs",
+      "start": "    fn commit(self: Box<Self>, version: u64) {",
+      "end": "type WriteEntry = Box<dyn PendingWrite>;"
+    },
+    {
+      "root": "source",
+      "path": "kovan-stm/src/transaction.rs",
+      "start": "        // 4. Commit Writes",
+      "end": "        // 5. Success"
+    },
+    {
+      "root": "source",
+      "path": "kovan-stm/src/transaction.rs",
+      "start": "impl<'a> Drop for Transaction<'a> {",
+      "end": "    /// Schedule a side-effect (I/O) to run ONLY if the transaction commits successfully."
+    },
+    {
+      "root": "source",
+      "path": "kovan/src/reclaim.rs",
+      "start": "pub(crate) unsafe fn free_batch_list(mut list: *mut RetiredNode) {",
+      "end": "/// How deep `free_batch_list` nests on a thread, for the tests that a"
+    },
+    {
+      "root": "source",
+      "path": "kovan-stm/Cargo.toml"
+    },
+    {
+      "root": "work",
+      "path": "spec/stm_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/stm_run.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/stm_commit.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_dtor_panic.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/tests/test_bug2_panic_crosses_a_commit.rs",
+    "repro/tests/control_with_every_id_handed_out.rs",
+    "repro/std_free/run.sh",
+    "spec/counterexamples/MC_hunt_dtor_panic.txt",
+    "traces/findings/panics-1.json",
+    "repro/src/lib.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt"
+  ]
+}

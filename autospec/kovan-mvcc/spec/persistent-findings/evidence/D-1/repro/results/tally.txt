@@ -1,0 +1,558 @@
+20 runs of every test on each tree, on 2026-12-24: repro/run.sh 20; repro/run.sh 20 <tree of kovan 0.2.6>
+rustc 1.100.0 (0ef1bc386 2026-11-09), Linux 7.3.8-1-cachyos x86_64, 16 threads, other work on the machine at the same time
+== spec-mvcc, kovan-mvcc 0.2.7: number of runs with each result
+    20 test a_begin_that_panicked_leaves_no_registration ... FAILED
+    20 test a_collection_keeps_the_version_at_a_pinned_horizon ... FAILED
+    20 test a_collection_removes_the_rollback_records_below_its_watermark ... FAILED
+    20 test a_commit_between_the_validation_and_its_timestamp_is_seen ... FAILED
+    20 test a_commit_on_a_thread_without_an_id_does_not_end_the_process ... FAILED
+    20 test a_commit_that_panicked_after_its_commit_point_is_whole ... FAILED
+    20 test a_commit_that_panicked_holds_no_watermark_back ... FAILED
+    20 test a_commit_that_panicked_leaves_its_keys_usable ... FAILED
+    20 test a_deleted_key_is_forgotten_once_collected ... FAILED
+    20 test a_drop_on_a_thread_without_an_id_does_not_end_the_process ... FAILED
+    20 test a_drop_that_panicked_holds_no_watermark_back ... FAILED
+    20 test a_key_read_and_written_back_commits ... ok
+    20 test a_lock_table_gives_a_key_to_one_transaction ... FAILED
+    20 test a_panic_at_any_point_of_a_commit_leaves_nothing ... FAILED
+    20 test a_panic_at_any_point_of_a_refused_commit_leaves_nothing ... FAILED
+    20 test a_reader_that_ends_on_a_thread_without_an_id_is_unregistered ... FAILED
+    20 test a_snapshot_stays_while_two_threads_collect ... ok
+    20 test a_storage_gives_a_key_to_one_transaction ... FAILED
+    20 test a_transaction_past_the_age_reads_its_snapshot_or_an_error ... FAILED
+    20 test a_transaction_the_bound_leaves_out_is_still_refused ... ok
+    20 test an_empty_commit_leaves_the_in_flight_registry ... FAILED
+    20 test control_11_a_commit_on_a_thread_with_the_last_id_goes_through ... ok
+    20 test control_1_a_commit_without_a_failure_leaves_nothing ... ok
+    20 test control_1_a_dropped_and_a_slow_transaction_leave_the_key_usable ... ok
+    20 test control_1_a_transaction_dropped_on_a_device_is_not_registered ... ok
+    20 test control_1_a_transaction_of_two_keys_is_whole ... ok
+    20 test control_2_a_dropped_transaction_is_not_registered ... ok
+    20 test control_3_with_every_transaction_serializable_the_stale_read_is_refused ... ok
+    20 test control_4_a_collection_before_the_commit_keeps_the_version ... ok
+    20 test control_5_a_commit_that_wrote_leaves_the_in_flight_registry ... ok
+    20 test control_6_a_lock_taken_before_the_second_try_stays ... ok
+    20 test control_7_a_later_commit_lets_the_rollback_records_go ... ok
+    20 test control_8_at_the_watermark_of_the_instance_the_old_snapshot_stays ... ok
+    20 test control_9_keys_used_again_hold_a_bounded_number_of_bytes ... ok
+    20 test mark_txn_applied_does_nothing_unless_external_apply ... FAILED
+    20 test of_two_that_also_write_one_key_one_commits ... ok
+    20 test of_two_that_read_what_the_other_writes_one_commits ... ok
+    20 test serializable_transactions_have_a_serial_order ... FAILED
+    20 test serializable_transactions_have_a_serial_order_under_load ... FAILED
+what they printed, each run:
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 907ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 1.885µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 23.327µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 934.829µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 908ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 2.863µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 20.813µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 3.026653ms
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 978ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 2.374µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 22.978µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 251.359µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 907ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 4.19µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 34.851µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 2.504448ms
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 908ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 3.353µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 35.689µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 2.793104ms
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 908ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 3.283µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 34.781µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 2.139386ms
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 978ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 3.352µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 36.667µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 1.783335ms
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 977ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 3.282µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 34.781µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 2.298067ms
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 978ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 3.772µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 33.594µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 2.460239ms
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 1.396µs
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 3.841µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 36.667µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 1.84284ms
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 908ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 3.283µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 23.327µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 2.003754ms
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 908ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 2.375µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 35.759µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 2.083932ms
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 908ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 1.467µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 20.324µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 260.719µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 908ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 1.885µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 19.695µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 881.121µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 907ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 1.886µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 24.305µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 264.001µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 908ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 1.816µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 19.975µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 265.049µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 908ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 3.353µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 23.397µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 485.399µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 908ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 1.886µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 20.952µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 255.969µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 1.396µs
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 3.282µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 36.597µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 1.711118ms
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 908ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 3.283µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 20.114µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 261.556µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-6 InMemoryStorage: 349141 of 3330000 rounds overwrote a lock
+       D-6 InMemoryStorage: 348597 of 3450000 rounds overwrote a lock
+       D-6 InMemoryStorage: 558161 of 4680000 rounds overwrote a lock
+       D-6 InMemoryStorage: 179573 of 1670000 rounds overwrote a lock
+       D-6 InMemoryStorage: 22034 of 200000 rounds overwrote a lock
+       D-6 InMemoryStorage: 211269 of 2250000 rounds overwrote a lock
+       D-6 InMemoryStorage: 274601 of 2570000 rounds overwrote a lock
+       D-6 InMemoryStorage: 160781 of 1730000 rounds overwrote a lock
+       D-6 InMemoryStorage: 213687 of 2200000 rounds overwrote a lock
+       D-6 InMemoryStorage: 87287 of 800000 rounds overwrote a lock
+       D-6 InMemoryStorage: 317563 of 2840000 rounds overwrote a lock
+       D-6 InMemoryStorage: 235010 of 2030000 rounds overwrote a lock
+       D-6 InMemoryStorage: 438469 of 3950000 rounds overwrote a lock
+       D-6 InMemoryStorage: 379932 of 3970000 rounds overwrote a lock
+       D-6 InMemoryStorage: 436344 of 3980000 rounds overwrote a lock
+       D-6 InMemoryStorage: 409105 of 4080000 rounds overwrote a lock
+       D-6 InMemoryStorage: 368960 of 3930000 rounds overwrote a lock
+       D-6 InMemoryStorage: 372553 of 3960000 rounds overwrote a lock
+       D-6 InMemoryStorage: 258650 of 2480000 rounds overwrote a lock
+       D-6 InMemoryStorage: 354688 of 3570000 rounds overwrote a lock
+       D-6 LockTable: 340311 of 3520000 rounds overwrote a lock
+       D-6 LockTable: 240073 of 2390000 rounds overwrote a lock
+       D-6 LockTable: 526041 of 4560000 rounds overwrote a lock
+       D-6 LockTable: 272226 of 2680000 rounds overwrote a lock
+       D-6 LockTable: 17482 of 170000 rounds overwrote a lock
+       D-6 LockTable: 272873 of 2790000 rounds overwrote a lock
+       D-6 LockTable: 290997 of 3230000 rounds overwrote a lock
+       D-6 LockTable: 133356 of 1210000 rounds overwrote a lock
+       D-6 LockTable: 222149 of 2520000 rounds overwrote a lock
+       D-6 LockTable: 131289 of 1270000 rounds overwrote a lock
+       D-6 LockTable: 352830 of 3160000 rounds overwrote a lock
+       D-6 LockTable: 40283 of 360000 rounds overwrote a lock
+       D-6 LockTable: 361253 of 3710000 rounds overwrote a lock
+       D-6 LockTable: 395671 of 4150000 rounds overwrote a lock
+       D-6 LockTable: 417577 of 4050000 rounds overwrote a lock
+       D-6 LockTable: 416814 of 4160000 rounds overwrote a lock
+       D-6 LockTable: 375789 of 3940000 rounds overwrote a lock
+       D-6 LockTable: 355734 of 3900000 rounds overwrote a lock
+       D-6 LockTable: 304608 of 2810000 rounds overwrote a lock
+       D-6 LockTable: 345560 of 3720000 rounds overwrote a lock
+       D-3 under load: 63 of 22932 rounds have no serial order
+       D-3 under load: 3 of 11967 rounds have no serial order
+       D-3 under load: 215 of 22938 rounds have no serial order
+       D-3 under load: 24 of 14956 rounds have no serial order
+       D-3 under load: 6 of 10968 rounds have no serial order
+       D-3 under load: 4 of 10982 rounds have no serial order
+       D-3 under load: 10 of 12970 rounds have no serial order
+       D-3 under load: 6 of 10977 rounds have no serial order
+       D-3 under load: 15 of 18941 rounds have no serial order
+       D-3 under load: 5 of 9980 rounds have no serial order
+       D-3 under load: 93 of 21949 rounds have no serial order
+       D-3 under load: 12 of 11970 rounds have no serial order
+       D-3 under load: 52 of 18945 rounds have no serial order
+       D-3 under load: 163 of 24927 rounds have no serial order
+       D-3 under load: 103 of 20944 rounds have no serial order
+       D-3 under load: 114 of 23935 rounds have no serial order
+       D-3 under load: 68 of 21935 rounds have no serial order
+       D-3 under load: 96 of 23931 rounds have no serial order
+       D-3 under load: 19 of 18947 rounds have no serial order
+       D-3 under load: 72 of 22935 rounds have no serial order
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+== the messages of the failing tests, with the number of times each was printed (numbers as #)
+     20 assertion `left == right` failed: every key was deleted and collected, # remain
+     40 assertion `left == right` failed: of # rounds, # gave the key to both
+     20 assertion `left == right` failed: of # rounds, # have no serial order
+     20 assertion `left == right` failed: the reader is registered at # and pinned to #; a collection at the watermark # removed # entries and its version with them
+     20 external apply is off and the call removed the registration
+     20 half of the transaction can be read: a answers Ok(Some("new")), b Err(LockConflict { key: [#], holder_txn: # })
+     20 nobody uses the key and it stays locked: a read answers Err(LockConflict { key: [#], holder_txn: # }), a write Err(LockConflict { key: [#], holder_txn: # })
+     40 no order of the three transactions explains what they answered: Serial { t: Some(#), t_saw_u: false, r_saw_u: true, r_saw_t: false }
+     20 no transaction is open and the watermark is #, the start of the one that panicked: a collection removed # of # versions
+     20 no transaction is open and the watermark is #, the start of the one that was dropped
+     20 no transaction is open, # is registered, and the watermark stays #: a collection removed # of # versions
+     20 records of ended transactions below the watermark, kept: [#, #, #, #]
+     20 the snapshot read Some("v#") and now reads Ok(None)
+     60 the timestamp service is gone
+     20 the transaction has ended, # is registered, and readers are pinned (now, horizon): [(#, #), (#, #), (#, #)]
+     40 what a panic at each point leaves for good:
+== kovan-026, kovan-mvcc 0.2.6: number of runs with each result
+    20 test a_begin_that_panicked_leaves_no_registration ... FAILED
+    20 test a_collection_keeps_the_version_at_a_pinned_horizon ... FAILED
+    20 test a_collection_removes_the_rollback_records_below_its_watermark ... FAILED
+    20 test a_commit_between_the_validation_and_its_timestamp_is_seen ... FAILED
+    20 test a_commit_on_a_thread_without_an_id_does_not_end_the_process ... FAILED
+    20 test a_commit_that_panicked_after_its_commit_point_is_whole ... FAILED
+    20 test a_commit_that_panicked_holds_no_watermark_back ... FAILED
+    20 test a_commit_that_panicked_leaves_its_keys_usable ... FAILED
+    20 test a_deleted_key_is_forgotten_once_collected ... FAILED
+    20 test a_drop_on_a_thread_without_an_id_does_not_end_the_process ... FAILED
+    20 test a_drop_that_panicked_holds_no_watermark_back ... FAILED
+    20 test a_key_read_and_written_back_commits ... ok
+    20 test a_lock_table_gives_a_key_to_one_transaction ... FAILED
+    20 test a_panic_at_any_point_of_a_commit_leaves_nothing ... FAILED
+    20 test a_panic_at_any_point_of_a_refused_commit_leaves_nothing ... FAILED
+    20 test a_reader_that_ends_on_a_thread_without_an_id_is_unregistered ... FAILED
+    20 test a_snapshot_stays_while_two_threads_collect ... ok
+    20 test a_storage_gives_a_key_to_one_transaction ... FAILED
+    20 test a_transaction_past_the_age_reads_its_snapshot_or_an_error ... FAILED
+    20 test a_transaction_the_bound_leaves_out_is_still_refused ... ok
+    20 test an_empty_commit_leaves_the_in_flight_registry ... FAILED
+    20 test control_11_a_commit_on_a_thread_with_the_last_id_goes_through ... ok
+    20 test control_1_a_commit_without_a_failure_leaves_nothing ... ok
+    20 test control_1_a_dropped_and_a_slow_transaction_leave_the_key_usable ... ok
+    20 test control_1_a_transaction_dropped_on_a_device_is_not_registered ... ok
+    20 test control_1_a_transaction_of_two_keys_is_whole ... ok
+    20 test control_2_a_dropped_transaction_is_not_registered ... ok
+    20 test control_3_with_every_transaction_serializable_the_stale_read_is_refused ... ok
+    20 test control_4_a_collection_before_the_commit_keeps_the_version ... ok
+    20 test control_5_a_commit_that_wrote_leaves_the_in_flight_registry ... ok
+    20 test control_6_a_lock_taken_before_the_second_try_stays ... ok
+    20 test control_7_a_later_commit_lets_the_rollback_records_go ... ok
+    20 test control_8_at_the_watermark_of_the_instance_the_old_snapshot_stays ... ok
+    20 test control_9_keys_used_again_hold_a_bounded_number_of_bytes ... ok
+    20 test mark_txn_applied_does_nothing_unless_external_apply ... FAILED
+    20 test of_two_that_also_write_one_key_one_commits ... ok
+    20 test of_two_that_read_what_the_other_writes_one_commits ... ok
+    20 test serializable_transactions_have_a_serial_order ... FAILED
+    20 test serializable_transactions_have_a_serial_order_under_load ... FAILED
+what they printed, each run:
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 1.396µs
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 5.099µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 49.657µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 1.400812ms
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 907ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 2.305µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 23.746µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 2.145183ms
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 908ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 3.213µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 29.124µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 333.913µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 977ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 2.794µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 29.124µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 303.741µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 978ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 3.212µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 29.194µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 294.871µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 908ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 2.374µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 29.194µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 326.859µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 977ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 2.375µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 28.565µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 293.264µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 908ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 2.863µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 27.099µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 313.728µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 908ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 3.213µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 30.241µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 307.303µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 908ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 2.305µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 23.397µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 339.57µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 977ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 2.794µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 46.585µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 1.505784ms
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 908ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 2.305µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 29.822µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 287.468µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 908ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 3.213µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 26.19µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 841.311µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 1.327µs
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 2.375µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 28.496µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 280.483µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 978ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 3.213µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 28.495µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 304.789µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 908ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 2.374µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 26.54µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 2.009411ms
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 908ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 2.444µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 27.447µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 275.595µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 908ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 4.749µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 25.702µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 280.623µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 908ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 2.305µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 29.613µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 353.398µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-1: a commit that goes through, a panic at each of its 28 points: locks left after 26, the watermark held after 28, the in-flight entry after 28, values after 14, half of the commit after 4
+       D-1: a commit that is refused, a panic at each of its 30 points: locks left after 24, the watermark held after 30, the in-flight entry after 14, values after 18, half of the commit after 0
+       D-7: 0 refused commits: 0 records removed, 0 bytes held, a read of the key takes 908ns
+       D-7: 1000 refused commits: 0 records removed, 49520 bytes held, a read of the key takes 2.374µs
+       D-7: 10000 refused commits: 0 records removed, 489784 bytes held, a read of the key takes 29.543µs
+       D-7: 100000 refused commits: 0 records removed, 4895416 bytes held, a read of the key takes 297.316µs
+       D-9: bytes held after 25000, 50000, 75000 and 100000 keys written, deleted and collected: [21140176, 42237360, 61237360, 84431664], 844 a key
+       D-6 InMemoryStorage: 400316 of 3570000 rounds overwrote a lock
+       D-6 InMemoryStorage: 416370 of 3900000 rounds overwrote a lock
+       D-6 InMemoryStorage: 612854 of 5170000 rounds overwrote a lock
+       D-6 InMemoryStorage: 629090 of 5240000 rounds overwrote a lock
+       D-6 InMemoryStorage: 604670 of 5230000 rounds overwrote a lock
+       D-6 InMemoryStorage: 508109 of 4030000 rounds overwrote a lock
+       D-6 InMemoryStorage: 515484 of 4330000 rounds overwrote a lock
+       D-6 InMemoryStorage: 470891 of 4010000 rounds overwrote a lock
+       D-6 InMemoryStorage: 489829 of 3880000 rounds overwrote a lock
+       D-6 InMemoryStorage: 468999 of 3990000 rounds overwrote a lock
+       D-6 InMemoryStorage: 490805 of 3950000 rounds overwrote a lock
+       D-6 InMemoryStorage: 546030 of 3990000 rounds overwrote a lock
+       D-6 InMemoryStorage: 449946 of 4550000 rounds overwrote a lock
+       D-6 InMemoryStorage: 582444 of 4630000 rounds overwrote a lock
+       D-6 InMemoryStorage: 565826 of 4910000 rounds overwrote a lock
+       D-6 InMemoryStorage: 317729 of 2670000 rounds overwrote a lock
+       D-6 InMemoryStorage: 404267 of 3250000 rounds overwrote a lock
+       D-6 InMemoryStorage: 462516 of 3520000 rounds overwrote a lock
+       D-6 InMemoryStorage: 368154 of 3560000 rounds overwrote a lock
+       D-6 InMemoryStorage: 425987 of 3350000 rounds overwrote a lock
+       D-6 LockTable: 383608 of 4210000 rounds overwrote a lock
+       D-6 LockTable: 348599 of 3380000 rounds overwrote a lock
+       D-6 LockTable: 620213 of 5200000 rounds overwrote a lock
+       D-6 LockTable: 619847 of 5240000 rounds overwrote a lock
+       D-6 LockTable: 616222 of 5220000 rounds overwrote a lock
+       D-6 LockTable: 469867 of 4150000 rounds overwrote a lock
+       D-6 LockTable: 528029 of 4230000 rounds overwrote a lock
+       D-6 LockTable: 451472 of 3850000 rounds overwrote a lock
+       D-6 LockTable: 468124 of 3910000 rounds overwrote a lock
+       D-6 LockTable: 434617 of 3680000 rounds overwrote a lock
+       D-6 LockTable: 535515 of 4280000 rounds overwrote a lock
+       D-6 LockTable: 525329 of 3740000 rounds overwrote a lock
+       D-6 LockTable: 456102 of 3690000 rounds overwrote a lock
+       D-6 LockTable: 607417 of 4740000 rounds overwrote a lock
+       D-6 LockTable: 507472 of 4580000 rounds overwrote a lock
+       D-6 LockTable: 501262 of 3580000 rounds overwrote a lock
+       D-6 LockTable: 357683 of 2960000 rounds overwrote a lock
+       D-6 LockTable: 437783 of 3390000 rounds overwrote a lock
+       D-6 LockTable: 550719 of 4100000 rounds overwrote a lock
+       D-6 LockTable: 494927 of 3920000 rounds overwrote a lock
+       D-3 under load: 44 of 21934 rounds have no serial order
+       D-3 under load: 168 of 24939 rounds have no serial order
+       D-3 under load: 977 of 40955 rounds have no serial order
+       D-3 under load: 992 of 40957 rounds have no serial order
+       D-3 under load: 948 of 40955 rounds have no serial order
+       D-3 under load: 466 of 28949 rounds have no serial order
+       D-3 under load: 541 of 31948 rounds have no serial order
+       D-3 under load: 435 of 29950 rounds have no serial order
+       D-3 under load: 277 of 23951 rounds have no serial order
+       D-3 under load: 419 of 27951 rounds have no serial order
+       D-3 under load: 410 of 28944 rounds have no serial order
+       D-3 under load: 219 of 24936 rounds have no serial order
+       D-3 under load: 736 of 33945 rounds have no serial order
+       D-3 under load: 532 of 32941 rounds have no serial order
+       D-3 under load: 381 of 27914 rounds have no serial order
+       D-3 under load: 119 of 20943 rounds have no serial order
+       D-3 under load: 259 of 23953 rounds have no serial order
+       D-3 under load: 359 of 25944 rounds have no serial order
+       D-3 under load: 293 of 25935 rounds have no serial order
+       D-3 under load: 521 of 30948 rounds have no serial order
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+       control 9: bytes held after each 25000 writes and deletes of 100 keys: [156105, 156137, 156137, 156137]
+== the messages of the failing tests, with the number of times each was printed (numbers as #)
+     20 assertion `left == right` failed: every key was deleted and collected, # remain
+     40 assertion `left == right` failed: of # rounds, # gave the key to both
+     20 assertion `left == right` failed: of # rounds, # have no serial order
+     20 assertion `left == right` failed: the reader is registered at # and pinned to #; a collection at the watermark # removed # entries and its version with them
+     20 external apply is off and the call removed the registration
+     20 half of the transaction can be read: a answers Ok(Some("new")), b Err(LockConflict { key: [#], holder_txn: # })
+     20 nobody uses the key and it stays locked: a read answers Err(LockConflict { key: [#], holder_txn: # }), a write Err(LockConflict { key: [#], holder_txn: # })
+     40 no order of the three transactions explains what they answered: Serial { t: Some(#), t_saw_u: false, r_saw_u: true, r_saw_t: false }
+     20 no transaction is open and the watermark is #, the start of the one that panicked: a collection removed # of # versions
+     20 no transaction is open and the watermark is #, the start of the one that was dropped
+     20 no transaction is open, # is registered, and the watermark stays #: a collection removed # of # versions
+     20 records of ended transactions below the watermark, kept: [#, #, #, #]
+     20 the snapshot read Some("v#") and now reads Ok(None)
+     60 the timestamp service is gone
+     20 the transaction has ended, # is registered, and readers are pinned (now, horizon): [(#, #), (#, #), (#, #)]
+     40 what a panic at each point leaves for good:

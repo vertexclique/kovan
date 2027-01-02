@@ -28,15 +28,24 @@ use std::time::{Duration, Instant};
 /// How long a test waits for another thread before it fails.
 pub const DEADLINE: Duration = Duration::from_secs(60);
 
-type Body = Box<dyn FnOnce() -> bool + Send>;
+type Body = Box<dyn FnOnce(Option<kovan::Guard>) -> bool>;
 
-struct Late(Option<Body>);
+/// What the late destructor runs, and the guard kept for it: a guard taken
+/// before the thread's exit that outlives it.
+struct Late {
+    kept: Option<kovan::Guard>,
+    body: Option<Body>,
+}
 
 impl Drop for Late {
     fn drop(&mut self) {
-        if let Some(body) = self.0.take() {
-            body();
+        if let Some(body) = self.body.take() {
+            body(self.kept.take());
         }
+        // Without `std` the body's calls began the thread's `Local` anew
+        // (`kovan::Local::exit`), and a thread exits before it ends. With
+        // `std` this does nothing.
+        kovan::Local::exit();
     }
 }
 
@@ -61,21 +70,42 @@ thread_local! {
 /// A panic in `body` aborts the process: a panic in a thread-local
 /// destructor is fatal, which a test run reports as a failure.
 pub fn after_exit<R: Send + 'static>(body: impl FnOnce() -> R + Send + 'static) -> R {
+    after_exit_keeping(
+        || {
+            drop(kovan::pin());
+            None
+        },
+        move |_| body(),
+    )
+}
+
+/// As [`after_exit`], with a guard that outlives the exit: `before` runs on
+/// the fresh thread and is its first use of kovan, the guard it returns is
+/// kept in the thread-local whose destructor runs after kovan's own, and
+/// `body` is handed that guard there.
+pub fn after_exit_keeping<R: Send + 'static>(
+    before: impl FnOnce() -> Option<kovan::Guard> + Send + 'static,
+    body: impl FnOnce(Option<kovan::Guard>) -> R + Send + 'static,
+) -> R {
     let (tx, rx) = mpsc::channel::<Result<R, ()>>();
     let t = thread::spawn(move || {
         LATE.with(|late| {
-            *late.borrow_mut() = Some(Late(Some(Box::new(move || {
-                let result = if PROBED.with(Cell::get) {
-                    Ok(body())
-                } else {
-                    Err(())
-                };
-                tx.send(result).is_ok()
-            }))))
+            *late.borrow_mut() = Some(Late {
+                kept: None,
+                body: Some(Box::new(move |kept| {
+                    let result = if PROBED.with(Cell::get) {
+                        Ok(body(kept))
+                    } else {
+                        Err(())
+                    };
+                    tx.send(result).is_ok()
+                })),
+            })
         });
         // kovan's handle (its destructor is the thread's exit) is registered
         // here, after `LATE` and before `PROBE`.
-        drop(kovan::pin());
+        let kept = before();
+        LATE.with(|late| late.borrow_mut().as_mut().expect("set above").kept = kept);
         PROBE.with(|_| {});
     });
     t.join()

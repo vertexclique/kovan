@@ -1,0 +1,72 @@
+{
+  "id": "D-6",
+  "title": "Once every thread ID has been handed out, a claim can panic \"exceeded maximum thread count\" while an ID is free",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "alloc_tid makes one pass over the released IDs and tries only the bits its own loads saw; a pass that takes nothing falls through to the fresh IDs and panics when none is left, from a view of the released IDs that is out of date.",
+  "trigger": "Every thread ID has been handed out; a claim loads the word of released IDs and sees one; before it takes it, another ID is released and then another thread takes the one it saw.",
+  "consequence": "The claim panics with an ID free; a caught panic leaves the thread in the state of D-1, D-4 or D-5.",
+  "sites": [
+    "kovan/src/slot.rs:ASMRState::alloc_tid"
+  ],
+  "actions": [
+    "TidLoadHandedOut",
+    "TidLoadWord",
+    "TidClaim",
+    "TidFreshLoad",
+    "Panic"
+  ],
+  "invariants": [
+    "NoPanic"
+  ],
+  "premises": [
+    "next_tid never decreases, so a process that has handed out every ID has no fresh ID again.",
+    "alloc_tid is documented to return a released ID when there is one."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan/src/slot.rs",
+      "start": "    pub(crate) fn alloc_tid(&self) -> usize {",
+      "end": "    pub(crate) fn release_tid(&self, tid: usize) {"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_firstuse.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_guard.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_retire.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_id_stale.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/gated/patch.py",
+    "repro/gated/run.sh",
+    "repro/gated/tests/test_bug6_claim_panics_with_an_id_free.rs",
+    "repro/gated/tests/control_claim_with_the_id_untaken.rs",
+    "repro/tests/test_bug6_claim_panics_with_ids_free.rs",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt"
+  ]
+}

@@ -1,0 +1,23 @@
+# configuration                    spec               expected
+AQ_cap1                            MC_ArrayQueue      pass
+AQ_cap2                            MC_ArrayQueue      pass
+AQ_cap4                            MC_ArrayQueue      pass
+AQ_four                            MC_ArrayQueue      pass
+AQ_weak                            MC_ArrayQueue      pass
+AQ_is_empty                        MC_ArrayQueue      pass
+AQ_is_full                         MC_ArrayQueue      pass
+AQ_live                            MC_ArrayQueue      pass
+AQ_mut_is_full_head_first          MC_ArrayQueue      violated:IsFullTruthful
+AQ_mut_old_lap                     MC_ArrayQueue      violated:NeverOverFull
+AQ_mut_full_no_recheck             MC_ArrayQueue      violated:FullTruthful
+AQ_mut_empty_no_recheck            MC_ArrayQueue      violated:EmptyTruthful
+AQ_mut_tail_store                  MC_ArrayQueue      violated:SlotExclusive
+AQ_mut_head_store                  MC_ArrayQueue      violated:SlotExclusive
+AQ_mut_stamp_first                 MC_ArrayQueue      violated:SlotExclusive
+AQ_mut_stamp_first_value           MC_ArrayQueue      violated:ValueOfPosition
+AQ_mut_free_first                  MC_ArrayQueue      violated:SlotExclusive
+AQ_mut_free_first_lost             MC_ArrayQueue      violated:NothingLost
+AQ_mut_no_jump                     MC_ArrayQueue      violated:PositionsInOrder
+AQ_mut_is_empty_order              MC_ArrayQueue      violated:IsEmptyTruthful
+AQ_mut_drop_one                    MC_ArrayQueue      violated:DropTakesAll
+AQ_mut_free_same_lap               MC_ArrayQueue      violated:OpsFinish

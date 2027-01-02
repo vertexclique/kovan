@@ -3,7 +3,14 @@
 //! sequence unpublished: a multi-producer consumer waited at it for good,
 //! and the drop that joins the consumers never returned.
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+#[path = "support/start.rs"]
+mod start;
+
 use kovan_queue::disruptor::{Disruptor, EventHandler};
+use start::start;
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -38,7 +45,7 @@ fn a_panicking_publish_still_publishes_its_slot() {
             let mut disruptor = builder.build();
             let seen = Arc::new(AtomicU64::new(0));
             disruptor.handle_events_with(Seen(Arc::clone(&seen)));
-            let mut producer = disruptor.start();
+            let mut producer = start(disruptor);
             producer.publish(|e| e.value = 1);
             let panicked = panic::catch_unwind(AssertUnwindSafe(|| {
                 producer.publish(|_| panic!("the update failed"));

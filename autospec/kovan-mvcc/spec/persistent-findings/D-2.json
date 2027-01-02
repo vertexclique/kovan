@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "id": "D-2",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "origin_run": "kovan-mvcc-db65b61",
+  "source_revision": "a1aa601c2fa44ac73de4c68e1274a179233c03f0",
+  "reusable": true,
+  "title": "A panic of the oracle inside begin() leaves a registration nobody owns",
+  "cause": "begin registers the transaction before it asks the oracle for start_ts, and the Txn whose Drop would unregister it is built after that.",
+  "trigger": "The oracle panics inside begin() or begin_with_isolation(), and the panic is caught or ends only its thread.",
+  "consequence": "gc_watermark never passes the registration's bound again: no later version is ever collected.",
+  "sites": [
+    "kovan-mvcc/src/percolator.rs:KovanMVCC::begin_with_isolation"
+  ],
+  "actions": [
+    "OpBegin",
+    "BgReg1",
+    "BgTs",
+    "Unwind"
+  ],
+  "invariants": [
+    "NoOrphanActive"
+  ],
+  "premises": [
+    "The entry's key is a random ID that begin alone knows, so the program cannot remove it."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "    pub fn begin_with_isolation(&self, isolation_level: IsolationLevel) -> Txn {",
+      "end": "/// A transaction's buffered writes: key -> (lock type, value).",
+      "sha256": "4a3c21b02e2a9d109beccfffe7be39e45eefbb56358cfb2911cf75862984fa17"
+    },
+    {
+      "root": "source",
+      "path": "kovan-mvcc/src/percolator.rs",
+      "start": "impl ActiveTxnRegistry {",
+      "end": "impl Default for ActiveTxnRegistry {",
+      "sha256": "2b32c2314e9a4f291a0d3d1568a7441177f2cb53f03baab0be16a449c2d2d661"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_state.tla",
+      "sha256": "05c473c0c49d6e1110f308a2444f3813795062bf9aed491a7995d926f519c7d3"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_txn.tla",
+      "sha256": "1e111b5325b5902e1e0f28196639b367c45415b23366cbb4854b7e44a5388288"
+    },
+    {
+      "root": "work",
+      "path": "spec/mvcc_env.tla",
+      "sha256": "7eee3d5a938a57af1b3948d05c7ab8c104ca36106d4b312552842fb24529975c"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla",
+      "sha256": "36b72a766f2783147273fd3583d905b21f54bfa7d7f26677d78389d727b971e5"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla",
+      "sha256": "d390ffdc5763d943a7c498f5d1282c2c33e9718a2c515afa1b1fd46b3c88aa01"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_panic_begin.cfg",
+      "sha256": "9b4046ce2e1368ef7e8df150edae1d02a95e7b8748a17f0c10f335592276210a"
+    },
+    {
+      "root": "work",
+      "path": "spec/counterexamples/MC_hunt_panic_begin.txt",
+      "sha256": "9c6452705875a55981b5d57dc5220707ffdab86b95a2b1dce866e7451d020305"
+    }
+  ],
+  "evidence": [
+    {
+      "original": "confirmed-bugs.md",
+      "path": "spec/persistent-findings/evidence/D-2/confirmed-bugs.md",
+      "sha256": "c58bb937a41c0e5e511244b96eb8db522f89fadb874eac325663881663b2b471"
+    },
+    {
+      "original": "repro/src/lib.rs",
+      "path": "spec/persistent-findings/evidence/D-2/repro/src/lib.rs",
+      "sha256": "fceb0ee941751af833fad074df9ee536c1ffc35b6cb5a9a5922b34076fdcaf95"
+    },
+    {
+      "original": "repro/tests/common/mod.rs",
+      "path": "spec/persistent-findings/evidence/D-2/repro/tests/common/mod.rs",
+      "sha256": "c740851dd985df86af93dccc15ef83db57dbd4b35d71b227c746a924241e7945"
+    },
+    {
+      "original": "repro/results/tally.txt",
+      "path": "spec/persistent-findings/evidence/D-2/repro/results/tally.txt",
+      "sha256": "bc36c61a8b58e84b8332a7c3a5db7ffc3c8ad06453479319214ce10f909b42f5"
+    },
+    {
+      "original": "repro/tests/test_bug2_begin_unwinds.rs",
+      "path": "spec/persistent-findings/evidence/D-2/repro/tests/test_bug2_begin_unwinds.rs",
+      "sha256": "98aa3c5be952d62f0b5a19958d974711d277c876de9ef26c007b78021c3b0ae0"
+    },
+    {
+      "original": "repro/tests/controls.rs",
+      "path": "spec/persistent-findings/evidence/D-2/repro/tests/controls.rs",
+      "sha256": "6629337f5da59d6d9b28a684f7f804b8407d9ed31811174e69fc60af8c65aab6"
+    }
+  ]
+}

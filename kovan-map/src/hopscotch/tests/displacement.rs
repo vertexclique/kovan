@@ -3,6 +3,7 @@
 //! a key a displacement moved ahead of them exactly once.
 
 use super::*;
+use crate::test_support::stalled;
 
 /// A lookup that read its home's hop bits before a displacement moved its key, and scans after
 /// the move, finds the key's old slot taken by another key. The move stamp it then re-reads has
@@ -381,4 +382,45 @@ fn a_displacement_moves_another_entry_when_one_home_is_held() {
         assert_eq!(map.get(&k), Some(k), "key {k}");
     }
     assert_eq!(walked_keys(&map), keys_and(&[64, 66]));
+}
+
+/// An insert whose neighborhood is full moves an entry past the slot a running `compute` of
+/// another home reserved. It took the reserved slot for one freed meanwhile, failed to claim
+/// it, and started over for as long as the closure ran.
+#[test]
+fn an_insert_moves_an_entry_past_a_slot_a_compute_of_another_home_reserved() {
+    let map = Arc::new(HopscotchMap::with_capacity_and_hasher(64, Identity));
+    // Slots 0 to 32 are taken but for slot 2: slot 33 is the first free one past the
+    // neighborhood of home 0.
+    for key in [64, 1].into_iter().chain(3..=32) {
+        map.insert(key, key);
+    }
+    let (arrived, arrival) = sync_channel(1);
+    let (release, go) = sync_channel(1);
+    let computer = {
+        let map = Arc::clone(&map);
+        thread::spawn(move || map.compute(65, move |_| stalled(arrived, go, None)()))
+    };
+    arrival
+        .recv_timeout(MEET)
+        .expect("the compute of key 65, of home 1, reserved slot 2");
+    let (returned, insert) = sync_channel(1);
+    let inserter = {
+        let map = Arc::clone(&map);
+        thread::spawn(move || returned.send(map.insert(128, 128)))
+    };
+    let inserted = insert.recv_timeout(MEET);
+    release.send(()).expect("let the closure answer");
+    assert_eq!(computer.join().expect("the compute"), None);
+    inserter
+        .join()
+        .expect("the insert")
+        .expect("the test waits");
+    assert_eq!(
+        inserted,
+        Ok(None),
+        "the insert of a key of home 0 waited for the compute of a key of home 1"
+    );
+    assert_eq!((key_at(&map, 3), key_at(&map, 33)), (Some(128), Some(3)));
+    assert_eq!((map.len(), map.capacity()), (33, 64));
 }

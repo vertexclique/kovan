@@ -1,0 +1,13 @@
+Invariant EndIsSound is violated
+  1  init
+  2  -: now=1
+  3  2:       "idle" -> "po_take"    loc[2].op="async"; loc[2].ret="first"
+  4  2:    "po_take" -> "tk_load"    loc[2].ret="po_took"
+  5  2:    "tk_load" -> "tk_now"     loc[2].d=2
+  6  2:     "tk_now" -> "po_took"    loc[2].d=0
+  7  -: now=2
+  8  2:    "po_took" -> "po_disc"
+  9  2:    "po_disc" -> "po_disc2"
+ 10  2:   "po_disc2" -> "po_disc3"   loc[2].d=2
+ 11  2:   "po_disc3" -> "po_last"    loc[2].d=0
+ 12  2:    "po_last" -> "op_end"     loc[2].res="end"

@@ -1,0 +1,25 @@
+Invariant DropTakesAll is violated
+  1  init
+  2  t2:      idle -> po_v1     saw[t2]={empty}; op:=pop
+  3  t2:     po_v1 -> po_v2     s:=0
+  4  t2:     po_v2 -> idle      saw[t2]={}
+  5  t1:      idle -> pu_tseg   op:=push
+  6  t2:      idle -> po_v1     saw[t2]={empty}; op:=pop
+  7  t2:     po_v1 -> po_v2     s:=0
+  8  t2:     po_v2 -> idle      saw[t2]={}
+  9  t2:      idle -> po_v1     saw[t2]={empty}; op:=pop
+ 10  t2:     po_v1 -> po_v2     s:=0
+ 11  t2:     po_v2 -> idle      saw[t2]={}
+ 12  t1:   pu_tseg -> pu_claim  prot[t1]={1}; tail:=1
+ 13  t1:  pu_claim -> pu_write  tw[i]=1; tail:=NULL; seg:=1
+ 14  t1:  pu_write -> pu_land   nval[1]=[0:TRUE]
+ 15  t1:   pu_land -> idle      ncell[1]=[0:F]; bal=1; prot[t1]={}; maxdone=0
+ 16  t1:      idle -> pu_tseg   op:=push; floor:=0
+ 17  t1:   pu_tseg -> pu_claim  prot[t1]={1}; tail:=1
+ 18  t1:  pu_claim -> pu_next   tw[i]=2; s:=0; seg:=1
+ 19  t1:   pu_next -> pu_link   ncell[2]=[0:F]; nval[2]=[0:TRUE]; nst[2]=priv; nid[2]=1; spare:=2
+ 20  t1:   pu_link -> aw_load   bal=2; prot[t1]={1, 2}; nst[2]=linked; nnext[1]=2; seg:=NULL; nxt:=2; to:=fin; at:=1; spare:=NULL
+ 21  t1:   aw_load -> aw_cas    w:=[a:0 i:2]
+ 22  t1:    aw_cas -> at_cas    tw[a]=1; tw[i]=1; w:=[a:-1 i:0]; s:=-1
+ 23  t1:    at_cas -> idle      prot[t1]={}; maxdone=1; tp=2
+ 24  -:           ->           bad={drop, leak}; ncell[2]=[0:E]; bal=0; dropped=TRUE; nval[2]=[0:FALSE]; nst[2]=free; tp=NULL; hp=NULL; nid[2]=-1

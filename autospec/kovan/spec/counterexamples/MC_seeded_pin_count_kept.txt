@@ -1,0 +1,22 @@
+Invariant GuardImpliesActive is violated
+  1  init
+  2  t1:     "idle" -> "ct_start" h[t1].pin=1
+  3  t1: "ct_start" -> "gl_load"  
+  4  t1:  "gl_load" -> "at_handed" h[t1].global="before"
+  5  t1: "at_handed" -> "at_word"  
+  6  t1:  "at_word" -> "at_fresh" 
+  7  t1: "at_fresh" -> "pg_load"  
+  8  t1:  "pg_load" -> "at_cas"   
+  9  t2:     "idle" -> "ct_start" h[t2].pin=1
+ 10  t2: "ct_start" -> "gl_load"  
+ 11  t2:  "gl_load" -> "at_handed" h[t2].global="before"
+ 12  t2: "at_handed" -> "at_word"  
+ 13  t2:  "at_word" -> "at_fresh" 
+ 14  t1:   "at_cas" -> "ct_done"  nextTid=1
+ 15  t1:  "ct_done" -> "en_act"   h[t1].tid=0; h[t1].sentinel="registered"
+ 16  t1:   "en_act" -> "ac_tag"   
+ 17  t2: "at_fresh" -> "at_word"  
+ 18  t2:  "at_word" -> "at_claim" 
+ 19  t2: "at_claim" -> "at_word"  
+ 20  t2:  "at_word" -> "idle"     h[t2].panicked="pin"
+ 21  t2:     "idle" -> "idle"     guards=(t1 :> {} @@ t2 :> {1}); h[t2].pin=2

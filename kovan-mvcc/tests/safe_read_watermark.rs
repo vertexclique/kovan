@@ -9,6 +9,10 @@
 //! their `commit` IS the visibility point - so these tests register
 //! explicitly, exactly like the embedder does.
 
+#[cfg(all(feature = "no-std", not(feature = "std")))]
+#[path = "../../kovan/tests/support/local.rs"]
+mod local;
+
 use kovan_mvcc::KovanMVCC;
 
 #[test]

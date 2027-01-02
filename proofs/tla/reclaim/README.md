@@ -10,10 +10,12 @@ thread's slots, the reservation (index 0) and the helper slot (`hr_num + 1`), ea
 (`first`) and an era word (`epoch`) whose high halves are sequence numbers; each thread's help
 request (`state[0].result`); the nodes with their `next`, `batch_link`, `refs_or_next` and birth
 epoch; each thread's handle (the pin count, the accumulating batch and its count, the allocation
-counter, the free-list cache and its count, the cached and birth epochs, `in_reclaim`, the tid);
-the word of released tids; with `Recycle`, the pool of freed nodes and each node's incarnation (a
-ghost); and three ghosts of the nodes: whether a node is a filler, whether it was exchanged into a
-slot list and neither rolled back nor traversed since, and whether its batch was submitted.
+counter, the free-list cache and its count, the cached and birth epochs, `in_reclaim`, the tid,
+whether its exit has begun, and whether it owes one, `late`); the word of released tids; with
+`Recycle`, the pool of freed nodes and each node's incarnation (a ghost); three ghosts of the
+nodes: whether a node is a filler, whether it was exchanged into a slot list and neither rolled
+back nor traversed since, and whether its batch was submitted; and one of each thread, the names
+of the guards it keeps.
 
 The model is written in PlusCal: `pcal.trans` writes the TLA+ translation below the algorithm
 (edit the algorithm, run `java -cp proofs/tla/.tools/tla2tools.jar pcal.trans -nocfg
@@ -25,9 +27,10 @@ that pair a slot's publication with a submission's scan are what make the hardwa
 interleaving on these paths. A `WordPair::load` is two steps, the low word then the high one, as
 on the native targets; a compare-exchange of the pair is one step.
 
-Every operation runs through the steps of its code: `pin` (the outermost pin's enter:
-`transition`'s attempts of `do_update`, each the exchange of the list word to 0 that takes what a
-retire exchanged in since the slot was left and publishes the epoch, then `slow_path`: the
+Every operation runs through the steps of its code: `pin` (on a thread with no tid the claim of
+one, and when that finds none the pin fails and leaves the thread as it was; the outermost pin's
+enter: `transition`'s attempts of `do_update`, each the exchange of the list word to 0 that takes
+what a retire exchanged in since the slot was left and publishes the epoch, then `slow_path`: the
 request, the passes that self-complete or traverse the list and republish the era, `detach_nodes`
 unless the loop found the list detached, the republication of the answer, the drain); `help_read`
 and `help_thread` (the request read, the passes of `do_update` on the helper slot, the answer,
@@ -35,28 +38,36 @@ and `help_thread` (the request read, the passes of `do_update` on the helper slo
 the protected load (`protect_load`, `protect_load_cold`: the raises, the escalation) and
 `load_unprotected`; the guard's drop (`unpin`; the outermost one's `leave`: the exchange of the
 list word to INVPTR, the captured list traversed onto the cache, the cache drained with the slot
-inactive); retire (`enqueue_node`, `take_batch`, `try_retire`'s scan and inserts, the rollback of
-an insert into a left slot, the traversal of a list an insert displaced, `merge_batch`,
-`increment_era`); `traverse`, `traverse_into_cache`, `traverse_onto_cache`, `free_batch_list`,
-`drain_free_list`; `flush` (on a thread with no tid whose batch holds a value, the tid it claims;
-the placement of the partial batch padded with fillers, `increment_era`, the drain, again while
-the destructors retired); a thread's exit (`cleanup`: on a thread with no tid whose batch holds a
-value, the tid it claims first; the leave of its slot, the same placement loop, `release_tid`);
-`alloc_tid`.
+inactive; on a handle that owes its exit, that exit, `leave_late`); retire (`enqueue_node`,
+`take_batch`, `try_retire`'s scan and inserts, the rollback of an insert into a left slot, the
+traversal of a list an insert displaced, `merge_batch`, `increment_era`, or `refresh_birth` where
+no tid is to be had); `traverse`, `traverse_into_cache`, `traverse_onto_cache`,
+`free_batch_list`, `drain_free_list`; `flush` (on a thread with no tid whose batch holds a value,
+the tid it claims; `place_all`: the placement of the partial batch padded with fillers,
+`increment_era` or `refresh_birth`, the drain, again while the destructors retired); a thread's
+exit (`cleanup`: the leave of its slot, the same `place_all`, `release_tid`; `exit_held`, the
+exit that finds a guard of its thread live; `exit_no_id`, the exit of a thread with no tid: the
+one it claims first, or the placement without one); `exit_if_owed`, at the end of a retire and of
+a flush; `try_alloc_tid`, with `claim_released` and `claim_reused`.
 
 Procedures carry a call stack per thread, so the operations a destructor runs happen inside the
-free that called it: a drop may pin, load, retire, write and flush (its flush does nothing, as
-`in_reclaim` is set), and its pin is nested or outermost by the pin count at that point. The
-destructors a drop, a flush or an exit runs run with the pin count at 0 and the slot inactive, so
-a destructor's pin is an outermost pin, which enters the slot for a section of its own. A program
-is a sequence of operations per thread (`MC_Reclaim.tla`): pin, the guard's drop, a protected and
-an unprotected load of a shared cell, a write (a node allocated, the cell swapped to it, the old
-value retired), a retire of a node never published, flush, and the thread's exit. Scheduling
+free that called it: a drop may pin, load, retire, write, flush (its flush does nothing, as
+`in_reclaim` is set) and drop a guard its thread keeps, and its pin is nested or outermost by the
+pin count at that point. With no guard of the thread live, the destructors a drop, a flush or an
+exit runs run with the pin count at 0 and the slot inactive, so a destructor's pin is an outermost
+pin, which enters the slot for a section of its own; under a live guard (a flush inside a section,
+an exit that finds one) it is nested in that guard's section. A program is a sequence of
+operations per thread (`MC_Reclaim.tla`): pin, a pin that may find no tid (it names the operation
+the program goes on at once it has caught the panic), the guard's drop, a protected and an
+unprotected load of a shared cell, a write (a node allocated, the cell swapped to it, the old
+value retired), a retire of a node never published, flush, and the thread's exit; what a program
+does after its exit is what the thread-local destructors that run after kovan's do. Scheduling
 operations (`After`, `Join`, `AwaitRel`) only order a scenario's threads, as a test that spawns
 threads at chosen points does. A pointer loaded under a guard is held until that guard drops; the
-pointers a drop loads die with the drop's own guard. A program that ends parks its thread for
-good: no step of it is enabled any more, so no fairness assumption makes it pin, flush or exit
-again.
+pointers a drop loads die with the drop's own guard. A guard may have a name (`Pg`, `Lg`, `Ug`):
+it is kept where a destructor, or an operation after the thread's exit, reaches it, as a guard in
+a thread-local or in a value's field is. A program that ends parks its thread for good: no step of
+it is enabled any more, so no fairness assumption makes it pin, flush or exit again.
 
 Recycling of retired nodes (`retire_reclaimable` with a `Reclaimable::dealloc` that puts the
 node on a free list, the constant `Recycle`): see "Recycling nodes" below.
@@ -71,16 +82,19 @@ Not modelled, and why:
 - Memory orderings (see above), and the fallback `WordPair` of targets without native 128-bit
   atomics, whose sub-word operations are compare-exchange loops (`lib.rs`: not lock-free there).
 - The orderings this model assumes were wrong in 0.2.4 in two places: the store of the left tag
-  in `leave` (0.2.4's `slot.rs:537`, Relaxed; 0.2.5 stores it Release) and the outermost pin's fast
-  path on x86-64, where `publish_fence` after the activation is a no-op (0.2.4's `guard.rs:663`,
-  `guard.rs:1985`). Under Miri a
+  in `leave` (0.2.4's `slot.rs:500`, Relaxed; 0.2.5 stores it Release) and the outermost pin's fast
+  path on x86-64, where `publish_fence` after the activation is a no-op (0.2.4's `guard.rs:643`,
+  `guard.rs:1952`). Under Miri a
   writer that replaced a value and submitted it at once, against readers that pin, load, read and
   drop again and again, had one reader's drop free the value another reader was still reading.
   No interleaving of this model makes that free: the same shape passes here ("A writer and two
   readers" below), and the mutations that make the same free in an interleaving break it. The
   ordering model (`proofs/tla/ordering/`) checks those orderings.
-- Allocation (`Box::new`, `ensure_page`): a fresh node, and a filler, is allocated in one step,
-  and the tids stay below `MaxTid` (65,536 in the code).
+- Allocation (`Box::new`, `ensure_page`): a fresh node, and a filler, is allocated in one step.
+- The words of the released tids. The code keeps one bit per tid in words of 64; the tids of a
+  configuration (three at most, where the code has 65,536) share one word, so a claim's pass over
+  the released tids is one load, and a claim that gives up does so with none free (`ClaimExact`).
+  Across words a pass is not a snapshot: "When every thread ID is in use" says what holds there.
 - The pool's own code: the free list is the recycler's (the example in `reclaim.rs` is a
   `Mutex<Vec>`), and the model takes from it and adds to it in one step each, leaving the
   node's words as kovan left them, except where a configuration puts an intrusive pool's link
@@ -89,15 +103,27 @@ Not modelled, and why:
   place is the destructor's program, as for any node. Every node of a configuration with
   `Recycle` recycles, the nodes the cells hold at first included; a filler never does, being
   kovan's own `Box`.
-- Thread-local storage teardown: a drop that the exit runs reaches the handle, as the code does by
-  keeping the exiting handle in `EXITING`; the mutation `exit_handle_unreachable` puts back the
-  handle a drop could not reach. No operation runs after a thread's exit, so the model has no
-  counterpart of `exit_pending`, which keeps a flush made by a thread-local destructor after the
-  exit from claiming a tid that no exit would release. Nor of the nightly build's cleanup
-  sentinel: the model's exit always runs, as the stable build's does, while on nightly it runs
-  only from a sentinel, which `enqueue_node` registers for a thread with no tid that starts a
-  batch (see "Values retired by a thread that never pinned"). Nor of the late section's handle
-  (`late`, `guard.rs`), whose end is the exit any thread runs: a program runs it as `Ex`.
+- Thread-local storage teardown. A thread's exit is run by the destructor of a sentinel, a
+  thread-local the thread registers when it claims a tid or starts a batch (`exit_pending`). Here
+  the exit is an operation of the program (`Ex`), `exd` says that the sentinel is gone, and the
+  operations behind `Ex` are what later destructors do. That every thread with a tid or a batch
+  has a sentinel registered is not checked: a program with no `Ex` is a thread that has not exited
+  yet. Without `std` there is no sentinel and no teardown (`guard/local.rs`): the exit is a call
+  the thread makes (`Local::exit`), `exit_pending` reads the handle's own flag, set at the exit's
+  first step as the sentinel is gone from its destructor's first step, and an exit that ends with
+  nothing owed clears it (`exit_finished`). That handle is then as one never used (no tid, no
+  batch, no cached epoch, nothing owed), which here is another thread of the program: an `Ex`
+  with no operation behind it. The handle has no destructor of its own, so a drop the exit runs
+  reaches it; the mutation `exit_handle_unreachable` puts back the handle a drop could not reach.
+  A retire after the exit
+  goes through a handle of its own (`retire_after_exit`), written as a retire and an exit on the
+  same variables ("A value retired after the thread's exit"). When the drop such an exit runs
+  retires in turn, the code makes a further handle inside the first, one level and one tid more
+  for each such drop; here the value joins the batch of the same variables, so that nesting is
+  not seen.
+- A destructor that panics for a reason of its own. The one panic here is that of a pin that finds
+  no tid: a program catches it and goes on; in a destructor it ends the destructor, and
+  `free_batch_list`, which catches it, goes on with the batch.
 - The epoch never wraps; the state constraint bounds it (`MaxEpoch`). The code's constants are
   scaled per configuration: `RETIRE_FREQ`, `EPOCH_FREQ`, `MAX_CACHE`, `MAX_LOAD_ATTEMPTS` and the
   16 transition attempts.
@@ -117,11 +143,11 @@ Not modelled, and why:
   race (a node the owner's enter took while its insert rolled back is counted by the failed
   rollback), no double decrement (a traversed node leaves every list), and no count stuck above
   zero once every list let its nodes go.
-- `ActiveOnlyPinned` (S3): a reservation slot is active (its list word not INVPTR) only while
-  its owner holds a guard, or is between the outermost drop's lowering of the count and its
-  leave's exchange, or holds a node an insert exchanged into the left slot and has not rolled
-  back yet; a slot nobody owns is inactive. So a thread with no live guard is counted by no
-  batch: every scan skips INVPTR before it reads anything else.
+- `ActiveOnlyPinned` (S3): a reservation slot is active (its list word not INVPTR) only while its
+  owner holds a guard, or is between the outermost drop's lowering of the count and the exchange
+  of its leave (or of the exit it runs in the leave's place), or holds a node an insert exchanged
+  into the left slot and has not rolled back yet; a slot nobody owns is inactive. So a thread with
+  no live guard is counted by no batch: every scan skips INVPTR before it reads anything else.
 - `EraCoversBirth` (S4): a live guard's published epoch is at least the birth of every node it
   loaded under protection, at every state and so at every scan: a load of a node born after the
   reservation met a later global epoch and raised the slot's epoch to it before it returned.
@@ -130,14 +156,16 @@ Not modelled, and why:
 - `NoLoss`: when every thread has exited, every retired node is freed: a flush or an exit places
   its batch, padded, every time, and a left slot takes nothing, so nothing is kept anywhere.
   `FlushEmpty` (L2 as a state property): flush and the exit return holding no retired node,
-  their batch and their cache both empty at their last step.
+  their batch and their cache both empty at their last step, an exit that keeps its tid for a
+  live guard included.
 - `DrainLive` (L1, the `RC_live_*` configurations, a liveness property under weak fairness of
   every enabled step): every retired node is eventually released (its batch's count reaches
   zero), with no assumption that any thread pins, flushes or exits again: a program that ended
   has no enabled step. `RetiredFreed`: every retired value is eventually freed.
   `LastReleased` (`RC_first_advance`): the node the last thread retires is eventually released
   while a reader stays in one critical section for good (see "Readers that never retire or
-  flush" below).
+  flush" below). `YoungFreed` (`RC_live_exit_forgotten`): beside a guard that is never dropped,
+  every value born after its section's epoch is eventually freed.
 - `CacheBelowPublished`: in a section, a thread's cached epoch never exceeds the epoch its slot
   publishes, so the protected load's one compare is sound.
 - `BirthFresh`: a thread that advanced the epoch stamps its later allocations with that epoch or a
@@ -147,8 +175,21 @@ Not modelled, and why:
   in progress inserts into the list.
 - `WellFormed`: kovan never puts an RNODE-marked or INVPTR word at the head of a list, and never
   hands over a pointer.
-- `LoopBounds` and `WaitFree`: see below. `Termination` (`RC_live`, weak fairness for every
-  thread): every program ends. `Thread2Ends` (`RC_live_stall`): see below.
+- `LateHoldsId`: a handle that owes its exit (`late`) holds the tid that exit gives back.
+  `ExitOutside`: the exit never runs inside a reclamation of its own handle, whose frames go on
+  with the tid's slots. `ExitSettled`: between two operations of a thread whose exit has begun,
+  with no guard of it live, nothing is left behind: no tid, no exit owed, no `in_reclaim`, an
+  empty cache.
+- `GuardHasId`: a thread with a guard holds a tid. `IdsExclusive`: a tid is one thread's, and one
+  that is held is not among the released ones. `ClaimExact`: a claim that gives up does so with no
+  tid free. `NoAbort`: no exit panics (it runs in a thread-local destructor, where a panic ends
+  the process). These two bullets are checked by the safety configurations of "When every thread
+  ID is in use" and "A guard that outlives its thread's exit", by `RC_late_retire`,
+  `RC_late_retire_owed` and `RC_late_pin`, and where a tid is claimed without a pin or taken over:
+  `RC_unpinned_claims`, `RC_wf_unpinned_flush`, `RC_wf_unpinned_exit`, `RC_exit_tid` and
+  `RC_exit_tid_steal`.
+- `LoopBounds` and `WaitFree`: see below. `Termination` (`RC_live` and `RC_live_tid_rescan`, weak
+  fairness for every thread): every program ends. `Thread2Ends` (`RC_live_stall`): see below.
 - Witnesses (`RC_wit_*`): each asserts that a case never happens, and TLC's counterexample shows
   that the configurations reach it.
 
@@ -158,13 +199,13 @@ Not modelled, and why:
 (`MaxTid`): a slow path passes its loop at most T + 2 times and a `help_thread` as many; the
 hand-over epoch loop makes at most two compare-exchanges; a detach retries only for the
 try_retires past their scan when the era closed, one per thread and nesting level of its
-destructors (`DetachBound` = 2 + threads x (1 + drops with a program)); `alloc_tid` claims at most
-one bit per released id and retries its compare-exchange at most once per id another thread
-took; an exit places its batch once and then once more per destructor run that retired, its slot
-being inactive meanwhile so no other thread's retire lands in it (`Rounds` = 1 + the destructor
-programs that can run, one per id with a program and per life of that id). The pass counters
-count where `CountSteps` is set (the `RC_wf_*` and `RC_help_follows` configurations and the
-configurations that break a bound); elsewhere `LoopBounds` checks only the exit's rounds.
+destructors (`DetachBound` = 2 + threads x (1 + drops with a program)); a pass of `try_alloc_tid`
+claims at most one bit per released id, and its compare-exchange is retried at most once per id
+another thread took; an exit places its batch once and then once more per destructor run that
+retired, its slot being inactive meanwhile so no other thread's retire lands in it (`Rounds` = 1 +
+the destructor programs that can run, one per id with a program and per life of that id). The pass
+counters count where `CountSteps` is set (the `RC_wf_*` and `RC_help_follows` configurations and
+the configurations that break a bound); elsewhere `LoopBounds` checks only the exit's rounds.
 `help_thread`'s bound rests on the era's seqno check (see Findings).
 
 `WaitFree` bounds every operation's steps. `wf[t]` keeps one count per operation in progress on
@@ -172,8 +213,10 @@ thread t, its own program's and each destructor's; a step counts for the innermo
 a destructor's operations are counted on their own, each against its own bound. A count is the
 number of labels the operation executed, a no-op label of a mutation included. The bound
 (`OpBound`) is a fixed term (`*Ctl`) plus `PerObject` x `Hist`, and depends on T, the constants
-and the retirement history only. Every term is derived below from the loops of the code; the
-Lean statements of `proofs/lean/Kovan/Bounds.lean` carry the same numbers.
+and the retirement history only; where the tids can run out, a claim also depends on the claims
+other threads make (`RescanCtl`). Every term is derived below from the loops of the code; the
+Lean statements of `proofs/lean/Kovan/Bounds.lean` carry the same numbers, but for `RescanCtl`,
+`ExitNoIdCtl` and `OwedCtl`, which are stated here only.
 
 ### The step bounds
 
@@ -201,7 +244,8 @@ count, evaluated in the state checked.
 |---|---|---|
 | protected load | 3L + 1 | `LD1`, `LD2`, L - 1 raises of `LD3`, `LD4`, `LD5`, then `LD3` and `LD6` (the code's `attempts` counts down from L and escalates when it reaches 0) |
 | unprotected load | 1 | `LU1` |
-| `TidCtl` | 3 + T + 2(T + 1) | `AT0`, `TidClaim`, `TidClaim2` (one word: T <= 64; the code loads ceil(T / 64)), one `TidClaim3` per released bit (at most T), `TidFresh` and `TidFresh2` once per try (1 + the compare-exchanges other threads made fail, at most T) |
+| `TidCtl` | 3 + T + 2(T + 1) + `RescanCtl` | `AT0`, `TidClaim`, `TidClaim2` (one word: T <= 64; the code loads ceil(T / 64)), one `TidClaim3` per released bit (at most T), `TidFresh` and `TidFresh2` once per try (1 + the compare-exchanges other threads made fail, at most T) |
+| `RescanCtl` | (1 + C)(1 + T), or 0 where no program has more threads than tids | the passes over the released tids once every tid was handed out, each a load (`TidRescan`) and one `TidRescan2` per released bit; C (`Claims`) bounds the claims the other threads make, by the operations written in the programs |
 | `DrainCtl` | 3 | `DF1`, the free's end, the last `DF2` |
 | `TICCtl` | 4 | `TC1`, the free's end, `TC2`, the traversal's end |
 | `DoUpdOwnCtl` | 6 + 1 | `DU1`, `DU2`, `DU2s`, `DU2b`, `DU3`, `DU4` and the traversal's end |
@@ -219,6 +263,9 @@ count, evaluated in the state checked.
 | `RoundCtl` | 5 + `TryCtl` + `HelpReadCtl` + `DrainCtl` | `FL4` (or `ExitPlace`), the help and the advance, the drain, the check |
 | `FlushCtl` | 2 + `TidCtl` + R x `RoundCtl` | `FL1`, `FL9`, a tid claim |
 | `ExitCtl` | 10 + `TidCtl` + 1 + R x `RoundCtl` | `EX1` twice, `ExitMark`, `ExitMarkS`, `ExitLeave`, `ExitLeave2`, `EX12b`, `RL0`, `TidRelease`, `EX13`, the traversal's end |
+| `ExitNoIdCtl` | 2 + `TidCtl` + R x `RoundCtl`, or 0 where the tids cannot run out | an exit that finds no tid: `EX1`, the claim, `EX1` again and the rounds without one; `ExitCtl` comes on top when a destructor of those rounds claimed one |
+| exit under a live guard | 1 + `FlushCtl` + `ExitCtl` | `EX1`, the flush, and the exit once a destructor of that flush dropped the guard |
+| `OwedCtl` | 1 on a thread whose exit has begun, + `ExitCtl` when it owes one | `RE8`, and the exit that a drop, a retire or a flush runs at its end |
 | write, retire | 1 + `TakeCtl` + `RetireCtl` | `WR1` (and `WR2` with `Recycle`), then the retire |
 
 **The loop bounds.** The number of passes is what the code's comments argue, and the model
@@ -241,8 +288,12 @@ checks it at small sizes (`LoopBounds`):
   one `DetachList` pass fail and cost a re-read: passes <= 1 + (inserts in flight) + 1, and a
   thread has one insert in flight per nesting level of its destructors (the `try_retire` that
   runs a destructor can run another).
-- `alloc_tid`: the claim pass loads each release word once and tries each bit it saw once, so at
+- `try_alloc_tid`: the claim pass loads each release word once and tries each bit it saw once, so at
   most T claims; the fresh path retries only when another thread took the id, at most T times.
+  Once every tid was handed out the claim is lock-free, not wait-free: `claim_reused` makes its
+  pass again when other threads took every tid it saw, so each pass is paid for by a claim of
+  theirs, and a thread can go on for as long as others claim and release. `WaitFree` holds it to
+  the claims that the finite programs here can make.
 - Flush and exit rounds: one placement, then one more per destructor run that retired
   (`Rounds` = 1 + the destructor programs that can run).
 
@@ -699,7 +750,7 @@ atomic operation of `guard.rs`, `slot.rs`, `reclaim.rs` and `retired.rs` outside
 (the std atomic methods, `fence`, the pair methods `load_lo`, `store_lo`, `exchange_lo`,
 `compare_exchange_lo` and their `hi` and pair forms, and the calls of the methods that wrap one:
 `epoch()`, `advance_epoch`, `slow_counter`, `inc_slow`, `dec_slow`, `max_threads`,
-`thread_slots`, `activate`, `leave`, `alloc_tid`, `release_tid`, `get_refs_node`, `batch_next`,
+`thread_slots`, `activate`, `leave`, `try_alloc_tid`, `release_tid`, `get_refs_node`, `batch_next`,
 `set_batch_next`, `set_slot_info`, `get_slot_info`) and fails, naming each offender, when
 
 - an operation is covered by no row, or by two rows that are not all `split`;
@@ -734,156 +785,160 @@ and `DU2s` run only then, and `leave` always stores.
 
 | label | function | code | kind | step |
 |---|---|---|---|---|
-| `AT0` | alloc_tid |  | control | (model) the tid lock (ttas_locks only; a no-op otherwise) |
-| (alloc_tid call) | claim_tid | `guard.rs:266` | atomic | the call of alloc_tid (a pin's first claim, a retire's, a flush's, an exit's): the steps are the `TidClaim` to `TidFresh2` rows |
-| `TidClaim` | alloc_tid | `slot.rs:790` | atomic | next_tid.load: the ids handed out |
-| `TidClaim2` | alloc_tid | `slot.rs:792` | atomic | a release word loaded |
-| `TidClaim3` | alloc_tid | `slot.rs:799` | atomic | fetch_and of the lowest bit seen |
-| `TidFresh` | alloc_tid | `slot.rs:807` | atomic | next_tid.load |
-| `TidFresh2` | alloc_tid | `slot.rs:825` | atomic | the strong compare_exchange (current, current + 1) |
+| `AT0` | try_alloc_tid |  | control | (model) the tid lock (ttas_locks only; a no-op otherwise) |
+| (try_alloc_tid call) | try_claim | `guard.rs:287` | atomic | the call of try_alloc_tid (a pin's first claim, a retire's for its epoch advance, a flush's, an exit's): the steps are the `TidClaim` to `TidRescan2` rows; a claim that found none leaves `NOID` in `rv`, one made once the exit has begun sets `late` (`guard.rs:306-308`) |
+| `TidClaim` | try_alloc_tid | `slot.rs:801` | atomic | next_tid.load: the ids handed out |
+| `TidClaim2` | claim_released | `slot.rs:843` | split | a release word loaded |
+| `TidClaim3` | claim_released | `slot.rs:858` | split | fetch_and of the lowest bit seen |
+| `TidFresh` | try_alloc_tid | `slot.rs:808` | atomic | next_tid.load; at its maximum, claim_reused (`slot.rs:810-813`) |
+| `TidFresh2` | try_alloc_tid | `slot.rs:825` | atomic | the strong compare_exchange (current, current + 1) |
+| `TidRescan` | claim_reused, claim_released | `slot.rs:843` | split | [TidRescan] a pass over every id: a release word loaded; none released, the claim gives up |
+| `TidRescan2` | claim_reused, claim_released | `slot.rs:858` | split | fetch_and of the lowest bit seen; each lost to another thread, another pass |
 | `RL0` | release_tid |  | control | (model) the tid lock (ttas_locks only) |
-| `TidRelease` | release_tid | `slot.rs:838` | atomic | one fetch_or |
-| `TV1` | traverse | `reclaim.rs:282` | atomic | the end of the list; next swapped with INVPTR |
-| `TV2` | traverse | `reclaim.rs:290` | atomic | batch_link.load |
-| `TV3` | traverse | `reclaim.rs:291-294` | atomic | refs fetch_sub; the count's last decrement pushes the batch (next.store); (ghost) the node leaves its list |
-| `DS1` | free_batch_list | `reclaim.rs:334-348` | control | the destructor called (catch_unwind around it) |
-| `DS2` | drop_boxed, dealloc_reclaimable | `guard.rs:2140`, `guard.rs:2146`, `guard.rs:2153` | control | the value's drop, then its memory freed or (Recycle) the node handed to the pool |
-| `FB1` | free_batch_list, drop_filler | `reclaim.rs:318-321`, `reclaim.rs:332` | atomic | one node: the refs-node's batch_link and next, each node's batch_next, read before its destructor runs; a filler freed by its own |
-| `TC1` | traverse_into_cache | `guard.rs:1680-1686` | control | a full cache taken out of its cell, in_reclaim set, and freed |
-| `TC2` | traverse_into_cache | `guard.rs:1687` | control | in_reclaim restored; traverse_onto_cache |
-| `DF1` | drain_free_list | `guard.rs:1715-1716`, `guard.rs:1722-1729` | control | in_reclaim; the cache taken out of its cell and freed |
-| `DF2` | drain_free_list | `guard.rs:1721-1731` | control | again until the cell stays empty |
-| `DU1` | do_update | `guard.rs:575` | atomic | first.load_lo |
-| `DU2` | do_update, ThreadSlots::activate | `guard.rs:577`, `slot.rs:607` | split | the era word's load_lo (one row per caller: do_update here, enter at `PNE`) |
-| `DU2s` | do_update, ThreadSlots::activate | `slot.rs:616` | split | store_lo of the era without the tag, only when tagged (one row per caller, `PNE2`) |
-| `DU2b` | do_update, ThreadSlots::activate | `slot.rs:618` | split | the exchange_lo(0) (one row per caller, `PNX`); the list traversed onto the cache (slot 0) or into it (a helper slot) |
-| `DU3` | do_update | `guard.rs:586` | atomic | epoch() after the traversal |
-| `DU4` | do_update | `guard.rs:587-595` | atomic | store_lo(curr_epoch), fence, mirror_transition |
-| `DetachEra` | detach_nodes | `guard.rs:914` | atomic | the era's compare_exchange_hi(tag, tag + 1) |
-| `DetachList` | detach_nodes | `guard.rs:918` | split | first.load(): lo |
-| `DetachList2` | detach_nodes | `guard.rs:918` | split | then hi; taken by the other detach |
-| `DetachList3` | detach_nodes | `guard.rs:925` | atomic | compare_exchange (lo, tag) -> (0, tag + 1) |
-| `SP1` | slow_path | `guard.rs:751` | atomic | in_reclaim; prev_epoch = epoch.load_lo |
-| `SP2` | slow_path | `guard.rs:752` | atomic | inc_slow |
-| `SP3` | slow_path | `guard.rs:759` | atomic | seqno = epoch.load_hi (the three state words stored 0 before it: abstract, below) |
-| `SP4` | slow_path | `guard.rs:764` | split | result.store(INVPTR, seqno): hi (WordPair::store) |
-| `SP5` | slow_path | `guard.rs:764` | split | then lo, the pending signal |
-| `SL1` | slow_path | `guard.rs:785` | atomic | epoch() compared with prev_epoch |
-| `SL2` | slow_path | `guard.rs:790` | atomic | the self-completion compare_exchange (INVPTR, seqno) -> (0, 0) |
-| `SL2a` | slow_path | `guard.rs:793` | atomic | epoch.store_hi(seqno + 2) |
-| `SL2b` | slow_path | `guard.rs:794` | atomic | first.store_hi(seqno + 2) |
-| `SL2c` | slow_path | `guard.rs:795-805` | atomic | dec_slow, mirror_transition, fence, drain_free_list |
-| `SL2d` | slow_path | `guard.rs:806` | control | in_reclaim restored |
-| `SL3` | slow_path | `guard.rs:814` | atomic | first.load_lo |
-| `SL4` | slow_path | `guard.rs:816` | atomic | exchange_lo(0) |
-| `SL5` | slow_path | `guard.rs:818` | atomic | first.load_hi: detached (produced); else onto the cache |
-| `SL5b` | slow_path | `guard.rs:825` | atomic | epoch() read again |
-| `SL6` | slow_path | `guard.rs:830` | atomic | the era compare_exchange (prev, seqno) -> (curr, seqno) |
-| `SL7` | slow_path | `guard.rs:833` | atomic | result.load_lo: answered |
-| `DN1` | slow_path | `guard.rs:842-845` | control | detach_nodes unless the loop produced the result |
-| `Produced` | slow_path | `guard.rs:849` | atomic | result.load_hi |
-| `Produced2` | slow_path | `guard.rs:850` | atomic | epoch.store_lo(result_epoch) |
-| `Produced3` | slow_path | `guard.rs:851` | atomic | epoch.store_hi(seqno + 2); the model mirrors the era here, the code after `Produced4` (thread-local, read by neither step) |
-| `Produced4` | slow_path | `guard.rs:852-860` | atomic | first.store_hi(seqno + 2), then mirror_transition and the fence (0.2.5: the fence follows the list's seqno, see the ordering model) |
-| `DN9` | slow_path | `guard.rs:865` | atomic | result.load_lo; the hand-over branch below it is never taken (abstract, below) |
-| `DN10` | slow_path | `guard.rs:881` | atomic | dec_slow; the list onto the cache |
-| `DN11` | slow_path | `guard.rs:888` | control | drain_free_list |
-| `DN12` | slow_path | `guard.rs:889` | control | in_reclaim restored |
-| `HR1` | help_read | `guard.rs:942` | atomic | slow_counter |
-| `HR2` | help_read | `guard.rs:946` | atomic | max_threads |
-| `HR3` | help_read | `guard.rs:954` | atomic | each result.load_lo; help_thread |
-| `HT1` | help_thread | `guard.rs:989` | split | result.load(): lo; nothing to help unless pending |
-| `HT2` | help_thread | `guard.rs:989` | split | then hi |
-| `HT3` | help_thread | `guard.rs:1009` | atomic | seqno = epoch.load_hi (the state words before it: abstract, below) |
-| `HT4` | help_thread | `guard.rs:1012` | atomic | curr_epoch = epoch() |
-| `HelpPass` | help_thread | `guard.rs:1020` | control | do_update of the helper slot hr_num + 1 |
-| `HT6` | help_thread | `guard.rs:1024` | atomic | epoch() compared |
-| `HT7` | help_thread | `guard.rs:1030-1033` | atomic | the result compare_exchange (INVPTR, request seqno) -> (0, curr_epoch); then detach_nodes |
-| `HT10` | help_thread | `guard.rs:1034-1036` | control | traverse_into_cache of the detached list |
-| `HandOverEpoch` | help_thread | `guard.rs:1046` | split | epoch.load(): lo |
-| `HandOverEpoch2` | help_thread | `guard.rs:1046` | split | then hi |
-| `HandOverEpoch3` | help_thread | `guard.rs:1048` | atomic | the strong compare_exchange loop (old, seqno + 1) -> (curr_epoch, seqno + 2) |
-| `HandOverList` | help_thread | `guard.rs:1064` | atomic | first.compare_exchange_hi(seqno + 1, seqno + 2) |
-| `HT12` | help_thread | `guard.rs:1080` | atomic | result.load_lo() |
-| `HT12b` | help_thread | `guard.rs:1083` | atomic | result.load_hi(); the request the one read first? |
-| `HT12c` | help_thread | `guard.rs:1084` | atomic | the era's seqno still the request's: another pass |
-| `HelperLeave` | help_thread, ThreadSlots::leave | `guard.rs:1090`, `slot.rs:629` | split | the helper slot's era word load_lo (one row per caller: `LeaveMark`, `ExitMark`) |
-| `HelperLeaveS` | help_thread, ThreadSlots::leave | `slot.rs:638` | split | store_lo(kept, tagged left) |
-| `HelperLeave2` | help_thread, ThreadSlots::leave | `slot.rs:639` | split | the helper slot's first.exchange_lo(INVPTR); traverse_into_cache of the list |
-| `HT20` | help_thread | `guard.rs:1118` | control | drain_free_list (the parent branch before it is never taken, abstract below) |
-| `TR1` | try_retire | `guard.rs:1443`, `guard.rs:1435` | atomic | max_threads, min_epoch, the scan's fence |
-| `TS2` | try_retire | `guard.rs:1450` | atomic | first.load_lo (reservation slot) |
-| `TS3` | try_retire | `guard.rs:1455` | atomic | first.load_hi odd |
-| `TS4` | try_retire | `guard.rs:1458` | atomic | epoch.load_lo |
-| `TS5` | try_retire | `guard.rs:1463-1480` | atomic | epoch.load_hi odd; a node assigned (set_slot_info), or [Pad] a filler made (`filler`) and assigned |
-| `TG0` | try_retire | `guard.rs:1484` | split | first.load_lo of the parent slot (j = 1): INVPTR in every state, so the scan skips it |
-| `TG1` | try_retire | `guard.rs:1484` | split | first.load_lo (helper slot, j = 2) |
-| `TG2` | try_retire | `guard.rs:1488-1504` | atomic | epoch.load_lo; a node assigned, or [Pad] a filler |
-| `TN1` | try_retire | `guard.rs:1513-1516` | atomic | [PadMark] the refs-node's mark set to the new first node |
-| `TN2` | try_retire | `guard.rs:1527`, `guard.rs:1533-1538` | atomic | slot info read, next null; first.load_lo: still active? |
-| `TN3` | try_retire | `guard.rs:1543-1544` | atomic | epoch re-checked (era_covers: a tagged word is below every birth) |
-| `TN4` | try_retire | `guard.rs:1551` | atomic | exchange_lo(curr); (ghost) the node is in a list |
-| `InsertRollback` | try_retire | `guard.rs:1563-1574` | atomic | compare_exchange_lo(curr, INVPTR); a node the owner's activation took counts |
-| `TL1` | try_retire | `guard.rs:1585` | atomic | next compare_exchange null -> prev |
-| `TL2` | try_retire | `guard.rs:1596` | control | a failed link: the list it displaced traversed onto the cache (traverse_onto_cache); on to the re-check |
-| `TN5` | try_retire | `guard.rs:1610`, `guard.rs:1621` | atomic | [InsertCheck] the era word read after the exchange: untagged, the node counts |
-| `TN6` | try_retire | `guard.rs:1611` | atomic | [InsertUndo] compare_exchange_lo(curr, INVPTR); a failed one counts |
-| `TN7` | try_retire | `guard.rs:1616` | atomic | the node taken back, not counted; the list it displaced walked onto the cache; next node |
-| `TF1` | try_retire | `guard.rs:1625-1630` | atomic | refs fetch_add(adjs); zero puts the batch on the cache (a traversal's push); (ghost) submitted |
-| `TF2` | try_retire | `guard.rs:1634` | control | placed |
-| `RE1` | enqueue_node | `guard.rs:1166-1181` | atomic | the node linked into the batch (batch_link, refs_or_next, batch_next), the count; a thread with no tid registers its exit sentinel (`1144-1146`, not modelled) |
-| `RE2` | enqueue_due, take_batch | `guard.rs:1328` | split | in_reclaim; take_batch (batch_link.store(RNODE(first)), SeqCst), try_retire (whether it placed the batch); an empty take_batch is unreachable here |
-| `RE3` | enqueue_due, merge_batch | `guard.rs:1355`, `guard.rs:1377-1384` | atomic | merge_batch of a batch that was not placed; in_reclaim restored |
-| `RE4` | enqueue_node, enqueue_due | `guard.rs:1191-1199`, `guard.rs:1249-1252` | control | alloc_counter, checked before it is raised, or a placed batch; tid(). The inline check runs `enqueue_due` only when a step is due, else it only raises the count |
-| `RE5` | increment_era | `guard.rs:1272-1274` | control | in_reclaim; help_read |
-| `RE6` | increment_era | `guard.rs:1275` | atomic | advance_epoch; the birth stamp |
-| `RE7` | enqueue_due | `guard.rs:1258-1260` | control | a retire outside every reclamation drains the cache (what its submission released); a nested one leaves it to the reclamation it runs in |
-| `PN1` | pin | `guard.rs:631-637` | control | the count; an outermost pin enters (the tid is claimed on a thread's first pin, `AllocTid`) |
-| `PNE` | enter, ThreadSlots::activate | `guard.rs:662`, `slot.rs:607` | split | the era word's load_lo (pin_skips_activation: nothing when the epoch did not move) |
-| `PNE2` | ThreadSlots::activate | `slot.rs:616` | split | store_lo of the era without the tag, only when tagged (tag_clear_late: skipped, done at `PNX2`) |
-| `PNX` | enter, ThreadSlots::activate | `slot.rs:618` | split | the one exchange_lo(0) of the list word, SeqCst |
+| `TidRelease` | release_tid | `slot.rs:904` | atomic | one fetch_or |
+| `TV1` | traverse | `reclaim.rs:281` | atomic | the end of the list; next swapped with INVPTR |
+| `TV2` | traverse | `reclaim.rs:289` | atomic | batch_link.load |
+| `TV3` | traverse | `reclaim.rs:290-293` | atomic | refs fetch_sub; the count's last decrement pushes the batch (next.store); (ghost) the node leaves its list |
+| `DS1` | free_batch_list | `reclaim.rs:333-350` | control | the destructor called (catch_unwind around it; without `std` behind a frame no panic passes, so one that panics ends the program) |
+| `DS2` | drop_boxed, dealloc_reclaimable | `guard.rs:2257`, `guard.rs:2263`, `guard.rs:2270` | control | the value's drop, then its memory freed or (Recycle) the node handed to the pool |
+| `FB1` | free_batch_list, drop_filler | `reclaim.rs:317-320`, `reclaim.rs:331` | atomic | one node: the refs-node's batch_link and next, each node's batch_next, read before its destructor runs; a filler freed by its own |
+| `TC1` | traverse_into_cache | `guard.rs:1785-1791` | control | a full cache taken out of its cell, in_reclaim set, and freed |
+| `TC2` | traverse_into_cache | `guard.rs:1792` | control | in_reclaim restored; traverse_onto_cache |
+| `DF1` | drain_free_list | `guard.rs:1820-1821`, `guard.rs:1827-1834` | control | in_reclaim; the cache taken out of its cell and freed |
+| `DF2` | drain_free_list | `guard.rs:1826-1836` | control | again until the cell stays empty |
+| `DU1` | do_update | `guard.rs:670` | atomic | first.load_lo |
+| `DU2` | do_update, ThreadSlots::activate | `guard.rs:672`, `slot.rs:608` | split | the era word's load_lo (one row per caller: do_update here, enter at `PNE`) |
+| `DU2s` | do_update, ThreadSlots::activate | `slot.rs:617` | split | store_lo of the era without the tag, only when tagged (one row per caller, `PNE2`) |
+| `DU2b` | do_update, ThreadSlots::activate | `slot.rs:619` | split | the exchange_lo(0) (one row per caller, `PNX`); the list traversed onto the cache (slot 0) or into it (a helper slot) |
+| `DU3` | do_update | `guard.rs:681` | atomic | epoch() after the traversal |
+| `DU4` | do_update | `guard.rs:682-690` | atomic | store_lo(curr_epoch), fence, mirror_transition |
+| `DetachEra` | detach_nodes | `guard.rs:1009` | atomic | the era's compare_exchange_hi(tag, tag + 1) |
+| `DetachList` | detach_nodes | `guard.rs:1013` | split | first.load(): lo |
+| `DetachList2` | detach_nodes | `guard.rs:1013` | split | then hi; taken by the other detach |
+| `DetachList3` | detach_nodes | `guard.rs:1020` | atomic | compare_exchange (lo, tag) -> (0, tag + 1) |
+| `SP1` | slow_path | `guard.rs:846` | atomic | in_reclaim; prev_epoch = epoch.load_lo |
+| `SP2` | slow_path | `guard.rs:847` | atomic | inc_slow |
+| `SP3` | slow_path | `guard.rs:854` | atomic | seqno = epoch.load_hi (the three state words stored 0 before it: abstract, below) |
+| `SP4` | slow_path | `guard.rs:859` | split | result.store(INVPTR, seqno): hi (WordPair::store) |
+| `SP5` | slow_path | `guard.rs:859` | split | then lo, the pending signal |
+| `SL1` | slow_path | `guard.rs:880` | atomic | epoch() compared with prev_epoch |
+| `SL2` | slow_path | `guard.rs:885` | atomic | the self-completion compare_exchange (INVPTR, seqno) -> (0, 0) |
+| `SL2a` | slow_path | `guard.rs:888` | atomic | epoch.store_hi(seqno + 2) |
+| `SL2b` | slow_path | `guard.rs:889` | atomic | first.store_hi(seqno + 2) |
+| `SL2c` | slow_path | `guard.rs:890-900` | atomic | dec_slow, mirror_transition, fence, drain_free_list |
+| `SL2d` | slow_path | `guard.rs:901` | control | in_reclaim restored |
+| `SL3` | slow_path | `guard.rs:909` | atomic | first.load_lo |
+| `SL4` | slow_path | `guard.rs:911` | atomic | exchange_lo(0) |
+| `SL5` | slow_path | `guard.rs:913` | atomic | first.load_hi: detached (produced); else onto the cache |
+| `SL5b` | slow_path | `guard.rs:920` | atomic | epoch() read again |
+| `SL6` | slow_path | `guard.rs:925` | atomic | the era compare_exchange (prev, seqno) -> (curr, seqno) |
+| `SL7` | slow_path | `guard.rs:928` | atomic | result.load_lo: answered |
+| `DN1` | slow_path | `guard.rs:937-940` | control | detach_nodes unless the loop produced the result |
+| `Produced` | slow_path | `guard.rs:944` | atomic | result.load_hi |
+| `Produced2` | slow_path | `guard.rs:945` | atomic | epoch.store_lo(result_epoch) |
+| `Produced3` | slow_path | `guard.rs:946` | atomic | epoch.store_hi(seqno + 2); the model mirrors the era here, the code after `Produced4` (thread-local, read by neither step) |
+| `Produced4` | slow_path | `guard.rs:947-955` | atomic | first.store_hi(seqno + 2), then mirror_transition and the fence (0.2.5: the fence follows the list's seqno, see the ordering model) |
+| `DN9` | slow_path | `guard.rs:960` | atomic | result.load_lo; the hand-over branch below it is never taken (abstract, below) |
+| `DN10` | slow_path | `guard.rs:976` | atomic | dec_slow; the list onto the cache |
+| `DN11` | slow_path | `guard.rs:983` | control | drain_free_list |
+| `DN12` | slow_path | `guard.rs:984` | control | in_reclaim restored |
+| `HR1` | help_read | `guard.rs:1037` | atomic | slow_counter |
+| `HR2` | help_read | `guard.rs:1041` | atomic | max_threads |
+| `HR3` | help_read | `guard.rs:1049` | atomic | each result.load_lo; help_thread |
+| `HT1` | help_thread | `guard.rs:1084` | split | result.load(): lo; nothing to help unless pending |
+| `HT2` | help_thread | `guard.rs:1084` | split | then hi |
+| `HT3` | help_thread | `guard.rs:1104` | atomic | seqno = epoch.load_hi (the state words before it: abstract, below) |
+| `HT4` | help_thread | `guard.rs:1107` | atomic | curr_epoch = epoch() |
+| `HelpPass` | help_thread | `guard.rs:1115` | control | do_update of the helper slot hr_num + 1 |
+| `HT6` | help_thread | `guard.rs:1119` | atomic | epoch() compared |
+| `HT7` | help_thread | `guard.rs:1125-1128` | atomic | the result compare_exchange (INVPTR, request seqno) -> (0, curr_epoch); then detach_nodes |
+| `HT10` | help_thread | `guard.rs:1129-1131` | control | traverse_into_cache of the detached list |
+| `HandOverEpoch` | help_thread | `guard.rs:1141` | split | epoch.load(): lo |
+| `HandOverEpoch2` | help_thread | `guard.rs:1141` | split | then hi |
+| `HandOverEpoch3` | help_thread | `guard.rs:1143` | atomic | the strong compare_exchange loop (old, seqno + 1) -> (curr_epoch, seqno + 2) |
+| `HandOverList` | help_thread | `guard.rs:1159` | atomic | first.compare_exchange_hi(seqno + 1, seqno + 2) |
+| `HT12` | help_thread | `guard.rs:1175` | atomic | result.load_lo() |
+| `HT12b` | help_thread | `guard.rs:1178` | atomic | result.load_hi(); the request the one read first? |
+| `HT12c` | help_thread | `guard.rs:1179` | atomic | the era's seqno still the request's: another pass |
+| `HelperLeave` | help_thread, ThreadSlots::leave | `guard.rs:1185`, `slot.rs:630` | split | the helper slot's era word load_lo (one row per caller: `LeaveMark`, `ExitMark`) |
+| `HelperLeaveS` | help_thread, ThreadSlots::leave | `slot.rs:639` | split | store_lo(kept, tagged left) |
+| `HelperLeave2` | help_thread, ThreadSlots::leave | `slot.rs:640` | split | the helper slot's first.exchange_lo(INVPTR); traverse_into_cache of the list |
+| `HT20` | help_thread | `guard.rs:1213` | control | drain_free_list (the parent branch before it is never taken, abstract below) |
+| `TR1` | try_retire | `guard.rs:1548`, `guard.rs:1540` | atomic | max_threads, min_epoch, the scan's fence |
+| `TS2` | try_retire | `guard.rs:1555` | atomic | first.load_lo (reservation slot) |
+| `TS3` | try_retire | `guard.rs:1560` | atomic | first.load_hi odd |
+| `TS4` | try_retire | `guard.rs:1563` | atomic | epoch.load_lo |
+| `TS5` | try_retire | `guard.rs:1568-1585` | atomic | epoch.load_hi odd; a node assigned (set_slot_info), or [Pad] a filler made (`filler`) and assigned |
+| `TG0` | try_retire | `guard.rs:1589` | split | first.load_lo of the parent slot (j = 1): INVPTR in every state, so the scan skips it |
+| `TG1` | try_retire | `guard.rs:1589` | split | first.load_lo (helper slot, j = 2) |
+| `TG2` | try_retire | `guard.rs:1593-1609` | atomic | epoch.load_lo; a node assigned, or [Pad] a filler |
+| `TN1` | try_retire | `guard.rs:1618-1621` | atomic | [PadMark] the refs-node's mark set to the new first node |
+| `TN2` | try_retire | `guard.rs:1632`, `guard.rs:1638-1643` | atomic | slot info read, next null; first.load_lo: still active? |
+| `TN3` | try_retire | `guard.rs:1648-1649` | atomic | epoch re-checked (era_covers: a tagged word is below every birth) |
+| `TN4` | try_retire | `guard.rs:1656` | atomic | exchange_lo(curr); (ghost) the node is in a list |
+| `InsertRollback` | try_retire | `guard.rs:1668-1679` | atomic | compare_exchange_lo(curr, INVPTR); a node the owner's activation took counts |
+| `TL1` | try_retire | `guard.rs:1690` | atomic | next compare_exchange null -> prev |
+| `TL2` | try_retire | `guard.rs:1701` | control | a failed link: the list it displaced traversed onto the cache (traverse_onto_cache); on to the re-check |
+| `TN5` | try_retire | `guard.rs:1715`, `guard.rs:1726` | atomic | [InsertCheck] the era word read after the exchange: untagged, the node counts |
+| `TN6` | try_retire | `guard.rs:1716` | atomic | [InsertUndo] compare_exchange_lo(curr, INVPTR); a failed one counts |
+| `TN7` | try_retire | `guard.rs:1721` | atomic | the node taken back, not counted; the list it displaced walked onto the cache; next node |
+| `TF1` | try_retire | `guard.rs:1730-1735` | atomic | refs fetch_add(adjs); zero puts the batch on the cache (a traversal's push); (ghost) submitted |
+| `TF2` | try_retire | `guard.rs:1739` | control | placed |
+| `RE1` | enqueue_node | `guard.rs:1261-1276` | atomic | the node linked into the batch (batch_link, refs_or_next, batch_next), the count; a thread with no tid registers its exit sentinel (`guard.rs:1253-1255`, not modelled) |
+| `RE2` | enqueue_due, take_batch | `guard.rs:1433` | split | in_reclaim; take_batch (batch_link.store(RNODE(first)), SeqCst), try_retire (whether it placed the batch); an empty take_batch is unreachable here |
+| `RE3` | enqueue_due, merge_batch | `guard.rs:1460`, `guard.rs:1482-1489` | atomic | merge_batch of a batch that was not placed; in_reclaim restored |
+| `RE4` | enqueue_node, enqueue_due | `guard.rs:1286-1294`, `guard.rs:1350-1353` | control | alloc_counter, checked before it is raised, or a placed batch; try_tid(). The inline check runs `enqueue_due` only when a step is due, else it only raises the count |
+| `RE5` | increment_era | `guard.rs:1377-1379` | control | in_reclaim; help_read |
+| `RE5`, `FL6`, `ExitHelp` | refresh_birth | `guard.rs:320` | atomic | with no tid left (`guard.rs:1355`, `guard.rs:1918`): epoch() into the birth stamp, no help and no advance |
+| `RE6` | increment_era | `guard.rs:1380` | atomic | advance_epoch; the birth stamp |
+| `RE7` | enqueue_due | `guard.rs:1362-1365` | control | a retire outside every reclamation drains the cache (what its submission released); a nested one leaves it to the reclamation it runs in; then exit_if_owed |
+| `RE8` | enqueue_due, exit_if_owed, exit_owed | `guard.rs:1365`, `guard.rs:576-587` | control | [ExitOwed] the owed exit after the drain, with no guard of the thread live and outside every reclamation |
+| `PN1` | pin | `guard.rs:726-732` | control | the count; an outermost pin enters (the tid is claimed on a thread's first pin, `AllocTid`) |
+| `PNE` | enter, ThreadSlots::activate | `guard.rs:757`, `slot.rs:608` | split | the era word's load_lo (pin_skips_activation: nothing when the epoch did not move); with no tid left, no_id (`guard.rs:309-312`): the count back to 0, then the panic |
+| `PNE2` | ThreadSlots::activate | `slot.rs:617` | split | store_lo of the era without the tag, only when tagged (tag_clear_late: skipped, done at `PNX2`) |
+| `PNX` | enter, ThreadSlots::activate | `slot.rs:619` | split | the one exchange_lo(0) of the list word, SeqCst |
 | `PNX2` | (model) |  | control | (tag_clear_late only: the tag cleared here; a no-op otherwise) |
-| `PNG` | enter | `guard.rs:664` | atomic | epoch() read after the activation (publish_fence: abstract, below) |
-| `PNT` | enter_cold | `guard.rs:676-680` | control | what the activation took traversed onto the cache |
-| `PNF` | enter, enter_cold | `guard.rs:665-669`, `guard.rs:681-685` | control | the epoch against cached_epoch: equal, nothing published (the birth cache set); moved, the transition |
-| `PNU` | transition | `guard.rs:698` | control | do_update |
-| `PNC` | transition | `guard.rs:701-709` | atomic | attempts; epoch() compared; slow_path |
-| `UP1` | unpin | `guard.rs:438-445` | control | the count lowered; the outermost drop leaves |
-| `LeaveMark` | leave_slot, ThreadSlots::leave | `guard.rs:521`, `slot.rs:629` | split | the era word's load_lo |
-| `LeaveMarkS` | ThreadSlots::leave | `slot.rs:638` | split | store_lo(kept, tagged left); an escalated era reset to 0 |
-| `Leave` | leave_slot, ThreadSlots::leave | `slot.rs:639` | split | first.exchange_lo(INVPTR); the cached epoch reset (`guard.rs:523-525`); [LeaveTraverse] the captured list onto the cache |
-| `LeaveDrain` | leave_cold | `guard.rs:506-512` | control | the captured list onto the cache; drain_free_list with the slot inactive and the count 0, skipped inside a reclamation (in_reclaim) |
-| `LD1` | protect_load | `guard.rs:357` | atomic | data.load |
-| `LD2` | protect_load | `guard.rs:360` | atomic | epoch() vs cached_epoch |
-| `LD3` | protect_load_cold, escalate | `guard.rs:402-403`, `guard.rs:425-426` | atomic | attempts; a raise: store_lo(curr), fence, cached_epoch; the last attempt escalates (store_lo(UNC), fence) |
-| `LD4` | protect_load_cold | `guard.rs:406` | atomic | data.load |
-| `LD5` | protect_load_cold | `guard.rs:409` | atomic | epoch() compared |
-| `LD6` | protect_load_cold | `guard.rs:395` | atomic | the load after escalating |
-| `LU1` | Atomic::load_unprotected | `atomic.rs:156` | atomic | data.load, no era check |
-| `WR1` | Atomic::swap | `atomic.rs:263` | atomic | the swap (after RetiredNode::new; then retire); with Recycle and a node in the pool, the take (the recycler's code) |
-| `WR2` | RetiredNode::new, Atomic::swap | `atomic.rs:263` | atomic | (Recycle) the taken node's header rewritten, the swap (then retire) |
+| `PNG` | enter | `guard.rs:759` | atomic | epoch() read after the activation (publish_fence: abstract, below) |
+| `PNT` | enter_cold | `guard.rs:771-775` | control | what the activation took traversed onto the cache |
+| `PNF` | enter, enter_cold | `guard.rs:760-764`, `guard.rs:776-780` | control | the epoch against cached_epoch: equal, nothing published (the birth cache set); moved, the transition |
+| `PNU` | transition | `guard.rs:793` | control | do_update |
+| `PNC` | transition | `guard.rs:796-804` | atomic | attempts; epoch() compared; slow_path |
+| `UP1` | unpin, leave, leave_late | `guard.rs:498-505`, `guard.rs:543-545`, `guard.rs:561-568` | control | the count lowered; the outermost drop leaves; with an exit owed it runs that exit, or, inside a reclamation ([LeaveLateInside]), leaves |
+| `LeaveMark` | leave_slot, ThreadSlots::leave | `guard.rs:616`, `slot.rs:630` | split | the era word's load_lo |
+| `LeaveMarkS` | ThreadSlots::leave | `slot.rs:639` | split | store_lo(kept, tagged left); an escalated era reset to 0 |
+| `Leave` | leave_slot, ThreadSlots::leave | `slot.rs:640` | split | first.exchange_lo(INVPTR); the cached epoch reset (`guard.rs:618-620`); [LeaveTraverse] the captured list onto the cache |
+| `LeaveDrain` | leave_cold | `guard.rs:601-607` | control | the captured list onto the cache; drain_free_list with the slot inactive and the count 0, skipped inside a reclamation (in_reclaim) |
+| `LD1` | protect_load | `guard.rs:417` | atomic | data.load |
+| `LD2` | protect_load | `guard.rs:420` | atomic | epoch() vs cached_epoch |
+| `LD3` | protect_load_cold, escalate | `guard.rs:462-463`, `guard.rs:485-486` | atomic | attempts; a raise: store_lo(curr), fence, cached_epoch; the last attempt escalates (store_lo(UNC), fence) |
+| `LD4` | protect_load_cold | `guard.rs:466` | atomic | data.load |
+| `LD5` | protect_load_cold | `guard.rs:469` | atomic | epoch() compared |
+| `LD6` | protect_load_cold | `guard.rs:455` | atomic | the load after escalating |
+| `LU1` | Atomic::load_unprotected | `atomic.rs:205` | atomic | data.load, no era check |
+| `WR1` | Atomic::swap | `atomic.rs:312` | atomic | the swap (after RetiredNode::new; then retire); with Recycle and a node in the pool, the take (the recycler's code) |
+| `WR2` | RetiredNode::new, Atomic::swap | `atomic.rs:312` | atomic | (Recycle) the taken node's header rewritten, the swap (then retire) |
 | `WR3` | (model) |  | control | the pool's lock released after the retire (pool_lock_held only) |
-| `RN1` | RetiredNode::new, current_birth_epoch | `guard.rs:228` | atomic | a node allocated, its birth stamped (the cached epoch, or epoch() on the thread's first use); with Recycle and a node in the pool, the take |
+| `RN1` | RetiredNode::new, current_birth_epoch | `guard.rs:244` | atomic | a node allocated, its birth stamped (the cached epoch, or epoch() on the thread's first use); with Recycle and a node in the pool, the take |
 | `RN2` | RetiredNode::new |  | control | (Recycle) the taken node's header rewritten (then retire) |
-| `FL1` | flush | `guard.rs:1773-1785` | control | tid; with none, the own batch; in_reclaim; with none, tid() claims one |
-| `FL4` | place_all, take_batch | `guard.rs:1328` | split | [FlushPlace] take_batch, try_retire padded (`1755-1756`) |
-| `FL6` | place_all, increment_era | `guard.rs:1802` | control | [FlushAdvance] help_read |
-| `FL7` | increment_era | `guard.rs:1275` | split | advance_epoch, the birth stamp (the same line as `RE6`: a flush's advance) |
-| `FL8` | place_all | `guard.rs:1804` | control | [FlushDrain] drain_free_list |
-| `FL8b` | place_all | `guard.rs:1805-1807` | control | another round while the batch holds a value |
-| `FL9` | flush | `guard.rs:1787` | control | in_reclaim restored |
-| `EX1` | cleanup | `guard.rs:1816-1830` | control | with no tid and a batch, claim_tid; in_reclaim; the pin count 0 |
-| `ExitMark` | cleanup, leave_slot | `slot.rs:629` | split | [ExitLeave] leave_slot (`guard.rs:1835`): the era word's load_lo, as the outermost drop does |
-| `ExitMarkS` | cleanup, leave_slot | `slot.rs:638` | split | the era word stored tagged left |
-| `ExitLeave` | cleanup, leave_slot | `slot.rs:639` | split | first.exchange_lo(INVPTR); the captured list onto the cache (`guard.rs:1836-1838`) |
+| `FL1` | flush | `guard.rs:1890-1905` | control | tid; with none, the own batch and exit_pending; in_reclaim; with none, try_tid() claims one |
+| `FL4` | place_all, take_batch | `guard.rs:1433` | split | [FlushPlace] take_batch, try_retire padded (`guard.rs:1910-1911`) |
+| `FL6` | place_all, increment_era | `guard.rs:1916-1917` | control | [FlushAdvance] help_read |
+| `FL7` | increment_era | `guard.rs:1380` | split | advance_epoch, the birth stamp (the same line as `RE6`: a flush's advance) |
+| `FL8` | place_all | `guard.rs:1921` | control | [FlushDrain] drain_free_list |
+| `FL8b` | place_all | `guard.rs:1922-1924` | control | another round while the batch holds a value |
+| `FL9` | flush, exit_if_owed | `guard.rs:1897-1898` | control | in_reclaim restored; [ExitOwed] the owed exit |
+| `EX1` | cleanup, exit_held, exit_no_id | `guard.rs:1940-1951`, `guard.rs:2019-2020`, `guard.rs:2034-2037` | control | exited; a guard live: [ExitHeld] the exit owed, a flush; no tid: nothing with an empty batch, else try_claim and here again, or [ExitPlaceNoId] the placement without one; in_reclaim |
+| `ExitMark` | cleanup, leave_slot | `slot.rs:630` | split | [ExitLeave] leave_slot (`guard.rs:1956`): the era word's load_lo, as the outermost drop does |
+| `ExitMarkS` | cleanup, leave_slot | `slot.rs:639` | split | the era word stored tagged left |
+| `ExitLeave` | cleanup, leave_slot | `slot.rs:640` | split | first.exchange_lo(INVPTR); the captured list onto the cache (`guard.rs:1957-1959`) |
 | `ExitLeave2` | (model) |  | control | (tid_released_early only: the tid released here; a no-op otherwise) |
-| `ExitPlace` | place_all, take_batch | `guard.rs:1328` | split | [ExitPlace] take_batch, try_retire padded (`1812`, `1755-1756`) |
-| `ExitHelp` | place_all, increment_era | `guard.rs:1802` | control | help_read |
-| `ExitAdvance` | increment_era | `guard.rs:1275` | split | advance_epoch, the birth stamp (an exit's advance) |
-| `ExitFree` | place_all | `guard.rs:1804` | control | drain_free_list |
-| `ExitRound` | place_all | `guard.rs:1805-1807` | control | another round while the batch holds a value |
-| `EX12b` | cleanup | `guard.rs:1860` | atomic | release_tid |
-| `EX13` | cleanup | `guard.rs:1862-1870` | control | in_reclaim restored, the tid unset |
+| `ExitPlace` | place_all, take_batch | `guard.rs:1433` | split | [ExitPlace] take_batch, try_retire padded (`guard.rs:1974`, `guard.rs:2037`, `guard.rs:1910-1911`) |
+| `ExitHelp` | place_all, increment_era | `guard.rs:1916-1917` | control | help_read |
+| `ExitAdvance` | increment_era | `guard.rs:1380` | split | advance_epoch, the birth stamp (an exit's advance) |
+| `ExitFree` | place_all | `guard.rs:1921` | control | drain_free_list |
+| `ExitRound` | place_all, exit_no_id | `guard.rs:1922-1924`, `guard.rs:2039-2046` | control | another round while the batch holds a value; an exit that placed with no tid ends, or runs again when a destructor claimed one |
+| `EX12b` | cleanup | `guard.rs:1984-1994` | atomic | [ExitKept] a guard live: the exit owed, the tid kept; else release_tid |
+| `EX13` | cleanup | `guard.rs:2000-2005` | control | the tid unset, no epoch cached, no exit owed (in_reclaim restored: `guard.rs:1976`) |
 | `SK1`, `SK2`, `SK3` | (model) |  | control | the spin lock's test, test-and-set, taken (ttas_locks only) |
 | `TC3` | (model) |  | control | the copies written back (cache_copied, cache_overwritten only) |
 | `DN2` | (model) |  | control | the detached list traversed into the cache before the republication (slow_path_frees only) |
@@ -896,19 +951,19 @@ and `DU2s` run only then, and `leave` always stores.
 | `THA` | (model) |  | control | goes on once another thread is past n operations |
 | `TI2` | (model) |  | control | an idle thread's guard dropped |
 | `TI3` | (model) |  | control | an idle thread pins again |
-| (late section) | tid, leave | `guard.rs:255-257`, `guard.rs:483-487` | control | a section that began after the thread's exit ran: its outermost drop runs the exit every thread runs; the model runs that as the program operation `ex` (`Exit`) |
-| (none) | traverse, get_refs_node | `reclaim.rs:228`, `reclaim.rs:269-272` | abstract | the RNODE-terminal branch of a list and its refs lookup: only the hand-over below puts an RNODE mark in a list, and it is never taken |
-| (none) | slow_path | `guard.rs:755-757` | abstract | state.pointer, .parent and .epoch stored 0: the only writes of the three words, so they hold 0 in every state |
-| (none) | slow_path | `guard.rs:868-877` | abstract | the hand-over of a result pointer (batch_link load, refs fetch_add, list exchange): a pin's request carries pointer 0 and every answer 0, so `result_ptr` is 0 (`DN9` records "handoff" if not) |
-| (none) | help_thread | `guard.rs:994-995`, `guard.rs:1000-1005`, `guard.rs:1008` | abstract | state.epoch, .parent and .pointer loaded, and the parent-slot activation they gate: the words hold 0, so `parent != 0` never holds |
-| (none) | help_thread | `guard.rs:1098-1112` | abstract | the parent hand-over drop (parent.swap, refs fetch_sub, cache push, parent-slot leave): behind `parent != 0`, never taken |
-| (none) | thread_slots | `slot.rs:744`, `guard.rs:268`, `guard.rs:384`, `guard.rs:424`, `guard.rs:570`, `guard.rs:739`, `guard.rs:952`, `guard.rs:985-986`, `guard.rs:1447`, `guard.rs:1528-1529` | abstract | the page-table load: the page is published before next_tid covers its ids, so every load that follows a next_tid read finds it set (the [firstuse family](../firstuse/README.md): `TidHasPage`, `ReadsWhole`) |
-| (none) | ensure_page | `slot.rs:720`, `slot.rs:723` | abstract | the page's load and compare_exchange: allocation, no step of this model; the [firstuse family](../firstuse/README.md) models it (`E1`, `P1`) |
-| (none) | cleanup | `guard.rs:1843` | abstract | the debug_assert load of the helper slots: debug builds only |
-| (none) | publish_fence | `guard.rs:1987` | abstract | the SeqCst fence after an activation on targets that are not x86-64: the model's steps are sequentially consistent, which is that fence |
-| (none) | epoch, advance_epoch, slow_counter, inc_slow, dec_slow, max_threads | `slot.rs:670`, `slot.rs:676`, `slot.rs:755`, `slot.rs:761`, `slot.rs:767`, `slot.rs:773` | abstract | the bodies of the wrappers: one atomic access each, a step of the model at each call site (rows `DU3`, `RE6`, `HR1`, `SP2`, `DN10`, `HR2`, ...) |
+| (late) | try_claim, exit_held, cleanup | `guard.rs:306-308`, `guard.rs:2019`, `guard.rs:1985`, `guard.rs:2005` | control | `late`, the exit owed: set by a claim once the exit has begun (`TidClaim3` to `TidRescan2`), by [ExitHeld] (`EX1`) and by [ExitKept] (`EX12b`), cleared where the tid is given back (`EX13`) |
+| (none) | traverse, get_refs_node | `reclaim.rs:227`, `reclaim.rs:268-271` | abstract | the RNODE-terminal branch of a list and its refs lookup: only the hand-over below puts an RNODE mark in a list, and it is never taken |
+| (none) | slow_path | `guard.rs:850-852` | abstract | state.pointer, .parent and .epoch stored 0: the only writes of the three words, so they hold 0 in every state |
+| (none) | slow_path | `guard.rs:963-972` | abstract | the hand-over of a result pointer (batch_link load, refs fetch_add, list exchange): a pin's request carries pointer 0 and every answer 0, so `result_ptr` is 0 (`DN9` records "handoff" if not) |
+| (none) | help_thread | `guard.rs:1089-1090`, `guard.rs:1095-1100`, `guard.rs:1103` | abstract | state.epoch, .parent and .pointer loaded, and the parent-slot activation they gate: the words hold 0, so `parent != 0` never holds |
+| (none) | help_thread | `guard.rs:1193-1207` | abstract | the parent hand-over drop (parent.swap, refs fetch_sub, cache push, parent-slot leave): behind `parent != 0`, never taken |
+| (none) | thread_slots | `slot.rs:745`, `guard.rs:289`, `guard.rs:444`, `guard.rs:484`, `guard.rs:665`, `guard.rs:834`, `guard.rs:1047`, `guard.rs:1080-1081`, `guard.rs:1552`, `guard.rs:1633-1634` | abstract | the page-table load: the page is published before next_tid covers its ids, so every load that follows a next_tid read finds it set (the [firstuse family](../firstuse/README.md): `TidHasPage`, `ReadsWhole`) |
+| (none) | ensure_page | `slot.rs:721`, `slot.rs:724` | abstract | the page's load and compare_exchange: allocation, no step of this model; the [firstuse family](../firstuse/README.md) models it (`E1`, `P1`) |
+| (none) | cleanup | `guard.rs:1964` | abstract | the debug_assert load of the helper slots: debug builds only |
+| (none) | publish_fence | `guard.rs:2095` | abstract | the SeqCst fence after an activation on targets that are not x86-64: the model's steps are sequentially consistent, which is that fence |
+| (none) | epoch, advance_epoch, slow_counter, inc_slow, dec_slow, max_threads | `slot.rs:671`, `slot.rs:677`, `slot.rs:756`, `slot.rs:762`, `slot.rs:768`, `slot.rs:774` | abstract | the bodies of the wrappers: one atomic access each, a step of the model at each call site (rows `DU3`, `RE6`, `HR1`, `SP2`, `DN10`, `HR2`, ...) |
 | (none) | RetiredNode::batch_next, set_batch_next, set_slot_info, get_slot_info | `retired.rs:160`, `retired.rs:167`, `retired.rs:183`, `retired.rs:192` | abstract | relaxed accesses to the words of an unpublished batch or of a batch whose count is zero, which no other thread reaches: the model writes them where the call sites do (rows `RE1`, `RE3`, `TS5`, `TG2`, `TN2`, `FB1`) |
-| (none) | WordPair (native) | `slot.rs:53-152` | abstract | the bodies of the pair methods: `load` is two loads (lo, then hi), `store` two stores (hi, then lo), `compare_exchange` one 128-bit step, the others one access of the half; each call site is modelled by the rows that name it. The fallback pair for targets without native 128-bit atomics is not modelled |
+| (none) | WordPair (native) | `slot.rs:54-153` | abstract | the bodies of the pair methods: `load` is two loads (lo, then hi), `store` two stores (hi, then lo), `compare_exchange` one 128-bit step, the others one access of the half; each call site is modelled by the rows that name it. The fallback pair for targets without native 128-bit atomics is not modelled |
 
 ## Configurations
 
@@ -956,8 +1011,23 @@ abbreviate `RetireFreq`, `EpochFreq`, `MaxCache` and `MaxEpoch`; recycle is `Rec
 | `RC_swap_readers` | A writer swaps cell 1's value, retires the old one and flushes it padded while two readers on the fast path (their second sections, pinned before the writer starts) load and drop (`P_swap_readers`; see "A writer and two readers"). | threads 3, tids 3, nodes 4, RF 2 | pass |
 | `RC_swap_readers_turn` | The same writer while one reader drops its guard and pins again during the flush, the other holding the old value on the fast path until it ended (`P_swap_readers_turn`). | threads 3, tids 3, nodes 4, RF 2 | pass |
 | `RC_unpinned_claims` | Two threads that never pin retire one value each; one flushes and exits, the other just exits, each submission claiming a tid. | threads 2, tids 2, nodes 7, RF 2 | pass |
-| `RC_late_retire` | A thread exits, then retires a value (a thread-local destructor that runs after the handle's) through a handle of its own and exits again, that handle's exit; another pins, loads and exits at any moment. | nodes 9, RF 2, EF 4, steps counted yes | pass |
-| `RC_late_pin` | A thread exits, then pins, loads and unpins (a thread-local destructor that runs after the handle's) in a section of a handle of its own, and exits again, that section's end; another replaces the value and flushes at any moment. | nodes 9, RF 2, EF 4, steps counted yes | pass |
+| `RC_late_retire` | A thread exits, then retires a value (a thread-local destructor that runs after kovan's) through a handle of its own and exits again, that handle's exit; another pins, loads and exits at any moment. | nodes 9, RF 2, EF 4, steps counted yes | pass |
+| `RC_late_retire_owed` | The same with an epoch advance at every retire: the late retire claims a tid for it, and runs the exit it owes at its end. | nodes 9, RF 2, EF 1 | pass |
+| `RC_late_pin` | A thread exits, then pins, loads and unpins (a thread-local destructor that runs after kovan's), and the drop runs the exit the section owes; another replaces the value and flushes at any moment. | nodes 9, RF 2, EF 4, steps counted yes | pass |
+| `RC_noid_pin` | Two tids for three threads: a pin finds none and its program catches the panic; once a tid came back the thread pins again and loads a cell whose value another thread replaces, retires and flushes. | threads 3, nodes 9, RF 2 | pass |
+| `RC_noid` | One tid for two threads: the thread with none replaces a value and flushes, replaces it again and exits; the other loads the cell and exits at any moment. | tids 1, nodes 9, RF 2 | pass |
+| `RC_noid_exit_claims` | An exit with no tid runs a drop whose retire claims the one that came back meanwhile. | tids 1, nodes 9, RF 2, EF 1 | pass |
+| `RC_noid_exit_pins` | The same with a drop that pins once the tid came back, loads a cell and drops its guard. | tids 1, nodes 9, RF 2, EF 1 | pass |
+| `RC_noid_exit_kept` | An exit with no tid runs a drop that pins once a tid came back, loads a cell and keeps the guard; a third thread replaces that cell's value, flushes and exits. | threads 3, tids 1, cells 2, nodes 9, RF 2 | pass |
+| `RC_tid_rescan` | Two tids for three threads: one claims while another exits and pins again and the third exits. | threads 3, nodes 9, RF 2 | pass |
+| `RC_tid_rescan_free` | The same with a tid free at every moment of the first thread's claim, whose pin must find one. | threads 3, nodes 9, RF 2 | pass |
+| `RC_exit_held` | A thread exits with a guard live, loads again under it and drops it; another replaces the value, retires it and flushes at any moment. | nodes 9, RF 2 | pass |
+| `RC_exit_held_pin` | The same with a pin after the exit, whose guard loads the cell and outlives the older one. | nodes 9, RF 2 | pass |
+| `RC_exit_held_retire` | A thread retires before its exit and after it, its guard live at both. | nodes 9, RF 2 | pass |
+| `RC_exit_held_dtor` | The flush of an exit that found a guard live runs a drop that drops that guard and keeps another. | nodes 12, RF 2 | pass |
+| `RC_exit_kept` | A drop the exit runs pins, loads a cell and keeps the guard; the other thread replaces that cell's value, flushes and exits. | cells 2, nodes 9, RF 2 | pass |
+| `RC_late_inside_flush` | A drop a flush runs drops the last guard of a section begun after the thread's exit. | nodes 12, RF 2 | pass |
+| `RC_late_inside_retire` | The same inside a retire's drain. | nodes 12 | pass |
 | `RC_help_dtor` | A retire on a batch and epoch boundary helps a slow path; the help's drain runs a drop that retires. | nodes 6, EF 1, cache 0, pin attempts 1 | pass |
 | `RC_reenter` | A cached drop that retires, freed by a drop while another thread's pin, its epoch moved by retires, takes the slow path. | nodes 9, EF 1, cache 0 | pass |
 | `RC_reenter_rt` | The same, the cache freed by a retire's help of the slow path. | nodes 9, EF 1, cache 0 | pass |
@@ -980,7 +1050,12 @@ abbreviate `RetireFreq`, `EpochFreq`, `MaxCache` and `MaxEpoch`; recycle is `Rec
 | `RC_live_swap_readers_turn` | Weak fairness; the programs of `RC_swap_readers_turn` end and park: every retired node is eventually released. | threads 3, tids 3, nodes 4, RF 2 | pass |
 | `RC_live_unpinned_flush` | Weak fairness; one thread retires a value without pinning, flushes, then keeps pinning and unpinning without exiting: the value is eventually freed. | threads 1, tids 1, nodes 2, RF 2 | pass |
 | `RC_live_late_retire` | Weak fairness; a thread exits, retires a value through a handle of its own and exits again; another waits until it ended and flushes: the value is eventually freed. | nodes 9, RF 2, EF 4 | pass |
-| `RC_live_late_pin` | Weak fairness; a thread exits, replaces a value in a section of a handle of its own and ends it; another waits until it ended and flushes: the value is eventually freed. | nodes 9, RF 2, EF 4 | pass |
+| `RC_live_late_pin` | Weak fairness; a thread exits, then replaces a value in a section whose drop runs the exit owed; another waits until it ended and flushes: the value is eventually freed. | nodes 9, RF 2, EF 4 | pass |
+| `RC_live_noid` | Weak fairness; one thread parks with the only tid, the other retires a value and flushes, retires another and exits without one: every retired node is eventually freed. | tids 1, nodes 9, RF 2 | pass |
+| `RC_live_noid_flush` | The same, the thread without a tid flushing twice and never exiting. | as `RC_live_noid` | pass |
+| `RC_live_noid_birth` | Weak fairness; a reader in one section for good, a thread whose retire moves the epoch on, and one with no tid that retires after it: its last batch skips the reader's slot and is released. | threads 3, nodes 9, RF 2, EF 8 | pass |
+| `RC_live_tid_rescan` | Weak fairness; the programs of `RC_tid_rescan` end. | as `RC_tid_rescan` | pass |
+| `RC_live_exit_forgotten` | Weak fairness; a thread exits with a guard nobody drops: every node born after its section's epoch is eventually freed. | nodes 9, RF 2 | pass |
 | `RC_first_advance` | Weak fairness; a reader pinned at epoch 1 for good; a thread retires one fresh node and lives on, then another retires one and exits: the first retire advanced the epoch, so the last node skips the reader's slot and is released. | threads 3, tids 3, nodes 7, EF 3 | pass |
 | `RC_exit_advance` | Weak fairness; a reader that pins and unpins for good and never retires or flushes; a thread retires two fresh nodes and exits, its exit placing the batch in the reader's slot: the reader's next drop traverses the batch. | nodes 5, EF 3 | pass |
 | `RC_retire_advance` | The same, the batch placed by the thread's third retire. | nodes 6, EF 3 | pass |
@@ -992,6 +1067,8 @@ abbreviate `RetireFreq`, `EpochFreq`, `MaxCache` and `MaxEpoch`; recycle is `Rec
 | `RC_wf_exit_2first` | `RC_wf_exit`, the part in which thread 2 makes its first operation before thread 1 starts ("Scenarios checked in parts"). | as `RC_wf_exit` | pass |
 | `RC_wf_unpinned_exit` | Step counts: a thread retires one value, exits, retires one more after its exit and exits again, while another pins and unpins: the second exit claims a tid and submits. | nodes 9, RF 2, steps counted yes | pass |
 | `RC_wf_unpinned_flush` | Step counts: a thread that never pinned retires one value (claiming a tid), flushes and exits while another pins and unpins. | nodes 6, RF 2, steps counted yes | pass |
+| `RC_wf_noid` | Step counts of a claim that finds no tid, and of a retire, a flush and an exit without one: the programs of `RC_noid`. | as `RC_noid`, steps counted yes | pass |
+| `RC_wf_exit_held` | Step counts of an exit that finds a guard live and of the drop that runs the exit owed: the programs of `RC_exit_held`. | as `RC_exit_held`, steps counted yes | pass |
 | `RC_find_help_torn_request` | A helper that read a pinner's first request, (INVPTR, 0), while the pinner goes through later cycles: its check of the request can read a later request's INVPTR with the 0 of that request's self-completion; the era's seqno ends its loop. | nodes 7, RF 5, EF 1, pin attempts 1, epochs 8, steps counted yes | pass |
 | `RC_mut_no_leave` | no_leave (kovan 0.2.3): the outermost drop does not leave the slot, so a parked reader's slot stays eligible and the batches placed in it wait for good. | as `RC_live_park`, FairSpec | `DrainLive` broken |
 | `RC_mut_no_leave_active` | no_leave: a thread with no live guard has an active slot. | as `RC_park` | `ActiveOnlyPinned` broken |
@@ -1024,7 +1101,20 @@ abbreviate `RetireFreq`, `EpochFreq`, `MaxCache` and `MaxEpoch`; recycle is `Rec
 | `RC_mut_exit_skips_batch` | exit_skips_batch, the programs of `RC_wf_unpinned_exit`: the exit of a thread with no tid does nothing, so the value retired after the thread's exit is never submitted. | nodes 9, RF 2 | `NoLoss` broken |
 | `RC_mut_late_retire_dropped` | (a program) the retire after the exit as the code made it before: into a handle whose exit already ran, so nothing submits it. | nodes 7, RF 2, EF 4 | `NoLoss` broken |
 | `RC_mut_late_pin_unreserved` | (a program) the pin after the exit as the code made it before: a guard that reserved nothing, so the load is a raw one. | nodes 7, RF 2, EF 4 | `NoUseAfterFree` broken |
-| `RC_mut_late_pin_kept` | (a program) weak fairness; a section after the exit that never ends, so nothing submits what it retired; another waits until it ended and flushes. | nodes 7, RF 2, EF 4 | `RetiredFreed` broken |
+| `RC_mut_late_pin_kept` | late_exit_lost: the drop that ends a section begun after the exit only leaves the slot, so nothing submits what the section retired. | as `RC_live_late_pin`, nodes 7, FairSpec | `RetiredFreed` broken |
+| `RC_mut_pin_count_kept` | pin_count_kept (kovan 0.2.6): a pin that found no tid leaves the pin count raised, so the thread's next pin is a nested one and enters no slot. | as `RC_noid_pin` | `NoUseAfterFree` broken |
+| `RC_mut_noid_flush_keeps_flag` | noid_flush_keeps_flag (kovan 0.2.6): a flush that found no tid ends with `in_reclaim` set, so every later flush of the thread returns at once. | as `RC_live_noid_flush`, FairSpec | `RetiredFreed` broken |
+| `RC_mut_noid_exit_aborts` | noid_exit_aborts (kovan 0.2.6): an exit with no tid claims one and panics when it finds none, in a thread-local destructor. | as `RC_noid` | `NoAbort` broken |
+| `RC_mut_noid_stale_birth` | noid_stale_birth: a thread with no tid keeps its birth stamp where one with a tid advances the epoch and takes the new one. | as `RC_live_noid_birth`, FairSpec | `LastReleased` broken |
+| `RC_mut_noid_exit_once` | noid_exit_once: an exit that placed its batch with no tid ends there, though a drop it ran claimed one. | as `RC_noid_exit_claims` | `ExitSettled` broken |
+| `RC_mut_exit_keeps_late` | exit_keeps_late: the exit gives its tid back and leaves the handle marked as owing an exit. | as `RC_noid_exit_claims` | `LateHoldsId` broken |
+| `RC_mut_claim_one_pass` | claim_one_pass (kovan 0.2.6): once every tid was handed out, a claim gives up after one pass over the released ones. | as `RC_tid_rescan_free` | `ClaimExact` broken |
+| `RC_mut_exit_ends_section` | exit_ends_section (kovan 0.2.6): the exit ends the section of a live guard, leaves its slot and gives its tid back. | as `RC_exit_held` | `NoUseAfterFree` broken |
+| `RC_mut_exit_ends_section_pin` | exit_ends_section with a pin after the exit, whose section the older guard's drop ends. | as `RC_exit_held_pin` | `NoUseAfterFree` broken |
+| `RC_mut_exit_gives_kept_id` | exit_gives_kept_id (kovan 0.2.6): the exit gives its tid back though a drop it ran keeps a guard, whose section is in that tid's slot. | as `RC_exit_kept` | `NoUseAfterFree` broken |
+| `RC_mut_exit_held_no_flush` | exit_held_no_flush: the exit that finds a guard live submits nothing. | as `RC_live_exit_forgotten`, FairSpec | `YoungFreed` broken |
+| `RC_mut_late_exit_inside` | late_exit_inside (kovan 0.2.6): the drop of the last guard runs the exit owed where it is, inside a flush that goes on with the tid. | as `RC_late_inside_flush` | `ExitOutside` broken |
+| `RC_mut_owed_exit_lost` | owed_exit_lost: a flush or a retire that ran the last guard's drop does not run the exit owed at its end. | as `RC_late_inside_flush` | `ExitSettled` broken |
 | `RC_mut_late_first_advance` | late_first_advance, the programs of `RC_first_advance`: the retire count raised before its check, so no retire moves the epoch, the last node goes to the reader's slot, and the exit's advance after it comes too late. | as `RC_first_advance` | `LastReleased` broken |
 | `RC_mut_load_traverses` | load_traverses: a protected load that sees the epoch move traverses the slot list instead of only raising the reservation, releasing what the section loaded first. | nodes 9, cache 0 | `NoUseAfterFree` broken |
 | `RC_mut_no_era_check` | no_era_check: a protected load does not compare the global epoch. | nodes 11, EF 1 | `NoUseAfterFree` broken |
@@ -1040,6 +1130,9 @@ abbreviate `RetireFreq`, `EpochFreq`, `MaxCache` and `MaxEpoch`; recycle is `Rec
 | `RC_wit_pad` | a flush makes a filler. | as `RC_flush_pad` | `NoPadW` broken |
 | `RC_wit_taken_insert` | an insert's rollback fails because the owner's enter took its node. | as `RC_leave_race` | `NoTakenInsertW` broken |
 | `RC_wit_exit_claim` | an exit on a thread with no tid claims one. | nodes 9, RF 2 | `NoExitClaimW` broken |
+| `RC_wit_noid_exit_held` | an exit with no tid places a batch that another thread's section holds. | as `RC_noid` | `NoHeldNoIdExitW` broken |
+| `RC_wit_second_rescan` | a claim makes its pass over the released tids a second time, every tid handed out. | as `RC_tid_rescan` | `NoSecondRescanW` broken |
+| `RC_wit_owed_retire_exit` | a retire runs the exit owed after its drain. | as `RC_late_inside_retire` | `NoOwedRetireExitW` broken |
 | `RC_wit_recycle` | a thread takes a released tid over. | threads 3, cells 3, nodes 23, RF 3 | `NoRecycleW` broken |
 | `RC_wit_dtor_held_retired` | a drop holds a node another thread retired. | cells 2, nodes 8 | `NoDtorHeldRetiredW` broken |
 | `RC_wit_cache_free` | a traversal frees the full cache first. | threads 1, tids 1, nodes 8, EF 1, cache 0, load attempts 1 | `NoCacheFreeW` broken |
@@ -1199,9 +1292,12 @@ out: thread 1's pin after thread 2's first pin, or overlapping it.
 
 ### What stays whole
 
-The longest reclaim configuration that is not in parts is `RC_late_pin` (13 to 15 minutes when
-the parts were chosen, 19 on the slowest runner since), and the next, `RC_exit_tid`, takes 7 to
-11.
+The longest reclaim configuration that is not in parts is `RC_late_pin`. It took 13 to 15 minutes
+in CI when the parts were chosen and 19 on the slowest runner since. Its program is one operation
+shorter now (the last drop runs the exit that the program ran before), and it took 19 minutes in
+the recorded run. The next, `RC_exit_tid`, takes 7 to 11. Of the configurations of "When every
+thread ID is in use" and "A guard that outlives its thread's exit" the longest is `RC_exit_kept`,
+8 minutes in the recorded run.
 
 ## Findings
 
@@ -1328,18 +1424,18 @@ destructors never ran and their memory was never freed, whatever other threads d
 Now A's `flush()` goes on when A's own batch holds a value: it claims a tid (the claim a first
 pin makes, and only while A's exit is still to run, `exit_pending`) and places the batch, padded,
 as any flush does. A's exit, finding no tid and a batch that holds a value, claims a tid
-(`claim_tid`, the claim without the nightly sentinel the exit runs inside) and runs the exit every
-thread runs: leave the slot, place what it holds, release the tid last. On the nightly build the
-exit runs only from a sentinel a thread registers when it claims a tid; a thread with no tid that
-starts a batch registers it in `enqueue_node`, so its exit runs. When A retired nothing, its
-flush and its exit return at once, as before, and claim nothing.
+(`exit_no_id`) and runs the exit every thread runs: leave the slot, place what it holds, release
+the tid last. With every tid in use both place the batch without one ("When every thread ID is in
+use"). The exit runs from a sentinel, a thread-local a thread registers when it claims a tid; a
+thread with no tid that starts a batch registers it in `enqueue_node`, so its exit runs. When A
+retired nothing, its flush and its exit return at once, as before, and claim nothing.
 
 The integration test `kovan/tests/unpinned_retire.rs` tells the same story in code. Since 0.2.1 a
-thread's first retire advances the epoch, and that advance claims a tid: before its exit a thread
-never holds a batch without one. The flush's claim for its own batch has no path left and the
-code keeps the check as a guard; the exit's claim is still reached, by a retire after the
-thread's exit, where the handle outlives the exit and its count is not at an advance: the
-scenario of `RC_wf_unpinned_exit`.
+thread's first retire advances the epoch, and that advance claims a tid: a thread holds a batch
+without one only when every tid was in use at that retire. The flush and the exit claim one for
+the batch in that case alone, when a tid came back since. The scenario of `RC_wf_unpinned_exit`
+reaches the exit's claim with a tid free all along, as the model counts a thread's retires across
+its exit: the second retire is not at an advance and claims nothing.
 
 - `RC_unpinned_claims` (must pass). With a batch of two (`RetireFreq` 2), one retire does not
   submit. Thread 1 retires one value without pinning, flushes and exits; thread 2 retires one and
@@ -1367,58 +1463,204 @@ scenario of `RC_wf_unpinned_exit`.
 
 ## A value retired after the thread's exit
 
-The story: a thread-local destructor that runs after this thread's handle (a value the thread
-set before its first pin, so its destructor runs later) retires a value. The handle's exit has
-run and is over: on stable `HANDLE` no longer answers and `EXITING` is clear again, and on nightly
-the sentinel whose destructor runs the exit is gone. Before 0.2.1 the stable build dropped the
-value unfreed, and the nightly build put it into a batch that no exit would submit any more.
+The story: a thread-local destructor that runs after kovan's (a value the thread set before its
+first pin, so its destructor runs later) retires a value. The thread's exit has run and is over:
+the sentinel whose destructor runs it is gone, and no exit will submit the handle's batch any
+more. Before 0.2.1 the stable build dropped the value unfreed, and the nightly build put it into
+that batch.
 
-The fix: such a retire goes through a handle of its own (`retire_after_exit` in `guard.rs`), which
-takes the value into its batch and is dropped at once. Its drop is the exit every thread runs: it
-claims a tid for the batch, places it padded, and releases the tid. In the model that handle is
-the thread's own variables after its exit (no tid, an empty batch), so the fix is the program
-"exit, retire, exit" and the old code "exit, retire".
+The fix: such a retire goes through a handle of its own (`retire_after_exit` in `guard.rs`), whose
+exit runs at once: the exit every thread runs, which places the value padded and gives the tid
+back. That handle's first retire advances the epoch, as any first retire does, and claims a tid
+for it. No sentinel is left to run an exit for that claim, so the handle owes one, and the retire
+runs it at its end (`exit_if_owed`). Only with every tid in use does the value wait in the batch,
+with no tid, for the exit behind the retire. In the model that handle is the thread's own
+variables after its exit (no tid, an empty batch), so the fix is the program "exit, retire, exit"
+and the old code "exit, retire".
 
 - `RC_late_retire` (must pass). Thread 1 pins, replaces cell 1's value, unpins and exits, then
   retires one value and exits again; thread 2 pins, loads cell 1, unpins and exits at any moment.
   With a batch of two and an epoch advance at every fourth retire, the late value waits in the
   batch with no tid until the second exit claims one. Every safety invariant, `NoLoss` and the
   step counts included.
+- `RC_late_retire_owed` (must pass). The same threads with an epoch advance at every retire, thread
+  1's program ending at the late retire: it claims a tid for its advance, and runs the exit it
+  owes at its end, which submits the value and gives the tid back (`NoLoss`, `ExitSettled`).
 - `RC_mut_late_retire_dropped` (must be broken). The same threads, thread 1's program ending at
   the late retire. In the counterexample both threads end with no tid and the late value is still
   in thread 1's batch: `NoLoss` broken.
 - `RC_live_late_retire` (must pass). Thread 1 as above; thread 2 waits until it ended and
   flushes. `RetiredFreed` on every fair schedule.
 
-The model counts a thread's retires across its exit, which a fresh handle would not: the epoch
-advance every fourth retire keeps both retires below it, as a fresh handle's first retire is.
+The model counts a thread's retires across its exit, which a fresh handle does not. With an advance
+every fourth retire the late one is below it and claims nothing, as when every tid is in use; with
+one at every retire it is at it, as a fresh handle's first retire is.
 
 ## A pin after the thread's exit
 
-The story: a thread-local destructor that runs after this thread's handle pins and loads. Before
+The story: a thread-local destructor that runs after kovan's pins and loads. Before
 0.2.1 the stable build returned a guard that reserved nothing (the load was a raw one: a value
 another thread retired could be freed under it), and the nightly build panicked claiming a tid in
 a thread-local destructor, which aborts the process.
 
-The fix: such a pin starts a critical section of a handle of its own (`late_pin` in
-`guard.rs`, the handle marked `late`). The section claims a tid and a
-reservation, and when its last guard drops its `leave` runs the exit every thread runs: it places
-what it retired and releases the tid. In the model that handle is the thread's own variables
-after its exit, so the fix is the program "exit, pin, load, unpin, exit" and the old code "exit,
-raw load".
+The fix: such a pin claims a tid and a reservation, as a thread's first pin does. No sentinel is
+left to run an exit for them, so the handle is marked as owing one (`late` in `guard.rs`), and the
+drop of the section's last guard runs it (`leave_late`): it leaves the slot, places what the
+section retired and gives the tid back. In the model the section is the program "exit, pin, load,
+unpin", whose last drop runs the exit, and the old code "exit, raw load".
 
 - `RC_late_pin` (must pass). Thread 1 pins, replaces cell 1's value, unpins and exits, then pins,
-  loads cell 1, unpins and exits again; thread 2 replaces cell 1's value and flushes at any
-  moment. Every safety invariant, `NoLoss` and the step counts included.
+  loads cell 1 and unpins; thread 2 replaces cell 1's value and flushes at any moment. Every
+  safety invariant, `NoLoss`, `ExitSettled` and the step counts included.
 - `RC_mut_late_pin_unreserved` (must be broken). Thread 1's late section as the code made it
   before: a raw load with no reservation behind it. Thread 2 retires the value thread 1 holds and
   frees it: `NoUseAfterFree` broken.
-- `RC_mut_late_pin_kept` (must be broken). A late section that replaces cell 1's value and never
-  ends; thread 2 waits until thread 1 ended and flushes. The value it retired stays in its batch,
-  never submitted: `RetiredFreed` broken. (`NoLoss` cannot see this one: it judges once every
-  thread has left the protocol, and a section that never ends keeps its tid.)
 - `RC_live_late_pin` (must pass). A late section that replaces cell 1's value and ends; thread 2
   waits until thread 1 ended and flushes. `RetiredFreed` on every fair schedule.
+- `RC_mut_late_pin_kept` (must be broken). The same programs, the drop that ends the section only
+  leaving the slot (`late_exit_lost`). The value the section retired stays in its batch, never
+  submitted: `RetiredFreed` broken. (`NoLoss` cannot see this one: it judges once every thread has
+  left the protocol, and this one keeps its tid.)
+
+## When every thread ID is in use
+
+A process has 65,536 thread IDs (`MAX_THREADS`), and a thread holds one from its first pin, or its
+first retire, to its exit. In a program with more threads than that a claim can find none. The
+story, with two IDs and three threads:
+
+1. A and B hold the two IDs. C pins, and its claim finds none. The pin panics: a guard needs a
+   reservation, and the reservation is in an ID's slot. C's program catches the panic and goes on.
+2. A exits and gives its ID back. C pins again and loads cell 1. B replaces the value, retires it
+   and flushes.
+
+Before 0.2.7 every claim that found none panicked, wherever it was made, and a claim could miss an
+ID that was free:
+
+- A pin raises the pin count before it claims, and the caught panic left the count at 1. C's pin
+  of step 2 was then taken for a nested one: it entered no slot, and B freed the value C had
+  loaded while C's guard was live. Now the failing pin puts the count back to 0 (`no_id`).
+- A flush set `in_reclaim` before it claimed, and the caught panic left it set: every later flush
+  of the thread returned at once.
+- An exit runs in a thread-local destructor, where that panic ends the process.
+- The claim gave up too early. It made one pass over the released IDs. An ID came back behind that
+  pass, then another thread took the one the pass had seen, and the claim failed though an ID had
+  been free all along. Now the pass is made again until one sees no released ID (`claim_reused`,
+  step `TidRescan`).
+
+A retire, a flush and an exit need no ID for what they are called for. The ID gives an epoch
+advance the slots it helps other threads in, so without one they place the batch, free what can be
+freed, and leave the advance out. That delays reclamation, as a later batch may wait for an older
+section, and never frees early. In place of the advance the thread takes the epoch the others have
+reached as the stamp of its next births (`refresh_birth`).
+
+In the model `MaxTid` below the number of threads makes a claim fail: `AllocTid` returns with
+`NOID` in `rv`, the code's `None`. Only a pin the program writes as `Tp` may find no ID. Any other
+pin that finds none fails an assertion, so a configuration that runs out of IDs by mistake says
+so.
+
+- `RC_noid_pin` (must pass) and `RC_mut_pin_count_kept` (must be broken). The story above, thread
+  1 as C. With the count left at 1, thread 3 frees the value thread 1 loaded under its second
+  guard: `NoUseAfterFree` broken.
+- `RC_noid` (must pass), its step counts in `RC_wf_noid`. One ID for two threads: thread 2
+  replaces a value and flushes, replaces it again and exits, with no ID until thread 1 has given
+  its own back. Nothing thread 1 holds is freed and nothing is lost. `RC_wit_noid_exit_held` (must
+  be broken) shows that these passes include an exit with no ID whose batch the other thread's
+  section holds. `RC_mut_noid_exit_aborts` (must be broken): the exit claims and panics,
+  `NoAbort`.
+- `RC_live_noid` and `RC_live_noid_flush` (must pass), `RC_mut_noid_flush_keeps_flag` (must be
+  broken). Thread 1 parks with the only ID, so thread 2 never has one, and what it retires is
+  freed all the same: `RetiredFreed`. With `in_reclaim` left set, its second flush does nothing
+  and the value stays in its batch.
+- `RC_live_noid_birth` (must pass) and `RC_mut_noid_stale_birth` (must be broken): what the stamp
+  is for. Thread 1 stays in one section for good, thread 2's retire moves the epoch on, and thread
+  3, with no ID, retires after that. Its last batch is born after the section's reservation, skips
+  the slot and is freed: `LastReleased`. With the stamp left as it was, the section holds every
+  batch thread 3 ever retires.
+- `RC_noid_exit_claims` and `RC_noid_exit_pins` (must pass). An exit with no ID runs a drop, and
+  that drop claims an ID that came back meanwhile: for its retire, or for a section of its own,
+  which ends inside the exit. The exit gives the ID back. `RC_mut_noid_exit_once` (must be
+  broken): the exit ends with the ID held, `ExitSettled`. `RC_mut_exit_keeps_late` (must be
+  broken): it gives the ID back and leaves the handle marked as owing an exit, `LateHoldsId`.
+- `RC_noid_exit_kept` (must pass). The same with a drop that pins and keeps its guard: the exit
+  leaves the ID with that section, as the next section says.
+- `RC_tid_rescan` and `RC_live_tid_rescan` (must pass). Two IDs for three threads: thread 1 claims
+  while thread 2 exits and pins again and thread 3 exits. A claim gives up only with no ID free
+  (`ClaimExact`), and every claim ends (`Termination`). `RC_wit_second_rescan` (must be broken)
+  shows that the passes include a claim that made its pass a second time.
+- `RC_tid_rescan_free` (must pass) and `RC_mut_claim_one_pass` (must be broken). The same with
+  thread 1's pin held back until an ID is released, and thread 2's second pin until thread 3 has
+  exited too: an ID is free at every moment of thread 1's claim, and its pin must find one. With
+  one pass the claim gives up all the same, `ClaimExact`.
+
+Not modelled: the release bits of 65,536 IDs are in 1,024 words, and a pass loads them one after
+the other. A claim can still find none with an ID free: during its last pass an ID came back into
+a word the pass had left, and other threads took, ahead of it, every ID that was free when that
+pass began. The IDs of a configuration share one word, where one load sees them all.
+
+The kovan tests: `tests/id_exhaustion.rs` (each case in a process of its own, with every ID handed
+out) and `slot::tests::claim` (claims and releases of other threads placed between the loads of a
+pass).
+
+## A guard that outlives its thread's exit
+
+A thread's exit runs from a thread-local destructor, and a guard of the thread may be live then: a
+thread-local that keeps it is destroyed after kovan's, a destructor the exit runs takes one and
+keeps it, or nobody ever drops it (`mem::forget`). The story, with two threads:
+
+1. A pins, loads node 1, and keeps the guard in a thread-local that is destroyed after kovan's.
+   A's exit runs.
+2. B replaces node 1, retires it and flushes.
+3. A's thread-local is destroyed: its destructor reads node 1 and drops the guard.
+
+Before 0.2.7 the exit of step 1 put the pin count to 0, left the slot and gave the ID back, so
+step 2 freed node 1 while the guard that had loaded it was live. A pin between the steps opened a
+section of its own, at a count of 1, and the older guard's drop then ended that section under the
+later guard.
+
+Now an exit that finds a guard live leaves its section in place (`exit_held`): the slot stays
+active, the ID stays taken, and the handle is marked as owing its exit (`late`). What the thread
+retired is submitted at once, as a flush inside a section submits it, since no later drop may ever
+come. A later pin is nested in the kept section, and the drop of the thread's last guard runs the
+exit (`leave_late`). The exit looks once more at its end: a guard that a destructor it ran keeps
+is treated the same way.
+
+The same mark covers every ID a thread takes once the sentinel is gone: that of a section begun
+after the exit ("A pin after the thread's exit") and the one a late retire claims ("A value
+retired after the thread's exit"). The exit gives the ID back, so it never runs inside a
+reclamation of its own handle, whose frames go on in that ID's slots. A destructor that drops the
+thread's last guard inside a flush or a retire only leaves the slot, and that flush or retire runs
+the exit at its end (`exit_if_owed`).
+
+- `RC_exit_held` (must pass), its step counts in `RC_wf_exit_held`, and `RC_mut_exit_ends_section`
+  (must be broken). The story above. When the exit ends the section, thread 2 frees the value the
+  guard loaded: `NoUseAfterFree` broken.
+- `RC_exit_held_pin` (must pass) and `RC_mut_exit_ends_section_pin` (must be broken). A pin after
+  the exit, beside the older guard, which drops first. When the exit ends the first section, that
+  drop ends the second: `NoUseAfterFree` broken.
+- `RC_exit_held_retire` (must pass). What the thread retires before its exit and after it, its
+  guard live at both: the exit submits the first value, the exit owed the second (`NoLoss`).
+- `RC_exit_held_dtor` (must pass). The flush of such an exit runs a drop that drops the last guard
+  and keeps another: the exit waits for that one.
+- `RC_exit_kept` (must pass) and `RC_mut_exit_gives_kept_id` (must be broken). A drop the exit
+  runs pins, loads cell 2 and keeps the guard. When the exit gives the ID back under it, the other
+  thread claims the ID, and its own pin and drop end the section: `NoUseAfterFree` broken.
+- `RC_late_inside_flush` and `RC_late_inside_retire` (must pass). A drop inside a flush, or inside
+  a retire, drops the last guard of a section begun after the exit. `RC_mut_late_exit_inside`
+  (must be broken): the exit runs inside that drop, `ExitOutside`. `RC_mut_owed_exit_lost` (must
+  be broken): the flush does not run it at its end, `ExitSettled`. `RC_wit_owed_retire_exit` (must
+  be broken) shows that the pass of `RC_late_inside_retire` includes a retire that runs the exit
+  owed.
+- `RC_live_exit_forgotten` (must pass) and `RC_mut_exit_held_no_flush` (must be broken). A guard
+  nobody drops. What was born after its section's epoch is freed all the same, retired by its own
+  thread before the exit or by another after it: `YoungFreed`. When the exit submits nothing, the
+  thread's last value stays in its batch for good.
+
+Not claimed: a guard that is never dropped keeps its ID and its section for the rest of the
+process, and what its thread retires after the exit is submitted in full batches or by a flush. A
+last partial batch is not, as no exit follows. The documentation of `Guard` says so ("A guard that
+outlives the thread's exit"), and no property here asserts otherwise.
+
+The kovan tests: `tests/guard_outlives_exit.rs` and `guard::tests::held`.
 
 ## Readers that never retire or flush
 
@@ -1457,9 +1699,9 @@ the reader's guard; every outermost pin enters), and `tests/exit_adopt.rs`, whic
 
 ## TLC results
 
-`tlc-run.txt` holds the last recorded run of the earlier model (commit 2d77e32), not of the
-changes above: not measured yet for them, to be refreshed from the CI run. It is the one this table was written from; see that file for the
-states, seconds and result of every configuration, and `../ci-seconds.txt` for the seconds CI's
-shares are dealt by. This section is refreshed with every full run. The configurations of "A
-writer and two readers" were measured locally, one worker each, and their rows are at the end of
-`tlc-run.txt`; their CI seconds come from their first CI run.
+`tlc-run.txt` holds the last full run, of the model as it is here: every configuration with its
+states, seconds and result, and in its first lines how the run was made. `../ci-seconds.txt` holds
+the seconds CI's shares are dealt by. The configurations of "When every thread ID is in use" and
+"A guard that outlives its thread's exit" are not in that file until `tools/tla-ci-seconds.sh` has
+read a CI run with them, and until then their shares are dealt by the seconds in `tlc-run.txt`.
+This section is refreshed with every full run.

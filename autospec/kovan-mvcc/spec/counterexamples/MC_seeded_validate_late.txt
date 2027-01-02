@@ -1,0 +1,26 @@
+Invariant AllOrNothing is violated
+  1  init
+  2  a1:   off -> bg_reg1           tx.a1.lvl=SER
+  3  a1:   bg_reg1 -> bg_ts         active.a1=0
+  4  a1:   bg_ts -> bg_max          oracle=1; tx.a1.start=1
+  5  a1:   bg_max -> bg_reg2        issued=1
+  6  a1:   bg_reg2 -> run           active.a1=1
+  7  a1:   run -> rd_lock           tx.a1.k=1; tx.a1.tmp=1
+  8  a1:   rd_lock -> rd_rec
+  9  a1:   rd_rec -> run            reads.a1={[k=1 ts=1 val=0 ver=0]}; tx.a1.k=0; tx.a1.tmp=0
+ 10  a1:   run -> run               tx.a1.prim=1; tx.a1.buf.1=put
+ 11  a1:   run -> pw_lock           tx.a1.flag=TRUE
+ 12  a1:   pw_lock -> pw_check      locks.1.t=a1; locks.1.kind=put; locks.1.start=1
+ 13  a1:   pw_check -> pw_data
+ 14  a1:   pw_data -> ss_lock       data.1={1}
+ 15  a1:   ss_lock -> cm_ts         ssi=a1
+ 16  a1:   cm_ts -> cm_max          oracle=2; tx.a1.commit=2
+ 17  a1:   cm_max -> cp_get         issued=2
+ 18  a1:   cp_get -> cp_put
+ 19  a1:   cp_put -> cp_del         recs.1={[kind=put ts=2 start=1]}; tx.a1.pt=TRUE
+ 20  a1:   cp_del -> ss_val         locks.1.t=NULL; locks.1.kind=none; locks.1.start=0
+ 21  a1:   ss_val -> rb_inflight    tx.a1.err=SerializationFailure
+ 22  a1:   rb_inflight -> rb_get
+ 23  a1:   rb_get -> cm_sunlock
+ 24  a1:   cm_sunlock -> cm_unreg   ssi=NULL
+ 25  a1:   cm_unreg -> done         active.a1=-1

@@ -1,0 +1,79 @@
+{
+  "id": "D-1",
+  "title": "After a pin() that panicked because every thread ID was in use, later guards on that thread protect nothing",
+  "status": "REPRODUCED",
+  "source": "model-checking",
+  "cause": "Handle::pin raises the pin count before enter(); the first enter() claims a thread ID, and a panic in that claim leaves the count at 1 with no guard, so every later pin() is taken for a nested one and enters nothing.",
+  "trigger": "Every thread ID is in use; a thread's first pin() panics and the caller catches it; the thread pins again and loads a value; another thread retires that value and flushes.",
+  "consequence": "The value is freed while the guard that loaded it is live.",
+  "sites": [
+    "kovan/src/guard.rs:Handle::pin",
+    "kovan/src/slot.rs:ASMRState::alloc_tid"
+  ],
+  "actions": [
+    "OpPin",
+    "TidFreshLoad",
+    "Panic"
+  ],
+  "invariants": [
+    "GuardImpliesActive",
+    "NoFreeUnderGuard"
+  ],
+  "premises": [
+    "alloc_tid reports exhaustion as a panic that callers may catch.",
+    "65,536 thread IDs can be in use at once (threads, or late-section guards that were never dropped)."
+  ],
+  "dependencies": [
+    {
+      "root": "source",
+      "path": "kovan/src/guard.rs",
+      "start": "    fn pin(&self) -> Guard {",
+      "end": "    fn enter(&self) {"
+    },
+    {
+      "root": "source",
+      "path": "kovan/src/slot.rs",
+      "start": "    pub(crate) fn alloc_tid(&self) -> usize {",
+      "end": "    pub(crate) fn release_tid(&self, tid: usize) {"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_state.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_firstuse.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_guard.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/kovan_retire.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/base.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC.tla"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_guard_exhaustion.cfg"
+    },
+    {
+      "root": "work",
+      "path": "spec/MC_hunt_guard_exhaustion_free.cfg"
+    }
+  ],
+  "evidence": [
+    "confirmed-bugs.md",
+    "repro/tests/common/mod.rs",
+    "repro/results/tally.txt",
+    "repro/tests/test_bug1_guard_after_caught_id_panic.rs",
+    "repro/tests/control_with_every_id_handed_out.rs"
+  ]
+}

@@ -244,13 +244,13 @@ OP: \* the first step of the thread's next operation
     if ix[self] > Len(Prog[self]) then
         goto Done;
     elsif Op(self) = "load" then
-        \* Atom::load, AtomOption::load, AtomMap::load (atom.rs:340-349, 708-720, 856-864):
+        \* Atom::load, AtomOption::load, AtomMap::load (atom.rs:338-347, 733-745, 881-889):
         \* guard::pin()
         Pin();
         seen[self] := {Abs};
         goto LD2;
     elsif Op(self) = "drop" then
-        \* the AtomGuard's drop: Guard::drop, unpin (guard.rs:73, 376-387); nothing when the load
+        \* the AtomGuard's drop: Guard::drop, unpin (guard.rs:101, 497-505); nothing when the load
         \* answered None
         if ag[self] # NOP then
             node := UnpinN(node, self);
@@ -267,34 +267,25 @@ OP: \* the first step of the thread's next operation
         ix[self] := ix[self] + 1;
         goto OP;
     elsif Op(self) \in {"store", "swap"} then
-        \* Atom::store, AtomOption::store_some, Atom::swap (atom.rs:410-412, 444-446, 737-739):
-        \* AtomNode::boxed(val), then guard::pin()
-        with a \in AllocSet do
-            said := Note(IF node[a].ver # NOVER THEN {"reuse"} ELSE {});
-            node[a] := NewNode(MyVal(self), Birth(self), node[a]);
-            nw[self] := a;
-        end with;
+        \* Atom::store, AtomOption::store_some, Atom::swap (atom.rs:436-438, 471-473, 763-765):
+        \* guard::pin(); the node is made next (ST1)
         vst[MyVal(self)] := "live";
         Pin();
         if Op(self) = "swap" then
             seen[self] := {Abs};
-            goto SW2;
-        elsif MutRetireFirst then
-            goto ST2r;
-        else
-            goto ST2;
         end if;
+        goto ST1;
     elsif Op(self) = "take" then
-        \* AtomOption::take (atom.rs:767-768): guard::pin()
+        \* AtomOption::take (atom.rs:793-794): guard::pin()
         Pin();
         seen[self] := {Abs};
         goto SW2;
     elsif Op(self) = "store_none" then
-        \* AtomOption::store_none (atom.rs:751-752): guard::pin()
+        \* AtomOption::store_none (atom.rs:777-778): guard::pin()
         Pin();
         goto SN2;
     elsif Op(self) = "is_none" then
-        \* AtomOption::is_none, is_some (atom.rs:724-733): a pin, a protected load, the null check
+        \* AtomOption::is_none, is_some (atom.rs:749-758): a pin, a protected load, the null check
         \* and the guard's drop; the guard protects nothing it dereferences
         if pinc[self] = 0 then
             era[self] := E || cbirth[self] := E;
@@ -354,28 +345,21 @@ OP: \* the first step of the thread's next operation
         goto OP;
     elsif Op(self) = "cas" then
         \* Atom::compare_and_swap(&current, new) with the thread's AtomGuard as `current`
-        \* (atom.rs:478-479): AtomNode::boxed(new), guard::pin(), nested under `current`
-        with a \in AllocSet do
-            said := Note(IF node[a].ver # NOVER THEN {"reuse"} ELSE {});
-            node[a] := NewNode(MyVal(self), Birth(self), node[a]);
-            nw[self] := a;
-        end with;
+        \* (atom.rs:506): guard::pin(), nested under `current`; `new` has no node yet
         vst[MyVal(self)] := "live";
         Pin();
         goto CS2;
     elsif Op(self) = "rcu" then
-        \* Atom::rcu (atom.rs:547): guard::pin(); (the witness of a call's second retry forgets
+        \* Atom::rcu (atom.rs:573): guard::pin(); (the witness of a call's second retry forgets
         \* the last call's first)
         Pin();
         said := IF Wit = "rcu_retry2" THEN said \ {RetryMark(self)} ELSE said;
         goto RU2;
     elsif Op(self) = "into_inner" then
-        \* Atom::into_inner (atom.rs:304-313): pin, load, mem::forget(self), AtomNode::into_val:
-        \* the value read out, the node freed now; the caller drops the value it gets
+        \* Atom::into_inner (atom.rs:304-311): the word read with no pin (Atomic::load_mut, the
+        \* atom being consumed), `self` kept from its Drop, AtomNode::into_val: the value read
+        \* out, the node freed now; the caller drops the value it gets
         await Exclusive(self);
-        if pinc[self] = 0 then
-            era[self] := E || cbirth[self] := E;
-        end if;
         errs := errs \cup DropErr(node[cell].ver)
                      \cup (IF node[cell].st = "free" THEN {"double_free"} ELSE {});
         vst[node[cell].ver] := "dropped";
@@ -388,7 +372,7 @@ OP: \* the first step of the thread's next operation
             goto OP;
         end if;
     elsif Op(self) = "dropatom" then
-        \* Drop for Atom, AtomOption (atom.rs:614-626, 782-792): load_raw, drop_node on the last
+        \* Drop for Atom, AtomOption (atom.rs:640-651, 808-817): load_mut, drop_node on the last
         \* node, crate::flush_pending(): a flush, whose increment_era advances the epoch, when this
         \* thread's batch holds a node, else nothing; either may happen here
         await Exclusive(self);
@@ -425,7 +409,7 @@ OP: \* the first step of the thread's next operation
 
 \* ---------------------------------------------------------------- load
 LD2: \* self.inner.load(Acquire, &guard): protect_load, its raise of the published epoch folded
-     \* in (guard.rs:288-345)
+     \* in (guard.rs:404-475)
     if cell = NULL then
         \* AtomOption::load answers None and drops its guard
         errs := errs \cup (IF NONE \in seen[self] THEN {} ELSE {"lin"});
@@ -445,7 +429,7 @@ LD2: \* self.inner.load(Acquire, &guard): protect_load, its raise of the publish
 
 \* ---------------------------------------------------------------- into_inner_no_forget
 II2: \* (into_inner_no_forget) `self` not forgotten: the atom's Drop runs on the word into_val
-     \* left, drop_node on the node it freed, then crate::flush() (atom.rs:614-626)
+     \* left, drop_node on the node it freed, then crate::flush() (atom.rs:640-651)
     errs := errs \cup DropErr(node[cell].ver)
                  \cup (IF node[cell].st = "free" THEN {"double_free"} ELSE {});
     vst[node[cell].ver] := "dropped";
@@ -456,10 +440,23 @@ II2: \* (into_inner_no_forget) `self` not forgotten: the atom's Drop runs on the
     goto OP;
 
 \* ---------------------------------------------------------------- store, store_some, store_none
+ST1: \* AtomNode::boxed(val) (atom.rs:438, 473, 765), stamped with the birth epoch the pin cached
+    with a \in AllocSet do
+        said := Note(IF node[a].ver # NOVER THEN {"reuse"} ELSE {});
+        node[a] := NewNode(MyVal(self), Birth(self), node[a]);
+        nw[self] := a;
+    end with;
+    if Op(self) = "swap" then
+        goto SW2;
+    elsif MutRetireFirst then
+        goto ST2r;
+    else
+        goto ST2;
+    end if;
 ST2r: \* (retire_before_swap) the node the word names retired before the swap
     node := Retire(node, cell, "drop", node[cell].birth);
     goto ST2;
-ST2: \* self.inner.swap(new, AcqRel) (atom.rs:415, 741)
+ST2: \* self.inner.swap(new, AcqRel) (atom.rs:441, 767)
     lp[self] := Ptr(cell) || cell := nw[self];
     seen := Saw(MyVal(self));
     wsince := Woke(self);
@@ -467,11 +464,11 @@ ST2: \* self.inner.swap(new, AcqRel) (atom.rs:415, 741)
 ST2w: \* (publish_before_init) the value written into the node already published
     node[nw[self]].val := MyVal(self);
     goto ST3;
-SN2: \* AtomOption::store_none: self.inner.swap(null, AcqRel) (atom.rs:753-754)
+SN2: \* AtomOption::store_none: self.inner.swap(null, AcqRel) (atom.rs:779-780)
     lp[self] := Ptr(cell) || cell := NULL;
     seen := Saw(NONE);
     goto ST3;
-ST3: \* retire_node(old_ptr) when not null (atom.rs:416-421, 742-746, 755-759), the guard's drop
+ST3: \* retire_node(old_ptr) when not null (atom.rs:442-447, 768-772, 781-785), the guard's drop
     if lp[self] = NOP \/ MutRetireFirst \/ MutNoRetire then
         node := UnpinN(node, self);
     elsif MutDropNow then
@@ -488,12 +485,12 @@ ST3: \* retire_node(old_ptr) when not null (atom.rs:416-421, 742-746, 755-759), 
     goto OP;
 
 \* ---------------------------------------------------------------- swap, take
-SW2: \* self.inner.swap(new, AcqRel) (atom.rs:449, 770)
+SW2: \* self.inner.swap(new, AcqRel) (atom.rs:476, 796)
     lp[self] := Ptr(cell) || cell := nw[self];
     seen := Saw(IF nw[self] = NULL THEN NONE ELSE MyVal(self));
     wsince := Woke(self);
     goto SW3;
-SW3: \* the Removed made of the old node, left as it is (atom.rs:449-452, 770-776), the guard's
+SW3: \* the Removed made of the old node, left as it is (atom.rs:476-479, 796-802), the guard's
      \* drop; removed_copy: ptr::read of the value, its birth_epoch, retire_node_dealloc_only
     if lp[self] = NOP then
         \* take of an empty AtomOption: None
@@ -531,27 +528,33 @@ SW3: \* the Removed made of the old node, left as it is (atom.rs:449-452, 770-77
     end if;
 
 \* ---------------------------------------------------------------- compare_and_swap
-CS2: \* self.inner.load(Acquire, &guard) (atom.rs:480), compared with current.ptr (513-519)
+CS2: \* self.inner.load(Acquire, &guard) (atom.rs:507), compared with current.ptr (511-515)
     if ~MutCasUnprot then
         era[self] := Max2(era[self], E);
     end if;
     if cell # ag[self][1] then
-        \* Err(AtomNode::into_val(new_ptr)): the node never published is freed, the caller drops
-        \* the value
+        \* Err(new): the value never got a node, the caller drops it
         errs := errs \cup (IF Abs = ag[self][2] THEN {"cas_exact"} ELSE {});
         vst[MyVal(self)] := "dropped";
-        node := UnpinN(FreeN(node, nw[self]), self);
-        pinc[self] := pinc[self] - 1 || nw[self] := NULL || ix[self] := ix[self] + 1;
+        node := UnpinN(node, self);
+        pinc[self] := pinc[self] - 1 || ix[self] := ix[self] + 1;
         said := Note({"cas_err_load"});
         goto OP;
     else
         lp[self] := Ptr(cell);
-        goto CS3;
+        goto CS2a;
     end if;
-CS3: \* self.inner.compare_exchange(current_shared, new, AcqRel, Acquire) (atom.rs:495-501);
+CS2a: \* AtomNode::boxed(new) (atom.rs:516): the node made once the comparison passed
+    with a \in AllocSet do
+        said := Note(IF node[a].ver # NOVER THEN {"reuse"} ELSE {});
+        node[a] := NewNode(MyVal(self), Birth(self), node[a]);
+        nw[self] := a;
+    end with;
+    goto CS3;
+CS3: \* self.inner.compare_exchange(current_shared, new, AcqRel, Acquire) (atom.rs:521-527);
      \* cas_check_then_store: the word swapped in unconditionally
     if cell = lp[self][1] \/ MutCheckStore then
-        \* Ok: the AtomGuard of the new node keeps this pin (atom.rs:508-512)
+        \* Ok: the AtomGuard of the new node keeps this pin (atom.rs:534-538)
         errs := errs \cup (IF Abs = ag[self][2] THEN {} ELSE {"cas_exact"});
         lp[self] := Ptr(cell) || cell := nw[self] || cg[self] := <<nw[self], MyVal(self)>>
             || nw[self] := NULL;
@@ -559,7 +562,7 @@ CS3: \* self.inner.compare_exchange(current_shared, new, AcqRel, Acquire) (atom.
         wsince := Woke(self);
         goto CS4;
     else
-        \* Err(AtomNode::into_val(new_ptr)) (atom.rs:514-518)
+        \* Err(AtomNode::into_val(new_ptr)) (atom.rs:540-544)
         errs := errs \cup (IF Abs = ag[self][2] THEN {"cas_exact"} ELSE {});
         vst[MyVal(self)] := "dropped";
         node := UnpinN(FreeN(node, nw[self]), self);
@@ -568,7 +571,7 @@ CS3: \* self.inner.compare_exchange(current_shared, new, AcqRel, Acquire) (atom.
         said := Note({"cas_err_race"});
         goto OP;
     end if;
-CS4: \* retire_node(old_ptr) (atom.rs:502-507)
+CS4: \* retire_node(old_ptr) (atom.rs:528-533)
     node := Retire(node, lp[self][1], "drop", node[lp[self][1]].birth);
     said := Note(IF Skips(node[lp[self][1]].birth) THEN {"skip"} ELSE {});
     Advance(cbirth[self]);
@@ -576,17 +579,17 @@ CS4: \* retire_node(old_ptr) (atom.rs:502-507)
     goto OP;
 
 \* ---------------------------------------------------------------- rcu
-RU1: \* a retry: guard::pin() (atom.rs:547)
+RU1: \* a retry: guard::pin() (atom.rs:573)
     Pin();
     goto RU2;
-RU2: \* self.inner.load(Acquire, &guard) (atom.rs:548); the closure reads the value (579-580)
+RU2: \* self.inner.load(Acquire, &guard) (atom.rs:574); the closure reads the value (576-577)
     lp[self] := Ptr(cell) || era[self] := Max2(era[self], E) || wsince[self] := FALSE;
     errs := errs \cup (IF node[cell].val = node[cell].ver THEN {} ELSE {"lin"});
     if MutReload then goto RU2b; else goto RU3; end if;
 RU2b: \* (rcu_reload_expected) the word loaded again for the CAS
     ep[self] := Ptr(cell) || era[self] := Max2(era[self], E);
     goto RU3;
-RU3: \* AtomNode::boxed(new_val) (atom.rs:552), compare_exchange(current, new) (585-591)
+RU3: \* AtomNode::boxed(new_val) (atom.rs:578), compare_exchange(current, new) (582-588)
     if cell = Exp(self)[1] then
         with a \in AllocSet do
             errs := errs \cup (IF node[cell].ver = lp[self][2] THEN {} ELSE {"rcu_applies"});
@@ -599,7 +602,7 @@ RU3: \* AtomNode::boxed(new_val) (atom.rs:552), compare_exchange(current, new) (
         wsince := Woke(self);
         goto RU4;
     else
-        \* Err: drop_node(new_ptr), the value dropped (atom.rs:571-574); a write took effect
+        \* Err: drop_node(new_ptr), the value dropped (atom.rs:597-600); a write took effect
         \* since the load (LockFree)
         errs := errs \cup (IF wsince[self] THEN {} ELSE {"lockfree"});
         vst[MyVal(self)] := "dropped";
@@ -615,7 +618,7 @@ RU3: \* AtomNode::boxed(new_val) (atom.rs:552), compare_exchange(current, new) (
             goto RU1;
         end if;
     end if;
-RU4: \* retire_node(old_ptr) (atom.rs:563-569), the guard's drop at the return
+RU4: \* retire_node(old_ptr) (atom.rs:589-595), the guard's drop at the return
     node := UnpinN(Retire(node, Exp(self)[1], "drop", node[Exp(self)[1]].birth), self);
     said := Note((IF Skips(node[Exp(self)[1]].birth) THEN {"skip"} ELSE {}) \cup HeldBy(Exp(self)));
     Advance(cbirth[self]);
@@ -640,7 +643,7 @@ RC1:
     end while;
 end process;
 end algorithm; *)
-\* BEGIN TRANSLATION (chksum(pcal) = "f7394bbe" /\ chksum(tla) = "78685a49")
+\* BEGIN TRANSLATION (chksum(pcal) = "d27aebf6" /\ chksum(tla) = "ee2862bb")
 VARIABLES cell, alive, node, vst, E, pinc, era, cbirth, ix, ag, cg, lp, ep, 
           nw, rem, seen, wsince, mailbox, errs, said, pc
 
@@ -744,8 +747,8 @@ OP(self) == /\ pc[self] = "OP"
             /\ IF ix[self] > Len(Prog[self])
                   THEN /\ pc' = [pc EXCEPT ![self] = "Done"]
                        /\ UNCHANGED << alive, node, vst, E, pinc, era, cbirth, 
-                                       ix, ag, cg, nw, rem, seen, mailbox, 
-                                       errs, said >>
+                                       ix, ag, cg, rem, seen, mailbox, errs, 
+                                       said >>
                   ELSE /\ IF Op(self) = "load"
                              THEN /\ IF pinc[self] = 0
                                         THEN /\ /\ cbirth' = [cbirth EXCEPT ![self] = E]
@@ -756,8 +759,7 @@ OP(self) == /\ pc[self] = "OP"
                                   /\ seen' = [seen EXCEPT ![self] = {Abs}]
                                   /\ pc' = [pc EXCEPT ![self] = "LD2"]
                                   /\ UNCHANGED << alive, node, vst, E, ix, ag, 
-                                                  cg, nw, rem, mailbox, errs, 
-                                                  said >>
+                                                  cg, rem, mailbox, errs, said >>
                              ELSE /\ IF Op(self) = "drop"
                                         THEN /\ IF ag[self] # NOP
                                                    THEN /\ node' = UnpinN(node, self)
@@ -771,7 +773,7 @@ OP(self) == /\ pc[self] = "OP"
                                              /\ pc' = [pc EXCEPT ![self] = "OP"]
                                              /\ UNCHANGED << alive, vst, E, 
                                                              era, cbirth, cg, 
-                                                             nw, rem, seen, 
+                                                             rem, seen, 
                                                              mailbox, errs, 
                                                              said >>
                                         ELSE /\ IF Op(self) = "dropc"
@@ -789,18 +791,14 @@ OP(self) == /\ pc[self] = "OP"
                                                                         vst, E, 
                                                                         era, 
                                                                         cbirth, 
-                                                                        ag, nw, 
+                                                                        ag, 
                                                                         rem, 
                                                                         seen, 
                                                                         mailbox, 
                                                                         errs, 
                                                                         said >>
                                                    ELSE /\ IF Op(self) \in {"store", "swap"}
-                                                              THEN /\ \E a \in AllocSet:
-                                                                        /\ said' = Note(IF node[a].ver # NOVER THEN {"reuse"} ELSE {})
-                                                                        /\ node' = [node EXCEPT ![a] = NewNode(MyVal(self), Birth(self), node[a])]
-                                                                        /\ nw' = [nw EXCEPT ![self] = a]
-                                                                   /\ vst' = [vst EXCEPT ![MyVal(self)] = "live"]
+                                                              THEN /\ vst' = [vst EXCEPT ![MyVal(self)] = "live"]
                                                                    /\ IF pinc[self] = 0
                                                                          THEN /\ /\ cbirth' = [cbirth EXCEPT ![self] = E]
                                                                                  /\ era' = [era EXCEPT ![self] = E]
@@ -810,18 +808,18 @@ OP(self) == /\ pc[self] = "OP"
                                                                    /\ pinc' = [pinc EXCEPT ![self] = pinc[self] + 1]
                                                                    /\ IF Op(self) = "swap"
                                                                          THEN /\ seen' = [seen EXCEPT ![self] = {Abs}]
-                                                                              /\ pc' = [pc EXCEPT ![self] = "SW2"]
-                                                                         ELSE /\ IF MutRetireFirst
-                                                                                    THEN /\ pc' = [pc EXCEPT ![self] = "ST2r"]
-                                                                                    ELSE /\ pc' = [pc EXCEPT ![self] = "ST2"]
+                                                                         ELSE /\ TRUE
                                                                               /\ seen' = seen
+                                                                   /\ pc' = [pc EXCEPT ![self] = "ST1"]
                                                                    /\ UNCHANGED << alive, 
+                                                                                   node, 
                                                                                    E, 
                                                                                    ix, 
                                                                                    ag, 
                                                                                    rem, 
                                                                                    mailbox, 
-                                                                                   errs >>
+                                                                                   errs, 
+                                                                                   said >>
                                                               ELSE /\ IF Op(self) = "take"
                                                                          THEN /\ IF pinc[self] = 0
                                                                                     THEN /\ /\ cbirth' = [cbirth EXCEPT ![self] = E]
@@ -838,7 +836,6 @@ OP(self) == /\ pc[self] = "OP"
                                                                                               E, 
                                                                                               ix, 
                                                                                               ag, 
-                                                                                              nw, 
                                                                                               rem, 
                                                                                               mailbox, 
                                                                                               errs, 
@@ -858,7 +855,6 @@ OP(self) == /\ pc[self] = "OP"
                                                                                                          E, 
                                                                                                          ix, 
                                                                                                          ag, 
-                                                                                                         nw, 
                                                                                                          rem, 
                                                                                                          mailbox, 
                                                                                                          errs, 
@@ -879,7 +875,6 @@ OP(self) == /\ pc[self] = "OP"
                                                                                                                     E, 
                                                                                                                     pinc, 
                                                                                                                     ag, 
-                                                                                                                    nw, 
                                                                                                                     rem, 
                                                                                                                     mailbox, 
                                                                                                                     errs >>
@@ -934,7 +929,6 @@ OP(self) == /\ pc[self] = "OP"
                                                                                                                                pinc, 
                                                                                                                                era, 
                                                                                                                                ag, 
-                                                                                                                               nw, 
                                                                                                                                mailbox >>
                                                                                                           ELSE /\ IF Op(self) = "unchecked"
                                                                                                                      THEN /\ \A u \in Threads : <<rem[self].a, rem[self].v>> \notin Reads(u)
@@ -954,15 +948,10 @@ OP(self) == /\ pc[self] = "OP"
                                                                                                                                           era, 
                                                                                                                                           cbirth, 
                                                                                                                                           ag, 
-                                                                                                                                          nw, 
                                                                                                                                           mailbox, 
                                                                                                                                           said >>
                                                                                                                      ELSE /\ IF Op(self) = "cas"
-                                                                                                                                THEN /\ \E a \in AllocSet:
-                                                                                                                                          /\ said' = Note(IF node[a].ver # NOVER THEN {"reuse"} ELSE {})
-                                                                                                                                          /\ node' = [node EXCEPT ![a] = NewNode(MyVal(self), Birth(self), node[a])]
-                                                                                                                                          /\ nw' = [nw EXCEPT ![self] = a]
-                                                                                                                                     /\ vst' = [vst EXCEPT ![MyVal(self)] = "live"]
+                                                                                                                                THEN /\ vst' = [vst EXCEPT ![MyVal(self)] = "live"]
                                                                                                                                      /\ IF pinc[self] = 0
                                                                                                                                            THEN /\ /\ cbirth' = [cbirth EXCEPT ![self] = E]
                                                                                                                                                    /\ era' = [era EXCEPT ![self] = E]
@@ -972,11 +961,13 @@ OP(self) == /\ pc[self] = "OP"
                                                                                                                                      /\ pinc' = [pinc EXCEPT ![self] = pinc[self] + 1]
                                                                                                                                      /\ pc' = [pc EXCEPT ![self] = "CS2"]
                                                                                                                                      /\ UNCHANGED << alive, 
+                                                                                                                                                     node, 
                                                                                                                                                      E, 
                                                                                                                                                      ix, 
                                                                                                                                                      ag, 
                                                                                                                                                      mailbox, 
-                                                                                                                                                     errs >>
+                                                                                                                                                     errs, 
+                                                                                                                                                     said >>
                                                                                                                                 ELSE /\ IF Op(self) = "rcu"
                                                                                                                                            THEN /\ IF pinc[self] = 0
                                                                                                                                                       THEN /\ /\ cbirth' = [cbirth EXCEPT ![self] = E]
@@ -997,12 +988,6 @@ OP(self) == /\ pc[self] = "OP"
                                                                                                                                                                 errs >>
                                                                                                                                            ELSE /\ IF Op(self) = "into_inner"
                                                                                                                                                       THEN /\ Exclusive(self)
-                                                                                                                                                           /\ IF pinc[self] = 0
-                                                                                                                                                                 THEN /\ /\ cbirth' = [cbirth EXCEPT ![self] = E]
-                                                                                                                                                                         /\ era' = [era EXCEPT ![self] = E]
-                                                                                                                                                                 ELSE /\ TRUE
-                                                                                                                                                                      /\ UNCHANGED << era, 
-                                                                                                                                                                                      cbirth >>
                                                                                                                                                            /\ errs' = (errs \cup DropErr(node[cell].ver)
                                                                                                                                                                             \cup (IF node[cell].st = "free" THEN {"double_free"} ELSE {}))
                                                                                                                                                            /\ vst' = [vst EXCEPT ![node[cell].ver] = "dropped"]
@@ -1015,6 +1000,7 @@ OP(self) == /\ pc[self] = "OP"
                                                                                                                                                                       /\ pc' = [pc EXCEPT ![self] = "OP"]
                                                                                                                                                            /\ UNCHANGED << E, 
                                                                                                                                                                            pinc, 
+                                                                                                                                                                           cbirth, 
                                                                                                                                                                            ag, 
                                                                                                                                                                            mailbox >>
                                                                                                                                                       ELSE /\ IF Op(self) = "dropatom"
@@ -1040,7 +1026,7 @@ OP(self) == /\ pc[self] = "OP"
                                                                                                                                                                                       mailbox >>
                                                                                                                                                                  ELSE /\ IF Op(self) = "send"
                                                                                                                                                                             THEN /\ Assert(MutGuardSend, 
-                                                                                                                                                                                           "Failure of assertion at line 411, column 9.")
+                                                                                                                                                                                           "Failure of assertion at line 395, column 9.")
                                                                                                                                                                                  /\ /\ ag' = [ag EXCEPT ![self] = NOP]
                                                                                                                                                                                     /\ ix' = [ix EXCEPT ![self] = ix[self] + 1]
                                                                                                                                                                                     /\ mailbox' = ag[self]
@@ -1049,7 +1035,7 @@ OP(self) == /\ pc[self] = "OP"
                                                                                                                                                                                                  pinc >>
                                                                                                                                                                             ELSE /\ IF Op(self) = "recv"
                                                                                                                                                                                        THEN /\ Assert(MutGuardSend, 
-                                                                                                                                                                                                      "Failure of assertion at line 417, column 9.")
+                                                                                                                                                                                                      "Failure of assertion at line 401, column 9.")
                                                                                                                                                                                             /\ mailbox # NOP
                                                                                                                                                                                             /\ node' = UnpinN(node, self)
                                                                                                                                                                                             /\ /\ ix' = [ix EXCEPT ![self] = ix[self] + 1]
@@ -1057,7 +1043,7 @@ OP(self) == /\ pc[self] = "OP"
                                                                                                                                                                                                /\ pinc' = [pinc EXCEPT ![self] = Dec(pinc[self])]
                                                                                                                                                                                             /\ pc' = [pc EXCEPT ![self] = "OP"]
                                                                                                                                                                                        ELSE /\ Assert(FALSE, 
-                                                                                                                                                                                                      "Failure of assertion at line 423, column 9.")
+                                                                                                                                                                                                      "Failure of assertion at line 407, column 9.")
                                                                                                                                                                                             /\ pc' = [pc EXCEPT ![self] = "LD2"]
                                                                                                                                                                                             /\ UNCHANGED << node, 
                                                                                                                                                                                                             pinc, 
@@ -1069,13 +1055,12 @@ OP(self) == /\ pc[self] = "OP"
                                                                                                                                                                                       E, 
                                                                                                                                                                                       cbirth, 
                                                                                                                                                                                       errs >>
-                                                                                                                                                           /\ era' = era
-                                                                                                                                                /\ said' = said
-                                                                                                                                     /\ nw' = nw
+                                                                                                                                                /\ UNCHANGED << era, 
+                                                                                                                                                                said >>
                                                                                                                           /\ rem' = rem
                                                                               /\ seen' = seen
                                                         /\ cg' = cg
-            /\ UNCHANGED << cell, lp, ep, wsince >>
+            /\ UNCHANGED << cell, lp, ep, nw, wsince >>
 
 LD2(self) == /\ pc[self] = "LD2"
              /\ IF cell = NULL
@@ -1109,6 +1094,19 @@ II2(self) == /\ pc[self] = "II2"
              /\ pc' = [pc EXCEPT ![self] = "OP"]
              /\ UNCHANGED << cell, alive, pinc, era, ag, cg, lp, ep, nw, rem, 
                              seen, wsince, mailbox, said >>
+
+ST1(self) == /\ pc[self] = "ST1"
+             /\ \E a \in AllocSet:
+                  /\ said' = Note(IF node[a].ver # NOVER THEN {"reuse"} ELSE {})
+                  /\ node' = [node EXCEPT ![a] = NewNode(MyVal(self), Birth(self), node[a])]
+                  /\ nw' = [nw EXCEPT ![self] = a]
+             /\ IF Op(self) = "swap"
+                   THEN /\ pc' = [pc EXCEPT ![self] = "SW2"]
+                   ELSE /\ IF MutRetireFirst
+                              THEN /\ pc' = [pc EXCEPT ![self] = "ST2r"]
+                              ELSE /\ pc' = [pc EXCEPT ![self] = "ST2"]
+             /\ UNCHANGED << cell, alive, vst, E, pinc, era, cbirth, ix, ag, 
+                             cg, lp, ep, rem, seen, wsince, mailbox, errs >>
 
 ST2r(self) == /\ pc[self] = "ST2r"
               /\ node' = Retire(node, cell, "drop", node[cell].birth)
@@ -1229,18 +1227,26 @@ CS2(self) == /\ pc[self] = "CS2"
              /\ IF cell # ag[self][1]
                    THEN /\ errs' = (errs \cup (IF Abs = ag[self][2] THEN {"cas_exact"} ELSE {}))
                         /\ vst' = [vst EXCEPT ![MyVal(self)] = "dropped"]
-                        /\ node' = UnpinN(FreeN(node, nw[self]), self)
+                        /\ node' = UnpinN(node, self)
                         /\ /\ ix' = [ix EXCEPT ![self] = ix[self] + 1]
-                           /\ nw' = [nw EXCEPT ![self] = NULL]
                            /\ pinc' = [pinc EXCEPT ![self] = pinc[self] - 1]
                         /\ said' = Note({"cas_err_load"})
                         /\ pc' = [pc EXCEPT ![self] = "OP"]
                         /\ lp' = lp
                    ELSE /\ lp' = [lp EXCEPT ![self] = Ptr(cell)]
-                        /\ pc' = [pc EXCEPT ![self] = "CS3"]
-                        /\ UNCHANGED << node, vst, pinc, ix, nw, errs, said >>
-             /\ UNCHANGED << cell, alive, E, cbirth, ag, cg, ep, rem, seen, 
+                        /\ pc' = [pc EXCEPT ![self] = "CS2a"]
+                        /\ UNCHANGED << node, vst, pinc, ix, errs, said >>
+             /\ UNCHANGED << cell, alive, E, cbirth, ag, cg, ep, nw, rem, seen, 
                              wsince, mailbox >>
+
+CS2a(self) == /\ pc[self] = "CS2a"
+              /\ \E a \in AllocSet:
+                   /\ said' = Note(IF node[a].ver # NOVER THEN {"reuse"} ELSE {})
+                   /\ node' = [node EXCEPT ![a] = NewNode(MyVal(self), Birth(self), node[a])]
+                   /\ nw' = [nw EXCEPT ![self] = a]
+              /\ pc' = [pc EXCEPT ![self] = "CS3"]
+              /\ UNCHANGED << cell, alive, vst, E, pinc, era, cbirth, ix, ag, 
+                              cg, lp, ep, rem, seen, wsince, mailbox, errs >>
 
 CS3(self) == /\ pc[self] = "CS3"
              /\ IF cell = lp[self][1] \/ MutCheckStore
@@ -1352,11 +1358,11 @@ RU4(self) == /\ pc[self] = "RU4"
              /\ UNCHANGED << cell, alive, vst, era, ag, cg, nw, rem, seen, 
                              wsince, mailbox, errs >>
 
-Thread(self) == OP(self) \/ LD2(self) \/ II2(self) \/ ST2r(self)
-                   \/ ST2(self) \/ ST2w(self) \/ SN2(self) \/ ST3(self)
-                   \/ SW2(self) \/ SW3(self) \/ CS2(self) \/ CS3(self)
-                   \/ CS4(self) \/ RU1(self) \/ RU2(self) \/ RU2b(self)
-                   \/ RU3(self) \/ RU4(self)
+Thread(self) == OP(self) \/ LD2(self) \/ II2(self) \/ ST1(self)
+                   \/ ST2r(self) \/ ST2(self) \/ ST2w(self) \/ SN2(self)
+                   \/ ST3(self) \/ SW2(self) \/ SW3(self) \/ CS2(self)
+                   \/ CS2a(self) \/ CS3(self) \/ CS4(self) \/ RU1(self)
+                   \/ RU2(self) \/ RU2b(self) \/ RU3(self) \/ RU4(self)
 
 RC1 == /\ pc[0] = "RC1"
        /\ IF ~(AllDone /\ Freeable = {})

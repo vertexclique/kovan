@@ -46,7 +46,7 @@ PAIR = r"(?:load_lo|load_hi|store_lo|store_hi|exchange_lo|compare_exchange_lo|co
 OP_A = re.compile(r"\.(?:%s|%s)\s*\(|(?<![\w.])fence\s*\(" % (STD, PAIR))
 OP_B = re.compile(
     r"(?<!\w)(?:epoch|slow_counter|max_threads|thread_slots|get_refs_node|batch_next|get_slot_info)\s*\("
-    r"|(?<!\w)(?:advance_epoch|inc_slow|dec_slow|alloc_tid|release_tid|set_batch_next|set_slot_info)\s*\("
+    r"|(?<!\w)(?:advance_epoch|inc_slow|dec_slow|try_alloc_tid|release_tid|set_batch_next|set_slot_info)\s*\("
     r"|\.(?:activate|leave)\(\s*[^)\s]"
 )
 FN_DEF = re.compile(r"\bfn\s+\w+")

@@ -1,0 +1,13 @@
+Invariant NoLoss is violated
+  1  init
+  2  1:       "idle" -> "us_gone"    vst=[101 |-> "new"]; loc[1].op="send"; loc[1].v=101; loc[1].c=1
+  3  1:    "us_gone" -> "qs_tail"
+  4  2:       "idle" -> "us_gone"    vst[201]="new"; loc[2].op="send"; loc[2].v=201; loc[2].c=1
+  5  2:    "us_gone" -> "qs_tail"
+  6  3:       "idle" -> "tr_head"    loc[3].op="try_recv"; loc[3].c=1
+  7  1:    "qs_tail" -> "qs_next"    loc[1].tl=0
+  8  1:    "qs_next" -> "qs_link"
+  9  2:    "qs_tail" -> "qs_next"    loc[2].tl=0
+ 10  2:    "qs_next" -> "qs_link"
+ 11  1:    "qs_link" -> "qs_swing"   vst[101]="in"; nxt[1][0]=101; nxt[1][101]=NULL
+ 12  2:    "qs_link" -> "qs_swing"   vst[201]="in"; nxt[1][0]=201; nxt[1][201]=NULL

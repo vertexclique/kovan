@@ -6,7 +6,7 @@ extern crate alloc;
 
 use super::table::{Entry, Table, Walk, Word};
 use super::{HopscotchMap, NEIGHBORHOOD_SIZE};
-use crate::MaybeSend;
+use crate::{MaybeSend, drain_then};
 use core::hash::{BuildHasher, Hash};
 use core::marker::PhantomData;
 use core::sync::atomic::Ordering;
@@ -49,6 +49,22 @@ impl<K: Eq + 'static, V: 'static, S> HopscotchMap<K, V, S> {
             guard,
             _map: PhantomData,
         }
+    }
+
+    /// Calls `f` on every entry [`iter`](Self::iter) would yield, by reference: no clone of a
+    /// key or a value. It stops at the first call that answers an error, which is the answer.
+    ///
+    /// `f` runs inside the walk's critical section, as the body of a loop over
+    /// [`iter`](Self::iter) does: what the map and every other kovan structure retires
+    /// meanwhile is held until the walk ends, so `f` should be short and must not wait for
+    /// another thread. A write `f` makes to this map is one of the concurrent writes the walk
+    /// may or may not reflect.
+    pub fn try_for_each<E>(&self, mut f: impl FnMut(&K, &V) -> Result<(), E>) -> Result<(), E> {
+        let mut walk = self.iter();
+        while let Some(entry) = walk.next_entry() {
+            f(&entry.key, &entry.value)?;
+        }
+        Ok(())
     }
 
     /// Returns an iterator over the map keys.
@@ -306,15 +322,15 @@ where
 pub struct HopscotchIntoIter<K: 'static, V: 'static> {
     table: *mut Table<K, V>,
     walk: Walk<K, V>,
-    guard: kovan::Guard,
 }
 
 impl<K, V> Iterator for HopscotchIntoIter<K, V> {
     type Item = (K, V);
 
     fn next(&mut self) -> Option<(K, V)> {
-        let table = unsafe { &*self.table };
-        while let Some((idx, entry)) = self.walk.next(table, &self.guard) {
+        // SAFETY: the table is this iterator's alone.
+        let table = unsafe { &mut *self.table };
+        while let Some((idx, entry)) = self.walk.next_mut(table) {
             if !entry.is_null() {
                 table.get_bucket(idx).store(Word::free(), Ordering::Relaxed);
                 let k = unsafe { core::ptr::read(&(*entry).key) };
@@ -329,9 +345,9 @@ impl<K, V> Iterator for HopscotchIntoIter<K, V> {
 
 impl<K, V> Drop for HopscotchIntoIter<K, V> {
     fn drop(&mut self) {
-        while self.next().is_some() {}
-        // All slots nulled above; Table::drop frees only the bucket array.
-        unsafe { drop_node(self.table) };
+        // All slots are nulled by then; Table::drop frees only the bucket array.
+        // SAFETY: the table is this iterator's alone.
+        drain_then(self, |iter| unsafe { drop_node(iter.table) });
     }
 }
 
@@ -345,12 +361,11 @@ where
 
     fn into_iter(self) -> HopscotchIntoIter<K, V> {
         let mut me = core::mem::ManuallyDrop::new(self);
-        let guard = pin();
-        let table = me.table.load(Ordering::Relaxed, &guard).as_raw();
+        let table = me.table.load_mut();
         unsafe { core::ptr::drop_in_place(&mut me.hasher) };
         // SAFETY: the map is consumed, so the table is this iterator's alone.
-        let walk = Walk::new(unsafe { &*table }, &guard);
-        HopscotchIntoIter { table, walk, guard }
+        let walk = Walk::new_mut(unsafe { &mut *table });
+        HopscotchIntoIter { table, walk }
     }
 }
 
