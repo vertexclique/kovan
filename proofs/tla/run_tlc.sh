@@ -19,13 +19,13 @@
 # break a property runs one worker, so breadth-first search keeps its trace the shortest, and the
 # trace is kept in <family>/<name>_counterexample.txt. Exit status 0 means every result matched.
 # The whole check, of every family, stays within an hour, locally (`local`, 16 workers in all) and
-# in CI (16 share jobs at once): a share past TLC_DEADLINE seconds (default 3600) is stopped and
+# in CI (24 share jobs at once): a share past TLC_DEADLINE seconds (default 3600) is stopped and
 # fails, and a model that outgrows the budget is cut down, not given more time.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 
 # Every configuration of every family as "family name seconds": the seconds it took on a CI
-# runner as ci-seconds.txt records them (tools/tla-ci-seconds.sh writes it from a CI run), else
+# runner as ci-seconds.txt records them (tools/tla-ci-seconds.sh writes it from CI runs), else
 # the seconds its family's tlc-run.txt recorded, else 60. CI's shares are dealt by these, and the
 # ratio of a CI runner's time to a local run's differs from family to family. With TLC_COSTS=local
 # (what `local` sets) the family's tlc-run.txt comes first: the one-worker seconds a `local` run

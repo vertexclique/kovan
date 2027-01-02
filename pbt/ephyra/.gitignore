@@ -1,0 +1,5 @@
+/target
+# What a run writes: reports, coverage pages, observation traces. The remembered failures
+# (`.ephyra/regressions/`) are kept: a run replays them first.
+/.ephyra/*
+!/.ephyra/regressions/

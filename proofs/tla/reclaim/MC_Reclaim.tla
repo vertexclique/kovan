@@ -29,6 +29,13 @@ Join(t) == [k |-> "join", c |-> t]
 AwaitRel == [k |-> "awaitrel", c |-> 0]
 \* Go on once thread t is past its first n operations (a scenario's ordering).
 After(t, n) == [k |-> "after", c |-> t, n |-> n]
+\* A scenario in parts. Where every interleaving of a scenario's threads is past the budget of one
+\* configuration, its programs put an order on the threads' starts and the scenario is checked in
+\* parts, each a program of its own (README.md, "Scenarios checked in parts", says what each part
+\* leaves out and how long the whole took). With two threads there are two parts: the program
+\* named for the scenario has thread 2 start once thread 1 has made its first operation, and its
+\* _2first program has thread 1 start once thread 2 has made its first. Between them they leave
+\* out only the runs in which the two first operations, two pins, overlap.
 
 \* Destructor programs: node n's drop runs prog, the other nodes' drops nothing.
 Plain == [n \in 1 .. MaxNodes |-> <<>>]
@@ -248,18 +255,37 @@ P_nested == [t \in {1, 2} |-> IF t = 1 THEN <<P, Ld(1), P, U, Ld(1), U>>
 \* behind its exchange (the rollback), or have its node taken by the next enter.
 P_leave_race == [t \in {1, 2} |-> IF t = 1 THEN <<P, U, P, U, P, U, Ex>>
                                           ELSE <<P, Rt, Rt, U, Fl, P, Rt, Rt, U, Fl, Ex>>]
-\* The same with one more thread so that the eligible slots change under every scan.
+\* The same with one more thread so that the eligible slots change under every scan. With no
+\* order between the three threads the check reached no verdict in the 58 minutes of a CI job, so
+\* it is in three parts, by where thread 3's pin and drop fall against thread 2's retires
+\* (README.md, "Scenarios checked in parts"). Here thread 3 pins once thread 2 has made its first
+\* retire: its pin and drop fall under the second retire, the drop and the flush.
 P_leave_race3 == [t \in {1, 2, 3} |-> CASE t = 1 -> <<P, U, P, U>>
                                        [] t = 2 -> <<P, Rt, Rt, U, Fl, Ex>>
-                                       [] t = 3 -> <<P, U, P, U>>]
+                                       [] t = 3 -> <<After(2, 2), P, U>>]
+\* Thread 3 pins once thread 2 has pinned, and thread 2's second retire waits for thread 3's drop:
+\* thread 3's pin and drop fall under the first retire.
+P_leave_race3_first == [t \in {1, 2, 3} |-> CASE t = 1 -> <<P, U, P, U>>
+                                             [] t = 2 -> <<P, Rt, After(3, 3), Rt, U, Fl, Ex>>
+                                             [] t = 3 -> <<After(2, 1), P, U>>]
+\* Thread 3 pins before thread 2 starts and drops at any moment after: its slot is active from
+\* thread 2's first step on. Thread 2 retires once.
+P_leave_race3_pinned == [t \in {1, 2, 3} |-> CASE t = 1 -> <<P, U, P, U>>
+                                              [] t = 2 -> <<After(3, 1), P, Rt, U, Fl, Ex>>
+                                              [] t = 3 -> <<P, U>>]
 \* The leave race of the era tag: thread 1 pins and drops, twice, while threads 2 and 3 each retire
 \* a node and flush it padded. Both scans may find thread 1's slot active, thread 1 drops (the tag,
 \* then the exchange to INVPTR), and the two inserts exchange into the left slot one after the
 \* other: the second finds the first's node, a list, behind its exchange. Without the insert's
 \* re-read of the era word (no_insert_recheck) that list stays in the left slot, taken by nobody.
-P_tag_race == [t \in {1, 2, 3} |-> CASE t = 1 -> <<P, U, P, U>>
-                                    [] t = 2 -> <<P, Rt, U, Fl>>
-                                    [] t = 3 -> <<P, Rt, U, Fl>>]
+\* With no order between the three threads the check reached no verdict in the 58 minutes of a CI
+\* job, so the pins come in order (thread 1's, then thread 2's, then thread 3's: the race needs
+\* thread 1's slot active under both scans) and thread 1 pins again once thread 2 is done, its
+\* second pin and drop against thread 3's retire and flush (README.md, "Scenarios checked in
+\* parts").
+P_tag_race == [t \in {1, 2, 3} |-> CASE t = 1 -> <<P, U, After(2, 5), P, U>>
+                                    [] t = 2 -> <<After(1, 1), P, Rt, U, Fl>>
+                                    [] t = 3 -> <<After(2, 2), P, Rt, U, Fl>>]
 \* The tag against the activation: thread 1 drops its guard and pins again and keeps the second
 \* guard, while thread 2 flushes one padded node into its slot. An insert that passed its checks
 \* in the first section may exchange in after the drop's tag store and before the next pin's
@@ -330,9 +356,12 @@ P_leave_park == [t \in {1, 2} |-> IF t = 1 THEN <<P, U>> ELSE <<P, Rt, U, Fl, Ex
 \* and flushes (one filler for thread 1's slot), then thread 1 drops its guard and parks.
 P_flush_pad == [t \in {1, 2} |-> IF t = 1 THEN <<P, After(2, 4), U>>
                                          ELSE <<P, Rt, U, Fl>>]
-\* Two readers hold reservations while a thread retires one node and exits: two fillers.
+\* Two readers hold reservations while a thread retires one node and exits: two fillers. The
+\* second reader pins once the first has (the two run the same program, so the other order is the
+\* same check with the readers' names exchanged); with their pins free to overlap the check ran
+\* past the budget of one configuration.
 P_exit_pad2 == [t \in {1, 2, 3} |-> CASE t = 1 -> <<P, After(3, 4), U>>
-                                     [] t = 2 -> <<P, After(3, 4), U>>
+                                     [] t = 2 -> <<After(1, 1), P, After(3, 4), U>>
                                      [] t = 3 -> <<P, Rt, U, Ex>>]
 \* A drop whose destructor retires: the batch a flush places is freed at once (no slot active)
 \* and its value's drop retires two more nodes and pins, so the flush places again (DtorRtRtPU).
@@ -345,8 +374,12 @@ P_exit_chain_leave == [t \in {1} |-> <<P, Wr(1), U, Ex>>]
 P_exit_chain_leave1 == [t \in {1} |-> <<P, Wr(1), U, Ex>>]
 \* A destructor that loads (DtorR2) while another thread replaces and retires what it loads, run
 \* by a flush (nested_destructors: its pin enters no slot, the loads unprotected).
+\* In two parts (see After).
 P_flush_dtor_load == [t \in {1, 2} |-> IF t = 1 THEN <<P, Wr(1), U, Fl, Ex>>
-                                               ELSE <<P, Wr(2), U, Fl, P, Wr(2), U, Fl, Ex>>]
+                                               ELSE <<After(1, 1), P, Wr(2), U, Fl, P, Wr(2), U, Fl,
+                                                      Ex>>]
+P_flush_dtor_load_2first == [t \in {1, 2} |-> IF t = 1 THEN <<After(2, 1), P, Wr(1), U, Fl, Ex>>
+                                                      ELSE <<P, Wr(2), U, Fl, P, Wr(2), U, Fl, Ex>>]
 
 \* ------------------------------------------------------------ re-entrance with helping
 
@@ -370,10 +403,20 @@ P_slow_frees == [t \in {1, 2} |-> IF t = 1 THEN <<P, U>>
                                           ELSE <<Wr(1), Rt, Rt, Rt>>]
 \* A slow-path hand-over (thread 1's pin, pending once thread 2's first flush advanced the
 \* epoch under it, completed by thread 2's second flush) racing thread 3's third retire into
-\* thread 1's slot (its first two only fill the batch).
-P_hand_over == [t \in {1, 2, 3} |-> CASE t = 1 -> <<After(2, 2), P, U>>
-                                [] t = 2 -> <<P, U, Rt, Fl, After(3, 3), Rt, Fl>>
-                                [] t = 3 -> <<After(2, 3), Rt, Rt, Rt>>]
+\* thread 1's slot (its first two only fill the batch). With thread 3 free to start at any point
+\* after thread 2's first retire the check reached no verdict in the 58 minutes of a CI job, so it
+\* is in two parts (README.md, "Scenarios checked in parts").
+\* Thread 3's two fillers come first, then thread 1's pin and thread 2's retire and flush with no
+\* order between them; thread 3's third retire starts once thread 2 has flushed, against thread
+\* 2's second retire and flush. Thread 1 keeps its guard.
+P_hand_over == [t \in {1, 2, 3} |-> CASE t = 1 -> <<After(3, 3), P>>
+                                [] t = 2 -> <<P, U, After(3, 3), Rt, Fl, Rt, Fl>>
+                                [] t = 3 -> <<After(2, 2), Rt, Rt, After(2, 5), Rt>>]
+\* The same with thread 1's drop free to fall anywhere after its pin, thread 3's third retire
+\* starting once thread 2 has made its second retire: against the second flush, the hand-over's.
+P_hand_over_drop == [t \in {1, 2, 3} |-> CASE t = 1 -> <<After(3, 3), P, U>>
+                                     [] t = 2 -> <<P, U, After(3, 3), Rt, Fl, Rt, Fl>>
+                                     [] t = 3 -> <<After(2, 2), Rt, Rt, After(2, 6), Rt>>]
 \* A reader pinned at the first epoch loads a value the writer allocated later, which the writer
 \* then retires in a batch of late values only (two fillers first place the early one).
 P_era == [t \in {1, 2} |-> IF t = 1 THEN <<P, After(2, 8), Ld(1), Ld(1), U>>
@@ -399,9 +442,20 @@ P_reenter == [t \in {1, 2} |-> IF t = 1 THEN <<P, Wr(1), Rt, U, P, U, Rt, Rt, P,
 \* full (cache 0): node 5's drop, run by that free, retires, and the help it makes reaches
 \* thread 3's request, whose traversal finds the same cache still in its cell (cache_copied)
 \* and frees the second batch again.
+\* With no order between the three threads the check reached no verdict in the 58 minutes of a CI
+\* job, so the two requests come one after the other, in two parts (README.md, "Scenarios checked in
+\* parts"). Here thread 2 pins once thread 1 has made its first two operations, and thread 3 once
+\* thread 2 has dropped its guard. The help of thread 1's last retire answers thread 2's request and
+\* frees the full cache; the drop of node 5 retires, and that retire's help reaches thread 3's
+\* request, pending by then.
 P_reenter_help == [t \in {1, 2, 3} |-> CASE t = 1 -> <<Wr(1), Rt, Rt, Rt, Rt, Rt>>
-                                       [] t = 2 -> <<P, U>>
-                                       [] t = 3 -> <<P, U>>]
+                                       [] t = 2 -> <<After(1, 2), P, U>>
+                                       [] t = 3 -> <<After(2, 3), P, U>>]
+\* The same with thread 2 keeping its guard, so its slot stays active to the end, and thread 3
+\* pinning once thread 2's pin has ended. Neither reader drops.
+P_reenter_help_held == [t \in {1, 2, 3} |-> CASE t = 1 -> <<Wr(1), Rt, Rt, Rt, Rt, Rt>>
+                                            [] t = 2 -> <<After(1, 2), P>>
+                                            [] t = 3 -> <<After(1, 2), After(2, 2), P>>]
 \* A retire's help frees a batch (the version of the scenario above for a guard that releases
 \* its slot at the drop: no cache is left behind, so the batch comes from a pending slow path).
 \* Thread 2's pin has its slot active while thread 1, with no guard, replaces cell 1 (retiring
@@ -433,9 +487,15 @@ DtorR1At3 == DtorOf(3, DRead(1))
 \* again. Thread 2 keeps replacing cell 1 and flushes between its writes, so the nodes it
 \* retired can be freed into the pool and its later writes can take them back: a node may be
 \* reused while thread 1 still reads the cell. The check is that thread 1 never holds a node
-\* that went to the pool or came back as a new object while its guard lived.
+\* that went to the pool or came back as a new object while its guard lived. In two parts (see
+\* After).
 P_recycle == [t \in {1, 2} |-> IF t = 1 THEN <<P, Ld(1), Ld(1), U, P, Ld(1), U, Ex>>
-                                        ELSE <<P, Wr(1), U, Fl, P, Wr(1), U, Fl, P, Wr(1), U, Ex>>]
+                                        ELSE <<After(1, 1), P, Wr(1), U, Fl, P, Wr(1), U, Fl, P,
+                                               Wr(1), U, Ex>>]
+P_recycle_2first == [t \in {1, 2} |-> IF t = 1 THEN <<After(2, 1), P, Ld(1), Ld(1), U, P, Ld(1), U,
+                                                      Ex>>
+                                               ELSE <<P, Wr(1), U, Fl, P, Wr(1), U, Fl, P, Wr(1), U,
+                                                      Ex>>]
 \* Recycling inside the walk that frees. Thread 1 retires node 1 (by replacing it) and then a
 \* fresh node, so both can sit in one batch, which kovan's walk frees fresh node first. Node 1's
 \* own drop (DtorRW2Recycle) pins, reads cell 2, replaces it and drops its guard: when it runs
@@ -446,9 +506,12 @@ P_recycle == [t \in {1, 2} |-> IF t = 1 THEN <<P, Ld(1), Ld(1), U, P, Ld(1), U, 
 \* The two at once (thread 2 replacing cell 2, then reading it) ran past an hour on four workers,
 \* so the scenario is checked in two halves, each with every safety invariant. The writer's side:
 \* thread 2 replaces cell 2 while node 1's drop, inside thread 1's walk, reads cell 2 and replaces
-\* it (possibly with a node that walk freed).
+\* it (possibly with a node that walk freed). The writer's side is itself in two parts (see After).
 P_recycle_dtor_write == [t \in {1, 2} |-> IF t = 1 THEN <<P, Wr(1), Rt, U, Fl, Ex>>
-                                                   ELSE <<P, Wr(2), U, Fl, Ex>>]
+                                                   ELSE <<After(1, 1), P, Wr(2), U, Fl, Ex>>]
+P_recycle_dtor_write_2first == [t \in {1, 2} |-> IF t = 1 THEN <<After(2, 1), P, Wr(1), Rt, U, Fl,
+                                                                 Ex>>
+                                                          ELSE <<P, Wr(2), U, Fl, Ex>>]
 \* The reader's side: thread 2 holds cell 2's value under a guard while node 1's drop replaces it.
 P_recycle_dtor_read == [t \in {1, 2} |-> IF t = 1 THEN <<P, Wr(1), Rt, U, Fl, Ex>>
                                                   ELSE <<P, Ld(2), U, Ex>>]
@@ -468,9 +531,11 @@ DtorRW2Recycle == DtorOf(1, <<P, Ld(2), Wr(2), U>>)
 \* reads batch_next there).
 P_recycle_walk == [t \in {1, 2} |-> IF t = 1 THEN <<Wr(1)>>
                                             ELSE <<P, Wr(1), Wr(1), U, Fl>>]
-P_recycle_lag == [t \in {1, 2} |-> IF t = 1 THEN <<P, After(2, 12), Wr(1), U, Fl>>
-                                            ELSE <<P, Wr(1), U, Fl, P, Wr(1), U, Fl, P, Wr(1), U, Fl,
-                                                   P, Ld(1), U>>]
+\* Thread 2 starts once thread 1 has pinned, as the scenario has it (the first epoch is thread 1's);
+\* with no order between the two pins the check ran past the budget of one configuration.
+P_recycle_lag == [t \in {1, 2} |-> IF t = 1 THEN <<P, After(2, 13), Wr(1), U, Fl>>
+                                            ELSE <<After(1, 1), P, Wr(1), U, Fl, P, Wr(1), U, Fl, P,
+                                                   Wr(1), U, Fl, P, Ld(1), U>>]
 \* dealloc inside retire, on the same thread. One thread: its flush frees node 1 into the pool;
 \* then a write with no guard takes node 1 back and retires the node it replaced. No slot can
 \* hold that batch (the thread's own slot was released by the flush), so the retire frees it at
@@ -482,17 +547,23 @@ P_pool_lock == [t \in {1} |-> <<P, Wr(1), U, Fl, Wr(1)>>]
 \* replaces cell 1 three times, flushing after the first two writes, so a later write can take
 \* back a node an earlier one retired while thread 1 reads (RC_wit_wf_reuse shows that happens).
 \* The check: no operation of either thread takes more steps than its bound, the bound counting
-\* every node object (each reuse of an id is one more object).
+\* every node object (each reuse of an id is one more object). In two parts (see After).
 P_wf_recycle == [t \in {1, 2} |-> IF t = 1 THEN <<P, Ld(1), U, P, Ld(1), U>>
-                                           ELSE <<P, Wr(1), U, Fl, P, Wr(1), U, Fl, P, Wr(1), U>>]
+                                           ELSE <<After(1, 1), P, Wr(1), U, Fl, P, Wr(1), U, Fl, P,
+                                                  Wr(1), U>>]
+P_wf_recycle_2first == [t \in {1, 2} |-> IF t = 1 THEN <<After(2, 1), P, Ld(1), U, P, Ld(1), U>>
+                                                  ELSE <<P, Wr(1), U, Fl, P, Wr(1), U, Fl, P, Wr(1),
+                                                         U>>]
 \* Step counting with reuse inside a walk, cut down from P_recycle_dtor_write: thread 1 retires
 \* node 1 (by replacing it) and a fresh node, then flushes; node 1's drop (DtorRW2Recycle), run
 \* inside the walk that frees its batch, reads and replaces cell 2, and can take back the node the
 \* walk freed a step before (RC_wit_wf_dtor_reuse shows that happens); thread 2 replaces cell 2
 \* and flushes. The check: the walk's operation, and each operation the drop runs, counted on its
-\* own, stay within their bounds.
+\* own, stay within their bounds. In two parts (see After).
 P_wf_recycle_dtor == [t \in {1, 2} |-> IF t = 1 THEN <<P, Wr(1), Rt, U, Fl>>
-                                                ELSE <<P, Wr(2), U, Fl>>]
+                                                ELSE <<After(1, 1), P, Wr(2), U, Fl>>]
+P_wf_recycle_dtor_2first == [t \in {1, 2} |-> IF t = 1 THEN <<After(2, 1), P, Wr(1), Rt, U, Fl>>
+                                                       ELSE <<P, Wr(2), U, Fl>>]
 
 \* ------------------------------------------------------------ liveness and bounds
 
@@ -502,9 +573,22 @@ P_stall == [t \in {1, 2} |-> IF t = 1 THEN <<P, Wr(1), U, Ex>>
                                      ELSE <<P, Ld(1), U, Rt, Fl>>]
 \* A pinner with one fast attempt against a thread that retires (helps, then advances the
 \* epoch) again and again: a flush with nothing in the batch does neither, so the advances are
-\* the retires'.
-P_wf_pin == [t \in {1, 2} |-> IF t = 1 THEN <<P, U, P, U, P, U>>
+\* the retires'. In two parts (see After), named the other way round: P_wf_pin is the part in
+\* which the retiring thread makes its first operation before the pinner starts, where all three
+\* pins meet the retires (no_help is caught there), and P_wf_pin_1first has the pinner's first pin
+\* made before the retiring thread starts.
+P_wf_pin == [t \in {1, 2} |-> IF t = 1 THEN <<After(2, 1), P, U, P, U, P, U>>
                                       ELSE <<P, U, Rt, Rt, Rt, Rt>>]
+P_wf_pin_1first == [t \in {1, 2} |-> IF t = 1 THEN <<P, U, P, U, P, U>>
+                                             ELSE <<After(1, 1), P, U, Rt, Rt, Rt, Rt>>]
+\* Step counts of exits and flushes running drops: P_exit_dtor's two threads, in two parts (see
+\* After), since counting every operation's steps with no order between the two first pins ran
+\* close to the limit of one job. RC_wit_wf_undo and RC_wit_wf_undo_2first show that each part
+\* still reaches the insert that finds its slot left.
+P_wf_exit == [t \in {1, 2} |-> IF t = 1 THEN <<P, Wr(1), Rt, U, Ex>>
+                                       ELSE <<After(1, 1), P, Wr(2), U, Fl, Ex>>]
+P_wf_exit_2first == [t \in {1, 2} |-> IF t = 1 THEN <<After(2, 1), P, Wr(1), Rt, U, Ex>>
+                                              ELSE <<P, Wr(2), U, Fl, Ex>>]
 \* A pinner whose every transition takes the slow path, advancing the epoch between its pins,
 \* against a thread whose retire helps it from its second request on.
 P_help_follows == [t \in {1, 2} |-> IF t = 1 THEN <<P, U, Rt, P, U, Rt, P, U, Rt, P, U, Rt, P, U,

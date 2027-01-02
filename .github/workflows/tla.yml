@@ -1,14 +1,14 @@
 name: TLA+
 
 # Models are never hand-listed here: `tla.sh` hands a verified tla2tools.jar to
-# `proofs/tla/run_tlc.sh shard <k> 16`, which deals every configuration of every family under
-# proofs/tla/ (a directory with an EXPECTED.txt) out to 16 shares by the seconds it took on a CI
+# `proofs/tla/run_tlc.sh shard <k> 24`, which deals every configuration of every family under
+# proofs/tla/ (a directory with an EXPECTED.txt) out to 24 shares by the seconds it took on a CI
 # runner (proofs/tla/ci-seconds.txt, or its family's tlc-run.txt), and checks share k against
 # EXPECTED.txt. The configurations expected to break a property (the mutations and witnesses) run
 # in a stage of their own, 8 jobs (TLC_KIND=violation), one worker each so the property a mutation
 # breaks first is always the one EXPECTED.txt names, so a change
 # that stops a program reaching what it checks shows every such configuration in one report; the
-# 16 share jobs check the passing ones (TLC_KIND=pass). Both stages keep the same budget.
+# 24 share jobs check the passing ones (TLC_KIND=pass). Both stages keep the same budget.
 # The jobs run at once, so a
 # new model needs no change to this workflow. The whole check stays within an hour: a share is
 # stopped and fails at 58 minutes (TLC_DEADLINE, the rest of the job's 60 is its setup), and a
@@ -67,13 +67,13 @@ jobs:
           TLC_DEADLINE: 3480
 
   share:
-    name: TLA+ share ${{ matrix.shard }} of 16
+    name: TLA+ share ${{ matrix.shard }} of 24
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -86,7 +86,7 @@ jobs:
         env:
           TLC_KIND: pass
           TLC_SHARD: ${{ matrix.shard }}
-          TLC_SHARDS: 16
+          TLC_SHARDS: 24
           TLC_LIMIT: 3480
           TLC_DEADLINE: 3480
 

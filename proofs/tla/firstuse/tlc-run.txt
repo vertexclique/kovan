@@ -1,0 +1,24 @@
+TLC run of every configuration in proofs/tla/firstuse, 2026-12-23 00:47 UTC.
+Written by proofs/tla/run_tlc.sh, not by hand. Version 2.19 of 08 August 2024.
+Java -Xmx8g; -workers auto, or 1 worker where a violation is expected. Limit: 3600 s each.
+
+configuration                         generated   distinct    sec  result                     expected                   match
+FU_two                                   362883     152345      2  pass                       pass                       yes
+FU_race                                 3443338    1139328      5  pass                       pass                       yes
+FU_reuse                                1815483     623127      4  pass                       pass                       yes
+FU_three                               10661869    3475401     12  pass                       pass                       yes
+FU_live                                  362883     152345      4  pass                       pass                       yes
+FU_wit_out_of_ids                           509        301      1  violated:Fits              violated:Fits              yes
+FU_wit_page_loser                          1206        724      1  violated:NoPageLoser       violated:NoPageLoser       yes
+FU_wit_table_loser                           45         34      1  violated:NoTableLoser      violated:NoTableLoser      yes
+FU_wit_reuse                                704        418      0  violated:NoReuse           violated:NoReuse           yes
+FU_mut_publish_first                        120         82      1  violated:PublishedWhole    violated:PublishedWhole    yes
+FU_mut_publish_first_read                   617        368      1  violated:ReadsWhole        violated:ReadsWhole        yes
+FU_mut_count_first                           36         28      1  violated:TidHasPage        violated:TidHasPage        yes
+FU_mut_count_first_read                    1275        743      1  violated:ReadsWhole        violated:ReadsWhole        yes
+FU_mut_loser_keeps                         6166       3358      1  violated:NothingLost       violated:NothingLost       yes
+FU_mut_store_page                          1206        724      1  violated:OnePagePerIndex   violated:OnePagePerIndex   yes
+FU_mut_free_winner                         1206        724      1  violated:PublishedLive     violated:PublishedLive     yes
+FU_mut_own_table                             45         34      1  violated:OneTable          violated:OneTable          yes
+
+results matching EXPECTED.txt: 17 of 17

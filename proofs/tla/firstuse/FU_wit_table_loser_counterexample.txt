@@ -1,0 +1,143 @@
+Error: Invariant NoTableLoser is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ cur = <<0, 0>>
+/\ badread = FALSE
+/\ g = <<0, 0>>
+/\ tbl = <<0, 0>>
+/\ written = <<(0 :> 0 @@ 1 :> 0), (0 :> 0 @@ 1 :> 0)>>
+/\ pc = <<"G1", "G1">>
+/\ full = FALSE
+/\ released = {}
+/\ next = 0
+/\ pst = <<(0 :> "none" @@ 1 :> "none"), (0 :> "none" @@ 1 :> "none")>>
+/\ first = (0 :> 0 @@ 1 :> 0)
+/\ tst = <<"none", "none">>
+/\ page = (0 :> 0 @@ 1 :> 0)
+/\ reused = FALSE
+/\ tid = <<-1, -1>>
+/\ round = <<0, 0>>
+/\ global = 0
+/\ owner = (0 :> {} @@ 1 :> {})
+
+State 2: <G1 line 235, col 13 to line 243, col 39 of module FirstUse>
+/\ cur = <<0, 0>>
+/\ badread = FALSE
+/\ g = <<0, 0>>
+/\ tbl = <<0, 0>>
+/\ written = <<(0 :> 0 @@ 1 :> 0), (0 :> 0 @@ 1 :> 0)>>
+/\ pc = <<"G2", "G1">>
+/\ full = FALSE
+/\ released = {}
+/\ next = 0
+/\ pst = <<(0 :> "none" @@ 1 :> "none"), (0 :> "none" @@ 1 :> "none")>>
+/\ first = (0 :> 0 @@ 1 :> 0)
+/\ tst = <<"none", "none">>
+/\ page = (0 :> 0 @@ 1 :> 0)
+/\ reused = FALSE
+/\ tid = <<-1, -1>>
+/\ round = <<0, 0>>
+/\ global = 0
+/\ owner = (0 :> {} @@ 1 :> {})
+
+State 3: <G2 line 245, col 13 to line 250, col 36 of module FirstUse>
+/\ cur = <<0, 0>>
+/\ badread = FALSE
+/\ g = <<0, 0>>
+/\ tbl = <<0, 0>>
+/\ written = <<(0 :> 0 @@ 1 :> 0), (0 :> 0 @@ 1 :> 0)>>
+/\ pc = <<"G3", "G1">>
+/\ full = FALSE
+/\ released = {}
+/\ next = 0
+/\ pst = <<(0 :> "none" @@ 1 :> "none"), (0 :> "none" @@ 1 :> "none")>>
+/\ first = (0 :> 0 @@ 1 :> 0)
+/\ tst = <<"private", "none">>
+/\ page = (0 :> 0 @@ 1 :> 0)
+/\ reused = FALSE
+/\ tid = <<-1, -1>>
+/\ round = <<0, 0>>
+/\ global = 0
+/\ owner = (0 :> {} @@ 1 :> {})
+
+State 4: <G1 line 235, col 13 to line 243, col 39 of module FirstUse>
+/\ cur = <<0, 0>>
+/\ badread = FALSE
+/\ g = <<0, 0>>
+/\ tbl = <<0, 0>>
+/\ written = <<(0 :> 0 @@ 1 :> 0), (0 :> 0 @@ 1 :> 0)>>
+/\ pc = <<"G3", "G2">>
+/\ full = FALSE
+/\ released = {}
+/\ next = 0
+/\ pst = <<(0 :> "none" @@ 1 :> "none"), (0 :> "none" @@ 1 :> "none")>>
+/\ first = (0 :> 0 @@ 1 :> 0)
+/\ tst = <<"private", "none">>
+/\ page = (0 :> 0 @@ 1 :> 0)
+/\ reused = FALSE
+/\ tid = <<-1, -1>>
+/\ round = <<0, 0>>
+/\ global = 0
+/\ owner = (0 :> {} @@ 1 :> {})
+
+State 5: <G3 line 252, col 13 to line 265, col 72 of module FirstUse>
+/\ cur = <<0, 0>>
+/\ badread = FALSE
+/\ g = <<0, 0>>
+/\ tbl = <<1, 0>>
+/\ written = <<(0 :> 0 @@ 1 :> 0), (0 :> 0 @@ 1 :> 0)>>
+/\ pc = <<"A1", "G2">>
+/\ full = FALSE
+/\ released = {}
+/\ next = 0
+/\ pst = <<(0 :> "none" @@ 1 :> "none"), (0 :> "none" @@ 1 :> "none")>>
+/\ first = (0 :> 0 @@ 1 :> 0)
+/\ tst = <<"published", "none">>
+/\ page = (0 :> 0 @@ 1 :> 0)
+/\ reused = FALSE
+/\ tid = <<-1, -1>>
+/\ round = <<0, 0>>
+/\ global = 1
+/\ owner = (0 :> {} @@ 1 :> {})
+
+State 6: <G2 line 245, col 13 to line 250, col 36 of module FirstUse>
+/\ cur = <<0, 0>>
+/\ badread = FALSE
+/\ g = <<0, 0>>
+/\ tbl = <<1, 0>>
+/\ written = <<(0 :> 0 @@ 1 :> 0), (0 :> 0 @@ 1 :> 0)>>
+/\ pc = <<"A1", "G3">>
+/\ full = FALSE
+/\ released = {}
+/\ next = 0
+/\ pst = <<(0 :> "none" @@ 1 :> "none"), (0 :> "none" @@ 1 :> "none")>>
+/\ first = (0 :> 0 @@ 1 :> 0)
+/\ tst = <<"published", "private">>
+/\ page = (0 :> 0 @@ 1 :> 0)
+/\ reused = FALSE
+/\ tid = <<-1, -1>>
+/\ round = <<0, 0>>
+/\ global = 1
+/\ owner = (0 :> {} @@ 1 :> {})
+
+State 7: <G3 line 252, col 13 to line 265, col 72 of module FirstUse>
+/\ cur = <<0, 0>>
+/\ badread = FALSE
+/\ g = <<0, 0>>
+/\ tbl = <<1, 1>>
+/\ written = <<(0 :> 0 @@ 1 :> 0), (0 :> 0 @@ 1 :> 0)>>
+/\ pc = <<"A1", "A1">>
+/\ full = FALSE
+/\ released = {}
+/\ next = 0
+/\ pst = <<(0 :> "none" @@ 1 :> "none"), (0 :> "none" @@ 1 :> "none")>>
+/\ first = (0 :> 0 @@ 1 :> 0)
+/\ tst = <<"published", "freed">>
+/\ page = (0 :> 0 @@ 1 :> 0)
+/\ reused = FALSE
+/\ tid = <<-1, -1>>
+/\ round = <<0, 0>>
+/\ global = 1
+/\ owner = (0 :> {} @@ 1 :> {})
+
+45 states generated, 34 distinct states found, 11 states left on queue.

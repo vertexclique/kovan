@@ -1,0 +1,5 @@
+# What a first use of kovan may take, checked by first-use.sh, which says what each workload
+# is and how its counts are taken: `workload own tolerance% mem allocs`.
+pin      4340  1  12600  2
+retire   4942  1  12600  4
+threads  6826  1  12600  2
